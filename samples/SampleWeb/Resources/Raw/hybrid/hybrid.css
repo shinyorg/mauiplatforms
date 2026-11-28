@@ -1,0 +1,8 @@
+:root { color-scheme: light dark; font: 15px system-ui, sans-serif; }
+body { margin: 16px; }
+h1 { font-size: 18px; margin: 0 0 12px; }
+input, button { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid #8884; }
+button { background: #5B3FE0; color: white; border: 0; cursor: pointer; }
+.muted { color: #888; }
+.meter { height: 10px; border-radius: 5px; background: #8883; overflow: hidden; }
+#level { height: 100%; width: 0; background: #5B3FE0; transition: width 120ms; }

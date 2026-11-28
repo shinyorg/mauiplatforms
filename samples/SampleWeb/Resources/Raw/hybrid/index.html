@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="hybrid.css" />
+  <!-- .NET MAUI's bridge script; Platform.Maui.Web serves its web version. -->
+  <script src="_framework/hybridwebview.js"></script>
+  <script src="index.js" defer></script>
+</head>
+<body>
+  <h1>HTML and JavaScript</h1>
+  <p>
+    <input id="name" value="Ada" aria-label="Name" />
+    <button id="greet">InvokeDotNet("Greet")</button>
+  </p>
+  <p id="greeting" class="muted">JavaScript calls a .NET method and awaits its result.</p>
+  <div class="meter"><div id="level"></div></div>
+  <p id="levelText" class="muted">.NET calls setLevel(value) with InvokeJavaScriptAsync.</p>
+  <p>
+    <button id="send">SendRawMessage</button>
+    <span id="message" class="muted">Raw messages from .NET appear here.</span>
+  </p>
+</body>
+</html>
