@@ -33,10 +33,12 @@ public abstract class FormControlHandler<TVirtualView> : WebElementHandler<TVirt
 		=> handler.PlatformView.SetStyle("letter-spacing", view.CharacterSpacing == 0 ? null : WebCss.Px(view.CharacterSpacing));
 }
 
-public class PickerHandler : FormControlHandler<IPicker>
+public class PickerHandler : FormControlHandler<IPicker>, Microsoft.Maui.Handlers.IPickerHandler
 {
+	object Microsoft.Maui.Handlers.IPickerHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<IPicker, PickerHandler> Mapper =
-		new PropertyMapper<IPicker, PickerHandler>(TextStyleMapper)
+		new PropertyMapper<IPicker, PickerHandler>(TextStyleMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.PickerHandler.Mapper))
 		{
 			[nameof(IPicker.Items)] = MapItems,
 			[nameof(Microsoft.Maui.Controls.Picker.ItemsSource)] = MapItems,
@@ -88,10 +90,12 @@ public class PickerHandler : FormControlHandler<IPicker>
 }
 
 /// <summary>DatePicker as &lt;input type="date"&gt;. The browser formats the date for the user's locale.</summary>
-public class DatePickerHandler : FormControlHandler<IDatePicker>
+public class DatePickerHandler : FormControlHandler<IDatePicker>, Microsoft.Maui.Handlers.IDatePickerHandler
 {
+	object Microsoft.Maui.Handlers.IDatePickerHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<IDatePicker, DatePickerHandler> Mapper =
-		new PropertyMapper<IDatePicker, DatePickerHandler>(TextStyleMapper)
+		new PropertyMapper<IDatePicker, DatePickerHandler>(TextStyleMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.DatePickerHandler.Mapper))
 		{
 			[nameof(IDatePicker.Date)] = MapDate,
 			[nameof(IDatePicker.MinimumDate)] = MapRange,
@@ -131,10 +135,12 @@ public class DatePickerHandler : FormControlHandler<IDatePicker>
 }
 
 /// <summary>TimePicker as &lt;input type="time"&gt;.</summary>
-public class TimePickerHandler : FormControlHandler<ITimePicker>
+public class TimePickerHandler : FormControlHandler<ITimePicker>, Microsoft.Maui.Handlers.ITimePickerHandler
 {
+	object Microsoft.Maui.Handlers.ITimePickerHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<ITimePicker, TimePickerHandler> Mapper =
-		new PropertyMapper<ITimePicker, TimePickerHandler>(TextStyleMapper)
+		new PropertyMapper<ITimePicker, TimePickerHandler>(TextStyleMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.TimePickerHandler.Mapper))
 		{
 			[nameof(ITimePicker.Time)] = MapTime,
 		};

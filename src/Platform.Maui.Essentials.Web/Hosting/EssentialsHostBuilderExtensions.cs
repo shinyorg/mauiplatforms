@@ -26,9 +26,15 @@ namespace Microsoft.Maui.Essentials.Web;
 public static class EssentialsHostBuilderExtensions
 {
 	/// <summary>
-	/// Registers browser implementations of MAUI Essentials and wires the static facades
-	/// (<c>Preferences.Default</c>, <c>Geolocation.Default</c>, …) to them when the app is built.
+	/// Registers browser implementations of MAUI Essentials. .NET MAUI bridges Essentials services registered in DI
+	/// to their static facades (<c>Preferences.Default</c>, <c>Geolocation.Default</c>, …) when the app is built.
 	/// </summary>
+	/// <remarks>
+	/// As on the other third-party backends, the facades are available once the app is built: code that runs while
+	/// the app configures services should use DI instead. A registration that captured a facade early
+	/// (<c>builder.Services.AddSingleton(Preferences.Default)</c>) holds .NET MAUI's platform-neutral implementation,
+	/// which throws; it is pointed at the browser implementation when the container is built.
+	/// </remarks>
 	public static MauiAppBuilder UseWebEssentials(this MauiAppBuilder builder)
 	{
 		var services = builder.Services;
@@ -81,6 +87,7 @@ public static class EssentialsHostBuilderExtensions
 		services.TryAddSingleton<ISemanticScreenReader, WebSemanticScreenReader>();
 
 		services.TryAddEnumerable(ServiceDescriptor.Singleton<IMauiInitializeService, EssentialsInitializer>());
+		builder.ConfigureContainer(new WebEssentialsServiceProviderFactory());
 		return builder;
 	}
 }

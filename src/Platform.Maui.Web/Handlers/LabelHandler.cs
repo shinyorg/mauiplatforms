@@ -6,10 +6,12 @@ namespace Microsoft.Maui.Platform.Web.Handlers;
 /// <summary>
 /// Label as a flex column (for vertical alignment) wrapping a span that carries the text.
 /// </summary>
-public class LabelHandler : WebElementHandler<ILabel, WebElement>
+public class LabelHandler : WebElementHandler<ILabel, WebElement>, Microsoft.Maui.Handlers.ILabelHandler
 {
+	object Microsoft.Maui.Handlers.ILabelHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<ILabel, LabelHandler> Mapper =
-		new PropertyMapper<ILabel, LabelHandler>(WebElementHandler.ViewMapper)
+		new PropertyMapper<ILabel, LabelHandler>(WebElementHandler.ViewMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.LabelHandler.Mapper))
 		{
 			[nameof(ILabel.Text)] = MapText,
 			[nameof(Label.FormattedText)] = MapText,

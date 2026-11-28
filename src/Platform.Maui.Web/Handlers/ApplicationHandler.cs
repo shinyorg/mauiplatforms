@@ -16,6 +16,7 @@ public class ApplicationHandler : ElementHandler<IApplication, WebMauiApplicatio
 	{
 		[nameof(IApplication.OpenWindow)] = MapOpenWindow,
 		[nameof(IApplication.CloseWindow)] = MapCloseWindow,
+		[nameof(IApplication.ActivateWindow)] = MapActivateWindow,
 	};
 
 	public ApplicationHandler() : base(Mapper, CommandMapper)
@@ -31,10 +32,15 @@ public class ApplicationHandler : ElementHandler<IApplication, WebMauiApplicatio
 		application.ThemeChanged();
 	}
 
+	// Windows opened after the first float above it inside the page (WebWindowFrame); browser windows would be separate
+	// app instances.
 	public static void MapOpenWindow(ApplicationHandler handler, IApplication application, object? args)
+		=> handler.PlatformView.CreateWindow(args as OpenWindowRequest);
+
+	public static void MapActivateWindow(ApplicationHandler handler, IApplication application, object? args)
 	{
-		// A document hosts a single MAUI window; browser windows are separate app instances.
-		Dom.Log("Application.OpenWindow is not supported in the browser; the request was ignored.");
+		if (args is IWindow window)
+			handler.PlatformView.ActivateWindow(window);
 	}
 
 	public static void MapCloseWindow(ApplicationHandler handler, IApplication application, object? args)

@@ -19,6 +19,12 @@ namespace Microsoft.Maui.Platform.Web;
 /// leaves the site as usual.
 /// </para>
 /// <para>
+/// In a <see cref="Shell"/> app, the URL also says where the app is: the hash is the Shell's location
+/// (<c>//main/settings</c> is <c>#/main/settings</c>), updated as the user navigates. Opening the page with such a
+/// hash, or typing one into the address bar, navigates the Shell there, so every page can be linked to and
+/// bookmarked. Set <see cref="SyncsShellRoute"/> to false to keep the URL as it is.
+/// </para>
+/// <para>
 /// History entries are added as the app navigates, which is normally right after a tap. Browsers skip
 /// entries a page adds without user activation (Chrome's back-button trap intervention), so an app
 /// that pushes pages on its own, without a tap, may find Back skipping those entries.
@@ -31,6 +37,14 @@ public static class WebHistory
 	/// window is created to leave browser history to the app.
 	/// </summary>
 	public static bool IsEnabled { get; set; } = true;
+
+	/// <summary>
+	/// Whether the URL hash follows the Shell's location, and a hash in the URL navigates the Shell. On by default;
+	/// set to false before the window is created to leave the URL to the app.
+	/// </summary>
+	public static bool SyncsShellRoute { get; set; } = true;
+
+	const string HashPrefix = "#/";
 
 	static Window? _window;
 	static bool _syncQueued;
@@ -45,8 +59,9 @@ public static class WebHistory
 		if (_window is not null && _window != window)
 			return;
 		_window = window;
-		Dom.HistoryInit(OnBrowserBack);
+		var initialHash = Dom.HistoryInit(OnBrowserBack, OnHashEdited);
 		Invalidate();
+		NavigateToHash(window, initialHash);
 	}
 
 	internal static void Detach(Window window)
@@ -66,7 +81,7 @@ public static class WebHistory
 		{
 			_syncQueued = false;
 			if (!_handlingBack && _window is not null)
-				Dom.HistorySync(Depth(_window));
+				Dom.HistorySync(Depth(_window), Hash(_window));
 		});
 	}
 
@@ -122,6 +137,7 @@ public static class WebHistory
 	/// </remarks>
 	static async void OnBrowserBack(int steps)
 	{
+		WebSynchronizationContext.Install();
 		_pendingBackSteps += steps;
 		if (_handlingBack)
 			return;
@@ -150,7 +166,88 @@ public static class WebHistory
 			_pendingBackSteps = 0;
 			_handlingBack = false;
 			if (_window is { } window)
-				Dom.HistorySync(Depth(window));
+				Dom.HistorySync(Depth(window), Hash(window));
+		}
+	}
+
+	/// <summary>The URL hash for where <paramref name="window"/> is: its Shell's location, or null to leave the URL alone.</summary>
+	internal static string? Hash(Window window)
+		=> SyncsShellRoute && window.Page is Shell { CurrentState.Location: { } location }
+			? ShellRouteToHash(location.OriginalString)
+			: null;
+
+	internal static string ShellRouteToHash(string location) => HashPrefix + location.TrimStart('/');
+
+	/// <summary>The Shell location a URL hash names, or null when it doesn't name one.</summary>
+	internal static string? HashToShellRoute(string? hash)
+		=> hash is { Length: > 2 } && hash.StartsWith(HashPrefix, StringComparison.Ordinal)
+			? "//" + Uri.UnescapeDataString(hash[HashPrefix.Length..]).TrimStart('/')
+			: null;
+
+	static void OnHashEdited(string hash)
+	{
+		WebSynchronizationContext.Install();
+		if (_window is { } window)
+			NavigateToHash(window, hash);
+	}
+
+	/// <summary>Navigates the window's Shell to the route a URL hash names, once the Shell is ready.</summary>
+	static void NavigateToHash(Window window, string? hash)
+	{
+		if (!SyncsShellRoute || HashToShellRoute(hash) is not { } route)
+			return;
+
+		if (window.Page is Shell { IsLoaded: true } shell)
+		{
+			Go(shell, route);
+			return;
+		}
+
+		// The first page is set and loaded after the window is created.
+		void OnLoaded(object? sender, EventArgs e)
+		{
+			if (sender is not Shell loaded)
+				return;
+			loaded.Loaded -= OnLoaded;
+			Go(loaded, route);
+		}
+
+		void OnPageChanged(object? sender, EventArgs e)
+		{
+			if (window.Page is not Shell next)
+				return;
+			window.PropertyChanged -= OnWindowPropertyChanged;
+			if (next.IsLoaded)
+				Go(next, route);
+			else
+				next.Loaded += OnLoaded;
+		}
+
+		void OnWindowPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+		{
+			if (e.PropertyName == nameof(Window.Page))
+				OnPageChanged(sender, e);
+		}
+
+		if (window.Page is Shell pending)
+			pending.Loaded += OnLoaded;
+		else
+			window.PropertyChanged += OnWindowPropertyChanged;
+	}
+
+	static async void Go(Shell shell, string route)
+	{
+		if (string.Equals(shell.CurrentState?.Location?.OriginalString, route, StringComparison.Ordinal))
+			return;
+		try
+		{
+			await shell.GoToAsync(route);
+		}
+		catch (Exception ex)
+		{
+			Console.Error.WriteLine($"[maui-web] Navigating to {route} from the URL failed: {ex}");
+			// Put the URL back to where the app is.
+			Invalidate();
 		}
 	}
 

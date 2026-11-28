@@ -1236,6 +1236,7 @@ public class CollectionViewHandler : WebElementHandler<ItemsView, WebElement>
 			Dom.StopTimeout(_settleTimer);
 		_settleTimer = Dom.StartTimeout(() =>
 		{
+			WebSynchronizationContext.Install();
 			_settleTimer = 0;
 			if (CurrentView is not null)
 				OnScrollSettled();

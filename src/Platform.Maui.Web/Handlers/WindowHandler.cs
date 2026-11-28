@@ -13,6 +13,14 @@ public class WindowHandler : ElementHandler<IWindow, WebWindow>
 			[nameof(IWindow.Title)] = MapTitle,
 			[nameof(IWindow.Content)] = MapContent,
 			[nameof(IWindow.FlowDirection)] = MapFlowDirection,
+			[nameof(IWindow.X)] = MapFrame,
+			[nameof(IWindow.Y)] = MapFrame,
+			[nameof(IWindow.Width)] = MapFrame,
+			[nameof(IWindow.Height)] = MapFrame,
+			[nameof(IWindow.MinimumWidth)] = MapFrame,
+			[nameof(IWindow.MinimumHeight)] = MapFrame,
+			[nameof(IWindow.MaximumWidth)] = MapFrame,
+			[nameof(IWindow.MaximumHeight)] = MapFrame,
 		};
 
 	public static CommandMapper<IWindow, WindowHandler> CommandMapper = new(ElementCommandMapper)
@@ -66,12 +74,18 @@ public class WindowHandler : ElementHandler<IWindow, WebWindow>
 		WebHistory.Invalidate();
 	}
 
-	// The document title belongs to Window.Title; an unset title keeps index.html's <title>.
+	// The page's window owns the document title (an unset title keeps index.html's <title>); a framed window shows its
+	// title in its frame.
 	public static void MapTitle(WindowHandler handler, IWindow window)
 	{
-		if (!string.IsNullOrEmpty(window.Title))
+		if (handler.PlatformView.Frame is { } frame)
+			frame.UpdateTitle();
+		else if (!string.IsNullOrEmpty(window.Title))
 			Dom.SetDocumentTitle(window.Title);
 	}
+
+	// The page's window is the viewport; a framed window takes the position and size it asks for.
+	public static void MapFrame(WindowHandler handler, IWindow window) => handler.PlatformView.Frame?.UpdateFrame();
 
 	public static void MapContent(WindowHandler handler, IWindow window)
 	{

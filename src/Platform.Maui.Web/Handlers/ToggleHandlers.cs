@@ -3,10 +3,12 @@ using Microsoft.Maui.Platform.Web;
 
 namespace Microsoft.Maui.Platform.Web.Handlers;
 
-public class CheckBoxHandler : WebElementHandler<ICheckBox, WebElement>
+public class CheckBoxHandler : WebElementHandler<ICheckBox, WebElement>, Microsoft.Maui.Handlers.ICheckBoxHandler
 {
+	object Microsoft.Maui.Handlers.ICheckBoxHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<ICheckBox, CheckBoxHandler> Mapper =
-		new PropertyMapper<ICheckBox, CheckBoxHandler>(WebElementHandler.ViewMapper)
+		new PropertyMapper<ICheckBox, CheckBoxHandler>(WebElementHandler.ViewMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.CheckBoxHandler.Mapper))
 		{
 			[nameof(ICheckBox.IsChecked)] = MapIsChecked,
 			[nameof(ICheckBox.Foreground)] = MapForeground,
@@ -42,10 +44,12 @@ public class CheckBoxHandler : WebElementHandler<ICheckBox, WebElement>
 }
 
 /// <summary>Switch as a styled checkbox with role="switch" for assistive technology.</summary>
-public class SwitchHandler : WebElementHandler<ISwitch, WebElement>, IWebSemanticTarget
+public class SwitchHandler : WebElementHandler<ISwitch, WebElement>, IWebSemanticTarget, Microsoft.Maui.Handlers.ISwitchHandler
 {
+	object Microsoft.Maui.Handlers.ISwitchHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<ISwitch, SwitchHandler> Mapper =
-		new PropertyMapper<ISwitch, SwitchHandler>(WebElementHandler.ViewMapper)
+		new PropertyMapper<ISwitch, SwitchHandler>(WebElementHandler.ViewMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.SwitchHandler.Mapper))
 		{
 			[nameof(ISwitch.IsOn)] = MapIsOn,
 			[nameof(ISwitch.TrackColor)] = MapTrackColor,
@@ -205,10 +209,12 @@ public class RadioButtonHandler : WebElementHandler<IRadioButton, WebElement>, I
 	}
 }
 
-public class SliderHandler : WebElementHandler<ISlider, WebElement>
+public class SliderHandler : WebElementHandler<ISlider, WebElement>, Microsoft.Maui.Handlers.ISliderHandler
 {
+	object Microsoft.Maui.Handlers.ISliderHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<ISlider, SliderHandler> Mapper =
-		new PropertyMapper<ISlider, SliderHandler>(WebElementHandler.ViewMapper)
+		new PropertyMapper<ISlider, SliderHandler>(WebElementHandler.ViewMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.SliderHandler.Mapper))
 		{
 			[nameof(IRange.Minimum)] = MapRange,
 			[nameof(IRange.Maximum)] = MapRange,

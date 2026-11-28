@@ -16,19 +16,18 @@ public class WebBattery : IBattery
 	BatteryState _state = BatteryState.Unknown;
 	BatteryPowerSource _source = BatteryPowerSource.Unknown;
 
-	public WebBattery() => EnsureStarted();
+	// The browser's battery is read on first use, not when the app starts.
+	public double ChargeLevel { get { EnsureStarted(); return _level; } }
 
-	public double ChargeLevel => _level;
+	public BatteryState State { get { EnsureStarted(); return _state; } }
 
-	public BatteryState State => _state;
-
-	public BatteryPowerSource PowerSource => _source;
+	public BatteryPowerSource PowerSource { get { EnsureStarted(); return _source; } }
 
 	public EnergySaverStatus EnergySaverStatus => EnergySaverStatus.Unknown;
 
 	public event EventHandler<BatteryInfoChangedEventArgs> BatteryInfoChanged
 	{
-		add => _changed += value;
+		add { EnsureStarted(); _changed += value; }
 		remove => _changed -= value;
 	}
 

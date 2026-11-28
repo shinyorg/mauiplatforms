@@ -110,6 +110,7 @@ public class WebElement
 	public IDisposable OnTap(Func<double, double, int, bool> callback)
 		=> new Subscription(Dom.ListenTap(Js, (x, y, count) =>
 		{
+			WebSynchronizationContext.Install();
 			try { return callback(x, y, count); }
 			catch (Exception ex) { Report("click", ex); return true; }
 		}));
@@ -139,24 +140,28 @@ public class WebElement
 	// error, so event callbacks log the full exception here instead.
 	static Action Guard(string type, Action callback) => () =>
 	{
+		WebSynchronizationContext.Install();
 		try { callback(); }
 		catch (Exception ex) { Report(type, ex); }
 	};
 
 	static Action<T> Guard<T>(string type, Action<T> callback) => a =>
 	{
+		WebSynchronizationContext.Install();
 		try { callback(a); }
 		catch (Exception ex) { Report(type, ex); }
 	};
 
 	static Action<T1, T2> Guard<T1, T2>(string type, Action<T1, T2> callback) => (a, b) =>
 	{
+		WebSynchronizationContext.Install();
 		try { callback(a, b); }
 		catch (Exception ex) { Report(type, ex); }
 	};
 
 	static Action<T1, T2, T3> Guard<T1, T2, T3>(string type, Action<T1, T2, T3> callback) => (a, b, c) =>
 	{
+		WebSynchronizationContext.Install();
 		try { callback(a, b, c); }
 		catch (Exception ex) { Report(type, ex); }
 	};

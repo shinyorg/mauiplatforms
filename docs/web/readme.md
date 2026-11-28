@@ -126,8 +126,8 @@ not `Resources/AppIcon/appicon.svg`. Any other file you want served as-is goes i
 
 | Lesson (maui-labs) | Here |
 |---|---|
-| Essentials static `Default` facades need the internal `SetDefault` ([#34100](https://github.com/dotnet/maui/issues/34100), labs #573) | `EssentialsInitializer` sets every registered facade at `Build()` |
-| `AppInfo` is read by Controls even without Essentials | Core registers `WebAppInfo` and sets `AppInfo.Current` in `UseMauiAppWeb` |
+| Essentials static `Default` facades need the internal `SetDefault` ([#34100](https://github.com/dotnet/maui/issues/34100), labs #573) | Fixed in .NET MAUI ([#35068](https://github.com/dotnet/maui/pull/35068)): services registered in DI are bridged to the facades at `Build()`. The backend only registers them, as maui-labs' GTK and AppKit backends do on net11; a registration that captured the platform-neutral implementation before `Build()` is pointed at the web one |
+| `AppInfo` is read by Controls even without Essentials | Core registers `WebAppInfo` in `UseMauiAppWeb`; .NET MAUI bridges it to `AppInfo.Current` |
 | `IAlertManagerSubscription` is internal and moved in MAUI 10.0.70 ([#34104](https://github.com/dotnet/maui/issues/34104), labs #575) | `DispatchProxy` registered in DI; both interface locations supported; survives trimming |
 | AlertManager only subscribes when the platform asks | `WindowHandler.MapContent` triggers the subscription |
 | Controls registers concrete Shape types | Each shape type is registered, not the `Shape` base |
@@ -158,7 +158,37 @@ otherwise `IWindow.BackButtonClicked` runs, so the top modal pops, NavigationPag
 and pages that override `OnBackButtonPressed` handle it first. The backend keeps one history entry
 per step Back can take (modals, pushed pages, an open popover flyout); in-app back removes the
 matching entries, and Back on the root page leaves the site. Set `WebHistory.IsEnabled = false`
-before the window is created to manage browser history yourself. Entries are added as the app
+before the window is created to manage browser history yourself.
+
+**Page URLs:** in a Shell app the URL hash is the Shell's location (`//main/settings` is
+`#/main/settings`) and follows navigation, so every page can be linked to, bookmarked and reloaded.
+Opening the site with such a hash, or typing one into the address bar, navigates the Shell there.
+Set `WebHistory.SyncsShellRoute = false` to keep the URL to yourself.
+
+**Multiple windows:** the page's first window fills the viewport; each window opened with
+`Application.OpenWindow` floats above it in a frame with its title, a close button and a resize
+handle. The frame follows `X`, `Y`, `Width`, `Height` and the minimum and maximum sizes, reports
+moves and resizes back to the `Window`, and raises `Activated`/`Deactivated` as focus moves between
+windows and `Destroying` when it closes (`Application.CloseWindow`, or its close button).
+`Application.ActivateWindow` brings a window to the front.
+
+**HybridWebView:** the page (`HybridRoot`/`DefaultFile`, from `Resources/Raw`) runs in a same-origin
+iframe, with .NET MAUI's `window.HybridWebView` API: `InvokeDotNet` (through
+`SetInvokeJavaScriptTarget`), `SendRawMessage` both ways and the `HybridWebViewMessageReceived`
+event, `InvokeJavaScriptAsync` and `EvaluateJavaScriptAsync`. Pages written for the native
+platforms run unchanged; their `_framework/hybridwebview.js` script is served by the backend.
+
+**Handler customizations:** the web handlers for Entry, Editor, SearchBar, Label, Slider, Switch,
+CheckBox, Picker, DatePicker and TimePicker implement .NET MAUI's handler interfaces and chain its
+mappers, so `Microsoft.Maui.Handlers.EntryHandler.Mapper.AppendToMapping("MyKey", …)` runs in the
+browser too, with `handler.PlatformView` being the `WebElement` (style it under `#if WEB`).
+Changes to a built-in key (`ModifyMapping(nameof(ISlider.Value), …)`) don't reach the web mapping.
+A custom handler derives from `WebElementHandler<TView, WebElement>`: on plain `net11.0`,
+`ViewHandler<TView, TPlatformView>` measures nothing and positions nothing.
+
+**Unhandled exceptions** (an `async void` event handler, a dispatched action, a timer) are written to
+the console with their .NET stack and raised through `WebMauiApplication.UnhandledException`; the
+app keeps running, since on WebAssembly letting one through ends the .NET runtime for the page. Entries are added as the app
 navigates, normally right after a tap. Browsers skip entries a page adds without a user gesture,
 so pages an app pushes on its own long after a tap may be skipped by Back.
 
@@ -266,11 +296,16 @@ for its `Microsoft.Maui.Controls` reference, so the app doesn't see a package do
 - **CollectionView and CarouselView virtualize**: only rows near the viewport are in the DOM, so
   the browser's find-in-page doesn't see the rest. Rows that haven't been scrolled to have an
   estimated height until they are measured.
-- **ListView and TableView** (obsolete) and **HybridWebView** render a placeholder; MenuBar and
-  context menus aren't rendered.
+- **ListView and TableView** (obsolete) render a placeholder; MenuBar and context menus aren't
+  rendered.
 - **Not yet:** pull-to-refresh and swipe-item gestures, PinchGestureRecognizer, drag & drop,
-  MenuBar/ContextFlyout, BlazorWebView, `Application.OpenWindow`, deep links (URLs for
-  routes; browser Back and Forward do drive navigation).
+  MenuBar/ContextFlyout, BlazorWebView.
+- **.NET MAUI's platform-neutral Essentials:** `Permissions.*` throws `NotImplementedInReferenceAssemblyException`,
+  and `FilePickerFileType`'s type initializer throws, which also breaks `PickOptions`. Neither can be
+  replaced by a backend. Pick files with an accept string (`FilePicker.Default.PickAsync("image/*")`
+  from `WebFilePickerExtensions`).
+- **Essentials facades before `Build()`:** .NET MAUI connects them when the app is built. A facade
+  read while configuring services gets the platform-neutral implementation, which throws.
 - **GraphicsView images** draw (the browser decodes them), but MAUI's `net11.0` `PlatformImage`
   can't decode, so its `Width`/`Height` are wrong; code that sizes drawing from them misplaces it.
 - **`Loaded` fires before the first layout pass** (sizes are still -1). That's MAUI Controls' own

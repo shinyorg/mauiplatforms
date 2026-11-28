@@ -50,6 +50,8 @@ public class ShellHandler : WebElementHandler<Shell, WebElement>, IPageHost
 	readonly List<IDisposable> _itemSubscriptions = new();
 	(View? View, WebElement? Element) _header, _footer, _flyoutContent;
 	ShellSection? _observedSection;
+	// The elements Shell's bar properties (TabBarIsVisible, NavBarIsVisible) resolve through, page to item.
+	readonly List<BindableObject> _chromeSources = new();
 	Page? _page;
 	WebElement? _pageElement;
 	bool _showTopTabs, _showBottomTabs, _docked;
@@ -105,6 +107,7 @@ public class ShellHandler : WebElementHandler<Shell, WebElement>, IPageHost
 		Controller.FlyoutItemsChanged -= OnStructureChanged;
 		Controller.StructureChanged -= OnStructureChanged;
 		ObserveSection(null);
+		ObserveChrome();
 		ClearItemSubscriptions();
 		_bar.Dispose();
 		base.DisconnectHandler(platformView);
@@ -133,6 +136,28 @@ public class ShellHandler : WebElementHandler<Shell, WebElement>, IPageHost
 	void OnSectionPropertyChanged(object? sender, PropertyChangedEventArgs e)
 	{
 		if (e.PropertyName == nameof(ShellSection.CurrentItem))
+			Refresh();
+	}
+
+	// The bars depend on attached properties set anywhere from the page up to its ShellItem, possibly after the
+	// bars were built (an app that switches between tabs and a sidebar as the window resizes, for example).
+	void ObserveChrome(params BindableObject?[] sources)
+	{
+		foreach (var source in _chromeSources)
+			source.PropertyChanged -= OnChromePropertyChanged;
+		_chromeSources.Clear();
+		foreach (var source in sources)
+		{
+			if (source is null)
+				continue;
+			source.PropertyChanged += OnChromePropertyChanged;
+			_chromeSources.Add(source);
+		}
+	}
+
+	void OnChromePropertyChanged(object? sender, PropertyChangedEventArgs e)
+	{
+		if (e.PropertyName == Shell.TabBarIsVisibleProperty.PropertyName || e.PropertyName == Shell.NavBarIsVisibleProperty.PropertyName)
 			Refresh();
 	}
 
@@ -178,6 +203,7 @@ public class ShellHandler : WebElementHandler<Shell, WebElement>, IPageHost
 				_content.Append(_pageElement);
 		}
 
+		ObserveChrome(page, section?.CurrentItem, section, item);
 		UpdateBar(section);
 		BuildTabs(item, section);
 		BuildFlyoutItems();

@@ -37,12 +37,36 @@ public abstract class WebMauiApplication : IPlatformApplication
 
 	protected abstract MauiApp CreateMauiApp();
 
+	/// <summary>
+	/// Raised for an exception that nothing caught: from an <c>async void</c> event handler, a dispatched action,
+	/// a timer or an animation frame. It has already been written to the browser console. The app keeps running
+	/// (<see cref="UnhandledExceptionEventArgs.IsTerminating"/> is false), since on WebAssembly letting it through
+	/// would end the .NET runtime for the whole page.
+	/// </summary>
+	public static event EventHandler<UnhandledExceptionEventArgs>? UnhandledException;
+
+	internal static void ReportUnhandledException(string context, Exception exception)
+	{
+		Console.Error.WriteLine($"[maui-web] {context} failed: {exception}");
+		try
+		{
+			UnhandledException?.Invoke(null, new UnhandledExceptionEventArgs(exception, isTerminating: false));
+		}
+		catch (Exception handlerException)
+		{
+			Console.Error.WriteLine($"[maui-web] UnhandledException handler failed: {handlerException}");
+		}
+	}
+
 	/// <summary>Starts MAUI. The returned task completes once the first window is displayed.</summary>
 	public async Task RunAsync()
 	{
 		var baseUri = JSHost.GlobalThis.GetPropertyAsJSObject("document")?.GetPropertyAsString("baseURI") ?? "/";
 		await JSHost.ImportAsync(Dom.Module, new Uri(new Uri(baseUri), ContentPath + "maui-web.js").ToString());
 		BaseUri = Dom.Init();
+
+		// Like the native platforms' UI threads: continuations and async void failures go through the dispatcher.
+		WebSynchronizationContext.Install();
 
 		IPlatformApplication.Current = this;
 
@@ -81,7 +105,18 @@ public abstract class WebMauiApplication : IPlatformApplication
 		var host = HostElementSelector is { } selector
 			? new WebElement(Dom.QuerySelector(selector) ?? throw new InvalidOperationException($"No element matches '{selector}'."))
 			: new WebElement(Dom.GetBody());
-		var platformWindow = new WebWindow(host);
+
+		// The first window fills the page; windows opened after it float above it in frames of their own.
+		WebWindowFrame? frame = null;
+		if (_windows.Count > 0)
+		{
+			frame = new WebWindowFrame(host, virtualWindow, () => _application.CloseWindow(virtualWindow), () => Activate(virtualWindow));
+			host = frame.Body;
+		}
+
+		var platformWindow = new WebWindow(host) { Frame = frame };
+		if (frame is null)
+			platformWindow.Root.OnPointer("pointerdown", (_, _, _) => Activate(virtualWindow));
 
 		var windowContext = _applicationContext.MakeWindowScope(platformWindow);
 		windowContext.AddSpecific(platformWindow);
@@ -91,18 +126,48 @@ public abstract class WebMauiApplication : IPlatformApplication
 		windowHandler.SetVirtualView(virtualWindow);
 
 		_windows[virtualWindow] = platformWindow;
+		frame?.Report();
 		InvokeLifecycleEvents<WebLifecycle.OnWindowCreated>(del => del(platformWindow));
 
 		virtualWindow.Created();
-		virtualWindow.Activated();
+		Activate(virtualWindow);
+	}
+
+	IWindow? _activeWindow;
+
+	/// <summary>Brings a framed window to the front and makes it the active window (Application.ActivateWindow).</summary>
+	internal void ActivateWindow(IWindow window)
+	{
+		if (_windows.TryGetValue(window, out var platformWindow))
+			platformWindow.Frame?.BringToFront();
+		Activate(window);
+	}
+
+	/// <summary>Makes <paramref name="window"/> the active window, as clicking into it does on a desktop.</summary>
+	void Activate(IWindow window)
+	{
+		if (_activeWindow == window || !_windows.ContainsKey(window))
+			return;
+		var previous = _activeWindow;
+		_activeWindow = window;
+		previous?.Deactivated();
+		window.Activated();
 	}
 
 	internal void CloseWindow(IWindow virtualWindow)
 	{
 		if (!_windows.Remove(virtualWindow, out var platformWindow))
 			return;
+		if (_activeWindow == virtualWindow)
+		{
+			_activeWindow = null;
+			virtualWindow.Deactivated();
+		}
 		virtualWindow.Destroying();
 		platformWindow.Close();
+		// The window below becomes the active one, as on a desktop.
+		if (_windows.Keys.LastOrDefault() is { } next)
+			Activate(next);
 	}
 
 	internal void InvokeLifecycleEvents<TDelegate>(Action<TDelegate> action)

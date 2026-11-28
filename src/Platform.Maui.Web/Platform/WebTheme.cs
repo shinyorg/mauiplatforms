@@ -19,6 +19,7 @@ public static class WebTheme
 		SystemTheme = Parse(Dom.GetColorScheme());
 		Dom.ObserveColorScheme(scheme =>
 		{
+			WebSynchronizationContext.Install();
 			SystemTheme = Parse(scheme);
 			if (IPlatformApplication.Current?.Application is { } app)
 			{

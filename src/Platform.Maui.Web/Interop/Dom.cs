@@ -240,6 +240,24 @@ internal static partial class Dom
 	[JSImport("evaluateInFrame", Module)]
 	public static partial string? EvaluateInFrame(JSObject frame, string script);
 
+	[JSImport("hybridLoad", Module)]
+	public static partial Task HybridLoad(JSObject frame, string pageUrl, string bridgeUrl,
+		[JSMarshalAs<JSType.Function<JSType.String>>] Action<string> onMessage,
+		[JSMarshalAs<JSType.Function<JSType.String, JSType.String>>] Action<string, string> onInvoke);
+
+	[JSImport("hybridInvokeResult", Module)]
+	public static partial void HybridInvokeResult(JSObject frame, string id, string json);
+
+	[JSImport("hybridSendRaw", Module)]
+	public static partial void HybridSendRaw(JSObject frame, string message);
+
+	[JSImport("hybridEvaluate", Module)]
+	public static partial string? HybridEvaluate(JSObject frame, string script);
+
+	[JSImport("hybridInvoke", Module)]
+	[return: JSMarshalAs<JSType.Promise<JSType.String>>]
+	public static partial Task<string?> HybridInvoke(JSObject frame, string methodName, string argsJson);
+
 	[JSImport("frameHistory", Module)]
 	public static partial bool FrameHistory(JSObject frame, int delta);
 
@@ -269,9 +287,12 @@ internal static partial class Dom
 	[JSImport("log", Module)]
 	public static partial void Log(string message);
 
+	/// <summary>Starts history tracking; returns the URL hash the page was loaded with.</summary>
 	[JSImport("historyInit", Module)]
-	public static partial void HistoryInit([JSMarshalAs<JSType.Function<JSType.Number>>] Action<int> onBack);
+	public static partial string HistoryInit(
+		[JSMarshalAs<JSType.Function<JSType.Number>>] Action<int> onBack,
+		[JSMarshalAs<JSType.Function<JSType.String>>] Action<string> onHashEdited);
 
 	[JSImport("historySync", Module)]
-	public static partial void HistorySync(int depth);
+	public static partial void HistorySync(int depth, string? hash);
 }

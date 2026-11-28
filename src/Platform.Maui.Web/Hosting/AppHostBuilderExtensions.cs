@@ -21,16 +21,16 @@ public static class AppHostBuilderExtensions
 		where TApp : class, IApplication
 	{
 		builder.UseMauiApp<TApp>();
+		// .NET MAUI and Controls have registered their mappings; anything added from here on is the app's own.
+		MauiMapperChain.SealFrameworkKeys();
 		builder.SetupWebDefaults();
 		return builder;
 	}
 
 	static MauiAppBuilder SetupWebDefaults(this MauiAppBuilder builder)
 	{
-		// Controls reads AppInfo.Current (theme) during startup, before Essentials initializes.
-		var appInfo = new WebAppInfo();
-		SetAppInfo(appInfo);
-		builder.Services.TryAddSingleton<IAppInfo>(appInfo);
+		// .NET MAUI bridges the DI registration to AppInfo.Current when the app is built.
+		builder.Services.TryAddSingleton<IAppInfo, WebAppInfo>();
 
 		builder.Services.AddSingleton<IDispatcherProvider, WebDispatcherProvider>();
 		builder.Services.AddScoped(svc =>
@@ -115,7 +115,7 @@ public static class AppHostBuilderExtensions
 		handlers.AddHandler<ListView, UnsupportedViewHandler>();
 		handlers.AddHandler<TableView, UnsupportedViewHandler>();
 #pragma warning restore CS0618
-		handlers.AddHandler<HybridWebView, UnsupportedViewHandler>();
+		handlers.AddHandler<HybridWebView, HybridWebViewHandler>();
 		// Not rendered on the web yet; resolving them must not hit Controls' throwing stubs.
 		handlers.AddHandler<MenuBar, NullElementHandler>();
 		handlers.AddHandler<MenuBarItem, NullElementHandler>();
@@ -126,12 +126,4 @@ public static class AppHostBuilderExtensions
 		return handlers;
 	}
 
-	[UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "AppInfo.SetCurrent is preserved by the DynamicDependency.")]
-	[DynamicDependency("SetCurrent", typeof(AppInfo))]
-	static void SetAppInfo(IAppInfo appInfo)
-	{
-		typeof(AppInfo)
-			.GetMethod("SetCurrent", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic, [typeof(IAppInfo)])
-			?.Invoke(null, [appInfo]);
-	}
 }

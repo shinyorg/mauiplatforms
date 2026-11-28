@@ -575,6 +575,67 @@ export function frameUrl(frame) {
     try { return frame.contentWindow.location.href; } catch { return frame.src; }
 }
 
+// ---- HybridWebView ---------------------------------------------------------
+
+// A HybridWebView's page is the app's own content (Resources/Raw/<HybridRoot>), served from this
+// site, so it runs in a same-origin srcdoc iframe. Its <script src="_framework/hybridwebview.js">
+// is pointed at maui-hybridwebview.js, which defines .NET MAUI's window.HybridWebView API and talks
+// to the host object below instead of a native web view's message channel.
+const hybridHosts = new WeakMap();
+
+export async function hybridLoad(frame, pageUrl, bridgeUrl, onMessage, onInvoke) {
+    const host = { onMessage, onInvoke, pending: new Map(), nextId: 1 };
+    hybridHosts.set(frame, host);
+    frame.mauiHybridHost = host;
+    let html;
+    try {
+        const response = await fetch(pageUrl);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        html = await response.text();
+    } catch (e) {
+        console.error(`[maui-web] HybridWebView couldn't load ${pageUrl}: ${e.message}`);
+        frame.srcdoc = '';
+        return;
+    }
+    const escape = v => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    // The base resolves the page's relative URLs against its folder; the first script connects the
+    // bridge to this host before any of the page's own scripts run.
+    const head = `<base href="${escape(new URL('.', pageUrl).href)}">`
+        + '<script>window.__mauiHybridHost = window.frameElement && window.frameElement.mauiHybridHost;<\/script>';
+    html = html.replace(/(["'])[^"']*_framework\/hybridwebview\.js\1/gi, `"${escape(bridgeUrl)}"`);
+    html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + head) : head + html;
+    frame.srcdoc = html;
+}
+
+export function hybridInvokeResult(frame, id, json) {
+    const host = hybridHosts.get(frame);
+    const resolve = host?.pending.get(id);
+    if (resolve) { host.pending.delete(id); resolve(json); }
+}
+
+export function hybridSendRaw(frame, message) {
+    const win = frame.contentWindow;
+    win?.dispatchEvent(new win.CustomEvent('HybridWebViewMessageReceived', { detail: { message } }));
+}
+
+// Matches the native platforms: the script's value as JSON, or null when it throws or has none.
+export function hybridEvaluate(frame, script) {
+    try {
+        const value = frame.contentWindow.eval(script);
+        return value === undefined ? null : JSON.stringify(value);
+    } catch { return null; }
+}
+
+// Calls a global function by name (it may be async) with JSON arguments; resolves to the result as
+// JSON, or rejects with the error the page threw.
+export async function hybridInvoke(frame, methodName, argsJson) {
+    const win = frame.contentWindow;
+    const fn = win.eval(methodName);
+    if (typeof fn !== 'function') throw new Error(`${methodName} is not a function in the HybridWebView page.`);
+    const result = await fn.apply(win, JSON.parse(argsJson));
+    return result === undefined ? null : JSON.stringify(result);
+}
+
 // ---- GraphicsView ---------------------------------------------------------
 
 // GraphicsView images, decoded once by the browser. A canvas that tries to draw one before it has
@@ -782,7 +843,18 @@ export function showPrompt(title, message, accept, cancel, placeholder, initialV
 // Browser Back lands on a shallower entry and asks .NET to go back; in-app back makes the app
 // shallower and history.go() steps back to match. From the root entry, Back leaves the page.
 
-const historyState = { entryDepth: 0, appDepth: 0, settling: false, onBack: null };
+// Each entry's URL hash also names where the app is (a Shell route, see WebHistory.ShellRoute), set
+// with replaceState so it never adds entries of its own.
+const historyState = { entryDepth: 0, appDepth: 0, settling: false, onBack: null, onHashEdited: null, hash: null };
+
+function historyApplyHash() {
+    const h = historyState;
+    if (h.settling || h.hash === null) return;
+    // A full URL: a bare '#...' would resolve against the document's <base>, which may differ from the page.
+    const url = location.pathname + location.search + (h.hash || '');
+    if ((location.hash || '') !== h.hash)
+        history.replaceState(history.state, '', url);
+}
 
 function historyReconcile() {
     const h = historyState;
@@ -796,14 +868,30 @@ function historyReconcile() {
     }
 }
 
-export function historyInit(onBack) {
+export function historyInit(onBack, onHashEdited) {
     const h = historyState;
-    if (h.onBack) { h.onBack = onBack; return; }
+    const initialHash = location.hash;
+    if (h.onBack) { h.onBack = onBack; h.onHashEdited = onHashEdited; return initialHash; }
     h.onBack = onBack;
-    // A fresh load or a reload always starts the app at its root.
+    h.onHashEdited = onHashEdited;
+    // A fresh load or a reload always starts the app at its root (its hash, if any, is a place to go to).
     history.replaceState({ ...history.state, mauiDepth: 0 }, '');
 
+    // The user typed or pasted another hash: go there. Our own replaceState calls don't raise this.
+    addEventListener('hashchange', () => {
+        if (location.hash !== h.hash) h.onHashEdited?.(location.hash);
+    });
+
     addEventListener('popstate', e => {
+        if (e.state === null) {
+            // A new entry from the user changing the hash (our entries always carry state). Adopt it at the
+            // app's depth; hashchange follows and navigates there.
+            history.replaceState({ mauiDepth: h.appDepth }, '');
+            h.entryDepth = h.appDepth;
+            return;
+        }
+        // The entry's own hash is where the app is going back to, not an edit (hashchange follows).
+        h.hash = location.hash;
         const target = Number(e.state?.mauiDepth ?? 0);
         const ours = h.settling;
         h.settling = false;
@@ -818,6 +906,7 @@ export function historyInit(onBack) {
         }
         // Our own history.go() settled, or Forward onto an entry whose page is gone: line up again.
         historyReconcile();
+        historyApplyHash();
     });
 
     // Restored from the back/forward cache: the entries are still ours.
@@ -827,11 +916,15 @@ export function historyInit(onBack) {
         h.settling = false;
         historyReconcile();
     });
+
+    return initialHash;
 }
 
-export function historySync(depth) {
+export function historySync(depth, hash) {
     historyState.appDepth = depth;
+    historyState.hash = hash ?? null;
     historyReconcile();
+    historyApplyHash();
 }
 
 export function log(message) { console.debug('[maui-web]', message); }

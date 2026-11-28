@@ -39,12 +39,9 @@ public class WebTextToSpeech : ITextToSpeech
 		cancelToken.ThrowIfCancellationRequested();
 	}
 
-	// Locale's constructor is internal; backends have no other way to create one.
-	[UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Locale's constructors are preserved by the DynamicDependency.")]
-	[DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicConstructors, typeof(Locale))]
+	// Locale's constructor is public from .NET MAUI 11 (it was internal before, and created by reflection).
 	static Locale CreateLocale(string language, string country, string name, string id)
-		=> (Locale)Activator.CreateInstance(typeof(Locale), BindingFlags.Instance | BindingFlags.NonPublic, null,
-			[language, country, name, id], null)!;
+		=> new(language, country, name, id);
 }
 
 /// <summary>

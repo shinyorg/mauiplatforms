@@ -679,11 +679,11 @@ the [handler tables](#handlers-implemented) above is also unsupported.
 **Not working yet**
 * **Gestures:** pull-to-refresh, swipe-item reveal, `PinchGestureRecognizer` and drag and drop.
   RefreshView shows its spinner and SwipeView its content only.
-* **Not rendered:** ListView and TableView (obsolete; placeholders), HybridWebView (placeholder),
-  BlazorWebView, MenuBar and context menus (`ContextFlyout`).
-* **`Application.OpenWindow`** (multi-window) and **deep links** (page URLs don't follow
-  navigation). Browser Back and Forward do drive MAUI navigation (see the
-  [web guide](docs/web/readme.md#whats-supported)).
+* **Not rendered:** ListView and TableView (obsolete; placeholders), BlazorWebView, MenuBar and
+  context menus (`ContextFlyout`).
+* **Essentials from .NET MAUI's platform-neutral build:** `Permissions` and `FilePickerFileType`
+  (and so `PickOptions`) throw on plain `net11.0`; pick files with an `<input accept>` string
+  (`WebFilePickerExtensions`).
 * **WebView:** script evaluation and history only work for same-origin content.
 * **Threads:** only the default single-threaded WebAssembly runtime is supported.
 
@@ -692,6 +692,11 @@ the [handler tables](#handlers-implemented) above is also unsupported.
   behaviour on platform-agnostic targets. Do size-dependent work in `SizeChanged`.
 * **GraphicsView images** draw, but MAUI's `net11.0` `PlatformImage` can't decode, so an image's
   `Width`/`Height` are wrong; code that sizes drawing from them misplaces it.
+* **Essentials facades** (`Preferences.Default`, …) are connected when the app is built, through .NET
+  MAUI's DI bridge, as on the other third-party backends: code that runs while the app configures
+  services should take them from DI.
+* **Multiple windows:** windows opened with `Application.OpenWindow` float inside the page (draggable,
+  resizable, closable), above the page's own window.
 * **Essentials:** SecureStorage throws (a browser has nowhere safe to keep secrets), FileSystem
   directories live in memory and are lost on reload, and pickers, clipboard reads, sharing and
   motion sensors need a user gesture.

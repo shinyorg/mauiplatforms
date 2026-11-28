@@ -146,10 +146,12 @@ public abstract class TextInputHandler<TVirtualView> : WebElementHandler<TVirtua
 		=> handler.PlatformView.SetStyle("text-align", input is ITextAlignment a ? WebCss.TextAlign(a.HorizontalTextAlignment) : null);
 }
 
-public class EntryHandler : TextInputHandler<IEntry>
+public class EntryHandler : TextInputHandler<IEntry>, Microsoft.Maui.Handlers.IEntryHandler
 {
+	object Microsoft.Maui.Handlers.IEntryHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<IEntry, EntryHandler> Mapper =
-		new PropertyMapper<IEntry, EntryHandler>(TextInputMapper)
+		new PropertyMapper<IEntry, EntryHandler>(TextInputMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.EntryHandler.Mapper))
 		{
 			[nameof(IEntry.IsPassword)] = MapIsPassword,
 			[nameof(IEntry.ReturnType)] = MapReturnType,
@@ -193,10 +195,14 @@ public class EntryHandler : TextInputHandler<IEntry>
 	};
 }
 
-public class SearchBarHandler : TextInputHandler<ISearchBar>
+public class SearchBarHandler : TextInputHandler<ISearchBar>, Microsoft.Maui.Handlers.ISearchBarHandler
 {
+	object Microsoft.Maui.Handlers.ISearchBarHandler.PlatformView => PlatformView;
+
+	object Microsoft.Maui.Handlers.ISearchBarHandler.QueryEditor => PlatformView;
+
 	public static IPropertyMapper<ISearchBar, SearchBarHandler> Mapper =
-		new PropertyMapper<ISearchBar, SearchBarHandler>(TextInputMapper)
+		new PropertyMapper<ISearchBar, SearchBarHandler>(TextInputMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.SearchBarHandler.Mapper))
 		{
 			[nameof(ISearchBar.ReturnType)] = MapReturnType,
 		};
@@ -227,10 +233,12 @@ public class SearchBarHandler : TextInputHandler<ISearchBar>
 		=> handler.PlatformView.SetAttribute("enterkeyhint", EntryHandler.EnterKeyHint(searchBar.ReturnType) ?? "search");
 }
 
-public class EditorHandler : TextInputHandler<IEditor>
+public class EditorHandler : TextInputHandler<IEditor>, Microsoft.Maui.Handlers.IEditorHandler
 {
+	object Microsoft.Maui.Handlers.IEditorHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<IEditor, EditorHandler> Mapper =
-		new PropertyMapper<IEditor, EditorHandler>(TextInputMapper);
+		new PropertyMapper<IEditor, EditorHandler>(TextInputMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.EditorHandler.Mapper));
 
 	public EditorHandler() : base(Mapper)
 	{

@@ -173,16 +173,19 @@ public sealed class WebCanvas : ICanvas
 
 	public void SubtractFromClip(float x, float y, float width, float height) => Command("subtractClip", x, y, width, height);
 
+	// Text is filled with FontColor, but the 2D context has a single fillStyle: draw it inside save/restore so
+	// FillColor (or a gradient fill) is still in effect for the shapes drawn after it.
 	public void DrawString(string value, float x, float y, HorizontalAlignment horizontalAlignment)
 	{
+		Command("save");
 		ApplyFontColor();
 		Command("text", value, x, y, Align(horizontalAlignment), "alphabetic");
+		Command("restore");
 	}
 
 	public void DrawString(string value, float x, float y, float width, float height, HorizontalAlignment horizontalAlignment,
 		VerticalAlignment verticalAlignment, TextFlow textFlow = TextFlow.ClipBounds, float lineSpacingAdjustment = 0)
 	{
-		ApplyFontColor();
 		var tx = horizontalAlignment switch
 		{
 			HorizontalAlignment.Center => x + width / 2,
@@ -195,14 +198,12 @@ public sealed class WebCanvas : ICanvas
 			VerticalAlignment.Bottom => (y + height, "bottom"),
 			_ => (y, "top"),
 		};
+		Command("save");
+		ApplyFontColor();
 		if (textFlow == TextFlow.ClipBounds)
-		{
-			Command("save");
 			Command("clipRect", x, y, width, height);
-		}
 		Command("text", value, tx, ty, Align(horizontalAlignment), baseline);
-		if (textFlow == TextFlow.ClipBounds)
-			Command("restore");
+		Command("restore");
 	}
 
 	public void DrawText(Microsoft.Maui.Graphics.Text.IAttributedText value, float x, float y, float width, float height)

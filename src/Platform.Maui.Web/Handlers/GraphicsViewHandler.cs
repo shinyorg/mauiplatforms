@@ -96,6 +96,7 @@ public class GraphicsViewHandler : WebElementHandler<IGraphicsView, WebElement>
 		_drawPending = true;
 		Dom.RequestFrame(() =>
 		{
+			WebSynchronizationContext.Install();
 			_drawPending = false;
 			if (CurrentView is not null)
 				Draw();

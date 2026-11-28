@@ -32,6 +32,22 @@ public class WebCanvasTests
 	}
 
 	[Fact]
+	public void TextDoesNotReplaceTheFillColor()
+	{
+		// A chart that labels each bar: the font color must not leak into the bars drawn after the labels.
+		var canvas = new WebCanvas();
+		canvas.FontColor = Colors.Gray;
+		canvas.FillColor = Colors.Red;
+		canvas.DrawString("M", 0, 0, 10, 10, HorizontalAlignment.Center, VerticalAlignment.Center);
+		canvas.DrawString("T", 0, 0, HorizontalAlignment.Left);
+		canvas.FillRectangle(0, 0, 1, 1);
+
+		Assert.Equal(
+			["fillStyle", "save", "fillStyle", "clipRect", "text", "restore", "save", "fillStyle", "text", "restore", "fillRect"],
+			Commands(canvas).Select(c => c[0].GetString()));
+	}
+
+	[Fact]
 	public void DashPatternScalesWithCurrentStrokeSize()
 	{
 		var canvas = new WebCanvas();
@@ -70,7 +86,8 @@ public class WebCanvasTests
 		path.MoveTo(0, 0);
 		path.LineTo(10, 10);
 		canvas.DrawPath(path);
-		var stroke = Commands(canvas).Single();
+		// A path another test cached may be finalized meanwhile and queue its "pathFree" here; that's bookkeeping.
+		var stroke = Commands(canvas).Single(c => c[0].GetString() != "pathFree");
 		Assert.Equal("stroke", stroke[0].GetString());
 		Assert.Equal("M0 0 L10 10", stroke[1].GetString());
 	}

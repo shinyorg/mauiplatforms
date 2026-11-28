@@ -136,7 +136,7 @@ public class IndicatorViewHandler : WebElementHandler<IIndicatorView, WebElement
 }
 
 /// <summary>
-/// Placeholder for controls this backend does not render (the obsolete ListView and TableView, HybridWebView).
+/// Placeholder for controls this backend does not render (the obsolete ListView and TableView).
 /// It keeps the app running and says what to use instead.
 /// </summary>
 public class UnsupportedViewHandler : WebElementHandler<IView, WebElement>
@@ -159,9 +159,7 @@ public class UnsupportedViewHandler : WebElementHandler<IView, WebElement>
 	{
 		base.ConnectHandler(platformView);
 		var name = VirtualView.GetType().Name;
-		platformView.SetText(VirtualView is Microsoft.Maui.Controls.HybridWebView
-			? $"{name} is not supported by the web backend yet. Use WebView instead."
-			: $"{name} is not supported by the web backend. Use CollectionView instead.");
+		platformView.SetText($"{name} is not supported by the web backend. Use CollectionView instead.");
 		Dom.Log($"{name} is not supported by the web backend; rendering a placeholder.");
 	}
 }

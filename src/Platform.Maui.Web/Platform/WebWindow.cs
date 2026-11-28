@@ -27,6 +27,9 @@ public class WebWindow
 
 	public IWindow? VirtualWindow { get; internal set; }
 
+	/// <summary>The floating frame of a window opened with <c>Application.OpenWindow</c>; null for the page's first window.</summary>
+	internal WebWindowFrame? Frame { get; set; }
+
 	public Size Size { get; private set; }
 
 	internal event Action<Size>? SizeChanged;
@@ -143,12 +146,16 @@ public class WebWindow
 		_resize.Dispose();
 		WebLayoutScheduler.Unregister(this);
 		Root.Detach();
+		Frame?.Dispose();
+		Frame = null;
 	}
 
 	void OnResized(double width, double height)
 	{
 		Size = new Size(width, height);
-		VirtualWindow?.FrameChanged(new Rect(0, 0, width, height));
+		// A framed window's frame reports its own position and size.
+		if (Frame is null)
+			VirtualWindow?.FrameChanged(new Rect(0, 0, width, height));
 		SizeChanged?.Invoke(Size);
 		WebLayoutScheduler.Request();
 	}
@@ -256,6 +263,7 @@ public static class WebLayoutScheduler
 
 	static void Run()
 	{
+		WebSynchronizationContext.Install();
 		_pending = false;
 		if (_running)
 			return;
