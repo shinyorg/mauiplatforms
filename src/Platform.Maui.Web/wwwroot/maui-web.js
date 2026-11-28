@@ -575,6 +575,76 @@ export function frameUrl(frame) {
     try { return frame.contentWindow.location.href; } catch { return frame.src; }
 }
 
+// ---- menus (Platform/WebMenu.cs, WebMenuBar.cs, WebKeyboardAccelerators.cs) ----
+
+export function listenContextMenu(el, callback) {
+    // The innermost view with a context menu wins; the browser's own menu stays away.
+    return addListener(el, 'contextmenu', e => { e.preventDefault(); e.stopPropagation(); callback(e.clientX, e.clientY); });
+}
+
+export function elementRect(el) {
+    const r = el.getBoundingClientRect();
+    return [r.left, r.top, r.width, r.height];
+}
+
+// Places a menu at (x, y), kept inside the viewport. A submenu that doesn't fit on the right opens to the left of
+// flipX (its parent's left edge) instead.
+export function placeMenu(menu, x, y, flipX) {
+    const r = menu.getBoundingClientRect();
+    const margin = 4;
+    let left = x, top = y;
+    if (left + r.width > innerWidth - margin)
+        left = flipX >= 0 ? flipX - r.width : innerWidth - margin - r.width;
+    if (top + r.height > innerHeight - margin)
+        top = innerHeight - margin - r.height;
+    menu.style.left = Math.max(margin, left) + 'px';
+    menu.style.top = Math.max(margin, top) + 'px';
+}
+
+let menuWatcher = null;
+
+// While a menu is open: a press outside the menus (and the menu bar, which handles its own), Escape, losing focus
+// or resizing closes it.
+export function menuWatch(onDismiss) {
+    menuUnwatch();
+    const down = e => { if (!e.target.closest?.('.maui-menu, .maui-menubar')) onDismiss(); };
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); onDismiss(); } };
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('keydown', key, true);
+    addEventListener('blur', onDismiss);
+    addEventListener('resize', onDismiss);
+    menuWatcher = () => {
+        document.removeEventListener('pointerdown', down, true);
+        document.removeEventListener('keydown', key, true);
+        removeEventListener('blur', onDismiss);
+        removeEventListener('resize', onDismiss);
+    };
+}
+
+export function menuUnwatch() {
+    menuWatcher?.();
+    menuWatcher = null;
+}
+
+let shortcutListener = null;
+
+// Keyboard accelerators: .NET says whether a menu item took the key press; if so the browser doesn't act on it.
+export function listenShortcuts(callback) {
+    if (shortcutListener) document.removeEventListener('keydown', shortcutListener, true);
+    shortcutListener = e => {
+        if (e.repeat || e.isComposing || ['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+        const t = e.target;
+        const editable = t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+        const flags = (e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0) | (editable ? 16 : 0);
+        if (callback(e.key, e.code, flags)) { e.preventDefault(); e.stopPropagation(); }
+    };
+    document.addEventListener('keydown', shortcutListener, true);
+}
+
+export function isMac() {
+    return /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent);
+}
+
 // ---- HybridWebView ---------------------------------------------------------
 
 // A HybridWebView's page is the app's own content (Resources/Raw/<HybridRoot>), served from this

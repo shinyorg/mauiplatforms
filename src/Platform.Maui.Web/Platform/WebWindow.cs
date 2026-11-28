@@ -14,6 +14,7 @@ public class WebWindow
 	sealed record Modal(IView Page, WebElement Layer, WebElement? Panel, IDisposable? BackdropClick);
 	readonly IDisposable _resize;
 	WebElement? _content;
+	WebMenuBar? _menuBar;
 
 	public WebWindow(WebElement host)
 	{
@@ -33,6 +34,27 @@ public class WebWindow
 	public Size Size { get; private set; }
 
 	internal event Action<Size>? SizeChanged;
+
+	/// <summary>The menu bar along the top of the window; content is laid out below it while it has menus.</summary>
+	internal WebMenuBar MenuBar(IFontManager? fonts)
+	{
+		if (_menuBar is null)
+		{
+			_menuBar = new WebMenuBar(fonts);
+			_menuBar.VisibilityChanged += WebLayoutScheduler.Request;
+			Root.Append(_menuBar.Element);
+		}
+		return _menuBar;
+	}
+
+	internal bool HasMenuBar => _menuBar is not null;
+
+	// Phones have no menu bar; on a phone-sized viewport the menus stay reachable through their shortcuts only.
+	const double MenuBarMinimumWidth = 600;
+
+	bool ShowsMenuBar => _menuBar is { IsVisible: true } && Size.Width >= MenuBarMinimumWidth;
+
+	double ContentTop => ShowsMenuBar ? WebMenuBar.Height : 0;
 
 	public void SetContent(WebElement? content)
 	{
@@ -143,6 +165,8 @@ public class WebWindow
 
 	public void Close()
 	{
+		_menuBar?.Dispose();
+		_menuBar = null;
 		_resize.Dispose();
 		WebLayoutScheduler.Unregister(this);
 		Root.Detach();
@@ -203,10 +227,12 @@ public class WebWindow
 			return;
 
 		var bounds = new Rect(0, 0, width, height);
+		_menuBar?.Element.ToggleClass("narrow", !ShowsMenuBar);
 		if (VirtualWindow?.Content is IView content && _content is not null)
 		{
-			content.Measure(width, height);
-			content.Arrange(bounds);
+			var top = ContentTop;
+			content.Measure(width, height - top);
+			content.Arrange(new Rect(0, top, width, height - top));
 		}
 
 		foreach (var modal in _modals)

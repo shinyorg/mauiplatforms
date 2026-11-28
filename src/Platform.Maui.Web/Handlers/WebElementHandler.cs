@@ -70,6 +70,7 @@ public static class WebElementHandler
 		[nameof(IView.AnchorX)] = MapAnchor,
 		[nameof(IView.AnchorY)] = MapAnchor,
 		[nameof(IToolTipElement.ToolTip)] = MapToolTip,
+		[nameof(IContextFlyoutElement.ContextFlyout)] = MapContextFlyout,
 		// Sizes are resolved by the cross-platform layout; nothing to push to the DOM.
 		[nameof(IView.Width)] = MapSize,
 		[nameof(IView.Height)] = MapSize,
@@ -88,6 +89,27 @@ public static class WebElementHandler
 	};
 
 	static WebElement? El(IViewHandler handler) => (handler as IWebElementHandler)?.Element;
+
+	static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IViewHandler, IDisposable> ContextMenus = new();
+
+	/// <summary>FlyoutBase.ContextFlyout: a right-click (or a long press on touch screens) opens the menu at the pointer.</summary>
+	public static void MapContextFlyout(IViewHandler handler, IView view)
+	{
+		ReleaseContextFlyout(handler);
+		if (El(handler) is not { } element || view is not IContextFlyoutElement { ContextFlyout: IMenuFlyout flyout })
+			return;
+		var fonts = handler.MauiContext?.Services.GetService(typeof(IFontManager)) as IFontManager;
+		ContextMenus.Add(handler, element.OnContextMenu((x, y) => WebMenu.Show(flyout, x, y, fonts)));
+	}
+
+	internal static void ReleaseContextFlyout(IViewHandler handler)
+	{
+		if (ContextMenus.TryGetValue(handler, out var subscription))
+		{
+			subscription.Dispose();
+			ContextMenus.Remove(handler);
+		}
+	}
 
 	public static void MapBackground(IViewHandler handler, IView view)
 	{
@@ -255,6 +277,7 @@ public abstract class WebElementHandler<TVirtualView, TPlatformView> : ViewHandl
 
 	protected override void DisconnectHandler(TPlatformView platformView)
 	{
+		WebElementHandler.ReleaseContextFlyout(this);
 		_gestures?.Dispose();
 		_gestures = null;
 		foreach (var subscription in _subscriptions)

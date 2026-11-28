@@ -135,6 +135,9 @@ public abstract class WebMauiApplication : IPlatformApplication
 
 	IWindow? _activeWindow;
 
+	/// <summary>The window the user last clicked into.</summary>
+	internal IWindow? ActiveWindow => _activeWindow;
+
 	/// <summary>Brings a framed window to the front and makes it the active window (Application.ActivateWindow).</summary>
 	internal void ActivateWindow(IWindow window)
 	{

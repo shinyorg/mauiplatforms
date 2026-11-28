@@ -284,6 +284,29 @@ internal static partial class Dom
 	public static partial Task<string?> ShowPrompt(string? title, string? message, string? accept, string? cancel,
 		string? placeholder, string? initialValue, int maxLength, string? inputMode);
 
+	[JSImport("listenContextMenu", Module)]
+	public static partial int ListenContextMenu(JSObject el, [JSMarshalAs<JSType.Function<JSType.Number, JSType.Number>>] Action<double, double> callback);
+
+	/// <summary>The element's viewport rectangle: left, top, width, height.</summary>
+	[JSImport("elementRect", Module)]
+	public static partial double[] ElementRect(JSObject el);
+
+	[JSImport("placeMenu", Module)]
+	public static partial void PlaceMenu(JSObject menu, double x, double y, double flipX);
+
+	[JSImport("menuWatch", Module)]
+	public static partial void MenuWatch([JSMarshalAs<JSType.Function>] Action onDismiss);
+
+	[JSImport("menuUnwatch", Module)]
+	public static partial void MenuUnwatch();
+
+	[JSImport("listenShortcuts", Module)]
+	public static partial void ListenShortcuts(
+		[JSMarshalAs<JSType.Function<JSType.String, JSType.String, JSType.Number, JSType.Boolean>>] Func<string, string, int, bool> callback);
+
+	[JSImport("isMac", Module)]
+	public static partial bool IsMac();
+
 	[JSImport("log", Module)]
 	public static partial void Log(string message);
 

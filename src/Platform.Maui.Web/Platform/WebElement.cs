@@ -126,6 +126,10 @@ public class WebElement
 	public IDisposable OnSwipe(Action<double, double> callback)
 		=> new Subscription(Dom.ListenSwipe(Js, Guard("swipe", callback)));
 
+	/// <summary>A context menu request (right-click, or a long press on touch screens), with its viewport position.</summary>
+	public IDisposable OnContextMenu(Action<double, double> callback)
+		=> new Subscription(Dom.ListenContextMenu(Js, Guard("contextmenu", callback)));
+
 	public IDisposable OnScroll(Action<double, double> callback)
 		=> new Subscription(Dom.ListenScroll(Js, Guard("scroll", callback)));
 

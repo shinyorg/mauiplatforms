@@ -186,6 +186,13 @@ Changes to a built-in key (`ModifyMapping(nameof(ISlider.Value), …)`) don't re
 A custom handler derives from `WebElementHandler<TView, WebElement>`: on plain `net11.0`,
 `ViewHandler<TView, TPlatformView>` measures nothing and positions nothing.
 
+**Menus:** `Page.MenuBarItems` (merged with the Shell's by .NET MAUI) appear in a menu bar along the
+top of the window, as on Windows; it's hidden on phone-sized viewports, as phones have none. Menus
+hold MenuFlyoutItems (with icons), MenuFlyoutSubItems and separators, built when they open, so
+`Text` and `IsEnabled` changes show. `FlyoutBase.ContextFlyout` opens the same menus on right-click
+(or a long press on touch screens). `KeyboardAccelerators` on the menu bar's items run them from the
+keyboard and show next to them; on a Mac, a `Ctrl` shortcut is pressed with ⌘ and shown as ⌘.
+
 **Unhandled exceptions** (an `async void` event handler, a dispatched action, a timer) are written to
 the console with their .NET stack and raised through `WebMauiApplication.UnhandledException`; the
 app keeps running, since on WebAssembly letting one through ends the .NET runtime for the page. Entries are added as the app
@@ -296,10 +303,11 @@ for its `Microsoft.Maui.Controls` reference, so the app doesn't see a package do
 - **CollectionView and CarouselView virtualize**: only rows near the viewport are in the DOM, so
   the browser's find-in-page doesn't see the rest. Rows that haven't been scrolled to have an
   estimated height until they are measured.
-- **ListView and TableView** (obsolete) render a placeholder; MenuBar and context menus aren't
-  rendered.
+- **ListView and TableView** (obsolete) render a placeholder.
 - **Not yet:** pull-to-refresh and swipe-item gestures, PinchGestureRecognizer, drag & drop,
-  MenuBar/ContextFlyout, BlazorWebView.
+  BlazorWebView.
+- **Keyboard accelerators** the browser keeps for itself (new window, new tab, close tab, switching
+  tabs) never reach the page.
 - **.NET MAUI's platform-neutral Essentials:** `Permissions.*` throws `NotImplementedInReferenceAssemblyException`,
   and `FilePickerFileType`'s type initializer throws, which also breaks `PickOptions`. Neither can be
   replaced by a backend. Pick files with an accept string (`FilePicker.Default.PickAsync("image/*")`

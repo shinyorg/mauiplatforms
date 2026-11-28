@@ -21,6 +21,7 @@ public class WindowHandler : ElementHandler<IWindow, WebWindow>
 			[nameof(IWindow.MinimumHeight)] = MapFrame,
 			[nameof(IWindow.MaximumWidth)] = MapFrame,
 			[nameof(IWindow.MaximumHeight)] = MapFrame,
+			[nameof(IMenuBarElement.MenuBar)] = MapMenuBar,
 		};
 
 	public static CommandMapper<IWindow, WindowHandler> CommandMapper = new(ElementCommandMapper)
@@ -82,6 +83,15 @@ public class WindowHandler : ElementHandler<IWindow, WebWindow>
 			frame.UpdateTitle();
 		else if (!string.IsNullOrEmpty(window.Title))
 			Dom.SetDocumentTitle(window.Title);
+	}
+
+	// The page's menus (Page.MenuBarItems, merged with the Shell's by .NET MAUI) in a strip along the top of the window.
+	public static void MapMenuBar(WindowHandler handler, IWindow window)
+	{
+		var menuBar = (window as IMenuBarElement)?.MenuBar;
+		if (menuBar is null && !handler.PlatformView.HasMenuBar)
+			return;
+		handler.PlatformView.MenuBar(handler.MauiContext?.Services.GetService(typeof(IFontManager)) as IFontManager).Update(menuBar);
 	}
 
 	// The page's window is the viewport; a framed window takes the position and size it asks for.

@@ -61,6 +61,78 @@ html, body {
 
 .maui-window *, .maui-measure-host *, .maui-measure-host { box-sizing: border-box; }
 
+/* Menu bar (WebMenuBar.cs) and pop-up menus (WebMenu.cs): menu bars and context menus. */
+.maui-menubar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 6px;
+    box-sizing: border-box;
+    background: var(--maui-navbar-bg, var(--maui-bg));
+    border-bottom: 1px solid var(--maui-border);
+    font: 0.8125rem var(--maui-font);
+    z-index: 5;
+    user-select: none;
+}
+.maui-menubar.hidden, .maui-menubar.narrow { display: none; }
+.maui-menubar-item {
+    height: 26px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--maui-fg);
+    font: inherit;
+    cursor: default;
+}
+.maui-menubar-item:hover:not(:disabled), .maui-menubar-item.open { background: var(--maui-surface); }
+.maui-menubar-item:disabled { color: var(--maui-muted); opacity: 0.6; }
+.maui-menubar-item:focus-visible { outline: 2px solid var(--maui-accent); outline-offset: -2px; }
+.maui-menu {
+    position: fixed;
+    z-index: 10000;
+    min-width: 200px;
+    max-width: 360px;
+    padding: 5px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    background: var(--maui-bg);
+    color: var(--maui-fg);
+    border: 1px solid var(--maui-border);
+    border-radius: 8px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.12);
+    font: 0.8125rem var(--maui-font);
+    user-select: none;
+}
+.maui-menu-item {
+    display: grid;
+    grid-template-columns: 18px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 30px;
+    padding: 0 10px 0 8px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: default;
+}
+.maui-menu-item:hover:not(:disabled), .maui-menu-item:focus-visible { background: var(--maui-accent); color: var(--maui-accent-fg); outline: none; }
+.maui-menu-item:disabled { color: var(--maui-muted); opacity: 0.6; }
+.maui-menu-icon { width: 16px; height: 16px; object-fit: contain; visibility: hidden; }
+.maui-menu-icon.loaded { visibility: visible; }
+.maui-menu-shortcut { color: var(--maui-muted); font-size: 0.75rem; padding-inline-start: 16px; }
+.maui-menu-item:hover:not(:disabled) .maui-menu-shortcut { color: inherit; }
+.maui-menu-separator { height: 1px; margin: 4px 6px; background: var(--maui-border); }
+
 /* Windows opened with Application.OpenWindow float above the page's window (WebWindowFrame.cs). */
 .maui-window-frame {
     position: fixed;

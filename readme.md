@@ -679,8 +679,7 @@ the [handler tables](#handlers-implemented) above is also unsupported.
 **Not working yet**
 * **Gestures:** pull-to-refresh, swipe-item reveal, `PinchGestureRecognizer` and drag and drop.
   RefreshView shows its spinner and SwipeView its content only.
-* **Not rendered:** ListView and TableView (obsolete; placeholders), BlazorWebView, MenuBar and
-  context menus (`ContextFlyout`).
+* **Not rendered:** ListView and TableView (obsolete; placeholders), BlazorWebView.
 * **Essentials from .NET MAUI's platform-neutral build:** `Permissions` and `FilePickerFileType`
   (and so `PickOptions`) throw on plain `net11.0`; pick files with an `<input accept>` string
   (`WebFilePickerExtensions`).
