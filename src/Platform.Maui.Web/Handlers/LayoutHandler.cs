@@ -51,12 +51,14 @@ public class LayoutHandler : WebElementHandler<ILayout, WebElement>, ILayoutHand
 	}
 
 	Size _measuredConstraints = new(-1, -1);
+	Size _measuredSize = new(-1, -1);
 
 	public override Size GetDesiredSize(double widthConstraint, double heightConstraint)
 	{
 		var (wc, hc) = WebElementHandler.ConstrainToView(VirtualView, widthConstraint, heightConstraint);
 		_measuredConstraints = new Size(wc, hc);
-		return VirtualView.CrossPlatformMeasure(wc, hc);
+		_measuredSize = VirtualView.CrossPlatformMeasure(wc, hc);
+		return _measuredSize;
 	}
 
 	public override void PlatformArrange(Rect frame)
@@ -64,11 +66,16 @@ public class LayoutHandler : WebElementHandler<ILayout, WebElement>, ILayoutHand
 		base.PlatformArrange(frame);
 		// Layout managers arrange from their last measure. When the frame differs from the
 		// constraints that measure used (alignment, MaximumWidthRequest, a parent re-arranging),
-		// re-measure at the final size first, as the native MAUI layout views do.
-		if (_measuredConstraints != frame.Size)
+		// re-measure at the final size first, as the native MAUI layout views do. A frame of exactly
+		// the size that measure produced needs none: its children were measured for it. Measuring
+		// again there would swap an open constraint (a scroll view's, an Auto row's) for the bounds,
+		// which iOS avoids too (MauiView only re-measures when no MAUI parent measured it), and
+		// which FlexLayout answers with less room than it just asked for (it subtracts item margins
+		// twice), clipping its items.
+		if (_measuredConstraints != frame.Size && _measuredSize != frame.Size)
 		{
 			_measuredConstraints = frame.Size;
-			VirtualView.CrossPlatformMeasure(frame.Width, frame.Height);
+			_measuredSize = VirtualView.CrossPlatformMeasure(frame.Width, frame.Height);
 		}
 		VirtualView.CrossPlatformArrange(new Rect(Point.Zero, frame.Size));
 	}
