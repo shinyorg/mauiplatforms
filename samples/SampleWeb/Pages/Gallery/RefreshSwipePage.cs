@@ -127,6 +127,15 @@ public class RefreshSwipePage : ContentPage
 					new Label { Text = "SwipeView", FontSize = 20, FontAttributes = FontAttributes.Bold },
 					swipeDemo,
 					swipeStatusLabel,
+					new HorizontalStackLayout
+					{
+						Spacing = 8,
+						Children =
+						{
+							new Button { Text = "Open right items", Command = new Command(() => swipeDemo.Open(OpenSwipeItem.RightItems)) },
+							new Button { Text = "Close", Command = new Command(() => swipeDemo.Close()) },
+						}
+					},
 
 					new BoxView { HeightRequest = 1, Color = Colors.LightGray },
 

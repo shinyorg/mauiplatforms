@@ -44,14 +44,6 @@ public class RefreshViewHandler : ContentViewHandler
 		=> handler._spinner.SetStyle("--maui-spinner", WebCss.PaintColor((view as IRefreshView)?.RefreshColor));
 }
 
-/// <summary>SwipeView: hosts its content. Swipe items are not revealed by gestures yet.</summary>
-public class SwipeViewHandler : ContentViewHandler
-{
-	public SwipeViewHandler() : base(Mapper)
-	{
-	}
-}
-
 public class IndicatorViewHandler : WebElementHandler<IIndicatorView, WebElement>
 {
 	public static IPropertyMapper<IIndicatorView, IndicatorViewHandler> Mapper =

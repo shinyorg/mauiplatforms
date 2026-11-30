@@ -339,6 +339,41 @@ html, body {
    interaction, not the browser's long press, which on iOS selects the text around it and opens the menu. */
 .maui-graphics-view { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 img.maui-image-failed { visibility: hidden; }
+/* SwipeView (SwipeViewHandler.cs): the content slides on a surface over its swipe items. A drag on a
+   swipeable view is the swipe, so it doesn't start a text selection (or iOS's long-press menu);
+   fields inside it still select. */
+.maui-swipe-view { overflow: hidden; }
+.maui-swipe-view.maui-swipeable { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.maui-swipe-view.maui-swipeable :is(input, textarea, [contenteditable="true"]) { -webkit-user-select: text; user-select: text; }
+.maui-swipe-surface { position: absolute; inset: 0; z-index: 1; isolation: isolate; transition: transform 0.2s ease-out; }
+.maui-swipe-shield { position: absolute; inset: 0; z-index: 2147483647; display: none; }
+.maui-swipe-open > .maui-swipe-surface > .maui-swipe-shield { display: block; }
+/* Closed, the items are hidden (and out of the tab order) once the closing slide ends. */
+.maui-swipe-actions { position: absolute; inset: 0; z-index: 0; visibility: hidden; transition: visibility 0s 0.2s; }
+.maui-swipe-open > .maui-swipe-actions { visibility: visible; transition: none; }
+.maui-swipe-items { position: absolute; display: flex; overflow: hidden; transition: width 0.2s ease-out, height 0.2s ease-out; }
+.maui-swipe-dragging > .maui-swipe-surface, .maui-swipe-dragging .maui-swipe-items { transition: none; }
+.maui-swipe-item {
+    flex: none;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    font: inherit;
+    color: var(--maui-fg);
+    background: var(--maui-surface);
+    cursor: pointer;
+}
+.maui-swipe-item-view { padding: 0; display: block; background: transparent; cursor: default; }
+.maui-swipe-item:focus-visible { outline: 2px solid var(--maui-accent); outline-offset: -2px; }
+.maui-swipe-item-icon { width: 24px; height: 24px; object-fit: contain; }
 .maui-shape, .maui-shape > svg { overflow: visible; }
 .maui-shape > svg { position: absolute; left: 0; top: 0; }
 .maui-border-stroke { position: absolute; inset: 0; pointer-events: none; border-style: solid; border-color: transparent; border-width: 0; }
