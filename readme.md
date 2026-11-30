@@ -335,7 +335,7 @@ archive/
 | TableView | — | — (placeholder) |
 | IndicatorView | — | ✅ |
 | RefreshView | — | ✅ Spinner (no pull gesture) |
-| SwipeView | — | Content only |
+| SwipeView | — | ✅ Pointer/touch drag reveals Left/Right/Top/Bottom items (Reveal and Execute modes), `Open`/`Close` from code |
 
 ### Layouts
 
@@ -677,8 +677,8 @@ the [handler tables](#handlers-implemented) above is also unsupported.
 ### Web
 
 **Not working yet**
-* **Gestures:** pull-to-refresh, swipe-item reveal, `PinchGestureRecognizer` and drag and drop.
-  RefreshView shows its spinner and SwipeView its content only.
+* **Gestures:** pull-to-refresh, `PinchGestureRecognizer` and drag and drop.
+  RefreshView shows its spinner only. SwipeView ignores `SwipeTransitionMode` (items always reveal).
 * **Not rendered:** ListView and TableView (obsolete; placeholders), BlazorWebView.
 * **Essentials from .NET MAUI's platform-neutral build:** `Permissions` and `FilePickerFileType`
   (and so `PickOptions`) throw on plain `net11.0`; pick files with an `<input accept>` string

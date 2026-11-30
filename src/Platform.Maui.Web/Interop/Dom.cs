@@ -111,6 +111,10 @@ internal static partial class Dom
 	public static partial int ListenSwipe(JSObject el,
 		[JSMarshalAs<JSType.Function<JSType.Number, JSType.Number>>] Action<double, double> callback);
 
+	[JSImport("listenSwipeView", Module)]
+	public static partial int ListenSwipeView(JSObject el, JSObject surface,
+		[JSMarshalAs<JSType.Function<JSType.Number, JSType.Number, JSType.Number, JSType.Boolean>>] Func<int, double, double, bool> callback);
+
 	[JSImport("listenTap", Module)]
 	public static partial int ListenTap(JSObject el,
 		[JSMarshalAs<JSType.Function<JSType.Number, JSType.Number, JSType.Number, JSType.Boolean>>] Func<double, double, int, bool> callback);

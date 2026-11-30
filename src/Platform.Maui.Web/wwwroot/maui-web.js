@@ -201,6 +201,14 @@ function clearSelection() {
     if (selection && !selection.isCollapsed) selection.removeAllRanges();
 }
 
+// The click the browser fires after a drag's release: a drag is not a tap.
+function swallowNextClick() {
+    const swallow = c => { c.stopPropagation(); c.preventDefault(); };
+    window.addEventListener('click', swallow, { capture: true, once: true });
+    // Not every release produces a click (e.g. released over another element).
+    setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
+}
+
 export function listenPan(el, slop, callback) {
     let start = null, pointerId = null, panning = false;
     // After the press the gesture follows the pointer on the window, as a native touch keeps
@@ -241,12 +249,7 @@ export function listenPan(el, slop, callback) {
         callback(kind, 0, 0);
         // Released after the swipe listeners (window, capture phase) have seen this pointer.
         setTimeout(() => panningPointers.delete(id), 0);
-        if (kind === 3) {
-            const swallow = c => { c.stopPropagation(); c.preventDefault(); };
-            window.addEventListener('click', swallow, { capture: true, once: true });
-            // Not every release produces a click (e.g. released over another element).
-            setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
-        }
+        if (kind === 3) swallowNextClick();
     };
     const up = e => finish(e, 3);
     const cancel = e => finish(e, 4);
@@ -298,6 +301,88 @@ export function listenSwipe(el, callback) {
         dispose: () => {
             el.removeEventListener('pointerdown', down);
             el.removeEventListener('dragstart', preventNativeDrag);
+        }
+    });
+    return id;
+}
+
+// A SwipeView: dragging its content surface aside reveals the swipe items behind it (el is the
+// SwipeView, surface the layer holding its content). Like a pan, the drag only starts past a small
+// slop, so taps on the content still work; then it locks to the axis it started on. A drag along
+// an axis with no items is left alone, so the list around a row still scrolls (the surface's
+// touch-action lets the browser have that axis on touch screens). Once the drag starts the pointer
+// is captured and claimed (an ancestor's SwipeGestureRecognizer ignores it), and the click after
+// the release is swallowed. Text selection is off on the surface in CSS, never on the page.
+// callback(kind, a, b) returns whether it accepts; kinds: 0 may a drag on axis a (1 horizontal,
+// 2 vertical) start, 1 started on axis a, 2 moved (a, b = dx, dy along the locked axis), 3
+// completed, 4 canceled, 5 a tap on the content while open, 6 a press outside the view while open.
+export function listenSwipeView(el, surface, callback) {
+    const slop = 8;
+    let start = null, pointerId = null, axis = 0, tapToClose = false;
+    const isOpen = () => el.dataset.swipeOpen === 'true';
+    const reset = () => { start = null; pointerId = null; axis = 0; tapToClose = false; };
+    const move = e => {
+        if (e.pointerId !== pointerId) return;
+        const dx = e.clientX - start.x, dy = e.clientY - start.y;
+        if (!axis) {
+            if (Math.hypot(dx, dy) < slop) return;
+            const a = Math.abs(dx) >= Math.abs(dy) ? 1 : 2;
+            // A pan inside the content already owns this pointer, or the drag is along an axis with
+            // no items (scrolling, most likely): not a swipe.
+            if (panningPointers.has(pointerId) || !callback(0, a, 0)) {
+                stopTracking();
+                reset();
+                return;
+            }
+            axis = a;
+            panningPointers.add(pointerId);
+            try { surface.setPointerCapture(pointerId); } catch { /* not capturable */ }
+            clearSelection();
+            callback(1, a, 0);
+        }
+        callback(2, axis === 1 ? dx : 0, axis === 2 ? dy : 0);
+    };
+    const stopTracking = () => {
+        window.removeEventListener('pointermove', move, true);
+        window.removeEventListener('pointerup', up, true);
+        window.removeEventListener('pointercancel', cancel, true);
+    };
+    const finish = (e, canceled) => {
+        if (e.pointerId !== pointerId) return;
+        stopTracking();
+        const dragged = axis !== 0, id = pointerId, tap = tapToClose;
+        reset();
+        if (dragged) {
+            callback(canceled ? 4 : 3, 0, 0);
+            setTimeout(() => panningPointers.delete(id), 0);
+            if (!canceled) swallowNextClick();
+        } else if (tap && !canceled) {
+            // As on the native platforms, a tap on the content of an open SwipeView just closes it.
+            callback(5, 0, 0);
+            swallowNextClick();
+        }
+    };
+    const up = e => finish(e, false);
+    const cancel = e => finish(e, true);
+    const down = e => {
+        if (start || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        start = { x: e.clientX, y: e.clientY }; pointerId = e.pointerId; axis = 0; tapToClose = isOpen();
+        window.addEventListener('pointermove', move, true);
+        window.addEventListener('pointerup', up, true);
+        window.addEventListener('pointercancel', cancel, true);
+    };
+    const outside = e => { if (isOpen() && !el.contains(e.target)) callback(6, 0, 0); };
+    surface.addEventListener('pointerdown', down);
+    surface.addEventListener('dragstart', preventNativeDrag);
+    window.addEventListener('pointerdown', outside, true);
+    const id = nextListenerId++;
+    listeners.set(id, {
+        dispose: () => {
+            surface.removeEventListener('pointerdown', down);
+            surface.removeEventListener('dragstart', preventNativeDrag);
+            window.removeEventListener('pointerdown', outside, true);
+            stopTracking();
+            if (axis) panningPointers.delete(pointerId);
         }
     });
     return id;

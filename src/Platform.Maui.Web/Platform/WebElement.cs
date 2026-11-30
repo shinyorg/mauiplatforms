@@ -126,6 +126,19 @@ public class WebElement
 	public IDisposable OnSwipe(Action<double, double> callback)
 		=> new Subscription(Dom.ListenSwipe(Js, Guard("swipe", callback)));
 
+	/// <summary>
+	/// A SwipeView's drag of <paramref name="surface"/>, the layer inside this element holding its content.
+	/// The callback gets the kind and two values (see listenSwipeView in maui-web.js); kind 0 asks
+	/// whether a drag along an axis may start, and its return value answers.
+	/// </summary>
+	public IDisposable OnSwipeView(WebElement surface, Func<int, double, double, bool> callback)
+		=> new Subscription(Dom.ListenSwipeView(Js, surface.Js, (kind, a, b) =>
+		{
+			WebSynchronizationContext.Install();
+			try { return callback(kind, a, b); }
+			catch (Exception ex) { Report("swipeview", ex); return false; }
+		}));
+
 	/// <summary>A context menu request (right-click, or a long press on touch screens), with its viewport position.</summary>
 	public IDisposable OnContextMenu(Action<double, double> callback)
 		=> new Subscription(Dom.ListenContextMenu(Js, Guard("contextmenu", callback)));

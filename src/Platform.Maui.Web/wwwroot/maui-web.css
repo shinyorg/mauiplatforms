@@ -206,6 +206,50 @@ html, body {
    a negative ZIndex must not drop a child behind its ancestors' backgrounds. */
 .maui-layout, .maui-content-view, .maui-border { isolation: isolate; }
 
+/* SwipeView: the content's surface slides aside to reveal the swipe items behind it. Dragging the
+   surface must not select its text; editable controls inside it stay selectable, and so does
+   everything outside it. */
+.maui-swipe-view { overflow: hidden; isolation: isolate; }
+.maui-swipe-surface {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    transition: transform 0.22s ease-out;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+.maui-swipe-surface :is(input, textarea, [contenteditable]:not([contenteditable="false"])) { user-select: text; -webkit-user-select: text; }
+.maui-swipe-view.maui-swiping > .maui-swipe-surface { transition: none; }
+.maui-swipe-items { position: absolute; inset: 0; }
+.maui-swipe-item {
+    position: absolute;
+    left: 0;
+    top: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    margin: 0;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 0;
+    background: var(--maui-accent);
+    color: #fff;
+    font: inherit;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.maui-swipe-item > img { width: 24px; height: 24px; object-fit: contain; pointer-events: none; }
+.maui-swipe-item:hover:not(:disabled) { filter: brightness(1.08); }
+.maui-swipe-item:active:not(:disabled) { filter: brightness(0.92); }
+.maui-swipe-item:disabled { opacity: 0.5; cursor: default; }
+.maui-swipe-item:focus-visible { outline: 2px solid var(--maui-fg); outline-offset: -3px; }
+@media (prefers-reduced-motion: reduce) { .maui-swipe-surface { transition: none; } }
+
 /* Text */
 .maui-label {
     display: flex;

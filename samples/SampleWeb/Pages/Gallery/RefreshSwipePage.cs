@@ -69,6 +69,7 @@ public class RefreshSwipePage : ContentPage
 
 		var swipeDemo = new SwipeView
 		{
+			AutomationId = "swipe-card",
 			HeightRequest = 80,
 			LeftItems = new SwipeItems
 			{
@@ -127,6 +128,9 @@ public class RefreshSwipePage : ContentPage
 					new Label { Text = "SwipeView", FontSize = 20, FontAttributes = FontAttributes.Bold },
 					swipeDemo,
 					swipeStatusLabel,
+					BuildSwipeButtons(swipeDemo, swipeStatusLabel),
+					BuildExecuteSwipeDemo(),
+					BuildSwipeInPanDemo(),
 
 					new BoxView { HeightRequest = 1, Color = Colors.LightGray },
 
@@ -163,6 +167,114 @@ public class RefreshSwipePage : ContentPage
 				});
 			}
 		}
+	}
+
+	static View BuildSwipeButtons(SwipeView swipe, Label status)
+	{
+		swipe.SwipeEnded += (_, e) => status.Text = $"SwipeEnded: {e.SwipeDirection}, open: {e.IsOpen}";
+		return new HorizontalStackLayout
+		{
+			Spacing = 8,
+			HorizontalOptions = LayoutOptions.Center,
+			Children =
+			{
+				new Button { Text = "Open left", Command = new Command(() => swipe.Open(OpenSwipeItem.LeftItems)) },
+				new Button { Text = "Open right", Command = new Command(() => swipe.Open(OpenSwipeItem.RightItems)) },
+				new Button { Text = "Close", Command = new Command(() => swipe.Close()) },
+			}
+		};
+	}
+
+	// Execute mode runs the first item on a full swipe; a SwipeItemView hosts any view, here a
+	// stepper that stays open while it's used.
+	static View BuildExecuteSwipeDemo()
+	{
+		var quantity = 1;
+		var status = new Label { Text = "Quantity: 1", FontSize = 12, TextColor = Colors.Gray, HorizontalTextAlignment = TextAlignment.Center };
+		var row = new SwipeView
+		{
+			AutomationId = "swipe-execute",
+			LeftItems = new SwipeItems(
+			[
+				new SwipeItem
+				{
+					Text = "Remove",
+					BackgroundColor = Colors.Crimson,
+					Command = new Command(() => status.Text = "Removed by a full swipe"),
+				},
+			])
+			{
+				Mode = SwipeMode.Execute,
+			},
+			RightItems = new SwipeItems(
+			[
+				new SwipeItemView
+				{
+					BackgroundColor = Colors.LightGray,
+					Content = new HorizontalStackLayout
+					{
+						Padding = new Thickness(12, 0),
+						Spacing = 4,
+						VerticalOptions = LayoutOptions.Center,
+						Children =
+						{
+							new Button
+							{
+								Text = "+1",
+								AutomationId = "swipe-increase",
+								Command = new Command(() => status.Text = $"Quantity: {++quantity}"),
+							},
+						}
+					},
+				},
+			])
+			{
+				SwipeBehaviorOnInvoked = SwipeBehaviorOnInvoked.RemainOpen,
+			},
+			Content = new Label
+			{
+				Text = "Full swipe right removes · swipe left for quantity",
+				Padding = new Thickness(16, 18),
+				BackgroundColor = Colors.WhiteSmoke,
+				TextColor = Colors.Black,
+			},
+		};
+		return new VerticalStackLayout { Spacing = 6, Children = { row, status } };
+	}
+
+	// A SwipeView with horizontal items inside a view with a PanGestureRecognizer: a vertical drag on
+	// the row isn't a swipe, so it reaches the outer pan.
+	static View BuildSwipeInPanDemo()
+	{
+		var status = new Label { Text = "Outer pan: none", FontSize = 12, TextColor = Colors.Gray, HorizontalTextAlignment = TextAlignment.Center };
+		var outer = new Border
+		{
+			Padding = new Thickness(12),
+			Stroke = Colors.LightGray,
+			Content = new SwipeView
+			{
+				AutomationId = "swipe-in-pan",
+				RightItems = new SwipeItems
+				{
+					new SwipeItem { Text = "Mark", BackgroundColor = Colors.SteelBlue },
+				},
+				Content = new Label
+				{
+					Text = "Drag down: outer pan · drag left: swipe",
+					Padding = new Thickness(16, 18),
+					BackgroundColor = Colors.WhiteSmoke,
+					TextColor = Colors.Black,
+				},
+			},
+		};
+		var pan = new PanGestureRecognizer();
+		pan.PanUpdated += (_, e) =>
+		{
+			if (e.StatusType == GestureStatus.Running && e.TotalY > 0)
+				status.Text = $"Outer pan: {(int)e.TotalY} px down";
+		};
+		outer.GestureRecognizers.Add(pan);
+		return new VerticalStackLayout { Spacing = 6, Children = { outer, status } };
 	}
 
 	static View BuildPointerGestureDemo()

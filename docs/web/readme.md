@@ -205,7 +205,7 @@ Image (file, URI, stream, font glyph), BoxView, Rectangle/Ellipse/Line/Path/Poly
 Border, Frame, ScrollView (ScrollToAsync, Scrolled), CollectionView (templates, selectors,
 grouping, header/footer, empty view, linear/grid, selection + `Selected` visual state, scroll
 events, RemainingItemsThreshold, ScrollTo), CarouselView + IndicatorView, GraphicsView,
-WebView, RefreshView, SwipeView (content only), ContentView/ControlTemplate, all layouts.
+WebView, RefreshView, SwipeView (drag or `Open`/`Close` reveals its items), ContentView/ControlTemplate, all layouts.
 
 **Common view properties:** background (solid/gradient), opacity, visibility, IsEnabled,
 shadow, clip (any geometry via `clip-path`), transforms and anchors, z-index, flow direction,
@@ -304,7 +304,7 @@ for its `Microsoft.Maui.Controls` reference, so the app doesn't see a package do
   the browser's find-in-page doesn't see the rest. Rows that haven't been scrolled to have an
   estimated height until they are measured.
 - **ListView and TableView** (obsolete) render a placeholder.
-- **Not yet:** pull-to-refresh and swipe-item gestures, PinchGestureRecognizer, drag & drop,
+- **Not yet:** pull-to-refresh, PinchGestureRecognizer, drag & drop,
   BlazorWebView.
 - **Keyboard accelerators** the browser keeps for itself (new window, new tab, close tab, switching
   tabs) never reach the page.

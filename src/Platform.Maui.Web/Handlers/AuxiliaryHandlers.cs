@@ -44,14 +44,6 @@ public class RefreshViewHandler : ContentViewHandler
 		=> handler._spinner.SetStyle("--maui-spinner", WebCss.PaintColor((view as IRefreshView)?.RefreshColor));
 }
 
-/// <summary>SwipeView: hosts its content. Swipe items are not revealed by gestures yet.</summary>
-public class SwipeViewHandler : ContentViewHandler
-{
-	public SwipeViewHandler() : base(Mapper)
-	{
-	}
-}
-
 public class IndicatorViewHandler : WebElementHandler<IIndicatorView, WebElement>
 {
 	public static IPropertyMapper<IIndicatorView, IndicatorViewHandler> Mapper =
@@ -179,7 +171,7 @@ public class EmptyPageHandler : WebElementHandler<IView, WebElement>
 
 /// <summary>
 /// For non-visual elements whose native counterparts the web backend doesn't render (menu bar and
-/// context menu items, swipe items). Resolving their handler succeeds and does nothing.
+/// context menu items, and swipe items, which SwipeViewHandler draws itself). Resolving their handler succeeds and does nothing.
 /// </summary>
 public class NullElementHandler : Microsoft.Maui.Handlers.ElementHandler<IElement, object>
 {
