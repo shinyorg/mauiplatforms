@@ -14,6 +14,8 @@ gallery plus a Shiny Controls tab, running entirely in your browser.
 Both backends use the platform-agnostic MAUI NuGet packages (`net11.0` fallback assemblies) and provide custom
 handler implementations that bridge MAUI's layout/rendering system to the native UI of each platform.
 
+**Getting started:** [set up a web app](#setting-up-a-web-app) · [set up an Apple TV app](#setting-up-an-apple-tv-app)
+
 > **macOS has moved.** The macOS (AppKit) backend that started here was merged into
 > [dotnet/maui-labs](https://github.com/dotnet/maui-labs) and continues there as
 > [`platforms/MacOS`](https://github.com/dotnet/maui-labs/tree/main/platforms/MacOS). Use that for new macOS work.
@@ -258,6 +260,165 @@ maui-labs backends, and known limitations, see **[docs/web](docs/web/readme.md)*
 
 [`samples/SampleWeb`](samples/SampleWeb) is a 32-page gallery whose pages are ported from the maui-labs
 [Linux GTK4 sample](https://github.com/dotnet/maui-labs/tree/main/platforms/Linux.Gtk4/samples).
+
+## Apple TV (tvOS)
+
+`Platform.Maui.TvOS` runs a MAUI app on Apple TV. Every control is a native UIKit view, and the Siri Remote
+moves the tvOS focus engine between them (see [tvOS: focus and the Siri Remote](#tvos-focus-and-the-siri-remote)).
+
+### Setting up an Apple TV app
+
+You need a Mac with:
+
+- the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
+- Xcode, for the tvOS SDK and the Apple TV simulator (`sudo xcode-select -s /Applications/Xcode.app`)
+- the tvOS workload: `dotnet workload install tvos`
+
+The MAUI workload isn't needed. Build and run from the command line: JetBrains Rider and Visual Studio
+don't build the `net11.0-tvos` target.
+
+#### 1. Create the project
+
+Create a folder with this project file (`MyTvApp.csproj`):
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-tvos</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
+
+    <!-- Become the app's name, bundle identifier and versions in the generated Info.plist. -->
+    <ApplicationTitle>My TV App</ApplicationTitle>
+    <ApplicationId>com.example.mytvapp</ApplicationId>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The packages are prereleases, so float on prerelease versions (or pin an exact one). -->
+    <PackageReference Include="Platform.Maui.TvOS" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Essentials.TvOS" Version="*-*" />
+  </ItemGroup>
+</Project>
+```
+
+Don't set `UseMaui`: the packages bring in the MAUI libraries. The SDK generates `Info.plist` from the
+properties above (marked as an Apple TV app, tvOS 16 or later), so you don't need to write one.
+
+> **Using XAML?** Also reference `Microsoft.Maui.Controls`, which compiles `*.xaml` files:
+> `<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.10" />` (or later).
+>
+> **Building from this repository instead of NuGet?** Replace the two package references with project
+> references to `src/Platform.Maui.TvOS/Platform.Maui.TvOS.csproj` and
+> `src/Platform.Maui.Essentials.TvOS/Platform.Maui.Essentials.TvOS.csproj`.
+
+#### 2. Add the entry point (`Main.cs`)
+
+```csharp
+using UIKit;
+
+namespace MyTvApp;
+
+public static class Program
+{
+    static void Main(string[] args) => UIApplication.Main(args, null, typeof(MyTvOSApp));
+}
+```
+
+#### 3. Add the application delegate (`MyTvOSApp.cs`)
+
+```csharp
+using Foundation;
+using Microsoft.Maui.Hosting;
+using Microsoft.Maui.Platform.TvOS.Hosting;
+
+namespace MyTvApp;
+
+[Register(nameof(MyTvOSApp))]
+public class MyTvOSApp : TvOSMauiApplication
+{
+    protected override MauiApp CreateMauiApp() => MauiProgram.CreateMauiApp();
+}
+```
+
+`TvOSMauiApplication` builds the MAUI app at launch and hosts its window in a UIScene, which apps built with the
+tvOS 27 SDK must use. It sets up the scene in code, so `Info.plist` needs no scene manifest.
+
+#### 4. Configure MAUI (`MauiProgram.cs`)
+
+```csharp
+using Microsoft.Maui.Hosting;
+using Microsoft.Maui.Platform.TvOS.Hosting;
+
+namespace MyTvApp;
+
+public static class MauiProgram
+{
+    public static MauiApp CreateMauiApp()
+    {
+        // Optional: AppInfo, DeviceInfo, Preferences, Connectivity, ... (see Essentials below)
+        Microsoft.Maui.Essentials.TvOS.EssentialsExtensions.UseTvOSEssentials();
+
+        var builder = MauiApp.CreateBuilder();
+        builder.UseTvOSMauiApp<App>();   // instead of UseMauiApp<App>()
+        return builder.Build();
+    }
+}
+```
+
+#### 5. Write the app as usual (`App.cs`)
+
+```csharp
+using Microsoft.Maui;
+using Microsoft.Maui.Controls;
+
+namespace MyTvApp;
+
+public class App : Application
+{
+    protected override Window CreateWindow(IActivationState? activationState)
+    {
+        var count = 0;
+        var button = new Button { Text = "Press Select" };
+        button.Clicked += (_, _) => button.Text = $"Pressed {++count} time(s)";
+
+        return new Window(new ContentPage
+        {
+            Content = new VerticalStackLayout
+            {
+                Padding = 80,
+                Spacing = 40,
+                Children =
+                {
+                    new Label { Text = "Hello from .NET MAUI on Apple TV!", FontSize = 48 },
+                    button,
+                },
+            },
+        });
+    }
+}
+```
+
+Design for the remote: whatever has focus is what Select activates, so give people focusable controls (buttons,
+or views with a `TapGestureRecognizer`) and room for the focus effect. See
+[Handlers Implemented](#handlers-implemented) for the controls tvOS supports.
+
+#### 6. Run it
+
+```bash
+dotnet run --list-devices                 # Apple TV simulators and paired devices
+dotnet run --device <identifier>          # builds, installs and launches
+```
+
+With a single simulator available, `dotnet run` alone is enough. It rebuilds first; `dotnet build -t:Run` only
+launches the last build, so it can run stale code. Running on a physical Apple TV needs it paired with Xcode and
+signed with a provisioning profile, as for any Apple app.
+
+[`samples/SampleTv`](samples/SampleTv) is a streaming-style catalog (tabs, navigation, CollectionView shelves)
+built this way.
 
 ## Project Structure
 
@@ -608,8 +769,9 @@ sudo xcode-select -s /Applications/Xcode.app
 ## Building & Running
 
 ```bash
-# tvOS (simulator)
-dotnet build samples/SampleTv/SampleTv.csproj -t:Run
+# tvOS (simulator): builds, installs and launches; add --device <id> when several are available
+dotnet run --project samples/SampleTv --list-devices
+dotnet run --project samples/SampleTv --device <identifier>
 
 # Web: dev server with debugging (open the printed URL)
 dotnet run --project samples/SampleWeb
