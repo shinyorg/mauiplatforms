@@ -972,24 +972,29 @@ public class CollectionViewHandler : WebElementHandler<ItemsView, WebElement>
 
 	public override Size GetDesiredSize(double widthConstraint, double heightConstraint)
 	{
+		// A list with a HeightRequest (or maximum) in a ScrollView is offered infinite height, but it is
+		// still a 320px viewport: measuring it as unbounded would realize and measure every item, only
+		// for the arrange pass at its real size to release all but the visible ones again, and that
+		// churn re-measures the page around it, over and over: the list jumps around and never settles.
+		var (wc, hc) = WebElementHandler.ConstrainToView(VirtualView, widthConstraint, heightConstraint);
 		var vertical = IsVertical;
-		var mainConstraint = vertical ? heightConstraint : widthConstraint;
-		var crossConstraint = vertical ? widthConstraint : heightConstraint;
-		double width = widthConstraint, height = heightConstraint;
+		var mainConstraint = vertical ? hc : wc;
+		var crossConstraint = vertical ? wc : hc;
+		double width = wc, height = hc;
 
 		_crossSizedByContent = !double.IsFinite(crossConstraint);
 		if (!double.IsFinite(mainConstraint) || !double.IsFinite(crossConstraint))
 		{
-			var content = MeasureContent(widthConstraint, heightConstraint);
-			if (!double.IsFinite(widthConstraint))
+			var content = MeasureContent(wc, hc);
+			if (!double.IsFinite(wc))
 				width = content.Width;
-			if (!double.IsFinite(heightConstraint))
+			if (!double.IsFinite(hc))
 				height = content.Height;
 		}
 		else
 		{
 			EnsureModel();
-			var main = BoundedMainExtent(_geometry ?? MakeGeometry(widthConstraint, heightConstraint), mainConstraint);
+			var main = BoundedMainExtent(_geometry ?? MakeGeometry(wc, hc), mainConstraint);
 			if (vertical)
 				height = main;
 			else

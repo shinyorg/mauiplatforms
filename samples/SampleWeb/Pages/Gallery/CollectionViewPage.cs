@@ -34,6 +34,7 @@ public class CollectionViewPage : ContentPage
 			("Grouped", BuildGroupedDemo),
 			("10K Virtual", BuildVirtualizedDemo),
 			("Sized to Content", BuildSizedToContentDemo),
+			("Load More", BuildLoadMoreDemo),
 		};
 
 		var picker = new Picker
@@ -614,6 +615,96 @@ public class CollectionViewPage : ContentPage
 				new Label { Text = "Sized to Content", FontSize = 16, FontAttributes = FontAttributes.Bold },
 				new Label { Text = "A short CollectionView in a centered card asks only for the height of its rows", FontSize = 12, TextColor = Colors.Gray }.Row(1),
 				card.Row(2),
+			}
+		};
+	}
+
+	// --- Tab 8: Incremental loading (RemainingItemsThreshold), like the .NET MAUI Gallery's sample ---
+
+	const int LoadMorePageSize = 20;
+	const int LoadMoreTotal = 100;
+
+	View BuildLoadMoreDemo()
+	{
+		var orders = new System.Collections.ObjectModel.ObservableCollection<string>();
+		var loading = false;
+		var spinner = new ActivityIndicator { IsRunning = false, IsVisible = false, HeightRequest = 20, WidthRequest = 20 };
+		var status = new Label { FontSize = 13, TextColor = Colors.Gray, VerticalOptions = LayoutOptions.Center, AutomationId = "load-more-status" };
+		var loads = new Label { FontSize = 12, TextColor = Colors.Gray, AutomationId = "load-more-count" };
+		var requests = 0;
+
+		void UpdateStatus() => status.Text = loading ? "Loading more orders…"
+			: orders.Count < LoadMoreTotal ? $"{orders.Count} of {LoadMoreTotal} orders" : $"All {LoadMoreTotal} orders loaded";
+
+		void AddPage()
+		{
+			var start = orders.Count;
+			for (var i = start; i < Math.Min(start + LoadMorePageSize, LoadMoreTotal); i++)
+				orders.Add($"Order #{1001 + i}");
+		}
+
+		AddPage();
+		UpdateStatus();
+
+		var collection = new CollectionView
+		{
+			AutomationId = "load-more-collection",
+			WidthRequest = 400,
+			HeightRequest = 320,
+			HorizontalOptions = LayoutOptions.Start,
+			ItemsSource = orders,
+			RemainingItemsThreshold = 5,
+			RemainingItemsThresholdReachedCommand = new Command(async () =>
+			{
+				loads.Text = $"Threshold reached {++requests} time(s)";
+				if (loading || orders.Count >= LoadMoreTotal)
+					return;
+				loading = true;
+				spinner.IsRunning = spinner.IsVisible = true;
+				UpdateStatus();
+				await Task.Delay(800);
+				AddPage();
+				loading = false;
+				spinner.IsRunning = spinner.IsVisible = false;
+				UpdateStatus();
+			}),
+			ItemTemplate = new DataTemplate(() =>
+			{
+				var title = new Label { FontAttributes = FontAttributes.Bold };
+				title.SetBinding(Label.TextProperty, ".");
+				var details = new Label { FontSize = 13, TextColor = Colors.Gray, Text = "3 items · Nov 26" };
+				var total = new Label { Text = "$42.50", VerticalOptions = LayoutOptions.Center };
+				Grid.SetColumn(total, 1);
+				return new Grid
+				{
+					Padding = new Thickness(12, 10),
+					ColumnSpacing = 12,
+					ColumnDefinitions = new ColumnDefinitionCollection(new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)),
+					Children = { new VerticalStackLayout { Children = { title, details } }, total },
+				};
+			}),
+			Footer = new HorizontalStackLayout
+			{
+				Padding = new Thickness(12, 12, 12, 16),
+				Spacing = 8,
+				HorizontalOptions = LayoutOptions.Center,
+				Children = { spinner, status },
+			},
+		};
+
+		// Inside a scrolling page, as in the gallery.
+		return new ScrollView
+		{
+			Content = new VerticalStackLayout
+			{
+				Spacing = 8,
+				Children =
+				{
+					new Label { Text = "Scroll quickly: the next page loads when 5 items remain.", FontSize = 13, TextColor = Colors.Gray },
+					collection,
+					loads,
+					new BoxView { HeightRequest = 600, Color = Colors.Transparent },
+				}
 			}
 		};
 	}

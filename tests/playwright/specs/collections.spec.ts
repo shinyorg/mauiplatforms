@@ -76,6 +76,53 @@ test.describe('CollectionView', () => {
     })).toBeLessThanOrEqual(24);
   });
 
+  // A list with a HeightRequest inside a page ScrollView (the .NET MAUI Gallery's "Load more as people
+  // scroll"). It is offered infinite height, and used to measure as unbounded: every item was realized,
+  // the arrange at 320px released all but the visible ones, and the churn re-measured the page in a
+  // loop, leaving rows stacked unpositioned at the top, the list jumping, or blank.
+  test('a load-more list in a scrolling page stays virtualized while scrolled quickly', async ({ app, page }) => {
+    await page.locator('select.maui-picker').first().selectOption('Load More');
+    const list = page.locator('[data-automation-id="load-more-collection"]');
+    await expect(list.getByText('Order #1001', { exact: true })).toBeVisible();
+    await list.scrollIntoViewIfNeeded();
+    const box = (await list.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+
+    // Quick wheel scrolling to the end, through every page load.
+    const live = list.locator('.maui-collection-item:not(.maui-recycled)');
+    let most = 0;
+    await expect(async () => {
+      for (let i = 0; i < 20; i++) {
+        await page.mouse.wheel(0, 240);
+        await page.waitForTimeout(10);
+      }
+      most = Math.max(most, await live.count());
+      await expect(app.label('All 100 orders loaded')).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 30_000 });
+
+    // The list rests on its last rows (the page around it may have scrolled on: wheel scrolling chains
+    // to it once the list reaches its end).
+    const last = list.locator('.maui-collection-item:not(.maui-recycled)', { hasText: 'Order #1100' });
+    await expect(async () => {
+      await page.mouse.wheel(0, 600);
+      expect(await last.evaluate(row => {
+        const r = row.getBoundingClientRect(), l = row.parentElement!.getBoundingClientRect();
+        return r.top >= l.top - 1 && r.bottom <= l.bottom + 1;
+      }, undefined, { timeout: 1000 })).toBe(true);
+    }).toPass({ timeout: 15_000 });
+    await page.waitForTimeout(500);
+
+    // About a viewport's worth of rows (320px at ~55px, plus overscan), never the whole list.
+    expect(most).toBeLessThanOrEqual(30);
+    expect(await live.count()).toBeLessThanOrEqual(30);
+    // Every live row is positioned, and no two share a position.
+    const tops = await live.evaluateAll(rows => rows.map(r => (r as HTMLElement).style.top));
+    expect(tops.filter(t => !t)).toEqual([]);
+    expect(new Set(tops).size).toBe(tops.length);
+    // Once per page: 20, 40, 60 and 80 items, plus once at 100, where the sample has nothing left to load.
+    await expect(app.label(/^Threshold reached [45] time\(s\)$/)).toBeVisible();
+  });
+
   test('grouped lists show group headers and the footer', async ({ app, page }) => {
     await page.locator('select.maui-picker').first().selectOption('Grouped');
     await expect(app.label('🐱 Cats')).toBeVisible();
