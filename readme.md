@@ -9,7 +9,8 @@ Custom .NET MAUI backends for platforms MAUI doesn't officially support: **Apple
 the **web** (WebAssembly, rendering real DOM elements, without Blazor).
 
 **▶ Try the web sample live: [shinyorg.github.io/mauiplatforms](https://shinyorg.github.io/mauiplatforms/)**: the MAUI
-gallery plus a Shiny Controls tab, running entirely in your browser.
+gallery plus a Shiny Controls tab, running entirely in your browser. The
+[.NET MAUI Gallery](https://gallery.dotnetmaui.com/) also runs on the web with `Platform.Maui.Web`.
 
 Both backends use the platform-agnostic MAUI NuGet packages (`net11.0` fallback assemblies) and provide custom
 handler implementations that bridge MAUI's layout/rendering system to the native UI of each platform.
@@ -260,6 +261,11 @@ maui-labs backends, and known limitations, see **[docs/web](docs/web/readme.md)*
 
 [`samples/SampleWeb`](samples/SampleWeb) is a 32-page gallery whose pages are ported from the maui-labs
 [Linux GTK4 sample](https://github.com/dotnet/maui-labs/tree/main/platforms/Linux.Gtk4/samples).
+
+More web samples:
+
+- **[.NET MAUI Gallery](https://gallery.dotnetmaui.com/)** ([source](https://github.com/jfversluis/maui-gallery)):
+  the MAUI control gallery, with a web head built on `Platform.Maui.Web`.
 
 ## Apple TV (tvOS)
 
