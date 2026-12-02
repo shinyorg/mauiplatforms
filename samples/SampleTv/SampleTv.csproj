@@ -23,15 +23,9 @@
         <ProjectReference Include="..\..\src\Platform.Maui.Essentials.TvOS\Platform.Maui.Essentials.TvOS.csproj" />
     </ItemGroup>
 
-    <!-- The pages live in this project; only the tvOS entry point is shared with samples/Sample. -->
+    <!-- tvOS/*.cs (the entry point) compile through the default globs; the plist is the app manifest -->
     <ItemGroup>
-        <Compile Include="..\Sample\Platforms\tvOS\Main.cs">
-            <Link>Main.cs</Link>
-        </Compile>
-        <Compile Include="..\Sample\Platforms\tvOS\MauiTvOSApp.cs">
-            <Link>MauiTvOSApp.cs</Link>
-        </Compile>
-        <BundleResource Include="..\Sample\Platforms\tvOS\Info.plist">
+        <BundleResource Include="tvOS\Info.plist">
             <Link>Info.plist</Link>
         </BundleResource>
     </ItemGroup>

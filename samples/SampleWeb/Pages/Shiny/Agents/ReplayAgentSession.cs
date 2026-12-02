@@ -9,7 +9,7 @@ namespace Sample.Features.Agents;
 
 /// <summary>
 /// Plays back AG-UI event streams that were recorded off a real <c>AGUI.Server</c> endpoint (the
-/// <c>.sse</c> fixtures <c>spikes/AgUiSpike</c> records), so the sample shows byte-for-byte what a
+/// <c>.sse</c> fixtures in the controls AgentUI tests), so the sample shows byte-for-byte what a
 /// live server sends with no server running. Send a recording's name to play it. A run that follows
 /// a frontend tool plays <c>&lt;name&gt;-followup</c>, and resuming an interrupt plays
 /// <c>&lt;name&gt;-resume</c>, when those were recorded.

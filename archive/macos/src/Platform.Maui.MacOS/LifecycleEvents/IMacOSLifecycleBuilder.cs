@@ -1,5 +1,0 @@
-namespace Microsoft.Maui.LifecycleEvents;
-
-public interface IMacOSLifecycleBuilder : ILifecycleBuilder
-{
-}

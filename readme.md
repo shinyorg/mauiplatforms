@@ -20,7 +20,7 @@ handler implementations that bridge MAUI's layout/rendering system to the native
 > **macOS has moved.** The macOS (AppKit) backend that started here was merged into
 > [dotnet/maui-labs](https://github.com/dotnet/maui-labs) and continues there as
 > [`platforms/MacOS`](https://github.com/dotnet/maui-labs/tree/main/platforms/MacOS). Use that for new macOS work.
-> The code and docs from this repository are kept, unbuilt, in [`archive/macos`](archive/macos).
+> The original code has been removed from this repository; it's in the git history.
 
 https://github.com/user-attachments/assets/035de5fa-bda6-49d1-98f6-41cd4d6ff559
 
@@ -467,7 +467,6 @@ src/
   Shiny.Maui.Controls.Camera.Web/   # Web handler for the Shiny CameraView (getUserMedia)
   Shiny.Maui.Controls.MediaElement.Web/ # Web backend for the Shiny MediaElement and VideoText (<video>)
 samples/
-  Sample/                           # Shared sample code (Pages, Platforms/)
   SampleTv/                         # tvOS sample app (a streaming-style catalog driven by the Siri Remote)
   SampleWeb/                        # Web gallery app (MAUI and Shiny Controls tabs)
   SampleSingle/                     # One MAUI project for Mac Catalyst and the browser (Platform.Maui.Web.Sdk)
@@ -478,12 +477,7 @@ tests/
   playwright/                       # Web end-to-end suite (Playwright: Chromium, WebKit, phone)
 docs/
   web/                              # Web backend guide
-archive/
-  macos/                            # The former macOS backend (merged into dotnet/maui-labs)
 ```
-
-> **Note:** `Sample/Sample.csproj` multitargets `net11.0-tvos` and `net11.0-macos` (now referencing the archived
-> macOS projects) and is **not yet working**. Use `SampleTv` and `SampleWeb`.
 
 ## Handlers Implemented
 
