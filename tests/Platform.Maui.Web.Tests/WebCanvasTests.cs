@@ -6,7 +6,11 @@ namespace Microsoft.Maui.Platform.Web.Tests;
 
 public class WebCanvasTests
 {
-	static JsonElement[] Commands(WebCanvas canvas) => JsonDocument.Parse(canvas.Flush()).RootElement.EnumerateArray().ToArray();
+	static JsonElement[] AllCommands(WebCanvas canvas) => JsonDocument.Parse(canvas.Flush()).RootElement.EnumerateArray().ToArray();
+
+	// The drawing commands, without "pathFree": freed path ids are queued for the whole page, so a path another test
+	// cached can be collected meanwhile and freed in this canvas's flush. That's bookkeeping, and timing-dependent.
+	static JsonElement[] Commands(WebCanvas canvas) => AllCommands(canvas).Where(c => c[0].GetString() != "pathFree").ToArray();
 
 	[Fact]
 	public void RecordsValidJsonCommands()
@@ -86,8 +90,7 @@ public class WebCanvasTests
 		path.MoveTo(0, 0);
 		path.LineTo(10, 10);
 		canvas.DrawPath(path);
-		// A path another test cached may be finalized meanwhile and queue its "pathFree" here; that's bookkeeping.
-		var stroke = Commands(canvas).Single(c => c[0].GetString() != "pathFree");
+		var stroke = Commands(canvas).Single();
 		Assert.Equal("stroke", stroke[0].GetString());
 		Assert.Equal("M0 0 L10 10", stroke[1].GetString());
 	}
@@ -171,7 +174,7 @@ public class WebCanvasTests
 
 		path.LineTo(20, 0);
 		canvas.DrawPath(path);
-		var commands = Commands(canvas);
+		var commands = AllCommands(canvas);
 		Assert.Equal("M0 0 L10 10 L20 0", commands[0][1].GetString());
 		var freed = commands.Single(c => c[0].GetString() == "pathFree");
 		Assert.Contains(id, freed.EnumerateArray().Skip(1).Select(e => e.GetInt32()));
