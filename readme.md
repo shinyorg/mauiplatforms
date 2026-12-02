@@ -824,9 +824,8 @@ builds and tests every push and pull request:
 
 | Trigger | Packages | Published to |
 |---|---|---|
-| Push to `main` | `<NextVersion>-preview.<run number>` | nuget.org |
 | Tag `vX.Y.Z` or `vX.Y.Z-beta.N` | exactly `X.Y.Z` / `X.Y.Z-beta.N` | nuget.org, plus a GitHub Release with the packages and the web sample |
-| Other branches, pull requests | `<NextVersion>-preview.<run number>` | build artifacts only |
+| Branch pushes (including `main`), pull requests | `<NextVersion>-preview.<run number>` | build artifacts only |
 | Local builds | `<NextVersion>-dev` | `artifacts/nuget` |
 
 To release, push a tag, e.g. `git tag v0.4.0 && git push origin v0.4.0`. A tag with a suffix

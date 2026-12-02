@@ -1,7 +1,7 @@
 ﻿name: Build
 
 # Builds and tests the tvOS and web backends on every push and pull request.
-# - Pushes to main publish preview packages to nuget.org: <NextVersion>-preview.<run number>.
+# - Only a tag publishes to nuget.org. Branch builds are <NextVersion>-preview.<run number>, kept as build artifacts.
 # - Pushing a tag vX.Y.Z (or vX.Y.Z-beta.1 and so on) publishes exactly that version to nuget.org
 #   and creates a GitHub Release with the packages and the web sample attached.
 # - Pushes to main also deploy the web sample to GitHub Pages (https://shinyorg.github.io/mauiplatforms/).
@@ -141,13 +141,14 @@ jobs:
 
     - name: NuGet Login (OIDC)
       id: nuget-login
-      if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || steps.version.outputs.release == 'true')
+      if: github.event_name == 'push' && steps.version.outputs.release == 'true'
       uses: NuGet/login@v1
       with:
         user: aritchie
 
     - name: Publish NuGets
-      if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || steps.version.outputs.release == 'true')
+      # Releases are tagged: only a version tag publishes to nuget.org, never a branch push.
+      if: github.event_name == 'push' && steps.version.outputs.release == 'true'
       # Symbol packages (.snupkg) next to each .nupkg are pushed with it.
       run: dotnet nuget push "artifacts/nuget/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }} --skip-duplicate
 
