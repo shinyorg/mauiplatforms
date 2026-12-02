@@ -52,7 +52,7 @@
 
   <!--
     The splash screen: the app's MauiSplashScreen (an image, its Color and BaseSize, as on the other
-    platforms) is served as maui-splash.{ext} and described in the runtime config, which the WebAssembly
+    platforms; DarkColor when the browser prefers a dark color scheme) is served as maui-splash.{ext} and described in the runtime config, which the WebAssembly
     runtime loads first. Platform.Maui.Web.lib.module.js shows it from there, before .NET downloads,
     and WebSplashScreen hides it once the first window is up. Set MauiWebSplashScreen to false to leave it out.
   -->
@@ -61,11 +61,13 @@
     <PropertyGroup>
       <_MauiWebSplashExtension>@(MauiSplashScreen->'%(Extension)'->Distinct())</_MauiWebSplashExtension>
       <_MauiWebSplashColor>@(MauiSplashScreen->'%(Color)'->Distinct())</_MauiWebSplashColor>
+      <_MauiWebSplashDarkColor>@(MauiSplashScreen->'%(DarkColor)'->Distinct())</_MauiWebSplashDarkColor>
       <_MauiWebSplashBaseSize>@(MauiSplashScreen->'%(BaseSize)'->Distinct())</_MauiWebSplashBaseSize>
     </PropertyGroup>
     <ItemGroup>
       <RuntimeHostConfigurationOption Include="Platform.Maui.Web.SplashScreen.Image" Value="maui-splash$(_MauiWebSplashExtension)" />
       <RuntimeHostConfigurationOption Include="Platform.Maui.Web.SplashScreen.Color" Value="$(_MauiWebSplashColor)" Condition="'$(_MauiWebSplashColor)' != ''" />
+      <RuntimeHostConfigurationOption Include="Platform.Maui.Web.SplashScreen.DarkColor" Value="$(_MauiWebSplashDarkColor)" Condition="'$(_MauiWebSplashDarkColor)' != ''" />
       <RuntimeHostConfigurationOption Include="Platform.Maui.Web.SplashScreen.BaseSize" Value="$(_MauiWebSplashBaseSize)" Condition="'$(_MauiWebSplashBaseSize)' != ''" />
     </ItemGroup>
   </Target>

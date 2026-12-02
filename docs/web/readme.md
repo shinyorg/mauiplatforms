@@ -104,11 +104,15 @@ not `Resources/AppIcon/appicon.svg`. Any other file you want served as-is goes i
 ### Splash screen
 
 The app's `MauiSplashScreen` is its web splash screen too: the image, centred on its `Color` at its
-`BaseSize`, as on the other platforms.
+`BaseSize`, as on the other platforms. `DarkColor` is the background when the browser prefers a dark color
+scheme (`prefers-color-scheme: dark`).
 
 ```xml
-<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
+<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" DarkColor="#1B1033" BaseSize="128,128" />
 ```
+
+In a web-only project with `EnableDefaultMauiResourceItems` on (the default), `Resources/Splash/splash.svg`
+(or `.png`) is picked up without the item; add the item to set its color and size.
 
 It's on screen before .NET downloads and fades out once the first window is displayed:
 
@@ -117,8 +121,13 @@ It's on screen before .NET downloads and fades out once the first window is disp
   whatever `index.html` you have, before any assembly downloads. Platform.Maui.Web.Sdk's default page
   renders the element in the HTML itself, so it's there on the first paint. A page that has its own
   `#maui-splash` element keeps it.
+- **Your own `index.html`:** the splash screen appears once the runtime config has loaded, a moment
+  after the first paint. Give `<body>` the splash `Color` as its background so the page doesn't flash
+  another color first, and drop any "Loading…" placeholder: the splash screen covers it. To have it
+  on the first paint, put the element in the page yourself:
+  `<div id="maui-splash" aria-hidden="true" style="--maui-splash-color: #512BD4"><img src="maui-splash.svg" alt="" style="width: 128px; height: 128px"></div>`.
 - **Hiding:** by default the splash screen fades out after MAUI's first frame. Control it from code
-  with `WebSplashScreen`:
+  with `WebSplashScreen` (`Microsoft.Maui.Platform.Web`):
 
 ```csharp
 // MauiProgram.cs (inside #if BROWSER in a single project)
@@ -129,12 +138,14 @@ WebSplashScreen.Hide();                                  // ...whenever the app 
 ```
 
 - **Styling:** its rules have zero specificity, so any `#maui-splash` rule of your own wins. The
-  background is the `--maui-splash-color` custom property, the image is `#maui-splash img`, and the fade
+  background is the `--maui-splash-color` custom property (`--maui-splash-dark-color` in dark mode), the
+  image is `#maui-splash img`, and the fade
   is the `opacity` transition to `#maui-splash.maui-splash-hidden` (none under `prefers-reduced-motion`).
 - **Turning it off:** `<MauiWebSplashScreen>false</MauiWebSplashScreen>`, or no `MauiSplashScreen` item.
 
-`Color` takes a CSS color name or hex (`#RGB`, `#RRGGBB`, or MAUI's `#AARRGGBB`). `TintColor` isn't
-applied on the web.
+`Color` and `DarkColor` take a CSS color name or hex (`#RGB`, `#RRGGBB`, or MAUI's `#AARRGGBB`).
+`TintColor`, `DarkFile` and `DarkTintColor` aren't applied on the web: the same image is shown in both
+color schemes.
 
 ## How it works
 
@@ -271,6 +282,15 @@ initializer throws), so `PickOptions.FileTypes` can't carry a filter there.
 
 A MAUI single project can build for the browser the way it builds for Android or iOS: add
 `net11.0-browser` to `TargetFrameworks` and use the `Platform.Maui.Web.Sdk` MSBuild SDK.
+
+To start a new one, use the template:
+
+```bash
+dotnet new install Platform.Maui.Web.Templates
+dotnet new maui-browser -n MyApp
+```
+
+To convert an existing app, change its project like this:
 
 ```xml
 <Project Sdk="Platform.Maui.Web.Sdk/0.8.0">
@@ -486,6 +506,8 @@ maui-labs Linux heads follow the same pattern.
     <MauiFont Include="..\MyApp\Resources\Fonts\*" />
     <MauiAsset Include="..\MyApp\Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
     <MauiIcon Include="..\MyApp\Resources\AppIcon\appicon.svg" />
+    <!-- Copy Color, DarkColor and BaseSize from the app's own MauiSplashScreen item. -->
+    <MauiSplashScreen Include="..\MyApp\Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Platform.Maui.Web" Version="*-*" />

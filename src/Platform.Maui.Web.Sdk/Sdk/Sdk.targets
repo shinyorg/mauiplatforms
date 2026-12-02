@@ -49,17 +49,22 @@
       <_MauiWebSdkSplashExtension>@(MauiSplashScreen->'%(Extension)'->Distinct())</_MauiWebSdkSplashExtension>
       <_MauiWebSdkSplashColor>@(MauiSplashScreen->'%(Color)'->Distinct())</_MauiWebSdkSplashColor>
       <_MauiWebSdkSplashColor>$([System.Text.RegularExpressions.Regex]::Replace('$(_MauiWebSdkSplashColor)', '^#([0-9a-fA-F]{2})([0-9a-fA-F]{6})$', '#$2$1'))</_MauiWebSdkSplashColor>
+      <_MauiWebSdkSplashDarkColor>@(MauiSplashScreen->'%(DarkColor)'->Distinct())</_MauiWebSdkSplashDarkColor>
+      <_MauiWebSdkSplashDarkColor>$([System.Text.RegularExpressions.Regex]::Replace('$(_MauiWebSdkSplashDarkColor)', '^#([0-9a-fA-F]{2})([0-9a-fA-F]{6})$', '#$2$1'))</_MauiWebSdkSplashDarkColor>
       <_MauiWebSdkSplashBaseSize>@(MauiSplashScreen->'%(BaseSize)'->Distinct())</_MauiWebSdkSplashBaseSize>
       <_MauiWebSdkSplashWidth>$(_MauiWebSdkSplashBaseSize.Split(',')[0].Trim())</_MauiWebSdkSplashWidth>
       <_MauiWebSdkSplashHeight>$(_MauiWebSdkSplashWidth)</_MauiWebSdkSplashHeight>
       <_MauiWebSdkSplashHeight Condition="$(_MauiWebSdkSplashBaseSize.Contains(','))">$(_MauiWebSdkSplashBaseSize.Split(',')[1].Trim())</_MauiWebSdkSplashHeight>
       <_MauiWebSdkSplashImgSize Condition="'$(_MauiWebSdkSplashWidth)' != ''"> style="width: $(_MauiWebSdkSplashWidth)px%3B height: $(_MauiWebSdkSplashHeight)px"</_MauiWebSdkSplashImgSize>
-      <_MauiWebSdkSplashColorStyle Condition="'$(_MauiWebSdkSplashColor)' != ''"> style="--maui-splash-color: $(_MauiWebSdkSplashColor)"</_MauiWebSdkSplashColorStyle>
+      <_MauiWebSdkSplashColorStyle Condition="'$(_MauiWebSdkSplashColor)' != ''">--maui-splash-color: $(_MauiWebSdkSplashColor)%3B</_MauiWebSdkSplashColorStyle>
+      <_MauiWebSdkSplashColorStyle Condition="'$(_MauiWebSdkSplashDarkColor)' != ''">$(_MauiWebSdkSplashColorStyle) --maui-splash-dark-color: $(_MauiWebSdkSplashDarkColor)%3B</_MauiWebSdkSplashColorStyle>
+      <_MauiWebSdkSplashColorStyle Condition="'$(_MauiWebSdkSplashColorStyle)' != ''"> style="$(_MauiWebSdkSplashColorStyle.Trim())"</_MauiWebSdkSplashColorStyle>
       <_MauiWebSdkSplash Condition="'@(MauiSplashScreen)' != '' and '$(MauiWebSplashScreen)' != 'false'">    &lt;div id="maui-splash" aria-hidden="true"$(_MauiWebSdkSplashColorStyle)&gt;&lt;img src="maui-splash$(_MauiWebSdkSplashExtension)" alt=""$(_MauiWebSdkSplashImgSize)&gt;&lt;/div&gt;</_MauiWebSdkSplash>
       <_MauiWebSdkSplashStyle Condition="'$(_MauiWebSdkSplash)' != ''">    &lt;style id="maui-splash-styles"&gt;
         :where(#maui-splash) { position: fixed%3B inset: 0%3B z-index: 2147483647%3B display: grid%3B place-items: center%3B background: var(--maui-splash-color, #fff)%3B transition: opacity 0.25s ease-out%3B }
         :where(#maui-splash) img { max-width: 60vmin%3B max-height: 60vmin%3B object-fit: contain%3B }
         :where(#maui-splash.maui-splash-hidden) { opacity: 0%3B pointer-events: none%3B }
+        @media (prefers-color-scheme: dark) { :where(#maui-splash) { background: var(--maui-splash-dark-color, var(--maui-splash-color, #fff))%3B } }
         @media (prefers-reduced-motion: reduce) { :where(#maui-splash) { transition: none%3B } }
     &lt;/style&gt;</_MauiWebSdkSplashStyle>
       <_MauiWebSdkIndex>$(_MauiWebSdkIndex.Replace('{{SplashStyle}}', '$(_MauiWebSdkSplashStyle)').Replace('{{Splash}}', '$(_MauiWebSdkSplash)'))</_MauiWebSdkIndex>

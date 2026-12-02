@@ -22,7 +22,7 @@ function addStylesheet() {
 }
 
 // The app's MauiSplashScreen, described in the runtime config by Platform.Maui.Web.targets: the image (served as
-// maui-splash.{ext}) centred on its Color at its BaseSize, until WebSplashScreen hides it. A page that already has a
+// maui-splash.{ext}) centred on its Color (DarkColor in dark mode) at its BaseSize, until WebSplashScreen hides it. A page that already has a
 // #maui-splash element (Platform.Maui.Web.Sdk's default index.html renders one) keeps its own.
 function showSplashScreen(options) {
     const image = options['Platform.Maui.Web.SplashScreen.Image'];
@@ -38,6 +38,9 @@ function showSplashScreen(options) {
     const color = cssColor(options['Platform.Maui.Web.SplashScreen.Color']);
     if (color)
         splash.style.setProperty('--maui-splash-color', color);
+    const darkColor = cssColor(options['Platform.Maui.Web.SplashScreen.DarkColor']);
+    if (darkColor)
+        splash.style.setProperty('--maui-splash-dark-color', darkColor);
 
     const img = document.createElement('img');
     img.src = new URL(image, document.baseURI).href;
@@ -62,6 +65,7 @@ function addSplashStyles() {
   background: var(--maui-splash-color, #fff); transition: opacity 0.25s ease-out; }
 :where(#maui-splash) img { max-width: 60vmin; max-height: 60vmin; object-fit: contain; }
 :where(#maui-splash.maui-splash-hidden) { opacity: 0; pointer-events: none; }
+@media (prefers-color-scheme: dark) { :where(#maui-splash) { background: var(--maui-splash-dark-color, var(--maui-splash-color, #fff)); } }
 @media (prefers-reduced-motion: reduce) { :where(#maui-splash) { transition: none; } }`;
     document.head.appendChild(style);
 }
