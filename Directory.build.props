@@ -1,6 +1,8 @@
 <Project>
     <PropertyGroup>
         <BaseTargetFramework>net11.0</BaseTargetFramework>
+        <!-- Web apps and libraries: the SDK's browser platform (BROWSER constants, browser asset selection in NuGet). -->
+        <WebTargetFramework>$(BaseTargetFramework)-browser</WebTargetFramework>
         <MauiVersion>11.0.10</MauiVersion>
         <ShinyControlsVersion>3.0.0-beta.2</ShinyControlsVersion>
         <SkiaSharpVersion>4.151.1</SkiaSharpVersion>
@@ -13,7 +15,7 @@
             - pushing a tag vX.Y.Z publishes exactly X.Y.Z (ReleaseVersion, set by CI from the tag)
             - local builds are $(NextVersion)-dev, so they never look like a release
         -->
-        <NextVersion>0.7.0</NextVersion>
+        <NextVersion>0.8.0</NextVersion>
         <PreviewLabel Condition="'$(PreviewLabel)' == ''">dev</PreviewLabel>
         <PlatformsPackageVersion Condition="'$(ReleaseVersion)' != ''">$(ReleaseVersion)</PlatformsPackageVersion>
         <PlatformsPackageVersion Condition="'$(ReleaseVersion)' == ''">$(NextVersion)-$(PreviewLabel)</PlatformsPackageVersion>

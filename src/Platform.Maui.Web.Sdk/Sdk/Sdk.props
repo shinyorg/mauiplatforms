@@ -1,0 +1,31 @@
+<Project>
+
+  <!--
+    Platform.Maui.Web.Sdk: a MAUI single project that also targets the browser.
+
+      <Project Sdk="Platform.Maui.Web.Sdk/0.8.0">
+        <PropertyGroup>
+          <TargetFrameworks>net11.0-android;net11.0-ios;net11.0-browser</TargetFrameworks>
+          <UseMaui>true</UseMaui>
+          ...
+
+    The browser target framework is built by the WebAssembly SDK (Microsoft.NET.Sdk.WebAssembly), every
+    other one by Microsoft.NET.Sdk. The choice has to be made here, before the project body is read,
+    and a NuGet package's own props come too late for it, hence an MSBuild SDK. TargetFramework is a
+    global property in each inner build of a multi-targeted project, so it is known at this point; a
+    project with a single <TargetFramework> doesn't have it yet (see the check in Sdk.targets).
+  -->
+  <PropertyGroup>
+    <UsingPlatformMauiWebSdk>true</UsingPlatformMauiWebSdk>
+    <_MauiWebSdkIsBrowser>false</_MauiWebSdkIsBrowser>
+    <_MauiWebSdkIsBrowser Condition="$(TargetFramework.EndsWith('-browser'))">true</_MauiWebSdkIsBrowser>
+  </PropertyGroup>
+
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" Condition="'$(_MauiWebSdkIsBrowser)' != 'true'" />
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk.WebAssembly" Condition="'$(_MauiWebSdkIsBrowser)' == 'true'" />
+
+  <!-- Written when the SDK is packed: the matching Platform.Maui.Web version. -->
+  <Import Project="$(MSBuildThisFileDirectory)Platform.Maui.Web.Sdk.Version.props"
+          Condition="Exists('$(MSBuildThisFileDirectory)Platform.Maui.Web.Sdk.Version.props')" />
+
+</Project>

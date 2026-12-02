@@ -1,0 +1,94 @@
+<Project>
+
+  <!--
+    Platform.Maui.Web for the browser target framework: the package (versioned with this SDK), and its
+    build targets come with it. Set MauiWebImplicitPackageReference to false to reference it yourself
+    (or to use a project reference, as this repo's samples do).
+  -->
+  <ItemGroup Condition="'$(_MauiWebSdkIsBrowser)' == 'true' and '$(MauiWebImplicitPackageReference)' != 'false' and '$(PlatformMauiWebSdkVersion)' != ''">
+    <PackageReference Include="Platform.Maui.Web" Version="$(PlatformMauiWebSdkVersion)" IsImplicitlyDefined="true" />
+  </ItemGroup>
+
+  <!-- Platforms/Browser/ is registered with MAUI's single project by Platform.Maui.Web's own targets. -->
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" Condition="'$(_MauiWebSdkIsBrowser)' != 'true'" />
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk.WebAssembly" Condition="'$(_MauiWebSdkIsBrowser)' == 'true'" />
+
+  <!--
+    A project with a single <TargetFramework>net11.0-browser</TargetFramework> sets it in the project body,
+    after Sdk.props chose the SDK, so it got Microsoft.NET.Sdk and wouldn't build a WebAssembly app.
+  -->
+  <Target Name="_MauiWebSdkCheckTargetFramework" BeforeTargets="PrepareForBuild"
+          Condition="'$(TargetPlatformIdentifier)' == 'browser' and '$(UsingMicrosoftNETSdkWebAssembly)' != 'true'">
+    <Error Code="MAUIWEB001"
+           Text="Platform.Maui.Web.Sdk builds the browser target framework only from &lt;TargetFrameworks&gt; (plural). Use &lt;TargetFrameworks&gt;$(TargetFramework)&lt;/TargetFrameworks&gt;, or Microsoft.NET.Sdk.WebAssembly for a web-only project." />
+  </Target>
+
+  <!--
+    A single project needn't carry web boilerplate: when it has no wwwroot/index.html, the browser build
+    serves this SDK's index.html (titled with ApplicationTitle, with the app icon as favicon and the
+    MauiSplashScreen on its first paint) and main.js
+    from the app's root. Add your own wwwroot/index.html (and main.js) to replace them.
+  -->
+  <Target Name="_MauiWebSdkDefaultHostPage" AfterTargets="ResolveProjectStaticWebAssets"
+          Condition="'$(_MauiWebSdkIsBrowser)' == 'true' and '$(OutputType)' == 'Exe' and !Exists('$(MSBuildProjectDirectory)\wwwroot\index.html')">
+    <PropertyGroup>
+      <_MauiWebSdkHostDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'mauiwebsdk'))</_MauiWebSdkHostDir>
+      <_MauiWebSdkTitle>$(ApplicationTitle)</_MauiWebSdkTitle>
+      <_MauiWebSdkTitle Condition="'$(_MauiWebSdkTitle)' == ''">$(AssemblyName)</_MauiWebSdkTitle>
+      <_MauiWebSdkFavicon>favicon.ico</_MauiWebSdkFavicon>
+      <_MauiWebSdkFavicon Condition="'@(MauiIcon)' != ''">favicon%(MauiIcon.Extension)</_MauiWebSdkFavicon>
+      <_MauiWebSdkTitle>$(_MauiWebSdkTitle.Replace('&amp;', '&amp;amp;').Replace('&lt;', '&amp;lt;').Replace('&gt;', '&amp;gt;').Replace("'", '&amp;#39;'))</_MauiWebSdkTitle>
+      <_MauiWebSdkIndex>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)wwwroot\index.html'))</_MauiWebSdkIndex>
+      <_MauiWebSdkIndex>$(_MauiWebSdkIndex.Replace('{{ApplicationTitle}}', '$(_MauiWebSdkTitle)').Replace('{{Favicon}}', '$(_MauiWebSdkFavicon)'))</_MauiWebSdkIndex>
+
+      <!-- The MauiSplashScreen, in the page itself so it's on the first paint (Platform.Maui.Web's initializer would
+           otherwise add it a moment later). The same rules as the initializer's: zero specificity, so CSS can restyle it. -->
+      <_MauiWebSdkSplash />
+      <_MauiWebSdkSplashStyle />
+      <_MauiWebSdkSplashExtension>@(MauiSplashScreen->'%(Extension)'->Distinct())</_MauiWebSdkSplashExtension>
+      <_MauiWebSdkSplashColor>@(MauiSplashScreen->'%(Color)'->Distinct())</_MauiWebSdkSplashColor>
+      <_MauiWebSdkSplashColor>$([System.Text.RegularExpressions.Regex]::Replace('$(_MauiWebSdkSplashColor)', '^#([0-9a-fA-F]{2})([0-9a-fA-F]{6})$', '#$2$1'))</_MauiWebSdkSplashColor>
+      <_MauiWebSdkSplashBaseSize>@(MauiSplashScreen->'%(BaseSize)'->Distinct())</_MauiWebSdkSplashBaseSize>
+      <_MauiWebSdkSplashWidth>$(_MauiWebSdkSplashBaseSize.Split(',')[0].Trim())</_MauiWebSdkSplashWidth>
+      <_MauiWebSdkSplashHeight>$(_MauiWebSdkSplashWidth)</_MauiWebSdkSplashHeight>
+      <_MauiWebSdkSplashHeight Condition="$(_MauiWebSdkSplashBaseSize.Contains(','))">$(_MauiWebSdkSplashBaseSize.Split(',')[1].Trim())</_MauiWebSdkSplashHeight>
+      <_MauiWebSdkSplashImgSize Condition="'$(_MauiWebSdkSplashWidth)' != ''"> style="width: $(_MauiWebSdkSplashWidth)px%3B height: $(_MauiWebSdkSplashHeight)px"</_MauiWebSdkSplashImgSize>
+      <_MauiWebSdkSplashColorStyle Condition="'$(_MauiWebSdkSplashColor)' != ''"> style="--maui-splash-color: $(_MauiWebSdkSplashColor)"</_MauiWebSdkSplashColorStyle>
+      <_MauiWebSdkSplash Condition="'@(MauiSplashScreen)' != '' and '$(MauiWebSplashScreen)' != 'false'">    &lt;div id="maui-splash" aria-hidden="true"$(_MauiWebSdkSplashColorStyle)&gt;&lt;img src="maui-splash$(_MauiWebSdkSplashExtension)" alt=""$(_MauiWebSdkSplashImgSize)&gt;&lt;/div&gt;</_MauiWebSdkSplash>
+      <_MauiWebSdkSplashStyle Condition="'$(_MauiWebSdkSplash)' != ''">    &lt;style id="maui-splash-styles"&gt;
+        :where(#maui-splash) { position: fixed%3B inset: 0%3B z-index: 2147483647%3B display: grid%3B place-items: center%3B background: var(--maui-splash-color, #fff)%3B transition: opacity 0.25s ease-out%3B }
+        :where(#maui-splash) img { max-width: 60vmin%3B max-height: 60vmin%3B object-fit: contain%3B }
+        :where(#maui-splash.maui-splash-hidden) { opacity: 0%3B pointer-events: none%3B }
+        @media (prefers-reduced-motion: reduce) { :where(#maui-splash) { transition: none%3B } }
+    &lt;/style&gt;</_MauiWebSdkSplashStyle>
+      <_MauiWebSdkIndex>$(_MauiWebSdkIndex.Replace('{{SplashStyle}}', '$(_MauiWebSdkSplashStyle)').Replace('{{Splash}}', '$(_MauiWebSdkSplash)'))</_MauiWebSdkIndex>
+    </PropertyGroup>
+
+    <!-- Escaped, or WriteLinesToFile would split the page at every ';'. -->
+    <WriteLinesToFile File="$(_MauiWebSdkHostDir)index.html" Lines="$([MSBuild]::Escape($(_MauiWebSdkIndex)))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)wwwroot\main.js" DestinationFolder="$(_MauiWebSdkHostDir)" SkipUnchangedFiles="true"
+          Condition="!Exists('$(MSBuildProjectDirectory)\wwwroot\main.js')" />
+
+    <ItemGroup>
+      <_MauiWebSdkHostFile Include="$(_MauiWebSdkHostDir)index.html" />
+      <_MauiWebSdkHostFile Include="$(_MauiWebSdkHostDir)main.js" Condition="!Exists('$(MSBuildProjectDirectory)\wwwroot\main.js')" />
+      <_MauiWebSdkHostFile>
+        <RelativePath>%(Filename)%(Extension)</RelativePath>
+        <ContentRoot>$(_MauiWebSdkHostDir)</ContentRoot>
+      </_MauiWebSdkHostFile>
+      <FileWrites Include="@(_MauiWebSdkHostFile)" />
+    </ItemGroup>
+
+    <DefineStaticWebAssets CandidateAssets="@(_MauiWebSdkHostFile)" SourceType="Discovered" SourceId="$(PackageId)"
+                           ContentRoot="$(_MauiWebSdkHostDir)" BasePath="/">
+      <Output TaskParameter="Assets" ItemName="StaticWebAsset" />
+      <Output TaskParameter="Assets" ItemName="_MauiWebSdkHostAsset" />
+    </DefineStaticWebAssets>
+
+    <DefineStaticWebAssetEndpoints CandidateAssets="@(_MauiWebSdkHostAsset)" ContentTypeMappings="@(StaticWebAssetContentTypeMapping)">
+      <Output TaskParameter="Endpoints" ItemName="StaticWebAssetEndpoint" />
+    </DefineStaticWebAssetEndpoints>
+  </Target>
+
+</Project>

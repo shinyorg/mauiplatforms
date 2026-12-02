@@ -1,0 +1,42 @@
+<!-- An MSBuild SDK package (no assembly): <Project Sdk="Platform.Maui.Web.Sdk/x.y.z"> lets a MAUI single project add
+     net11.0-browser to its TargetFrameworks. Everything it does is in Sdk/. -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>netstandard2.0</TargetFramework>
+        <PackageId>Platform.Maui.Web.Sdk</PackageId>
+        <PackageVersion>$(WebPackageVersion)</PackageVersion>
+        <PackageType>MSBuildSdk</PackageType>
+        <Description>MSBuild SDK for .NET MAUI single projects that also target the browser (net11.0-browser) with Platform.Maui.Web. Builds the browser target framework as a WebAssembly app and every other target framework as usual.</Description>
+        <PackageTags>$(PackageTags) web wasm webassembly browser sdk msbuild</PackageTags>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <IncludeSymbols>false</IncludeSymbols>
+        <IncludeSource>false</IncludeSource>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+        <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+        <!-- The package has no lib/ folder on purpose. -->
+        <NoWarn>$(NoWarn);NU5128</NoWarn>
+        <EnableDefaultItems>false</EnableDefaultItems>
+        <!-- No code: the repo-wide defaults (Nullable, implicit usings) don't apply to netstandard2.0's C# 7.3. -->
+        <Nullable>disable</Nullable>
+        <ImplicitUsings>disable</ImplicitUsings>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="Sdk\**" Pack="true" PackagePath="Sdk\%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <!-- The version of Platform.Maui.Web the SDK references for the browser target framework: the one built with it. -->
+    <Target Name="_MauiWebSdkWriteVersion" BeforeTargets="_GetPackageFiles">
+        <PropertyGroup>
+            <_MauiWebSdkVersionFile>$(IntermediateOutputPath)Platform.Maui.Web.Sdk.Version.props</_MauiWebSdkVersionFile>
+        </PropertyGroup>
+        <WriteLinesToFile File="$(_MauiWebSdkVersionFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                          Lines="&lt;Project&gt;&lt;PropertyGroup&gt;&lt;PlatformMauiWebSdkVersion&gt;$(PackageVersion)&lt;/PlatformMauiWebSdkVersion&gt;&lt;/PropertyGroup&gt;&lt;/Project&gt;" />
+        <ItemGroup>
+            <None Include="$(_MauiWebSdkVersionFile)" Pack="true" PackagePath="Sdk\Platform.Maui.Web.Sdk.Version.props" />
+            <FileWrites Include="$(_MauiWebSdkVersionFile)" />
+        </ItemGroup>
+    </Target>
+
+</Project>

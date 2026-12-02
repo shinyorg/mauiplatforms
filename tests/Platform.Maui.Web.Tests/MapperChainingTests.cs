@@ -4,6 +4,9 @@ namespace Microsoft.Maui.Platform.Web.Tests;
 /// Apps customize controls through .NET MAUI's own mappers (EntryHandler.Mapper.AppendToMapping and friends). The web
 /// handlers chain those mappers after their own, so the customizations run in the browser too.
 /// </summary>
+// These read and write .NET MAUI's shared static mappers, which building a MAUI app also writes to; running them
+// alongside the "MAUI app" tests intermittently threw "Collection was modified" from PropertyMapper.GetKeys.
+[Collection("MAUI app")]
 public class MapperChainingTests
 {
 	[Fact]

@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Shiny",
+  "classifications": [ "MAUI", "Web", "WebAssembly" ],
+  "identity": "Platform.Maui.Web.Templates.MauiWeb",
+  "name": ".NET MAUI Web App",
+  "description": "A .NET MAUI app for the browser only (net11.0-browser, Platform.Maui.Web): WebAssembly, real DOM elements, no Blazor.",
+  "shortName": "mauiweb",
+  "sourceName": "MauiWebApp",
+  "preferNameDirectory": true,
+  "tags": { "language": "C#", "type": "project" },
+  "primaryOutputs": [ { "path": "MauiWebApp.csproj" } ]
+}

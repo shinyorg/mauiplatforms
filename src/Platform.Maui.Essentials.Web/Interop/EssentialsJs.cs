@@ -10,14 +10,11 @@ namespace Microsoft.Maui.Essentials.Web.Interop;
 internal static partial class EssentialsJs
 {
 	public const string Module = "maui-web-essentials";
-	public const string ContentPath = "_content/Platform.Maui.Web.Essentials/";
 
-	static Task? _load;
-
-	public static bool IsLoaded => _load?.IsCompletedSuccessfully == true;
+	public static bool IsLoaded => WebAssets.IsModuleLoaded(Module);
 
 	public static Task EnsureLoadedAsync()
-		=> _load ??= JSHost.ImportAsync(Module, new Uri(new Uri(WebMauiApplication.BaseUri), ContentPath + "maui-web-essentials.js").ToString());
+		=> WebAssets.ImportModuleAsync(Module, MauiWebAssets.MauiWebEssentialsJs);
 
 	/// <summary>Runs <paramref name="action"/> once the module is loaded; failures are logged, not thrown.</summary>
 	public static async void WhenLoaded(Action action)

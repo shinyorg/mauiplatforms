@@ -7,15 +7,12 @@ namespace Shiny.Maui.Controls.Media.Web.Interop;
 internal static partial class MediaJs
 {
 	public const string Module = "shiny-mediaelement-web";
-	public const string ContentPath = "_content/Shiny.Maui.Controls.MediaElement.Web/";
 
-	static Task? _load;
-
-	public static bool IsLoaded => _load?.IsCompletedSuccessfully == true;
+	public static bool IsLoaded => WebAssets.IsModuleLoaded(Module);
 
 	/// <summary>Imports the module once. Static web assets serve it; nothing goes in index.html.</summary>
 	public static Task EnsureLoadedAsync()
-		=> _load ??= JSHost.ImportAsync(Module, new Uri(new Uri(WebMauiApplication.BaseUri), ContentPath + "shiny-mediaelement-web.js").ToString());
+		=> WebAssets.ImportModuleAsync(Module, MauiWebAssets.ShinyMediaelementWebJs);
 
 	[JSImport("create", Module)]
 	public static partial JSObject Create([JSMarshalAs<JSType.Function<JSType.String, JSType.Number>>] Action<string, double> onEvent);

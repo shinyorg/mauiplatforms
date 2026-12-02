@@ -2,6 +2,8 @@
     <Folder Name="/samples/">
         <Project Path="samples/SampleTv/SampleTv.csproj"/>
         <Project Path="samples/SampleWeb/SampleWeb.csproj"/>
+        <Project Path="samples/SampleSingle/SampleSingle.csproj"/>
+        <Project Path="samples/SampleLibrary/SampleLibrary.csproj"/>
     </Folder>
     <Folder Name="/Solution/">
         <File Path=".github\workflows\build.yml"/>
@@ -18,6 +20,8 @@
     <Project Path="src\Platform.Maui.Web\Platform.Maui.Web.csproj"/>
     <Project Path="src\Platform.Maui.Web.SkiaSharp\Platform.Maui.Web.SkiaSharp.csproj"/>
     <Project Path="src\Platform.Maui.Web.Maps\Platform.Maui.Web.Maps.csproj"/>
+    <Project Path="src\Platform.Maui.Web.Sdk\Platform.Maui.Web.Sdk.csproj"/>
+    <Project Path="templates\Platform.Maui.Web.Templates\Platform.Maui.Web.Templates.csproj"/>
     <Project Path="src\Shiny.Maui.Controls.Camera.Web\Shiny.Maui.Controls.Camera.Web.csproj"/>
     <Project Path="src\Shiny.Maui.Controls.MediaElement.Web\Shiny.Maui.Controls.MediaElement.Web.csproj"/>
 </Solution>

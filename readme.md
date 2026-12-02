@@ -15,7 +15,7 @@ gallery plus a Shiny Controls tab, running entirely in your browser. The
 Both backends use the platform-agnostic MAUI NuGet packages (`net11.0` fallback assemblies) and provide custom
 handler implementations that bridge MAUI's layout/rendering system to the native UI of each platform.
 
-**Getting started:** [set up a web app](#setting-up-a-web-app) · [set up an Apple TV app](#setting-up-an-apple-tv-app)
+**Getting started:** [set up a web app](#setting-up-a-web-app) · [add the browser to a MAUI app](docs/web/readme.md#single-project-the-browser-as-another-target-framework) · [ship web assets from a library](docs/web/readme.md#shipping-web-assets-from-a-library) · [set up an Apple TV app](#setting-up-an-apple-tv-app)
 
 > **macOS has moved.** The macOS (AppKit) backend that started here was merged into
 > [dotnet/maui-labs](https://github.com/dotnet/maui-labs) and continues there as
@@ -53,12 +53,15 @@ You need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). N
 
 #### 1. Create the project
 
-Create a folder with this project file (`MyApp.csproj`):
+Create a folder with this project file (`MyApp.csproj`). For an existing MAUI app, add
+`net11.0-browser` to its `TargetFrameworks` instead: see
+[Single project](docs/web/readme.md#single-project-the-browser-as-another-target-framework).
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk.WebAssembly">
   <PropertyGroup>
-    <TargetFramework>net11.0</TargetFramework>
+    <!-- The .NET SDK's browser platform (from 0.8.0; earlier versions used plain net11.0). -->
+    <TargetFramework>net11.0-browser</TargetFramework>
     <OutputType>Exe</OutputType>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -198,10 +201,11 @@ public class App : Application
 
 Everything else is standard MAUI: XAML or C# pages, `Shell`, `NavigationPage`, bindings, styles, `DisplayAlertAsync`.
 
-> **Already have a MAUI app?** Add a web project beside it that links the app's XAML and C#
-> (leaving `Platforms/` and `MauiProgram.cs` behind), or move the UI into a shared library that also
-> targets plain `net11.0`. XAML needs no web-specific setup. See
-> [XAML and existing MAUI apps](docs/web/readme.md#xaml-and-existing-maui-apps) for the project file.
+> **Already have a MAUI app?** Add `net11.0-browser` to its `TargetFrameworks` with the
+> `Platform.Maui.Web.Sdk` MSBuild SDK, and put the entry point in `Platforms/Browser/`. See
+> [Single project](docs/web/readme.md#single-project-the-browser-as-another-target-framework). Or keep a
+> separate web project that links the app's XAML and C#: see
+> [XAML and existing MAUI apps](docs/web/readme.md#xaml-and-existing-maui-apps).
 
 #### 7. Add resources (optional)
 
@@ -213,8 +217,11 @@ The same folders as a MAUI single project are picked up automatically and served
 | `Resources/Fonts/` | `MauiFont` | Register with `ConfigureFonts`; variable fonts get their full weight range |
 | `Resources/Raw/` | `MauiAsset` | Read with `FileSystem.OpenAppPackageFileAsync("file.txt")` |
 | `Resources/AppIcon/appicon.svg` | `MauiIcon` | Served as `favicon.svg` (linked in step 2) |
+| `Resources/Splash/splash.svg` | `MauiSplashScreen` | Shown while .NET loads, until the first page is up. See [Splash screen](docs/web/readme.md#splash-screen) |
 
 Set `<EnableDefaultMauiResourceItems>false</EnableDefaultMauiResourceItems>` to declare these items yourself.
+Give the splash screen its color and size as on the other platforms:
+`<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />`.
 
 #### 8. Run it
 
@@ -432,7 +439,8 @@ built this way.
 src/
   Platform.Maui.TvOS/               # tvOS backend library (net11.0-tvos)
   Platform.Maui.Essentials.TvOS/    # tvOS Essentials library
-  Platform.Maui.Web/                # Web backend library (net11.0, browser/WebAssembly)
+  Platform.Maui.Web/                # Web backend library (net11.0-browser, WebAssembly)
+  Platform.Maui.Web.Sdk/            # MSBuild SDK: net11.0-browser in a MAUI single project
   Platform.Maui.Essentials.Web/     # Web Essentials library
   Platform.Maui.Web.SkiaSharp/      # Web handler for SkiaSharp's SKCanvasView (Skia on WebAssembly)
   Platform.Maui.Web.Maps/           # Web handlers for MAUI's Map control (Leaflet + OpenStreetMap)
@@ -442,6 +450,8 @@ samples/
   Sample/                           # Shared sample code (Pages, Platforms/)
   SampleTv/                         # tvOS sample app (a streaming-style catalog driven by the Siri Remote)
   SampleWeb/                        # Web gallery app (MAUI and Shiny Controls tabs)
+  SampleSingle/                     # One MAUI project for Mac Catalyst and the browser (Platform.Maui.Web.Sdk)
+  SampleLibrary/                    # Multi-targeted MAUI library shipping web assets (TypeScript, CSS, image)
 tests/
   Platform.Maui.Web.Tests/          # Web unit tests (xUnit)
   browser/                          # Web end-to-end smoke test (headless Chrome)

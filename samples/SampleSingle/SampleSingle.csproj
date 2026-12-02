@@ -1,0 +1,51 @@
+<!--
+  One .NET MAUI project for Mac Catalyst and the browser, built with Platform.Maui.Web.Sdk.
+
+  An app outside this repo writes <Project Sdk="Platform.Maui.Web.Sdk/0.8.0">, and the SDK references the matching
+  Platform.Maui.Web package for the browser target framework. Here the SDK and Platform.Maui.Web come from source, so
+  the project imports the SDK's files itself and uses a project reference.
+-->
+<Project>
+    <Import Project="..\..\src\Platform.Maui.Web.Sdk\Sdk\Sdk.props" />
+
+    <PropertyGroup>
+        <TargetFrameworks>net11.0-maccatalyst;net11.0-browser</TargetFrameworks>
+        <OutputType>Exe</OutputType>
+        <UseMaui>true</UseMaui>
+        <SingleProject>true</SingleProject>
+        <RootNamespace>SampleSingle</RootNamespace>
+        <ApplicationTitle>MAUI Single Project</ApplicationTitle>
+        <ApplicationId>org.shiny.single</ApplicationId>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">17.0</SupportedOSPlatformVersion>
+        <!-- From source: a project reference below instead of the SDK's implicit package reference. -->
+        <MauiWebImplicitPackageReference>false</MauiWebImplicitPackageReference>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
+        <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
+        <MauiImage Include="Resources\Images\*" />
+        <MauiImage Update="Resources\Images\dotnet_bot.png" BaseSize="222,185" />
+        <MauiFont Include="Resources\Fonts\*" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <!-- A multi-targeted MAUI library with web assets (TypeScript, CSS, a library initializer and an image). -->
+        <ProjectReference Include="..\SampleLibrary\SampleLibrary.csproj" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'browser'">
+        <ProjectReference Include="..\..\src\Platform.Maui.Web\Platform.Maui.Web.csproj" />
+        <ProjectReference Include="..\..\src\Platform.Maui.Essentials.Web\Platform.Maui.Essentials.Web.csproj" />
+    </ItemGroup>
+
+    <Import Project="..\..\src\Platform.Maui.Web.Sdk\Sdk\Sdk.targets" />
+    <!-- Package consumers get this from the package's build/ folder; a project reference must import it. -->
+    <Import Project="..\..\src\Platform.Maui.Web\buildTransitive\Platform.Maui.Web.targets" Condition="$(TargetFramework.EndsWith('-browser'))" />
+</Project>

@@ -1,0 +1,44 @@
+<!-- dotnet new templates: maui-browser (a MAUI single project that also targets net11.0-browser) and mauiweb (web only).
+     The templates' package versions are this pack's version, written into their project files when packing. -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>netstandard2.0</TargetFramework>
+        <PackageId>Platform.Maui.Web.Templates</PackageId>
+        <PackageVersion>$(WebPackageVersion)</PackageVersion>
+        <PackageType>Template</PackageType>
+        <Description>dotnet new templates for Platform.Maui.Web: maui-browser (a .NET MAUI single project for Android, iOS, Mac Catalyst and the browser) and mauiweb (a .NET MAUI app for the browser only).</Description>
+        <PackageTags>$(PackageTags) web wasm webassembly browser templates dotnet-new</PackageTags>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <IncludeSymbols>false</IncludeSymbols>
+        <IncludeSource>false</IncludeSource>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+        <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+        <EnableDefaultItems>false</EnableDefaultItems>
+        <Nullable>disable</Nullable>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <NoWarn>$(NoWarn);NU5128</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="content\**" Exclude="content\**\*.csproj;content\**\bin\**;content\**\obj\**" Pack="true" PackagePath="content\%(RecursiveDir)%(Filename)%(Extension)" />
+        <_TemplateProject Include="content\**\*.csproj" />
+    </ItemGroup>
+
+    <!-- The template project files with this pack's version in place of __PLATFORM_MAUI_WEB_VERSION__, and the MAUI version
+         Platform.Maui.Web is built against in place of __MAUI_VERSION__. -->
+    <Target Name="_StampTemplateVersions" BeforeTargets="_GetPackageFiles">
+        <ItemGroup>
+            <_StampedTemplateProject Include="@(_TemplateProject)">
+                <Stamped>$(IntermediateOutputPath)templates\%(RecursiveDir)%(Filename)%(Extension)</Stamped>
+                <Text>$([System.IO.File]::ReadAllText('%(FullPath)').Replace('__PLATFORM_MAUI_WEB_VERSION__', '$(PackageVersion)').Replace('__MAUI_VERSION__', '$(MauiVersion)'))</Text>
+            </_StampedTemplateProject>
+        </ItemGroup>
+        <WriteLinesToFile File="%(_StampedTemplateProject.Stamped)" Lines="$([MSBuild]::Escape('%(_StampedTemplateProject.Text)'))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+        <ItemGroup>
+            <None Include="%(_StampedTemplateProject.Stamped)" Pack="true" PackagePath="content\%(_StampedTemplateProject.RecursiveDir)%(_StampedTemplateProject.Filename)%(_StampedTemplateProject.Extension)" />
+            <FileWrites Include="@(_StampedTemplateProject->'%(Stamped)')" />
+        </ItemGroup>
+    </Target>
+
+</Project>

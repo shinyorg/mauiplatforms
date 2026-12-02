@@ -7,24 +7,15 @@ namespace Microsoft.Maui.Platform.Web.Maps.Interop;
 internal static partial class MapsJs
 {
 	public const string Module = "maui-web-maps";
-	public const string ContentPath = "_content/Platform.Maui.Web.Maps/";
 
-	static Task? _load;
-
-	public static bool IsLoaded { get; private set; }
+	public static bool IsLoaded => WebAssets.IsModuleLoaded(Module);
 
 	/// <summary>
 	/// Imports the module once. Static web assets serve it; nothing goes in index.html. Leaflet itself
 	/// is loaded by the module when the first map is created.
 	/// </summary>
 	public static Task EnsureLoadedAsync()
-		=> _load ??= LoadAsync();
-
-	static async Task LoadAsync()
-	{
-		await JSHost.ImportAsync(Module, new Uri(new Uri(WebMauiApplication.BaseUri), ContentPath + "maui-web-maps.js").ToString());
-		IsLoaded = true;
-	}
+		=> WebAssets.ImportModuleAsync(Module, MauiWebAssets.MauiWebMapsJs);
 
 	/// <summary>
 	/// Creates a Leaflet map inside <paramref name="host"/>. <paramref name="onEvent"/> receives

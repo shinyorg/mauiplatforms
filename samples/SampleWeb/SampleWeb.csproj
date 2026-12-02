@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.WebAssembly">
 
     <PropertyGroup>
-        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <TargetFramework>$(WebTargetFramework)</TargetFramework>
         <OutputType>Exe</OutputType>
         <RootNamespace>SampleWeb</RootNamespace>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -50,6 +50,8 @@
     <ItemGroup>
         <!-- A Link names the image, as in MAUI's resizetizer: this is "app_logo.png" in the app. -->
         <MauiImage Include="Resources\AppIcon\appicon.svg" Link="Resources\Images\app_logo.svg" />
+        <!-- The splash screen, as on the other platforms: shown while .NET loads, until the gallery's first frame. -->
+        <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#5B3FE0" BaseSize="128,128" />
     </ItemGroup>
 
     <ItemGroup>

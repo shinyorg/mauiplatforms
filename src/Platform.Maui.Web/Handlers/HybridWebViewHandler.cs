@@ -67,7 +67,7 @@ public class HybridWebViewHandler : WebElementHandler<IHybridWebView, WebElement
 
 		var baseUri = new Uri(WebMauiApplication.BaseUri);
 		var pageUrl = new Uri(baseUri, source).ToString();
-		var bridgeUrl = new Uri(baseUri, WebMauiApplication.ContentPath + "maui-hybridwebview.js").ToString();
+		var bridgeUrl = new Uri(baseUri, MauiWebAssets.MauiHybridwebviewJs).ToString();
 		Dom.HybridLoad(handler.PlatformView.Js, pageUrl, bridgeUrl, handler.OnRawMessage, handler.OnInvokeDotNet)
 			.FireAndForget("Loading the HybridWebView page");
 	}

@@ -12,6 +12,9 @@ internal static partial class Dom
 	[JSImport("init", Module)]
 	public static partial string Init();
 
+	[JSImport("hideSplashScreen", Module)]
+	public static partial void HideSplashScreen();
+
 	[JSImport("createElement", Module)]
 	public static partial JSObject CreateElement(string tag, string? className);
 

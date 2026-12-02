@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:lib="clr-namespace:SampleLibrary;assembly=SampleLibrary"
+             x:Class="SampleSingle.MainPage"
+             Title="Home">
+    <ScrollView>
+        <VerticalStackLayout Padding="30,0" Spacing="25">
+            <Image Source="dotnet_bot.png" HeightRequest="185" Aspect="AspectFit" SemanticProperties.Description="dot net bot" />
+            <Label Text="Hello, single project!" FontFamily="OpenSansSemibold" FontSize="32" HorizontalOptions="Center" />
+            <Label x:Name="PlatformLabel" HorizontalOptions="Center" />
+            <lib:GreetingView />
+            <Button x:Name="CounterButton" Text="Click me" Clicked="OnCounterClicked" HorizontalOptions="Fill" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

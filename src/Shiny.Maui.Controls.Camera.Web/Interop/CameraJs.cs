@@ -7,13 +7,10 @@ namespace Shiny.Maui.Controls.Camera.Web.Interop;
 internal static partial class CameraJs
 {
 	public const string Module = "shiny-camera-web";
-	public const string ContentPath = "_content/Shiny.Maui.Controls.Camera.Web/";
-
-	static Task? _load;
 
 	/// <summary>Imports the module once. Static web assets serve it; nothing goes in index.html.</summary>
 	public static Task EnsureLoadedAsync()
-		=> _load ??= JSHost.ImportAsync(Module, new Uri(new Uri(WebMauiApplication.BaseUri), ContentPath + "shiny-camera-web.js").ToString());
+		=> WebAssets.ImportModuleAsync(Module, MauiWebAssets.ShinyCameraWebJs);
 
 	/// <summary>Copies a buffer parked by the module into managed memory.</summary>
 	public static byte[] TakeBuffer(int id)

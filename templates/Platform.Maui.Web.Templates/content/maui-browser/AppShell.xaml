@@ -1,0 +1,11 @@
+<Shell
+    x:Class="MauiBrowserApp.AppShell"
+    xmlns:local="clr-namespace:MauiBrowserApp"
+    Title="MauiBrowserApp">
+
+    <ShellContent
+        Title="Home"
+        ContentTemplate="{DataTemplate local:MainPage}"
+        Route="MainPage" />
+
+</Shell>

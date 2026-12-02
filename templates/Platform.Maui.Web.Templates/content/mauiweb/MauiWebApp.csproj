@@ -1,0 +1,32 @@
+<!-- A .NET MAUI app for the browser only: WebAssembly, real DOM elements, no Blazor. -->
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+	<PropertyGroup>
+		<TargetFramework>net11.0-browser</TargetFramework>
+		<OutputType>Exe</OutputType>
+		<RootNamespace>MauiWebApp</RootNamespace>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<!-- [JSImport] marshalling generates unsafe code. -->
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+		<!-- Read at runtime by AppInfo (Name, PackageName, VersionString, BuildString). -->
+		<ApplicationTitle>MauiWebApp</ApplicationTitle>
+		<ApplicationId>com.companyname.mauiwebapp</ApplicationId>
+		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+		<ApplicationVersion>1</ApplicationVersion>
+	</PropertyGroup>
+
+	<!-- MauiImage, MauiFont, MauiAsset and MauiIcon come from Resources/ by default and are served from the site root. -->
+
+	<ItemGroup>
+		<!-- Shown while .NET loads, until the first page is up (WebSplashScreen controls it). -->
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Platform.Maui.Web" Version="__PLATFORM_MAUI_WEB_VERSION__" />
+		<PackageReference Include="Platform.Maui.Web.Essentials" Version="__PLATFORM_MAUI_WEB_VERSION__" />
+	</ItemGroup>
+
+</Project>

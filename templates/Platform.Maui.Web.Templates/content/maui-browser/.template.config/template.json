@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Shiny",
+  "classifications": [ "MAUI", "Android", "iOS", "Mac Catalyst", "Web", "WebAssembly", "Mobile" ],
+  "identity": "Platform.Maui.Web.Templates.MauiBrowser",
+  "name": ".NET MAUI App with the browser",
+  "description": "A .NET MAUI single project for Android, iOS, Mac Catalyst and the browser (net11.0-browser, Platform.Maui.Web).",
+  "shortName": "maui-browser",
+  "sourceName": "MauiBrowserApp",
+  "preferNameDirectory": true,
+  "tags": { "language": "C#", "type": "project" },
+  "primaryOutputs": [ { "path": "MauiBrowserApp.csproj" } ]
+}

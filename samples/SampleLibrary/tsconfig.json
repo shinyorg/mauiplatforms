@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "strict": true,
+    "sourceMap": true,
+    "noEmitOnError": true
+  },
+  "include": [ "wwwroot/**/*.ts" ]
+}

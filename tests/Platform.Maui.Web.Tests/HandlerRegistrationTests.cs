@@ -12,7 +12,7 @@ public class HandlerRegistrationTests
 	sealed class TestApp : Application;
 
 	/// <summary>
-	/// Controls registers its own handlers per concrete type, and in a net10.0 build those are stubs
+	/// Controls registers its own handlers per concrete type, and in a build without a platform of its own (net11.0-browser) those are stubs
 	/// that throw NotImplementedException. Every registration must resolve to a web handler.
 	/// </summary>
 	[Fact]

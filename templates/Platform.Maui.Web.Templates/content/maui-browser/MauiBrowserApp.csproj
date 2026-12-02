@@ -1,0 +1,62 @@
+<!-- Platform.Maui.Web.Sdk builds net11.0-browser as a WebAssembly app and the other target frameworks as usual. -->
+<Project Sdk="Platform.Maui.Web.Sdk/__PLATFORM_MAUI_WEB_VERSION__">
+
+	<PropertyGroup>
+		<!-- TargetFrameworks (plural) even for one: the SDK chooses the WebAssembly SDK per target framework. -->
+		<TargetFrameworks>net11.0-android;net11.0-browser</TargetFrameworks>
+		<TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('linux'))">$(TargetFrameworks);net11.0-ios;net11.0-maccatalyst</TargetFrameworks>
+
+		<OutputType>Exe</OutputType>
+		<RootNamespace>MauiBrowserApp</RootNamespace>
+		<UseMaui>true</UseMaui>
+		<SingleProject>true</SingleProject>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<!-- [JSImport] marshalling in the browser build generates unsafe code. -->
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+		<!-- Display name: also the browser tab's title. -->
+		<ApplicationTitle>MauiBrowserApp</ApplicationTitle>
+
+		<!-- App Identifier -->
+		<ApplicationId>com.companyname.mauibrowserapp</ApplicationId>
+
+		<!-- Versions -->
+		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+		<ApplicationVersion>1</ApplicationVersion>
+
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">17.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- App Icon (the browser's favicon too) -->
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
+
+		<!-- Splash Screen -->
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
+
+		<!-- Images -->
+		<MauiImage Include="Resources\Images\*" />
+		<MauiImage Update="Resources\Images\dotnet_bot.png" BaseSize="222,185" />
+
+		<!-- Custom Fonts -->
+		<MauiFont Include="Resources\Fonts\*" />
+
+		<!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
+		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- At least the version Platform.Maui.Web needs ($(MauiVersion) is the installed workload's, which may be older). -->
+		<PackageReference Include="Microsoft.Maui.Controls" Version="__MAUI_VERSION__" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />
+	</ItemGroup>
+
+	<!-- The SDK references Platform.Maui.Web for the browser; Essentials is optional. -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'browser'">
+		<PackageReference Include="Platform.Maui.Web.Essentials" Version="__PLATFORM_MAUI_WEB_VERSION__" />
+	</ItemGroup>
+
+</Project>

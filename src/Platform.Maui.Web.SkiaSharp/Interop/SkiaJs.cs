@@ -7,21 +7,12 @@ namespace Microsoft.Maui.Platform.Web.Skia.Interop;
 internal static partial class SkiaJs
 {
 	public const string Module = "maui-web-skiasharp";
-	public const string ContentPath = "_content/Platform.Maui.Web.SkiaSharp/";
 
-	static Task? _load;
-
-	public static bool IsLoaded { get; private set; }
+	public static bool IsLoaded => WebAssets.IsModuleLoaded(Module);
 
 	/// <summary>Imports the module once. Static web assets serve it; nothing goes in index.html.</summary>
 	public static Task EnsureLoadedAsync()
-		=> _load ??= LoadAsync();
-
-	static async Task LoadAsync()
-	{
-		await JSHost.ImportAsync(Module, new Uri(new Uri(WebMauiApplication.BaseUri), ContentPath + "maui-web-skiasharp.js").ToString());
-		IsLoaded = true;
-	}
+		=> WebAssets.ImportModuleAsync(Module, MauiWebAssets.MauiWebSkiasharpJs);
 
 	[JSImport("requestFrame", Module)]
 	public static partial void RequestFrame([JSMarshalAs<JSType.Function>] Action callback);

@@ -61,20 +61,32 @@ public static class WebImageSource
 		return file;
 	}
 
-	static HashSet<string> VectorImages => _vectorImages ??= LoadVectorImages();
-
-	static HashSet<string> LoadVectorImages()
+	// The app's SVG MauiImages and those of the libraries loaded so far (a library declares its own, and is loaded
+	// by the time one of its controls asks for an image). Re-read when more assemblies have loaded.
+	static HashSet<string> VectorImages
 	{
-		var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-		var assembly = Assembly.GetEntryAssembly();
-		if (assembly is null)
-			return set;
-		foreach (var meta in assembly.GetCustomAttributes<AssemblyMetadataAttribute>())
+		get
 		{
-			if (meta.Key == "MauiWebVectorImage" && meta.Value is { Length: > 0 } value)
-				set.Add(value);
+			var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+			if (_vectorImages is null || assemblies.Length != _vectorImageAssemblyCount)
+			{
+				_vectorImages = LoadVectorImages(assemblies);
+				_vectorImageAssemblyCount = assemblies.Length;
+			}
+			return _vectorImages;
 		}
-		return set;
+	}
+
+	static int _vectorImageAssemblyCount;
+
+	static HashSet<string> LoadVectorImages(Assembly[] assemblies)
+	{
+		var values = assemblies
+			.Where(a => !a.IsDynamic)
+			.SelectMany(a => a.GetCustomAttributes<AssemblyMetadataAttribute>())
+			.Where(meta => meta.Key == "MauiWebVectorImage" && meta.Value is { Length: > 0 })
+			.Select(meta => meta.Value!);
+		return new HashSet<string>(values, StringComparer.OrdinalIgnoreCase);
 	}
 
 	static string? Sniff(byte[] data)

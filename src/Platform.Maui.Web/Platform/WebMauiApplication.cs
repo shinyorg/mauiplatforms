@@ -14,7 +14,7 @@ namespace Microsoft.Maui.Platform.Web;
 public abstract class WebMauiApplication : IPlatformApplication
 {
 	/// <summary>Where the backend's static web assets are served from.</summary>
-	public const string ContentPath = "_content/Platform.Maui.Web/";
+	public const string ContentPath = MauiWebAssets.ContentPath;
 
 	readonly Dictionary<IWindow, WebWindow> _windows = new();
 	WebMauiContext _applicationContext = null!;
@@ -62,8 +62,9 @@ public abstract class WebMauiApplication : IPlatformApplication
 	public async Task RunAsync()
 	{
 		var baseUri = JSHost.GlobalThis.GetPropertyAsJSObject("document")?.GetPropertyAsString("baseURI") ?? "/";
-		await JSHost.ImportAsync(Dom.Module, new Uri(new Uri(baseUri), ContentPath + "maui-web.js").ToString());
+		await JSHost.ImportAsync(Dom.Module, new Uri(new Uri(baseUri), MauiWebAssets.MauiWebJs).ToString());
 		BaseUri = Dom.Init();
+		WebSplashScreen.OnModuleLoaded();
 
 		// Like the native platforms' UI threads: continuations and async void failures go through the dispatcher.
 		WebSynchronizationContext.Install();
@@ -71,6 +72,10 @@ public abstract class WebMauiApplication : IPlatformApplication
 		IPlatformApplication.Current = this;
 
 		var mauiApp = CreateMauiApp();
+		if (mauiApp.Services.GetService<IDispatcherProvider>() is not WebDispatcherProvider)
+			throw new InvalidOperationException(
+				"The MauiApp wasn't built for the browser: call builder.UseMauiAppWeb<App>() instead of UseMauiApp<App>() " +
+				"(in a single project, inside #if BROWSER).");
 		var rootContext = new WebMauiContext(mauiApp.Services);
 		_applicationContext = rootContext.MakeApplicationScope(this);
 		Services = _applicationContext.Services;
@@ -84,6 +89,7 @@ public abstract class WebMauiApplication : IPlatformApplication
 		appHandler.SetVirtualView(_application);
 
 		CreateWindow(null);
+		WebSplashScreen.OnFirstWindowShown();
 		WebPageVisibility.Start(this);
 		OnStarted();
 	}

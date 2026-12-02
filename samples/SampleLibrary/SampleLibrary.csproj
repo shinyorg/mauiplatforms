@@ -1,0 +1,39 @@
+<!--
+  A .NET MAUI library for Mac Catalyst and the browser that ships web assets, built the way a Blazor library is:
+  everything under wwwroot/ is a static web asset (served at _content/SampleLibrary/ and published with the app), from
+  the static web assets SDK. wwwroot/greeting.ts is compiled to greeting.js by Microsoft.TypeScript.MSBuild, and
+  SampleLibrary.lib.module.js is a library initializer the WebAssembly runtime calls at startup.
+-->
+<Project Sdk="Microsoft.NET.Sdk.StaticWebAssets">
+
+    <PropertyGroup>
+        <TargetFrameworks>net11.0-maccatalyst;net11.0-browser</TargetFrameworks>
+        <UseMaui>true</UseMaui>
+        <SingleProject>true</SingleProject>
+        <RootNamespace>SampleLibrary</RootNamespace>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">17.0</SupportedOSPlatformVersion>
+        <!-- [JSImport] marshalling generates unsafe code. -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- Served from the app's root on the web, like the app's own images: Source="library_badge.png" works everywhere. -->
+        <MauiImage Include="Resources\Images\*" />
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <PackageReference Include="Microsoft.TypeScript.MSBuild" Version="7.0.1" PrivateAssets="all" />
+        <!-- The compiler's settings, not an asset: otherwise it's copied into every app that references the library. -->
+        <Content Update="tsconfig.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'browser'">
+        <ProjectReference Include="..\..\src\Platform.Maui.Web\Platform.Maui.Web.csproj" />
+    </ItemGroup>
+
+    <!-- Package consumers get this from Platform.Maui.Web's build/ folder; a project reference must import it. An Import's condition
+         is read before the SDK sets TargetPlatformIdentifier, hence the TargetFramework check. -->
+    <Import Project="..\..\src\Platform.Maui.Web\buildTransitive\Platform.Maui.Web.targets" Condition="$(TargetFramework.EndsWith('-browser'))" />
+
+</Project>

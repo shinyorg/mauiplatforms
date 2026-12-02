@@ -8,6 +8,8 @@
       "src\\Platform.Maui.Web\\Platform.Maui.Web.csproj",
       "src\\Platform.Maui.Web.SkiaSharp\\Platform.Maui.Web.SkiaSharp.csproj",
       "src\\Platform.Maui.Web.Maps\\Platform.Maui.Web.Maps.csproj",
+      "src\\Platform.Maui.Web.Sdk\\Platform.Maui.Web.Sdk.csproj",
+      "templates\\Platform.Maui.Web.Templates\\Platform.Maui.Web.Templates.csproj",
       "tests\\Platform.Maui.Web.Tests\\Platform.Maui.Web.Tests.csproj"
     ]
   }

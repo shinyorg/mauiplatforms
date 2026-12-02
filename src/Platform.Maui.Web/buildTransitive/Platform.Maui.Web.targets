@@ -6,7 +6,7 @@
 
     The static web assets SDK would generate a build/Platform.Maui.Web.targets of its own when
     packing (from the .NET 11 SDK on; earlier SDKs generated a .props), which replaced this file in
-    the package and left consuming apps without the WEB/BROWSER constants or their MAUI resources.
+    the package and left consuming apps without the WEB constant or their MAUI resources.
     Platform.Maui.Web.csproj turns that generation off, as the SDK asks of packages with their own
     targets, so this file imports the package's static web assets (maui-web.js/.css) itself. With a
     project reference (SampleWeb) those files don't exist and the static web assets come from the
@@ -24,8 +24,11 @@
     <AvailableItemName Include="MauiSplashScreen" />
   </ItemGroup>
 
+  <!-- BROWSER (and BROWSER1_0_OR_GREATER) come from the net11.0-browser target framework; WEB is kept for existing code. -->
   <PropertyGroup>
-    <DefineConstants>$(DefineConstants);WEB;BROWSER</DefineConstants>
+    <DefineConstants>$(DefineConstants);WEB</DefineConstants>
+    <!-- A MAUI single project (UseMaui) lists its resources itself, as MAUI's template does; a web-only project gets these defaults. -->
+    <EnableDefaultMauiResourceItems Condition="'$(EnableDefaultMauiResourceItems)' == '' and '$(UseMaui)' == 'true'">false</EnableDefaultMauiResourceItems>
     <EnableDefaultMauiResourceItems Condition="'$(EnableDefaultMauiResourceItems)' == ''">true</EnableDefaultMauiResourceItems>
   </PropertyGroup>
 
@@ -37,6 +40,36 @@
     </MauiAsset>
   </ItemGroup>
 
+  <!--
+    MAUI's single project compiles Platforms/<platform>/ only for the platforms it knows, and removes every
+    other folder under Platforms/. MauiPlatformSpecificFolder is its extension point for other backends:
+    Platforms/Browser/ is compiled for the browser target framework only, in apps (Program.cs and the
+    WebMauiApplication subclass) and libraries alike.
+  -->
+  <ItemGroup Condition="'$(UseMaui)' == 'true' and '$(SingleProject)' == 'true'">
+    <MauiPlatformSpecificFolder Include="Platforms\Browser\" TargetPlatformIdentifiers="browser" />
+  </ItemGroup>
+
+  <!--
+    The splash screen: the app's MauiSplashScreen (an image, its Color and BaseSize, as on the other
+    platforms) is served as maui-splash.{ext} and described in the runtime config, which the WebAssembly
+    runtime loads first. Platform.Maui.Web.lib.module.js shows it from there, before .NET downloads,
+    and WebSplashScreen hides it once the first window is up. Set MauiWebSplashScreen to false to leave it out.
+  -->
+  <Target Name="_MauiWebSplashScreenOptions" BeforeTargets="_GenerateRuntimeConfigurationFilesInputCache;GenerateBuildRuntimeConfigurationFiles"
+          Condition="'$(OutputType)' == 'Exe' and '$(MauiWebSplashScreen)' != 'false' and '@(MauiSplashScreen)' != ''">
+    <PropertyGroup>
+      <_MauiWebSplashExtension>@(MauiSplashScreen->'%(Extension)'->Distinct())</_MauiWebSplashExtension>
+      <_MauiWebSplashColor>@(MauiSplashScreen->'%(Color)'->Distinct())</_MauiWebSplashColor>
+      <_MauiWebSplashBaseSize>@(MauiSplashScreen->'%(BaseSize)'->Distinct())</_MauiWebSplashBaseSize>
+    </PropertyGroup>
+    <ItemGroup>
+      <RuntimeHostConfigurationOption Include="Platform.Maui.Web.SplashScreen.Image" Value="maui-splash$(_MauiWebSplashExtension)" />
+      <RuntimeHostConfigurationOption Include="Platform.Maui.Web.SplashScreen.Color" Value="$(_MauiWebSplashColor)" Condition="'$(_MauiWebSplashColor)' != ''" />
+      <RuntimeHostConfigurationOption Include="Platform.Maui.Web.SplashScreen.BaseSize" Value="$(_MauiWebSplashBaseSize)" Condition="'$(_MauiWebSplashBaseSize)' != ''" />
+    </ItemGroup>
+  </Target>
+
   <!-- App identity read by WebAppInfo. -->
   <ItemGroup>
     <AssemblyMetadata Include="MauiApplicationId" Value="$(ApplicationId)" Condition="'$(ApplicationId)' != ''" />
@@ -45,16 +78,14 @@
     <AssemblyMetadata Include="MauiApplicationVersion" Value="$(ApplicationVersion)" Condition="'$(ApplicationVersion)' != ''" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(EnableDefaultMauiResourceItems)' == 'true' and '@(MauiSplashScreen)' == ''">
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Condition="Exists('Resources\Splash\splash.svg')" />
+    <MauiSplashScreen Include="Resources\Splash\splash.png" Condition="!Exists('Resources\Splash\splash.svg') and Exists('Resources\Splash\splash.png')" />
+  </ItemGroup>
+
   <ItemGroup Condition="'$(EnableDefaultMauiResourceItems)' == 'true' and '@(MauiIcon)' == ''">
     <MauiIcon Include="Resources\AppIcon\appicon.svg" Condition="Exists('Resources\AppIcon\appicon.svg')" />
     <MauiIcon Include="Resources\AppIcon\appicon.png" Condition="!Exists('Resources\AppIcon\appicon.svg') and Exists('Resources\AppIcon\appicon.png')" />
-  </ItemGroup>
-
-  <!-- A WebAssembly app only runs in the browser; saying so keeps the platform analyzer quiet. -->
-  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'browser-wasm' and '$(OutputType)' == 'Exe'">
-    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
-      <_Parameter1>browser</_Parameter1>
-    </AssemblyAttribute>
   </ItemGroup>
 
   <!--
@@ -65,7 +96,7 @@
   <Target Name="_MauiWebImageNames">
     <ItemGroup>
       <_MauiWebImage Remove="@(_MauiWebImage)" />
-      <_MauiWebImage Include="@(MauiImage)">
+      <_MauiWebImage Include="@(MauiImage->Distinct())">
         <MauiWebName Condition="'%(MauiImage.Link)' != ''">$([System.IO.Path]::GetFileNameWithoutExtension('%(MauiImage.Link)'))</MauiWebName>
         <MauiWebName Condition="'%(MauiImage.Link)' == ''">%(MauiImage.Filename)</MauiWebName>
       </_MauiWebImage>
@@ -83,7 +114,10 @@
   </Target>
 
   <!--
-    MAUI resources are served from the app's root, next to index.html, as static web assets.
+    MAUI resources are served from the app's root, next to index.html, as static web assets. That
+    includes a library's own MauiImage, MauiFont and MauiAsset items (BasePath "/" rather than the
+    library's _content/ folder), so ImageSource.FromFile("x.png") finds them the way it does on
+    native. Only an app has an icon.
     They are staged under obj/ at their final paths and registered with that folder as their
     content root, so the dev server (dotnet run) and publish both find the real files. Linking them
     as wwwroot Content instead makes the SDK assume they live in wwwroot/, and the dev server then
@@ -98,14 +132,17 @@
       <_MauiWebResource Include="@(_MauiWebImage)">
         <MauiWebPath>%(_MauiWebImage.MauiWebName)%(_MauiWebImage.Extension)</MauiWebPath>
       </_MauiWebResource>
-      <_MauiWebResource Include="@(MauiFont)">
+      <_MauiWebResource Include="@(MauiFont->Distinct())">
         <MauiWebPath>%(Filename)%(Extension)</MauiWebPath>
       </_MauiWebResource>
-      <_MauiWebResource Include="@(MauiAsset)">
+      <_MauiWebResource Include="@(MauiAsset->Distinct())">
         <MauiWebPath Condition="'%(MauiAsset.LogicalName)' != ''">%(MauiAsset.LogicalName)</MauiWebPath>
         <MauiWebPath Condition="'%(MauiAsset.LogicalName)' == ''">%(MauiAsset.RecursiveDir)%(MauiAsset.Filename)%(MauiAsset.Extension)</MauiWebPath>
       </_MauiWebResource>
-      <_MauiWebResource Include="@(MauiIcon)">
+      <_MauiWebResource Include="@(MauiSplashScreen)" Condition="'$(OutputType)' == 'Exe' and '$(MauiWebSplashScreen)' != 'false'">
+        <MauiWebPath>maui-splash%(Extension)</MauiWebPath>
+      </_MauiWebResource>
+      <_MauiWebResource Include="@(MauiIcon)" Condition="'$(OutputType)' == 'Exe'">
         <MauiWebPath>favicon%(Extension)</MauiWebPath>
       </_MauiWebResource>
     </ItemGroup>
@@ -123,7 +160,7 @@
     </ItemGroup>
 
     <DefineStaticWebAssets CandidateAssets="@(_MauiWebStaged)" SourceType="Discovered" SourceId="$(PackageId)"
-                           ContentRoot="$(_MauiWebStagingDir)" BasePath="$(StaticWebAssetBasePath)" Condition="'@(_MauiWebStaged)' != ''">
+                           ContentRoot="$(_MauiWebStagingDir)" BasePath="/" Condition="'@(_MauiWebStaged)' != ''">
       <Output TaskParameter="Assets" ItemName="StaticWebAsset" />
       <Output TaskParameter="Assets" ItemName="_MauiWebAsset" />
     </DefineStaticWebAssets>
@@ -149,6 +186,122 @@
       </_MauiWebStaleAsset>
     </ItemGroup>
     <Copy SourceFiles="@(_MauiWebStaleAsset)" DestinationFiles="@(_MauiWebStaleAsset->'%(Destination)')" SkipUnchangedFiles="true" Condition="'@(_MauiWebStaleAsset)' != ''" />
+  </Target>
+
+  <!--
+    ======================================================================================
+    Libraries that ship web assets
+    ======================================================================================
+    As with a Blazor library, everything under a library's wwwroot/ is a static web asset: the
+    app serves it at _content/{PackageId}/ and publishes it to its wwwroot, whether the library
+    is a project or a package reference. A library gets this from the Microsoft.NET.Sdk.StaticWebAssets
+    SDK (or Microsoft.NET.Sdk.Razor), not by embedding anything. These targets add what MAUI web
+    libraries need on top of that.
+  -->
+  <PropertyGroup>
+    <MauiWebGenerateAssetPaths Condition="'$(MauiWebGenerateAssetPaths)' == ''">true</MauiWebGenerateAssetPaths>
+  </PropertyGroup>
+
+  <!--
+    The static web assets SDK marks a library's own dev-server manifests as content, so a project
+    reference copies them into the app's bin next to the app's manifest, and `dotnet run` can then
+    load the library's manifest instead and 404 most of _framework/. A library is never run, so keep
+    them out of the output entirely (both manifests have been added by the time the endpoints one
+    has; GetCopyToOutputDirectoryItems runs them in that order).
+  -->
+  <Target Name="_MauiWebKeepDevManifestsOutOfReferencers" AfterTargets="AddStaticWebAssetEndpointsBuildManifest"
+          Condition="'$(UsingMicrosoftNETSdkStaticWebAssets)' == 'true' and '$(OutputType)' != 'Exe'">
+    <ItemGroup>
+      <ContentWithTargetPath Remove="$(StaticWebAssetDevelopmentManifestPath);$(StaticWebAssetEndpointsBuildManifestPath)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    MauiWebAssets: an internal class in the library's root namespace with the path of each file under
+    wwwroot/, as the app serves it, for WebAssets.ImportModuleAsync and friends:
+
+      internal static partial class MauiWebAssets
+      {
+          public const string ContentPath = "_content/My.Library/";
+          public const string MyLibraryJs = ContentPath + "my-library.js";
+      }
+
+    Names are the file's path in PascalCase ("lib/leaflet/leaflet.css" is LibLeafletLeafletCss).
+    A TypeScript file (compiled by Microsoft.TypeScript.MSBuild, as in a Blazor library) is listed as its .js;
+    declaration files, source maps and the library initializer ({PackageId}.lib.module.js) are left out. Set MauiWebGenerateAssetPaths to false to turn it off.
+  -->
+  <UsingTask TaskName="MauiWebWriteAssetPaths" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <ContentPath ParameterType="System.String" Required="true" />
+      <Namespace ParameterType="System.String" Required="true" />
+      <OutputFile ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Using Namespace="System.Text" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        string Identifier(string path)
+        {
+            var parts = Regex.Split(path, "[^A-Za-z0-9]+").Where(p => p.Length > 0);
+            var name = string.Concat(parts.Select(p => char.ToUpperInvariant(p[0]) + p.Substring(1)));
+            if (name.Length == 0 || char.IsDigit(name[0]) || name == "ContentPath")
+                name = "_" + name;
+            return name;
+        }
+
+        // A TypeScript file is listed as the .js it compiles to, which may not exist yet on a first build.
+        var paths = Files
+            .Select(f => (f.GetMetadata("RecursiveDir") + f.GetMetadata("Filename") + (f.GetMetadata("Extension") == ".ts" ? ".js" : f.GetMetadata("Extension"))).Replace('\\', '/'))
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(p => p, StringComparer.Ordinal);
+
+        var code = new StringBuilder();
+        code.AppendLine("// <auto-generated>Generated by Platform.Maui.Web from wwwroot/.</auto-generated>");
+        code.AppendLine("namespace " + Namespace + ";");
+        code.AppendLine();
+        code.AppendLine("/// <summary>Paths of this library's static web assets, as the app serves them.</summary>");
+        code.AppendLine("[global::System.CodeDom.Compiler.GeneratedCode(\"Platform.Maui.Web\", null)]");
+        code.AppendLine("internal static partial class MauiWebAssets");
+        code.AppendLine("{");
+        code.AppendLine("\t/// <summary>The folder the library's wwwroot/ is served from, relative to the app's base URI.</summary>");
+        code.AppendLine("\tpublic const string ContentPath = \"" + ContentPath + "\";");
+        var names = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+        foreach (var path in paths.Where(p => names.Add(Identifier(p))))
+            code.AppendLine("\tpublic const string " + Identifier(path) + " = ContentPath + \"" + path + "\";");
+        code.AppendLine("}");
+
+        var text = code.ToString();
+        var existing = File.Exists(OutputFile) ? File.ReadAllText(OutputFile) : null;
+        if (existing != text)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(OutputFile));
+            File.WriteAllText(OutputFile, text);
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="_MauiWebGenerateAssetPaths" BeforeTargets="BeforeCompile;CoreCompile"
+          Condition="'$(MauiWebGenerateAssetPaths)' == 'true' and '$(UsingMicrosoftNETSdkStaticWebAssets)' == 'true' and '$(OutputType)' != 'Exe' and '$(Language)' == 'C#' and Exists('$(MSBuildProjectDirectory)\wwwroot')">
+    <PropertyGroup>
+      <_MauiWebAssetPathsFile>$(IntermediateOutputPath)MauiWebAssets.g.cs</_MauiWebAssetPathsFile>
+      <_MauiWebAssetPathsNamespace>$(RootNamespace)</_MauiWebAssetPathsNamespace>
+      <_MauiWebAssetPathsNamespace Condition="'$(_MauiWebAssetPathsNamespace)' == ''">$(AssemblyName.Replace('-', '_'))</_MauiWebAssetPathsNamespace>
+      <_MauiWebContentPath>$(StaticWebAssetBasePath.Trim('/'))/</_MauiWebContentPath>
+    </PropertyGroup>
+    <ItemGroup>
+      <_MauiWebLibraryAsset Include="$(MSBuildProjectDirectory)\wwwroot\**\*" Exclude="$(MSBuildProjectDirectory)\wwwroot\**\*.d.ts;$(MSBuildProjectDirectory)\wwwroot\**\*.lib.module.js;$(MSBuildProjectDirectory)\wwwroot\**\*.map;$(DefaultItemExcludes)" />
+    </ItemGroup>
+    <MauiWebWriteAssetPaths Files="@(_MauiWebLibraryAsset)" ContentPath="$(_MauiWebContentPath)"
+                            Namespace="$(_MauiWebAssetPathsNamespace)" OutputFile="$(_MauiWebAssetPathsFile)" />
+    <ItemGroup>
+      <Compile Include="$(_MauiWebAssetPathsFile)" />
+      <FileWrites Include="$(_MauiWebAssetPathsFile)" />
+    </ItemGroup>
   </Target>
 
 </Project>

@@ -71,6 +71,11 @@ jobs:
     - name: Test
       run: dotnet test build.slnf --no-build -c Release ${{ steps.version.outputs.args }} --logger "console;verbosity=normal"
 
+    - name: Build Single Project Sample
+      # One MAUI project for Mac Catalyst and net11.0-browser (Platform.Maui.Web.Sdk), using a multi-targeted library
+      # that ships web assets (TypeScript, CSS, a library initializer and an image).
+      run: dotnet build samples/SampleSingle/SampleSingle.csproj -c Release -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
+
     - name: Publish Web Sample
       # No packing here: the packages were built above, and a rebuild would add -dev copies to artifacts/nuget.
       run: dotnet publish samples/SampleWeb/SampleWeb.csproj -c Release -o artifacts/SampleWeb -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
