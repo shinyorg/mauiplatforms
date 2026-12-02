@@ -25,13 +25,68 @@
   </Target>
 
   <!--
+    Platforms/Browser/ belongs to the browser build. MAUI's single project leaves other platforms' C# out of
+    each build, but not their XAML, so a page in Platforms/Browser/ (one that replaces a shared page in the
+    browser build, say) would otherwise be compiled for Android, iOS, Mac Catalyst and Windows as well.
+  -->
+  <ItemGroup Condition="'$(_MauiWebSdkIsBrowser)' != 'true' and '$(SingleProject)' == 'true'">
+    <MauiXaml Remove="Platforms\Browser\**" />
+    <MauiCss Remove="Platforms\Browser\**" />
+  </ItemGroup>
+
+  <!--
+    The browser's own web root. In a single project, wwwroot/ often belongs to another platform: it's
+    BlazorWebView's content on Android, iOS, Mac Catalyst and Windows. When Platforms/Browser/wwwroot/
+    exists, it is the browser build's web root instead: its files are served from the site root, and
+    the project's wwwroot/ is left out of the browser build. MauiWebRoot names another folder.
+  -->
+  <PropertyGroup Condition="'$(_MauiWebSdkIsBrowser)' == 'true'">
+    <MauiWebRoot Condition="'$(MauiWebRoot)' == '' and Exists('$(MSBuildProjectDirectory)\Platforms\Browser\wwwroot')">Platforms\Browser\wwwroot\</MauiWebRoot>
+    <MauiWebRoot Condition="'$(MauiWebRoot)' != ''">$([MSBuild]::EnsureTrailingSlash('$(MauiWebRoot)'))</MauiWebRoot>
+    <_MauiWebSdkWebRoot>wwwroot\</_MauiWebSdkWebRoot>
+    <_MauiWebSdkWebRoot Condition="'$(MauiWebRoot)' != ''">$(MauiWebRoot)</_MauiWebSdkWebRoot>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(_MauiWebSdkIsBrowser)' == 'true' and '$(MauiWebRoot)' != ''">
+    <Content Remove="wwwroot\**" />
+    <Content Remove="$(MauiWebRoot)**" />
+    <None Remove="$(MauiWebRoot)**" />
+  </ItemGroup>
+
+  <Target Name="_MauiWebSdkBrowserWebRoot" AfterTargets="ResolveProjectStaticWebAssets"
+          Condition="'$(_MauiWebSdkIsBrowser)' == 'true' and '$(MauiWebRoot)' != ''">
+    <PropertyGroup>
+      <_MauiWebSdkWebRootDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(MauiWebRoot)'))</_MauiWebSdkWebRootDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_MauiWebSdkWebRootFile Include="$(_MauiWebSdkWebRootDir)**" Exclude="$(_MauiWebSdkWebRootDir)**\.*;$(_MauiWebSdkWebRootDir)**\.*\**" />
+      <_MauiWebSdkWebRootFile>
+        <RelativePath>$([System.String]::Copy('%(RecursiveDir)%(Filename)%(Extension)').Replace('\', '/'))</RelativePath>
+        <ContentRoot>$(_MauiWebSdkWebRootDir)</ContentRoot>
+      </_MauiWebSdkWebRootFile>
+    </ItemGroup>
+
+    <DefineStaticWebAssets CandidateAssets="@(_MauiWebSdkWebRootFile)" SourceType="Discovered" SourceId="$(PackageId)"
+                           ContentRoot="$(_MauiWebSdkWebRootDir)" BasePath="/" Condition="'@(_MauiWebSdkWebRootFile)' != ''">
+      <Output TaskParameter="Assets" ItemName="StaticWebAsset" />
+      <Output TaskParameter="Assets" ItemName="_MauiWebSdkWebRootAsset" />
+    </DefineStaticWebAssets>
+
+    <DefineStaticWebAssetEndpoints CandidateAssets="@(_MauiWebSdkWebRootAsset)" ContentTypeMappings="@(StaticWebAssetContentTypeMapping)"
+                                   Condition="'@(_MauiWebSdkWebRootAsset)' != ''">
+      <Output TaskParameter="Endpoints" ItemName="StaticWebAssetEndpoint" />
+    </DefineStaticWebAssetEndpoints>
+  </Target>
+
+  <!--
     A single project needn't carry web boilerplate: when it has no wwwroot/index.html, the browser build
     serves this SDK's index.html (titled with ApplicationTitle, with the app icon as favicon and the
     MauiSplashScreen on its first paint) and main.js
-    from the app's root. Add your own wwwroot/index.html (and main.js) to replace them.
+    from the app's root. Add your own index.html (and main.js) to the web root (wwwroot/, or
+    Platforms/Browser/wwwroot/) to replace them.
   -->
   <Target Name="_MauiWebSdkDefaultHostPage" AfterTargets="ResolveProjectStaticWebAssets"
-          Condition="'$(_MauiWebSdkIsBrowser)' == 'true' and '$(OutputType)' == 'Exe' and !Exists('$(MSBuildProjectDirectory)\wwwroot\index.html')">
+          Condition="'$(_MauiWebSdkIsBrowser)' == 'true' and '$(OutputType)' == 'Exe' and !Exists('$(MSBuildProjectDirectory)\$(_MauiWebSdkWebRoot)index.html')">
     <PropertyGroup>
       <_MauiWebSdkHostDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'mauiwebsdk'))</_MauiWebSdkHostDir>
       <_MauiWebSdkTitle>$(ApplicationTitle)</_MauiWebSdkTitle>
@@ -73,11 +128,11 @@
     <!-- Escaped, or WriteLinesToFile would split the page at every ';'. -->
     <WriteLinesToFile File="$(_MauiWebSdkHostDir)index.html" Lines="$([MSBuild]::Escape($(_MauiWebSdkIndex)))" Overwrite="true" WriteOnlyWhenDifferent="true" />
     <Copy SourceFiles="$(MSBuildThisFileDirectory)wwwroot\main.js" DestinationFolder="$(_MauiWebSdkHostDir)" SkipUnchangedFiles="true"
-          Condition="!Exists('$(MSBuildProjectDirectory)\wwwroot\main.js')" />
+          Condition="!Exists('$(MSBuildProjectDirectory)\$(_MauiWebSdkWebRoot)main.js')" />
 
     <ItemGroup>
       <_MauiWebSdkHostFile Include="$(_MauiWebSdkHostDir)index.html" />
-      <_MauiWebSdkHostFile Include="$(_MauiWebSdkHostDir)main.js" Condition="!Exists('$(MSBuildProjectDirectory)\wwwroot\main.js')" />
+      <_MauiWebSdkHostFile Include="$(_MauiWebSdkHostDir)main.js" Condition="!Exists('$(MSBuildProjectDirectory)\$(_MauiWebSdkWebRoot)main.js')" />
       <_MauiWebSdkHostFile>
         <RelativePath>%(Filename)%(Extension)</RelativePath>
         <ContentRoot>$(_MauiWebSdkHostDir)</ContentRoot>

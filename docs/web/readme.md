@@ -339,9 +339,17 @@ What the SDK does:
   because its build files are imported too late, so it takes an MSBuild SDK, as `Uno.Sdk` does.
 - **References `Platform.Maui.Web`** for the browser target framework, at the SDK's own version. Set
   `MauiWebImplicitPackageReference` to `false` to reference it yourself.
-- **Supplies `index.html` and `main.js`** when the project has no `wwwroot/index.html`. The page is
+- **Supplies `index.html` and `main.js`** when the web root has no `index.html`. The page is
   titled with `ApplicationTitle`, uses the `MauiIcon` as its favicon, and shows the `MauiSplashScreen`
-  from its first paint. Add your own `wwwroot/index.html` to replace it.
+  from its first paint. Add your own `index.html` to the web root to replace it.
+- **Gives the browser its own web root** when `Platforms/Browser/wwwroot/` exists: its files are served
+  from the site root, and the project's `wwwroot/` is left out of the browser build. Use it when
+  `wwwroot/` belongs to the other platforms, such as BlazorWebView's content. `MauiWebRoot` names a
+  different folder.
+- **Keeps `Platforms/Browser/` out of the other builds**, XAML included. MAUI's single project leaves
+  other platforms' C# out of each build but compiles every platform folder's XAML, so a browser page
+  that replaces a shared one would otherwise clash with it on Android or iOS.
+- **Turns on `AllowUnsafeBlocks`** for the browser target framework, which `[JSImport]` interop needs.
 
 `Platform.Maui.Web` registers `Platforms/Browser/` with MAUI's single project, through MAUI's
 `MauiPlatformSpecificFolder` extension point. `MauiImage`, `MauiFont`, `MauiAsset` and `MauiIcon`
@@ -357,6 +365,21 @@ Things to know:
   it after the body is read. Test `$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)'))`,
   as MAUI's template does.
 - **Pin the SDK version** in the `Sdk` attribute or in `global.json`'s `msbuild-sdks`.
+- **Need the Razor SDK** (BlazorWebView's `.razor` components) on the other platforms? List both SDKs,
+  this one first: `<Project Sdk="Platform.Maui.Web.Sdk;Microsoft.NET.Sdk.Razor">`, with the version
+  in `global.json`. Each .NET SDK skips the base SDK another has already imported. BlazorWebView has
+  no browser build, so leave the components and its package out of the browser target framework:
+
+```xml
+<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'browser'">
+  <Compile Remove="Features\Blazor\**" />
+  <MauiXaml Remove="Features\Blazor\**" />
+  <RazorComponent Remove="**\*.razor" />
+  <Content Remove="**\*.razor" />
+</ItemGroup>
+```
+
+  A page that stands in for a removed one goes in `Platforms/Browser/`, with the same class name.
 - **`Microsoft.Maui.Controls` must be at least the version `Platform.Maui.Web` needs** (11.0.10 for
   0.8.0). MAUI's template references `$(MauiVersion)`, the installed workload's version, which can be
   older. NuGet then reports a downgrade (`NU1605`). Reference the newer version explicitly.

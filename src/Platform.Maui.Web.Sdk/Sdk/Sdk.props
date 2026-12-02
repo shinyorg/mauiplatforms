@@ -24,6 +24,11 @@
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" Condition="'$(_MauiWebSdkIsBrowser)' != 'true'" />
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk.WebAssembly" Condition="'$(_MauiWebSdkIsBrowser)' == 'true'" />
 
+  <!-- [JSImport] interop, which Platform.Maui.Web and any browser code use, generates unsafe code. -->
+  <PropertyGroup Condition="'$(_MauiWebSdkIsBrowser)' == 'true'">
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
   <!-- Written when the SDK is packed: the matching Platform.Maui.Web version. -->
   <Import Project="$(MSBuildThisFileDirectory)Platform.Maui.Web.Sdk.Version.props"
           Condition="Exists('$(MSBuildThisFileDirectory)Platform.Maui.Web.Sdk.Version.props')" />
