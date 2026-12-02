@@ -589,7 +589,9 @@ export function scrollbarThickness(el) {
 
 export function naturalSize(img) { return [img.naturalWidth || 0, img.naturalHeight || 0]; }
 
-// Rasterises a font glyph (FontImageSource) into a PNG data URL at device resolution.
+// Rasterises a font glyph (FontImageSource) at device resolution, as an SVG data URL sized in CSS pixels that holds
+// the PNG. An <img> then lays it out at the FontImageSource's Size (its natural size is in CSS pixels, whatever the
+// screen's pixel ratio) and draws it sharp, where a bare PNG would show twice as large, and blurry, on a 2x screen.
 export async function renderGlyph(glyph, fontFamily, size, color) {
     const scale = window.devicePixelRatio || 1;
     // Canvas fonts don't resolve CSS variables; substitute the page font stack.
@@ -614,7 +616,11 @@ export async function renderGlyph(glyph, fontFamily, size, color) {
     canvas.height = Math.max(square, 2 * Math.ceil(Math.max(m.actualBoundingBoxAscent, m.actualBoundingBoxDescent)));
     setup(); // resizing a canvas resets its context state
     ctx.fillText(glyph, canvas.width / 2, canvas.height / 2);
-    return canvas.toDataURL('image/png');
+    const png = canvas.toDataURL('image/png');
+    const width = canvas.width / scale, height = canvas.height / scale;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${canvas.width} ${canvas.height}">`
+        + `<image width="${canvas.width}" height="${canvas.height}" href="${png}"/></svg>`;
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 // ---- controls -------------------------------------------------------------
