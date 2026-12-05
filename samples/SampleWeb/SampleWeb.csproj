@@ -45,6 +45,8 @@
     <ItemGroup>
         <!-- The agent page's "Recordings" source: AGUI.Server streams copied from the controls repo's tests. -->
         <EmbeddedResource Include="Pages\Shiny\Agents\AgentRecordings\*.sse" LogicalName="AgentRecordings/%(Filename)%(Extension)" />
+        <!-- The Images page's resource:// demo, under the name the controls sample gives it. -->
+        <EmbeddedResource Include="Assets\embedded-icon.svg" LogicalName="Sample.Assets.embedded-icon.svg" />
     </ItemGroup>
 
     <ItemGroup>
@@ -65,6 +67,10 @@
              Camera and MediaElement packages), plus the core Shiny controls package. -->
         <ProjectReference Include="..\..\src\Shiny.Maui.Controls.Camera.Web\Shiny.Maui.Controls.Camera.Web.csproj" />
         <ProjectReference Include="..\..\src\Shiny.Maui.Controls.MediaElement.Web\Shiny.Maui.Controls.MediaElement.Web.csproj" />
+        <!-- Keys for the Office editors' hidden text input (Backspace, arrows, Tab, Ctrl/⌘ shortcuts). -->
+        <ProjectReference Include="..\..\src\Shiny.Maui.Controls.Office.Web\Shiny.Maui.Controls.Office.Web.csproj" />
+        <!-- StaggeredGrid, VirtualizedGrid and CarouselGallery handlers, keyboard shortcut keys and file drop. -->
+        <ProjectReference Include="..\..\src\Shiny.Maui.Controls.Web\Shiny.Maui.Controls.Web.csproj" />
     </ItemGroup>
 
     <ItemGroup>
@@ -77,6 +83,17 @@
         <!-- AgentView and A2UISurfaceView (AG-UI / A2UI), and the Visual-Studio-style DockHostView. -->
         <PackageReference Include="Shiny.Maui.Controls.Agents" Version="$(ShinyControlsVersion)" />
         <PackageReference Include="Shiny.Maui.Controls.Desktop" Version="$(ShinyControlsVersion)" />
+        <!-- The rest of the controls sample's add-ons. The Analysis.* analyzers aren't here: the web camera
+             backend doesn't hand frames to analyzers yet. SpeechAddins has no browser build, and
+             Foldables (hinge posture) and haptic Feedback have nothing to act on in a browser. -->
+        <PackageReference Include="Shiny.Maui.Controls.Markdown" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Barcodes" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.FloorPlan" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Gamepad" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Themes.Aurora" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Themes.Material" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Themes.Ocean" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Themes.Terminal" Version="$(ShinyControlsVersion)" />
         <!-- The agent page's "Endpoint" and "Your key" sources: an AG-UI HTTP client, and AGUI.Server
              in-process over an OpenAI-compatible IChatClient, as the controls sample uses them. -->
         <PackageReference Include="AGUI.Client" Version="1.0.1" />

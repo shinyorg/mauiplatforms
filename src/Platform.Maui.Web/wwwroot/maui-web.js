@@ -187,6 +187,20 @@ export function listenKey(el, type, callback) {
     return addListener(el, type, e => callback(e.key));
 }
 
+// A key press with its modifiers, for views that act on keys themselves (see WebElement.OnKeyDown).
+// flags: 1 Ctrl, 2 Shift, 4 Alt, 8 Meta, 16 auto-repeat, 32 the element holds no text.
+// Returning true marks the key handled: the browser's own action (deleting, moving the caret,
+// bold in a contenteditable, focus moving on Tab) is cancelled. Keys an IME is composing are left alone.
+export function listenKeyDown(el, callback) {
+    return addListener(el, 'keydown', e => {
+        if (e.isComposing || e.keyCode === 229) return;
+        const empty = 'value' in el ? !el.value : !el.textContent;
+        const flags = (e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0)
+            | (e.repeat ? 16 : 0) | (empty ? 32 : 0);
+        if (callback(e.key, e.code, flags)) { e.preventDefault(); e.stopPropagation(); }
+    });
+}
+
 // Pointer coordinates are relative to the element's border box.
 export function listenPointer(el, type, callback, capture) {
     return addListener(el, type, e => {
@@ -465,6 +479,13 @@ export function unobserve(id) {
 export function focus(el) { el.focus({ preventScroll: false }); return document.activeElement === el || el.contains(document.activeElement); }
 export function blur(el) { el.blur(); }
 export function hasFocus(el) { return el.contains(document.activeElement); }
+
+// Whether the keyboard is with a text field (an input that takes text, a textarea or a content-editable).
+export function textInputHasFocus() {
+    const a = document.activeElement;
+    return !!a && (a.isContentEditable || a.tagName === 'TEXTAREA'
+        || (a.tagName === 'INPUT' && !/^(button|checkbox|radio|range|color|file|submit|reset|image)$/.test(a.type)));
+}
 
 // ---- scheduling -----------------------------------------------------------
 

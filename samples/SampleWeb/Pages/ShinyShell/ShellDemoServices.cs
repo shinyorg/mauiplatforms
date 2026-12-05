@@ -89,11 +89,15 @@ public sealed class DemoDialogs(ShellDemoSettings settings, IServiceProvider ser
 	readonly UxDiversDialogs _uxDivers = new();
 	ShinyDialogs? _shiny;
 
+	readonly PageDialogs _page = new();
+
 	IDialogs Current => settings.Dialogs switch
 	{
 		DialogProvider.ShinyControls => _shiny ??= new ShinyDialogs(services.GetRequiredService<global::Shiny.Maui.Controls.Dialogs.IDialogService>()),
 		DialogProvider.UXDivers => _uxDivers,
-		_ => _maui,
+		// ShellDialogs needs a Shell. The Shiny Controls gallery is a plain FlyoutPage, and a page copied
+		// from the controls sample (the image editor) asks for IDialogs there too.
+		_ => Microsoft.Maui.Controls.Shell.Current is null ? _page : _maui,
 	};
 
 	public Task Alert(string? title, string message, string acceptText = "OK")
@@ -107,6 +111,25 @@ public sealed class DemoDialogs(ShellDemoSettings settings, IServiceProvider ser
 
 	public Task<string> ActionSheet(string? title, string? cancel, string? destruction, params string[] buttons)
 		=> Current.ActionSheet(title, cancel, destruction, buttons);
+}
+
+/// <summary>MAUI's own page dialogs, on the window's current page: for the gallery tabs, which have no Shell.</summary>
+sealed class PageDialogs : IDialogs
+{
+	static Page Page => Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Page
+		?? throw new InvalidOperationException("There is no window to show a dialog on.");
+
+	public Task Alert(string? title, string message, string acceptText = "OK")
+		=> Page.DisplayAlertAsync(title, message, acceptText);
+
+	public Task<bool> Confirm(string? title, string message, string acceptText = "Yes", string cancelText = "No")
+		=> Page.DisplayAlertAsync(title, message, acceptText, cancelText);
+
+	public Task<string?> Prompt(string? title, string message, string acceptText = "OK", string cancelText = "Cancel", string? placeholder = null, string initialValue = "", int maxLength = -1, Keyboard? keyboard = null)
+		=> Page.DisplayPromptAsync(title, message, acceptText, cancelText, placeholder, maxLength, keyboard, initialValue);
+
+	public Task<string> ActionSheet(string? title, string? cancel, string? destruction, params string[] buttons)
+		=> Page.DisplayActionSheetAsync(title, cancel, destruction, buttons);
 }
 
 /// <summary>The registered IDialogPresenter, forwarding to the one the Dialogs tab picked.</summary>

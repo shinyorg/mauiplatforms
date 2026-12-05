@@ -24,4 +24,6 @@
     <Project Path="templates\Platform.Maui.Web.Templates\Platform.Maui.Web.Templates.csproj"/>
     <Project Path="src\Shiny.Maui.Controls.Camera.Web\Shiny.Maui.Controls.Camera.Web.csproj"/>
     <Project Path="src\Shiny.Maui.Controls.MediaElement.Web\Shiny.Maui.Controls.MediaElement.Web.csproj"/>
+    <Project Path="src\Shiny.Maui.Controls.Office.Web\Shiny.Maui.Controls.Office.Web.csproj"/>
+    <Project Path="src\Shiny.Maui.Controls.Web\Shiny.Maui.Controls.Web.csproj"/>
 </Solution>

@@ -3,7 +3,7 @@ import { test, expect } from '../fixtures';
 test('controls expose their roles to assistive technology', async ({ app, page }) => {
   await app.open();
   await app.navigate('Controls');
-  await expect(page.getByRole('heading', { name: 'Controls' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Controls', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Click me!' })).toBeVisible();
   await expect(page.getByRole('switch').first()).toBeVisible();
   await expect(page.getByRole('checkbox').first()).toBeVisible();

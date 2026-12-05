@@ -51,12 +51,18 @@ test.describe('Shiny controls on the web backend', () => {
 
   test('Scheduler Agenda: an event can be dragged to a new time', async ({ app, page }) => {
     await openShiny(app, 'Scheduler Agenda');
+    // The sample's Gym event (5:30-6:30 PM) is only on Tuesdays and Thursdays: pick a Tuesday in the
+    // date strip, which always shows one, so the test does not depend on the day it runs.
+    await app.label('TUE').first().click();
     const gym = app.label('Gym');
     // .NET formats times with a narrow no-break space before AM/PM; \s matches it.
     await expect(app.label(/^5:30\sPM - 6:30\sPM$/)).toBeVisible();
     // The agenda rebuilds its event views once more after it first lays out (scrolling to now);
     // a press on a view that's then replaced goes nowhere.
     await page.waitForTimeout(1500);
+    // Where the agenda scrolls to depends on the time of day; bring the event on screen to drag it.
+    await gym.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
     const box = (await gym.boundingBox())!;
     const x = box.x + 200, y = box.y + 20;
     await page.mouse.move(x, y);

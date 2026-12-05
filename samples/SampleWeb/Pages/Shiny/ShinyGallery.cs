@@ -44,6 +44,40 @@ using Sample.Features.Timeline;
 using Sample.Features.Toast;
 using Sample.Features.TreeView;
 using Sample.Features.Walkthrough;
+using Sample.Features.AutoComplete;
+using Sample.Features.Barcodes;
+using Sample.Features.ColorPicker;
+using Sample.Features.CountryAddress;
+using Sample.Features.CarouselGallery;
+using Sample.Features.FileDrop;
+using Sample.Features.KeyboardShortcuts;
+using Sample.Features.StaggeredGrid;
+using Sample.Features.VirtualizedGrid;
+using Sample.Features.CoverFlow;
+using Sample.Features.Flex;
+using Sample.Features.FloatingToolbar;
+using Sample.Features.FloorPlan;
+using Sample.Features.Flyout;
+using Sample.Features.FrostedGlass;
+using Sample.Features.Gamepad;
+using Sample.Features.Images;
+using Sample.Features.ImageEditor;
+using Sample.Features.Markdown;
+using Sample.Features.MotionIcons;
+using Sample.Features.Navigation;
+using Sample.Features.ParallaxCollectionView;
+using Sample.Features.Pickers;
+using Sample.Features.ProgressLine;
+using Sample.Features.QuickEntry;
+using Sample.Features.Resizable;
+using Sample.Features.Ribbon;
+using Sample.Features.ScratchCard;
+using Sample.Features.SecurityPin;
+using Sample.Features.Tabs;
+using Sample.Features.Transitions;
+using Sample.Features.Wizard;
+using Sample.Features.Yoga;
+using Sample.Features.ZoomPan;
 
 namespace SampleWeb.Pages.Shiny;
 
@@ -63,6 +97,12 @@ public static class ShinyGallery
 			new("🔠", "VideoText", () => new VideoTextPage()),
 			new("🔍", "Image Viewer", Bound<ImageViewerPage, ImageViewerViewModel>),
 			new("🖼️", "Image Gallery", Bound<ImageGalleryPage, ImageGalleryViewModel>),
+			new("🏞️", "Images", Bound<ImagesPage, ImagesViewModel>),
+			new("🖌️", "Image Editor", Bound<ImageEditorPage, ImageEditorViewModel>),
+			new("📸", "Media Picker", Bound<MediaPickerPage, MediaPickerViewModel>),
+			new("🎠", "Carousel Gallery", Bound<CarouselGalleryPage, CarouselGalleryViewModel>),
+			new("💿", "Cover Flow", Bound<CoverFlowPage, CoverFlowViewModel>),
+			new("🔎", "Zoom & Pan", Bound<ZoomPanPage, ZoomPanViewModel>),
 		]),
 		new("Buttons & Indicators",
 		[
@@ -76,6 +116,8 @@ public static class ShinyGallery
 			new("⏱️", "Gauge", Bound<GaugePage, GaugeViewModel>),
 			new("📶", "Progress Bar", Bound<ProgressBarPage, ProgressBarViewModel>),
 			new("💡", "Tooltip", Bound<TooltipPage, TooltipViewModel>),
+			new("➖", "Progress Line", Bound<ProgressLinePage, ProgressLineViewModel>),
+			new("🌀", "Motion Icons", () => new MotionIconsPage()),
 		]),
 		new("Input & Pickers",
 		[
@@ -86,12 +128,40 @@ public static class ShinyGallery
 			new("↔️", "Range Slider", Bound<RangeSliderPage, RangeSliderViewModel>),
 			new("⏳", "Range Pickers", () => new RangePickersPage()),
 			new("✍️", "Signature Pad", Bound<SignaturePadPage, SignaturePadViewModel>),
+			new("🔤", "AutoComplete", Bound<AutoCompletePage, AutoCompleteViewModel>),
+			new("🎨", "Color Picker", Bound<ColorPickerPage, ColorPickerViewModel>),
+			new("🌍", "Country & Address", Bound<CountryAddressPage, CountryAddressViewModel>),
+			new("⏲️", "Duration Picker", Bound<DurationPickerPage, DurationPickerViewModel>),
+			new("🔡", "Font Picker", Bound<FontPickerPage, FontPickerViewModel>),
+			new("🔢", "Security PIN", Bound<SecurityPinPage, SecurityPinViewModel>),
+			new("⌘", "Keyboard Shortcuts", Bound<KeyboardShortcutsPage, KeyboardShortcutsViewModel>),
+			new("📥", "File Drop", Bound<FileDropPage, FileDropViewModel>),
+			new("⚡", "Quick Entry", () => new QuickEntryPage(Create<QuickEntryViewModel>())),
+			new("🪙", "Scratch Card", () => new ScratchCardPage()),
 		]),
 		new("Feedback & Dialogs",
 		[
 			new("🍞", "Toast", Bound<ToastPage, ToastViewModel>),
 			new("🗨️", "Dialogs", Bound<DialogsPage, DialogsViewModel>),
 			new("👣", "Walkthrough", Bound<WalkthroughPage, WalkthroughViewModel>),
+			new("🧙", "Wizard", Bound<WizardPage, WizardViewModel>),
+			new("🚦", "State View", Bound<StateViewPage, StateViewViewModel>),
+		]),
+		new("Navigation & Layout",
+		[
+			new("🗂️", "Tabbed Page", () => new TabsDemoPage()),
+			new("🧭", "Navigation Page", () => new NavigationDemoPage()),
+			new("📂", "Flyout Page", () => Launcher("ShinyFlyoutPage", "A ShinyFlyoutPage is a page container of its own, so it opens full screen here rather than inside the gallery's flyout.", () => new FlyoutDemoPage())),
+			new("🗄️", "Flyout Drawer", () => new FlyoutDrawerPage()),
+			new("🔀", "Page Transitions", () => new PageTransitionsPage()),
+			new("🎀", "Ribbon", Bound<RibbonPage, RibbonViewModel>),
+			new("🧰", "Floating Toolbar", Bound<FloatingToolbarPage, FloatingToolbarViewModel>),
+			new("↘️", "Resizable", () => new ResizablePage()),
+			new("📐", "Flex Layout", () => new FlexLayoutPage()),
+			new("🧘", "Yoga Layout", () => new YogaLayoutPage()),
+			new("🧱", "Staggered Grid", Bound<StaggeredGridPage, StaggeredGridViewModel>),
+			new("🔲", "Virtualized Grid", Bound<VirtualizedGridPage, VirtualizedGridViewModel>),
+			new("🌄", "Parallax CollectionView", Bound<ParallaxCollectionViewPage, ParallaxCollectionViewModel>),
 		]),
 		new("Sheets, Panels & Overlays",
 		[
@@ -125,6 +195,10 @@ public static class ShinyGallery
 			new("🧮", "Grid Grouping", Bound<DataGridGroupingPage, DataGridGroupingViewModel>),
 			new("🖍️", "Grid Formatting", Bound<DataGridFormattingPage, DataGridFormattingViewModel>),
 			new("🗃️", "Kanban", Bound<KanbanPage, KanbanViewModel>),
+			new("🏢", "Floor Plan", () => new FloorPlanPage()),
+			new("💺", "Seating Chart", () => new SeatingChartPage()),
+			new("▥", "Barcodes", () => new BarcodeGalleryPage()),
+			new("🔳", "QR Code", Bound<QRCodePage, QRCodeViewModel>),
 		]),
 		new("Diagrams",
 		[
@@ -135,13 +209,17 @@ public static class ShinyGallery
 			new("🎨", "Mermaid Themes", () => new ThemesPage()),
 			new("✏️", "Mermaid Editor", () => new InteractiveEditorPage()),
 		]),
-		// Shiny.Maui.Controls.Office, drawn by Skia through Platform.Maui.Web.SkiaSharp. The editors
-		// aren't here yet: building their ribbon touches MAUI's FilePickerFileType, whose type
-		// initializer throws on plain net10.0. ImageEditor is left out too: it loads through MAUI's
-		// net10.0 PlatformImage, which reads a PNG's size from its signature bytes.
+		// Shiny.Maui.Controls.Office, drawn by Skia through Platform.Maui.Web.SkiaSharp; the editors'
+		// keys come from Shiny.Maui.Controls.Office.Web.
+		//
+		// CarouselGallery, StaggeredGrid, VirtualizedGrid, FileDrop and KeyboardShortcuts run on
+		// Shiny.Maui.Controls.Web.
 		new("Office",
 		[
 			new("📊", "Spreadsheet", () => OfficeWebFonts.With(new SpreadsheetPage())),
+			new("📝", "Document Editor", () => OfficeWebFonts.With(new DocumentEditorPage())),
+			new("🖼️", "Slide Editor", () => OfficeWebFonts.With(new SlideEditorPage())),
+			new("📓", "Notebook Editor", () => OfficeWebFonts.With(new NotebookEditorPage())),
 			new("📄", "Document Viewer", () => OfficeWebFonts.With(new DocumentViewerPage())),
 			new("📽️", "Slide Viewer", () => OfficeWebFonts.With(new SlideViewerPage())),
 		]),
@@ -153,10 +231,16 @@ public static class ShinyGallery
 			new("✨", "Border Animations", () => new BorderAnimationsPage()),
 			new("🌌", "Animated Backgrounds", () => new AnimatedBackgroundsPage()),
 			new("🎉", "Confetti", () => new ConfettiPage()),
+			new("🧊", "Frosted Glass", () => new FrostedGlassPage()),
+			new("🎮", "Gamepad", () => new GamepadPage()),
+			new("🖌", "Theme Packs", () => new ThemePacksPage()),
 		]),
 		new("AI & Chat",
 		[
 			new("💬", "ChatView", Bound<ChatPage, ChatViewModel>),
+			new("🧾", "Chat Templates", Bound<ChatTemplatePage, ChatTemplateViewModel>),
+			new("Ⓜ️", "Markdown View", Bound<MarkdownViewPage, MarkdownViewViewModel>),
+			new("📝", "Markdown Editor", Bound<MarkdownEditorPage, MarkdownEditorViewModel>),
 			new("🤖", "Agent View", () => new AgentViewPage()),
 			new("🧱", "A2UI Gallery", () => new A2UIGalleryPage()),
 		]),
@@ -164,6 +248,31 @@ public static class ShinyGallery
 
 	/// <summary>Every entry, in menu order.</summary>
 	public static IReadOnlyList<GalleryItem> Items { get; } = GalleryGroup.Flatten(Groups);
+
+	static T Create<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] T>()
+	{
+		var services = IPlatformApplication.Current?.Services
+			?? throw new InvalidOperationException("The app has not started.");
+		return ActivatorUtilities.CreateInstance<T>(services);
+	}
+
+	// A page that is itself a container (FlyoutPage) can't be the gallery's detail, so it opens modally.
+	static Page Launcher(string title, string description, Func<Page> create)
+	{
+		var open = new Button { Text = $"Open {title}", HorizontalOptions = LayoutOptions.Start, AutomationId = "LauncherOpen" };
+		var page = new ContentPage
+		{
+			Title = title,
+			Content = new VerticalStackLayout
+			{
+				Padding = 24,
+				Spacing = 14,
+				Children = { new Label { Text = description }, open }
+			}
+		};
+		open.Clicked += (_, _) => _ = page.Navigation.PushModalAsync(create());
+		return page;
+	}
 
 	// In the controls sample, Shiny Shell creates each page's view model through DI and binds it;
 	// this does the same for the gallery's plain FlyoutPage.

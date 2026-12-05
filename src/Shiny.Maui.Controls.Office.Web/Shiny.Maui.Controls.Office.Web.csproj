@@ -1,0 +1,40 @@
+<!-- The static web assets SDK ships wwwroot/shiny-office-files.js to the app under
+     _content/Shiny.Maui.Controls.Office.Web/. -->
+<Project Sdk="Microsoft.NET.Sdk.StaticWebAssets">
+
+    <PropertyGroup>
+        <TargetFramework>$(WebTargetFramework)</TargetFramework>
+        <RootNamespace>Shiny.Maui.Controls.Office.Web</RootNamespace>
+        <!-- Not published to NuGet: built only as part of SampleWeb. -->
+        <IsPackable>false</IsPackable>
+        <Description>Browser support for the Shiny .NET MAUI Office editors on Platform.Maui.Web: routes physical keys from the editors' hidden text input into the editors, gives the Spreadsheet's grid the keyboard, and opens and saves files through the browser.</Description>
+        <IsTrimmable>true</IsTrimmable>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Office" Version="$(ShinyControlsVersion)" />
+        <!-- libHarfBuzzSharp.a, linked into dotnet.native.wasm next to libSkiaSharp, so the Office text
+             shaping (Devanagari conjuncts, Thai marks, Arabic joining) runs in the browser too. Without it
+             the editors still draw, unshaped. 14.2.1.401 is the HarfBuzzSharp build Shiny.Controls.Office.Skia
+             pins: the newest 14.2.1 with an emscripten 5.0.6 (net11) static library. -->
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.WebAssembly" Version="14.2.1.401" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Web\Platform.Maui.Web.csproj" />
+        <!-- The Office controls draw on SKCanvasView; UseShinyOfficeWeb registers Skia for the web too. -->
+        <ProjectReference Include="..\Platform.Maui.Web.SkiaSharp\Platform.Maui.Web.SkiaSharp.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Platform.Maui.Web.Tests" />
+    </ItemGroup>
+
+    <!-- Package consumers get this from Platform.Maui.Web's build/ folder; a project reference must import it.
+         It keeps this library's dev-server manifests out of referencing apps and generates MauiWebAssets. -->
+    <Import Project="..\Platform.Maui.Web\buildTransitive\Platform.Maui.Web.targets" />
+
+</Project>

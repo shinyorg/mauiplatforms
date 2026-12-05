@@ -1,0 +1,27 @@
+<!-- The static web assets SDK ships wwwroot/ to consumers under _content/Shiny.Maui.Controls.Web/. -->
+<Project Sdk="Microsoft.NET.Sdk.StaticWebAssets">
+
+    <PropertyGroup>
+        <TargetFramework>$(WebTargetFramework)</TargetFramework>
+        <RootNamespace>Shiny.Maui.Controls.Web</RootNamespace>
+        <!-- Local to this repo: built only as part of SampleWeb, never published to NuGet. -->
+        <IsPackable>false</IsPackable>
+        <Description>Browser backends for core Shiny .NET MAUI controls on Platform.Maui.Web: StaggeredGrid, VirtualizedGrid and CarouselGallery (native handlers only in the package), window file drop and the keyboard shortcut key source.</Description>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Desktop" Version="$(ShinyControlsVersion)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Web\Platform.Maui.Web.csproj" />
+    </ItemGroup>
+
+    <Import Project="..\Platform.Maui.Web\buildTransitive\Platform.Maui.Web.targets" />
+
+</Project>

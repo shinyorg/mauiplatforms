@@ -20,13 +20,15 @@ public class WebFileSystem : IFileSystem
 
 	public async Task<Stream> OpenAppPackageFileAsync(string filename)
 	{
-		var response = await Http.GetAsync(PackageUri(filename), HttpCompletionOption.ResponseHeadersRead);
+		using var response = await Http.GetAsync(PackageUri(filename));
 		if (!response.IsSuccessStatusCode)
-		{
-			response.Dispose();
 			throw new FileNotFoundException($"App package file '{filename}' was not found ({(int)response.StatusCode}).", filename);
-		}
-		return await response.Content.ReadAsStreamAsync();
+
+		// Buffered, not the live response body. Code written against the native platforms reads these
+		// streams synchronously, and a synchronous read of a browser fetch body can only wait on the one
+		// thread there is - from inside a native callback (Skia decoding an image, say) the interpreter
+		// aborts the runtime. App package files are small and are read whole anyway.
+		return new MemoryStream(await response.Content.ReadAsByteArrayAsync(), writable: false);
 	}
 
 	public async Task<bool> AppPackageFileExistsAsync(string filename)

@@ -84,6 +84,9 @@ public class WebElement
 
 	public bool HasFocus => Dom.HasFocus(Js);
 
+	/// <summary>Whether the keyboard is with a text field anywhere on the page: an input that takes text, a textarea or a content-editable.</summary>
+	public static bool TextInputHasFocus => Dom.TextInputHasFocus();
+
 	/// <summary>Subscribes to a DOM event; dispose to unsubscribe.</summary>
 	public IDisposable On(string type, Action callback, bool preventDefault = false)
 		=> new Subscription(Dom.Listen(Js, type, Guard(type, callback), preventDefault));
@@ -98,6 +101,19 @@ public class WebElement
 
 	public IDisposable OnKey(string type, Action<string> callback)
 		=> new Subscription(Dom.ListenKey(Js, type, Guard(type, callback)));
+
+	/// <summary>
+	/// Key presses with their modifiers. Return true when the key was handled: the browser's own action
+	/// for it (deleting text, moving the caret, moving focus on Tab) is then cancelled and the press goes
+	/// no further. Keys an input method is composing never arrive here.
+	/// </summary>
+	public IDisposable OnKeyDown(Func<WebKeyEvent, bool> callback)
+		=> new Subscription(Dom.ListenKeyDown(Js, (key, code, flags) =>
+		{
+			WebSynchronizationContext.Install();
+			try { return callback(WebKeyEvent.FromFlags(key, code, flags)); }
+			catch (Exception ex) { Report("keydown", ex); return false; }
+		}));
 
 	/// <summary>Pointer events report element-relative coordinates and packed flags (see <see cref="PointerFlags"/>).</summary>
 	public IDisposable OnPointer(string type, Action<double, double, int> callback, bool capture = false)

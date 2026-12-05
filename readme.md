@@ -466,6 +466,8 @@ src/
   Platform.Maui.Web.Maps/           # Web handlers for MAUI's Map control (Leaflet + OpenStreetMap)
   Shiny.Maui.Controls.Camera.Web/   # Web handler for the Shiny CameraView (getUserMedia)
   Shiny.Maui.Controls.MediaElement.Web/ # Web backend for the Shiny MediaElement and VideoText (<video>)
+  Shiny.Maui.Controls.Office.Web/   # Keys, file dialogs and downloads for the Shiny Office editors
+  Shiny.Maui.Controls.Web/          # Web backends for core Shiny controls (grids, carousel, shortcuts, file drop)
 samples/
   SampleTv/                         # tvOS sample app (a streaming-style catalog driven by the Siri Remote)
   SampleWeb/                        # Web gallery app (MAUI and Shiny Controls tabs)
@@ -617,9 +619,18 @@ web with this package. Call `UseShinyOffice()` **before** `UseSkiaSharpWeb()` (i
 handlers, and the last registration wins), and register fonts with `OfficeFontRegistry.Default`, or every
 document draws in Skia's monospace fallback. SampleWeb bundles Carlito and Caladea, the metric-compatible
 Calibri and Cambria substitutes, as MauiAssets (`Pages/Shiny/Office/OfficeWebFonts.cs`). `SpreadsheetView`,
-`DocumentView` and `SlideView` work. The editors (`DocumentEditorView`, `SlideEditorView`,
-`NotebookEditorView`) don't yet: building their ribbon creates a MAUI `FilePickerFileType`, whose type
-initializer throws on plain `net11.0`.
+`DocumentView` and `SlideView` work, and so do the editors (`DocumentEditorView`, `SlideEditorView`,
+`NotebookEditorView`) from Shiny controls 3.1.0, which stopped creating a MAUI `FilePickerFileType` (it
+throws on plain `net11.0`). Office text shaping (Devanagari, Thai, Arabic) needs
+`HarfBuzzSharp.NativeAssets.WebAssembly`, which `Shiny.Maui.Controls.Office.Web` references. SampleWeb also uses
+`src/Shiny.Maui.Controls.Office.Web` (not published to NuGet): call `UseShinyOfficeWeb()` instead of
+`UseShinyOffice()` and `UseSkiaSharpWeb()`. It adds a handler for the editors' hidden text input that sends
+Backspace, Delete, the arrows, Home/End, Tab, Escape and the Ctrl/⌘ shortcuts into the editors, and makes
+the Spreadsheet's grid focusable, with its keys sent to the sheet: typing on a cell edits it in place, and
+the arrows, F2, Delete and Excel's shortcuts work. It also registers `WebOfficeDocumentStore` for the
+editors' File menu: on Chromium, Open and Save As are the system file dialogs and Save writes back over the
+opened file; on Safari and Firefox, Open is a file input and every save is a download. Print opens the PDF
+in a new tab.
 
 #### Maps
 
@@ -692,6 +703,36 @@ Their JavaScript ships as static web assets and loads on first use, so nothing g
   a looping, muted video shown through the letters, with the overlay, marquee, auto-fit and fonts
   drawn from the same SVG as Shiny's Blazor VideoText. Without an overlay the text is a CSS mask
   image, which browsers draw with system fonts only.
+
+#### Core Shiny controls without a web build
+
+A few controls in `Shiny.Maui.Controls` have native handlers or native input sources only.
+`src/Shiny.Maui.Controls.Web` (not published to NuGet; SampleWeb references it) adds their browser side.
+Call it after `UseShinyControls()`:
+
+```csharp
+builder
+    .UseShinyControls()
+    .UseShinyControlsWeb();
+```
+
+- **StaggeredGrid**: a scrolling waterfall layout that puts each item in the shortest column. Every item is
+  created up front (no virtualization). A tap raises `ItemSelected` and scrolling past 80% raises
+  `LoadMoreRequested`.
+- **VirtualizedGrid**: drawn by the web `CollectionView`, so it virtualizes, with columns, spacing, cell
+  padding, groups and headers, the load-more button and threshold loading.
+- **CarouselGallery**: a horizontal scroller. Items scale by distance from the centre and snap to it when
+  scrolling stops, and `CurrentPosition` / `PositionChanged` follow. `IsInfinite` isn't supported.
+- **Keyboard shortcuts**: a browser key source for `KeyboardShortcuts.Shortcuts` and
+  `IKeyboardShortcutService`. The engine reports the platform as `Other`, so `Primary` is Ctrl, also on a Mac.
+- **File drop**: an `IFileDropService` over the page's drag events, with the same `FileDropOptions`
+  filtering. Dropped files have no `FullPath`; read them with `OpenReadAsync`.
+
+The handlers compose MAUI views the web backend already renders (a `ScrollView`, a `CollectionView`, a
+layout) and reach the package's internal members through `UnsafeAccessor`, so they work trimmed and AOT
+compiled. Since Shiny controls 3.1.1, `MediaPickerButton`, `ImageEditor`, ChatView attachments and the Office
+pickers work in the browser with no extra package: picked files open from their `FullPath`, and images
+decode through the `IImageLoadingService` that `Platform.Maui.Web.SkiaSharp` registers.
 
 ## Lifecycle Events
 

@@ -106,6 +106,10 @@ internal static partial class Dom
 	[JSImport("listenKey", Module)]
 	public static partial int ListenKey(JSObject el, string type, [JSMarshalAs<JSType.Function<JSType.String>>] Action<string> callback);
 
+	[JSImport("listenKeyDown", Module)]
+	public static partial int ListenKeyDown(JSObject el,
+		[JSMarshalAs<JSType.Function<JSType.String, JSType.String, JSType.Number, JSType.Boolean>>] Func<string, string, int, bool> callback);
+
 	[JSImport("listenPan", Module)]
 	public static partial int ListenPan(JSObject el, double slop,
 		[JSMarshalAs<JSType.Function<JSType.Number, JSType.Number, JSType.Number>>] Action<int, double, double> callback);
@@ -152,6 +156,9 @@ internal static partial class Dom
 
 	[JSImport("hasFocus", Module)]
 	public static partial bool HasFocus(JSObject el);
+
+	[JSImport("textInputHasFocus", Module)]
+	public static partial bool TextInputHasFocus();
 
 	[JSImport("enqueue", Module)]
 	public static partial void Enqueue([JSMarshalAs<JSType.Function>] Action callback);

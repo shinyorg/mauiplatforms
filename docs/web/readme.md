@@ -238,6 +238,15 @@ Changes to a built-in key (`ModifyMapping(nameof(ISlider.Value), …)`) don't re
 A custom handler derives from `WebElementHandler<TView, WebElement>`: on plain `net11.0`,
 `ViewHandler<TView, TPlatformView>` measures nothing and positions nothing.
 
+**Keys:** MAUI has no portable key-down event, so a handler that needs physical keys subscribes on its
+element with `WebElement.OnKeyDown(Func<WebKeyEvent, bool>)`. A `WebKeyEvent` carries the DOM `key` and
+`code`, the modifiers (`Command` is ⌘ or Ctrl, but not Ctrl+Alt, which is AltGr), auto-repeat, and whether
+the input held no text. Return true when the key was handled: the browser's default action (deleting,
+moving the caret, moving focus on Tab) is cancelled and the press goes no further. Keys an IME is composing
+never arrive. A handler deriving from a built-in one (`EntryHandler`) adds its subscription in
+`ConnectHandler` through `Track(...)`. `src/Shiny.Maui.Controls.Office.Web` is an example: it routes
+Backspace, the arrows and shortcuts from the Shiny Office editors' hidden entry into the editors.
+
 **Menus:** `Page.MenuBarItems` (merged with the Shell's by .NET MAUI) appear in a menu bar along the
 top of the window, as on Windows; it's hidden on phone-sized viewports, as phones have none. Menus
 hold MenuFlyoutItems (with icons), MenuFlyoutSubItems and separators, built when they open, so

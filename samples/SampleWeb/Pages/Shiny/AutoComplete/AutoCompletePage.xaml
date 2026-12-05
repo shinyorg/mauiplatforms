@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:Sample.Features.AutoComplete"
+             xmlns:shiny="http://shiny.net/maui/controls"
+             x:Class="Sample.Features.AutoComplete.AutoCompletePage"
+             x:DataType="local:AutoCompleteViewModel"
+             Title="AutoComplete"
+             AutomationId="AutoCompletePage"
+             BackgroundColor="#F5F7FA">
+    <ScrollView>
+        <VerticalStackLayout Padding="20" Spacing="20">
+
+            <!-- Header -->
+            <VerticalStackLayout Spacing="4" Padding="0,8,0,4">
+                <Label Text="AutoComplete"
+                       FontSize="28"
+                       FontAttributes="Bold"
+                       TextColor="#1E293B"
+                       HorizontalTextAlignment="Center" />
+                <Label Text="Search, filter, and select with style"
+                       FontSize="13"
+                       TextColor="#64748B"
+                       HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
+
+            <!-- Fruits (local filter) -->
+            <Border StrokeShape="{RoundRectangle CornerRadius=12}"
+                    Stroke="#E2E8F0" StrokeThickness="1"
+                    BackgroundColor="White" Padding="16">
+                <VerticalStackLayout Spacing="10">
+                    <HorizontalStackLayout Spacing="8">
+                        <Label Text="&#x1F34E;" FontSize="18" VerticalTextAlignment="Center" />
+                        <Label Text="Fruits" FontSize="16" FontAttributes="Bold" TextColor="#1E293B" VerticalTextAlignment="Center" />
+                    </HorizontalStackLayout>
+                    <Label Text="Local filtering — no network call"
+                           FontSize="11" TextColor="#94A3B8" />
+
+                    <shiny:AutoCompleteEntry
+                        AutomationId="FruitAuto"
+                        Placeholder="Type a fruit..."
+                        PlaceholderColor="#94A3B8"
+                        ItemsSource="{Binding Fruits}"
+                        SelectedItem="{Binding SelectedFruit}"
+                        ShowAllOnFocus="True"
+                        FontSize="15"
+                        CornerRadius="8"
+                        DropDownBackgroundColor="White"
+                        DropDownBorderColor="#CBD5E1"
+                        Threshold="1"
+                        DebounceInterval="100" />
+
+                    <Label AutomationId="FruitSelected" Text="{Binding SelectedFruit, StringFormat='Selected: {0}'}"
+                           FontSize="12" TextColor="#64748B" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Programming Languages -->
+            <Border StrokeShape="{RoundRectangle CornerRadius=12}"
+                    Stroke="#E2E8F0" StrokeThickness="1"
+                    BackgroundColor="White" Padding="16">
+                <VerticalStackLayout Spacing="10">
+                    <HorizontalStackLayout Spacing="8">
+                        <Label Text="&#x1F4BB;" FontSize="18" VerticalTextAlignment="Center" />
+                        <Label Text="Languages" FontSize="16" FontAttributes="Bold" TextColor="#1E293B" VerticalTextAlignment="Center" />
+                    </HorizontalStackLayout>
+                    <Label Text="Object binding with TextMemberPath"
+                           FontSize="11" TextColor="#94A3B8" />
+
+                    <shiny:AutoCompleteEntry
+                        AutomationId="LanguageAuto"
+                        Placeholder="Search languages..."
+                        PlaceholderColor="#94A3B8"
+                        ItemsSource="{Binding Languages}"
+                        SelectedItem="{Binding SelectedLanguage}"
+                        TextMemberPath="Name"
+                        ShowAllOnFocus="True"
+                        FontSize="15"
+                        CornerRadius="8"
+                        DropDownBackgroundColor="White"
+                        DropDownBorderColor="#CBD5E1"
+                        Threshold="1"
+                        DebounceInterval="100" />
+
+                    <Label AutomationId="LanguageSelected" Text="{Binding SelectedLanguageInfo}"
+                           FontSize="12" TextColor="#64748B" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Custom Template -->
+            <Border StrokeShape="{RoundRectangle CornerRadius=12}"
+                    Stroke="#E2E8F0" StrokeThickness="1"
+                    BackgroundColor="White" Padding="16">
+                <VerticalStackLayout Spacing="10">
+                    <HorizontalStackLayout Spacing="8">
+                        <Label Text="&#x1F3A8;" FontSize="18" VerticalTextAlignment="Center" />
+                        <Label Text="Custom Template" FontSize="16" FontAttributes="Bold" TextColor="#1E293B" VerticalTextAlignment="Center" />
+                    </HorizontalStackLayout>
+                    <Label Text="Rich dropdown items with year badge"
+                           FontSize="11" TextColor="#94A3B8" />
+
+                    <shiny:AutoCompleteEntry
+                        Placeholder="Search languages..."
+                        PlaceholderColor="#94A3B8"
+                        ItemsSource="{Binding Languages}"
+                        SelectedItem="{Binding SelectedLanguage2}"
+                        TextMemberPath="Name"
+                        ShowAllOnFocus="True"
+                        FontSize="15"
+                        CornerRadius="8"
+                        DropDownBackgroundColor="White"
+                        DropDownBorderColor="#CBD5E1"
+                        Threshold="1"
+                        MaxDropDownHeight="250">
+                        <shiny:AutoCompleteEntry.ItemTemplate>
+                            <DataTemplate x:DataType="local:ProgrammingLanguage">
+                                <Grid ColumnDefinitions="*,Auto" Padding="10,8" ColumnSpacing="12">
+                                    <VerticalStackLayout VerticalOptions="Center">
+                                        <Label Text="{Binding Name}"
+                                               FontSize="14" TextColor="#1E293B"
+                                               VerticalTextAlignment="Center" />
+                                        <Label Text="{Binding Paradigm}"
+                                               FontSize="11" TextColor="#94A3B8" />
+                                    </VerticalStackLayout>
+                                    <Border Grid.Column="1"
+                                            StrokeShape="{RoundRectangle CornerRadius=10}"
+                                            Stroke="#E0E7FF" StrokeThickness="1"
+                                            BackgroundColor="#EEF2FF"
+                                            Padding="8,2"
+                                            VerticalOptions="Center">
+                                        <Label Text="{Binding Year}"
+                                               FontSize="11" TextColor="#4F46E5" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </shiny:AutoCompleteEntry.ItemTemplate>
+                    </shiny:AutoCompleteEntry>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Async Search -->
+            <Border StrokeShape="{RoundRectangle CornerRadius=12}"
+                    Stroke="#E2E8F0" StrokeThickness="1"
+                    BackgroundColor="White" Padding="16">
+                <VerticalStackLayout Spacing="10">
+                    <HorizontalStackLayout Spacing="8">
+                        <Label Text="&#x1F30D;" FontSize="18" VerticalTextAlignment="Center" />
+                        <Label Text="City Search" FontSize="16" FontAttributes="Bold" TextColor="#1E293B" VerticalTextAlignment="Center" />
+                    </HorizontalStackLayout>
+                    <Label Text="Simulated async search with loading spinner"
+                           FontSize="11" TextColor="#94A3B8" />
+
+                    <shiny:AutoCompleteEntry
+                        AutomationId="CityAuto"
+                        Placeholder="Search cities (min 2 chars)..."
+                        PlaceholderColor="#94A3B8"
+                        SearchCommand="{Binding SearchCitiesCommand}"
+                        ItemsSource="{Binding CityResults}"
+                        IsBusy="{Binding IsSearchingCities}"
+                        SelectedItem="{Binding SelectedCity}"
+                        TextMemberPath="Name"
+                        FontSize="15"
+                        CornerRadius="8"
+                        DropDownBackgroundColor="White"
+                        DropDownBorderColor="#CBD5E1"
+                        SpinnerColor="#3B82F6"
+                        Threshold="2"
+                        DebounceInterval="300" />
+
+                    <Label AutomationId="CitySelected" Text="{Binding SelectedCityInfo}"
+                           FontSize="12" TextColor="#64748B" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Dark Styled -->
+            <Border StrokeShape="{RoundRectangle CornerRadius=12}"
+                    Stroke="#334155" StrokeThickness="1"
+                    BackgroundColor="#1E293B" Padding="16">
+                <VerticalStackLayout Spacing="10">
+                    <HorizontalStackLayout Spacing="8">
+                        <Label Text="&#x1F319;" FontSize="18" VerticalTextAlignment="Center" />
+                        <Label Text="Dark Theme" FontSize="16" FontAttributes="Bold" TextColor="#F1F5F9" VerticalTextAlignment="Center" />
+                    </HorizontalStackLayout>
+                    <Label Text="Custom colors for dark mode"
+                           FontSize="11" TextColor="#64748B" />
+
+                    <shiny:AutoCompleteEntry
+                        Placeholder="Search fruits..."
+                        ItemsSource="{Binding Fruits}"
+                        TextColor="#F1F5F9"
+                        PlaceholderColor="#64748B"
+                        FontSize="15"
+                        CornerRadius="8"
+                        DropDownBackgroundColor="#1E293B"
+                        DropDownBorderColor="#475569"
+                        SpinnerColor="#60A5FA"
+                        Threshold="1" />
+                </VerticalStackLayout>
+            </Border>
+
+            <BoxView HeightRequest="20" Color="Transparent" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

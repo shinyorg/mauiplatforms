@@ -1,6 +1,8 @@
 # Plan: Shiny Office editors on MAUI Web
 
-**Goal:** Add `DocumentEditorView` and `SlideEditorView` to SampleWeb's Office gallery group, next to the Spreadsheet and the two viewers that already work. Add `NotebookEditorView` too, since it has the same two dependencies. Don't add a Shiny web handler library: Skia (`Platform.Maui.Web.SkiaSharp`) and the ribbon already render, so the gaps are one controls fix and one generic backend hook.
+**Goal:** Add `DocumentEditorView` and `SlideEditorView` to SampleWeb's Office gallery group, next to the Spreadsheet and the two viewers that already work. Add `NotebookEditorView` too, since it has the same two dependencies. Skia (`Platform.Maui.Web.SkiaSharp`) and the ribbon already render, so the gaps are one controls fix and keyboard input.
+
+**Status (2026-12-04):** the controls fix is on the controls branch `fix/office-browser-pickers` (not released). Keys are done with a generic `WebElement.OnKeyDown` in the backend plus a custom `OfficeTextInput` handler in `src/Shiny.Maui.Controls.Office.Web`, a repo-only library (`IsPackable=false`), instead of the static `EntryHandler.KeyDown` hook described below. The three editor pages and gallery entries are in SampleWeb. Also on that controls branch: a double tap opens a Spreadsheet cell for editing (the MAUI `SpreadsheetView` never called `controller.DoubleClick`, on any head), and the document, slide and notebook editors blink their painted caret (`CaretBlink`). The Spreadsheet's grid gets the keyboard through `WebOfficeCanvasViewHandler` (a `WebSKCanvasViewHandler` that makes a spreadsheet's canvas focusable and calls `SpreadsheetView.HandleKey`), so `UseShinyOfficeWeb()` now also calls `UseSkiaSharpWeb()`. SampleWeb tests against a TEMPORARY local package feed (`nuget.config`, `ShinyControlsVersion` 3.0.2-local.1). File ▸ Open / Save / Save As / Export / Print use `WebOfficeDocumentStore` (Office.Web), a port of the Blazor host's `BrowserOfficeDocumentStore` and its `officeFiles.js` (shipped as `wwwroot/shiny-office-files.js`): File System Access dialogs and IndexedDB-backed recents on Chromium, a file input and downloads elsewhere. Left: release controls, bump `ShinyControlsVersion` and remove `nuget.config`.
 
 ## Where things stand
 
@@ -43,7 +45,9 @@ Then publish a new `ShinyControlsVersion` (or a local `3.0.0-local.*` package) f
 **What works on web without the hook:** typing (`TextChanged`), Enter (`Completed` → new paragraph), pointer selection, and every ribbon command.
 **What doesn't:** Backspace on the empty hidden entry (it raises nothing, the same bug iOS had), Delete, arrow keys, Home/End, Tab, and the Ctrl/⌘ shortcuts (B/I/U, Z/Y, A …). The Spreadsheet has no keyboard navigation for the same reason.
 
-**Fix (Platform.Maui.Web, generic, not Office-specific):**
+**Fix as built:** `WebElement.OnKeyDown(Func<WebKeyEvent, bool>)` (`listenKeyDown` in `maui-web.js`) sends the key, code, modifiers, auto-repeat and an `IsEmpty` flag, and calls `preventDefault()` when the callback returns true. `Shiny.Maui.Controls.Office.Web` registers `WebOfficeTextInputHandler : EntryHandler` for `OfficeTextInput` (`UseShinyOfficeWeb()`, which calls `UseShinyOffice()`), finds the editor (and its view, for the ribbon refresh) up the parent chain and routes keys through `OfficeKeyRouter` (unit-tested in `OfficeKeyRouterTests`). Enter stays with `EntryHandler` (`Completed`), and Ctrl/⌘+V is left to the browser's paste into the entry, except in the slide editor, where it pastes a copied shape first.
+
+**Original proposal (superseded):**
 
 1. Add a keydown listener that sends what the current `listenKey` drops: `key`, plus `shiftKey`, `ctrlKey`, `metaKey`, `altKey`, and the input's current value or an `isEmpty` flag. `listenKey` in `wwwroot` only sends `e.key` today (`WebElement.OnKey` → `Action<string>`).
 2. Let the .NET callback return `bool handled` and call `preventDefault()` when it's true. JSImport callbacks run synchronously on the single WASM thread, so the return value is available inside the event. Without this, Backspace or ⌘B would also run the browser's default action.

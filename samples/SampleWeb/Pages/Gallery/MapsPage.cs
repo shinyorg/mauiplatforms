@@ -4,6 +4,8 @@ using Microsoft.Maui.Devices.Sensors;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Maps;
 using Map = Microsoft.Maui.Controls.Maps.Map;
+// A Shiny package in the Shiny Controls tab brings a Shiny.Distance into scope as well.
+using Distance = Microsoft.Maui.Maps.Distance;
 
 namespace SampleWeb.Pages;
 

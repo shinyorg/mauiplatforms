@@ -4,7 +4,7 @@
         <!-- Web apps and libraries: the SDK's browser platform (BROWSER constants, browser asset selection in NuGet). -->
         <WebTargetFramework>$(BaseTargetFramework)-browser</WebTargetFramework>
         <MauiVersion>11.0.10</MauiVersion>
-        <ShinyControlsVersion>3.0.0-beta.2</ShinyControlsVersion>
+        <ShinyControlsVersion>3.1.1</ShinyControlsVersion>
         <SkiaSharpVersion>4.151.1</SkiaSharpVersion>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>

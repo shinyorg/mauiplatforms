@@ -25,7 +25,9 @@ export class App {
 
   /** Opens a gallery page from the flyout menu, opening the menu first on narrow screens. */
   async navigate(menuTitle: string) {
-    const item = this.page.locator('.maui-flyout-pane').getByText(menuTitle, { exact: true });
+    // Live menu rows only: the virtualized menu keeps recycled, hidden rows that may still carry an old
+    // title, and a group header can share its name with an entry ("Navigation" in the Shiny Shell tab).
+    const item = this.page.locator('.maui-flyout-pane .maui-collection-item:not(.maui-recycled)').getByText(menuTitle, { exact: true });
     const menu = this.page.getByRole('button', { name: 'Open navigation' });
     const list = this.page.locator('.maui-flyout-pane .maui-collection').first();
     // On narrow screens the flyout may still be sliding shut, or only just switching from docked to
@@ -125,23 +127,32 @@ export function expectBrokenImageErrors() {
 
 /** Every page in the SampleWeb flyout menu, in menu order. */
 export const galleryPages = [
-  'Home', 'XAML Runtime', 'Image / Font / Icon', 'Image Showcase', 'Controls', 'Pickers & Search', 'Layouts',
-  'Flex & Absolute', 'FormattedText', 'Shapes', 'Transforms & Effects', 'Alerts & Dialogs', 'Collection View', 'Scrolling',
-  'Text Input Styling', 'Refresh & Swipe', 'Carousel & Indicators', 'Graphics (Canvas)', 'Graphics Features', 'SkiaSharp',
-  'Device & App Info', 'Battery & Network', 'Clipboard & Storage', 'Communication', 'Launch & Share',
-  'Location, Sensors & Speech', 'WebView', 'Navigation', 'TabbedPage', 'FlyoutPage', 'Shell Navigation',
-  'ControlTemplate', 'Modal Pages', 'Theme', 'Accessibility',
+  'Home', 'XAML Runtime', 'Controls', 'Text Input Styling', 'Pickers & Search', 'ControlTemplate', 'Layouts',
+  'Flex & Absolute', 'FormattedText', 'Image / Font / Icon', 'Image Showcase', 'Shapes', 'Transforms & Effects',
+  'Graphics (Canvas)', 'Graphics Features', 'SkiaSharp', 'Collection View', 'Carousel & Indicators', 'Scrolling',
+  'Refresh & Swipe', 'Navigation', 'Modal Pages', 'Alerts & Dialogs', 'TabbedPage', 'FlyoutPage', 'Shell Navigation',
+  'Menus & Shortcuts', 'Multiple Windows', 'HybridWebView', 'Error Handling', 'WebView', 'Maps', 'Device & App Info',
+  'Battery & Network', 'Clipboard & Storage', 'Communication', 'Launch & Share', 'Location, Sensors & Speech',
+  'Theme', 'Accessibility',
 ];
 
 /** Every page in the flyout's Shiny Controls tab, in menu order. */
 export const shinyPages = [
-  'CameraView', 'MediaElement', 'VideoText', 'Pills', 'Badge', 'Avatar', 'Chips', 'ShinyButton', 'ButtonGroup', 'FAB & FabMenu',
-  'Gauge', 'Progress Bar', 'Slider', 'Range Slider', 'Range Pickers', 'Expander', 'Timeline', 'Text Entry',
-  'TagEntry', 'Password Strength', 'Skeleton', 'Marquee', 'Confetti', 'Animated Backgrounds', 'Border Animations',
-  'Toast', 'Dialogs', 'ChatView', 'Floating Panel', 'Top Sheet', 'Dual Panels', 'Minimized Sheet', 'Signature Pad',
-  'Scheduler Calendar', 'Scheduler Agenda', 'Scheduler List', 'Agenda + Calendar Picker', 'Gantt', 'Diagram',
-  'Mermaid Flowchart', 'Mermaid Directions', 'Mermaid Subgraphs', 'Mermaid Themes', 'Mermaid Editor',
-  'Image Viewer', 'Image Gallery', 'TableView Settings', 'TableView Pickers', 'TableView Dynamic', 'TableView Drag Sort',
-  'TableView Styling', 'Tree View', 'Data Grid', 'Tree Data Grid', 'Grid Grouping', 'Grid Formatting', 'Overlay', 'Kanban', 'Keyframe Animation', 'Walkthrough', 'Tooltip', 'Spreadsheet',
-  'Document Viewer', 'Slide Viewer',
+  'CameraView', 'MediaElement', 'VideoText', 'Image Viewer', 'Image Gallery', 'Images', 'Image Editor',
+  'Media Picker', 'Carousel Gallery', 'Cover Flow', 'Zoom & Pan', 'ShinyButton', 'ButtonGroup', 'FAB & FabMenu',
+  'Chips', 'Pills', 'Badge', 'Avatar', 'Gauge', 'Progress Bar', 'Tooltip', 'Progress Line', 'Motion Icons',
+  'Text Entry', 'TagEntry', 'Password Strength', 'Slider', 'Range Slider', 'Range Pickers', 'Signature Pad',
+  'AutoComplete', 'Color Picker', 'Country & Address', 'Duration Picker', 'Font Picker', 'Security PIN',
+  'Keyboard Shortcuts', 'File Drop', 'Quick Entry', 'Scratch Card', 'Toast', 'Dialogs', 'Walkthrough', 'Wizard',
+  'State View', 'Tabbed Page', 'Navigation Page', 'Flyout Page', 'Flyout Drawer', 'Page Transitions', 'Ribbon',
+  'Floating Toolbar', 'Resizable', 'Flex Layout', 'Yoga Layout', 'Staggered Grid', 'Virtualized Grid',
+  'Parallax CollectionView', 'Floating Panel', 'Top Sheet', 'Dual Panels', 'Minimized Sheet', 'Overlay', 'Expander',
+  'Docking', 'Scheduler Calendar', 'Scheduler Agenda', 'Scheduler List', 'Agenda + Calendar Picker', 'Gantt',
+  'Timeline', 'TableView Settings', 'TableView Pickers', 'TableView Dynamic', 'TableView Drag Sort',
+  'TableView Styling', 'Tree View', 'Data Grid', 'Tree Data Grid', 'Grid Grouping', 'Grid Formatting', 'Kanban',
+  'Floor Plan', 'Seating Chart', 'Barcodes', 'QR Code', 'Diagram', 'Mermaid Flowchart', 'Mermaid Directions',
+  'Mermaid Subgraphs', 'Mermaid Themes', 'Mermaid Editor', 'Spreadsheet', 'Document Editor', 'Slide Editor',
+  'Notebook Editor', 'Document Viewer', 'Slide Viewer', 'Skeleton', 'Marquee', 'Keyframe Animation',
+  'Border Animations', 'Animated Backgrounds', 'Confetti', 'Frosted Glass', 'Gamepad', 'Theme Packs', 'ChatView',
+  'Chat Templates', 'Markdown View', 'Markdown Editor', 'Agent View', 'A2UI Gallery',
 ];
