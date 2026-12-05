@@ -14,15 +14,20 @@ public class NavigationContainerView : TvOSContainerView
     public Action<CGRect>? OnLayoutAction { get; set; }
 
     /// <summary>
-    /// Handles the remote's Menu (back) button. Returns true when it went back a page; when
-    /// there is nothing to pop the press continues up the chain, so Menu still leaves the app.
+    /// Handles the remote's Menu (back) button. Returns true when it took the press (went back a page, or an app's
+    /// replacement kept it), and the matching press-up is swallowed too; false lets the press continue up the chain,
+    /// so Menu still leaves the app.
     /// </summary>
     public Func<bool>? OnMenuPressed { get; set; }
 
     public override void PressesBegan(Foundation.NSSet<UIPress> presses, UIPressesEvent evt)
     {
         if (IsMenu(presses) && OnMenuPressed?.Invoke() == true)
+        {
+            // whoever took the press-down takes its press-up too
+            _handledMenu = true;
             return;
+        }
         base.PressesBegan(presses, evt);
     }
 
@@ -38,8 +43,6 @@ public class NavigationContainerView : TvOSContainerView
     }
 
     bool _handledMenu;
-
-    internal void MenuHandled() => _handledMenu = true;
 
     static bool IsMenu(Foundation.NSSet<UIPress> presses) =>
         presses.ToArray().Any(p => p.Type == UIPressType.Menu);
@@ -95,7 +98,6 @@ public partial class NavigationPageHandler : TvOSViewHandler<IStackNavigationVie
         if (_navigationStack.Count <= 1 || VirtualView is not NavigationPage navigationPage)
             return false;
 
-        PlatformView.MenuHandled();
         _ = navigationPage.PopAsync();
         return true;
     }
