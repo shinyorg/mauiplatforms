@@ -102,7 +102,7 @@ internal sealed class WebHybridFrame() : WebFrame(true), ISkiaHybridWebView
 
 	public void SendRawMessage(string message) => SkiaWebJs.HybridSendRaw(Id, message);
 
-	public string? Evaluate(string script) => SkiaWebJs.HybridEvaluate(Id, script);
+	public Task<string?> EvaluateAsync(string script) => Task.FromResult(SkiaWebJs.HybridEvaluate(Id, script));
 
 	public Task<string?> InvokeAsync(string methodName, string argumentsJson) => SkiaWebJs.HybridInvoke(Id, methodName, argumentsJson);
 }

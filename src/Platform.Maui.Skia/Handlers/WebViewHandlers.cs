@@ -185,7 +185,8 @@ public class HybridWebViewHandler : SkiaViewHandler<IHybridWebView, SkiaNativeVi
 		try
 		{
 			await handler._loaded.Task;
-			request.TrySetResult(handler.Web?.Evaluate(request.Script)?.Trim('"')!);
+			var json = handler.Web is { } web ? await web.EvaluateAsync(request.Script) : null;
+			request.TrySetResult(json?.Trim('"')!);
 		}
 		catch (Exception ex)
 		{

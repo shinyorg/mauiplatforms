@@ -27,6 +27,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.MacOS\Platform.Maui.Skia.MacOS.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.MacOS.Essentials\Platform.Maui.Skia.MacOS.Essentials.csproj" />
         <ProjectReference Include="..\SampleSkia.Shared\SampleSkia.Shared.csproj" />
     </ItemGroup>
 

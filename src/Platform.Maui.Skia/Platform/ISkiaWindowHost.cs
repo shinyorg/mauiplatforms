@@ -37,6 +37,15 @@ public interface ISkiaWindowHost
 	void Close();
 }
 
+/// <summary>
+/// Implemented by hosts with a system menu bar (macOS): a page's MenuBarItems go there instead of the bar the backend
+/// draws along the top of the window.
+/// </summary>
+public interface ISkiaNativeMenuBar
+{
+	void SetMenuBar(IReadOnlyList<IMenuBarItem> items);
+}
+
 /// <summary>Implemented by hosts whose windows can be placed: Window.X/Y/Width/Height move and resize them.</summary>
 public interface ISkiaPositionedWindowHost
 {

@@ -42,4 +42,5 @@
     <Project Path="src/Shiny.Maui.Controls.Skia/Shiny.Maui.Controls.Skia.csproj"/>
     <Project Path="src/Shiny.Maui.Controls.Office.Skia/Shiny.Maui.Controls.Office.Skia.csproj"/>
     <Project Path="src/Shiny.Maui.Controls.Skia.Web/Shiny.Maui.Controls.Skia.Web.csproj"/>
+    <Project Path="src/Platform.Maui.Skia.MacOS.Essentials/Platform.Maui.Skia.MacOS.Essentials.csproj"/>
 </Solution>

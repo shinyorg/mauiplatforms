@@ -5,7 +5,7 @@ namespace SampleSkia.Pages;
 
 public class WebViewPage : SpecimenPage
 {
-	public WebViewPage() : base("WebView", "A MAUI WebView is an iframe. HTML sources are same-origin, so EvaluateJavaScriptAsync can read and change them.")
+	public WebViewPage() : base("WebView", "A MAUI WebView is a real web view placed over the drawn page: an iframe in the browser, a WKWebView on the Mac. EvaluateJavaScriptAsync can read and change the HTML it shows.")
 	{
 		var web = new WebView
 		{

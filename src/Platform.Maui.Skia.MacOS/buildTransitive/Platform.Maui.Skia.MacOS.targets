@@ -44,7 +44,9 @@
   <!--
     Incremental builds. The macOS SDK copies assemblies into its post-processing folder and the app bundle only when
     the source is newer than the copy already there, and a swapped assembly is usually the older file (both come from
-    the NuGet cache). So whenever the set of swapped assemblies changes, those copies are deleted and made again.
+    the NuGet cache). So whenever the set of swapped assemblies changes, those copies are deleted and made again, and the
+    codesign stamps are cleared so the bundle is signed again (a bundle with re-copied files and an old signature is
+    killed by macOS at launch).
   -->
   <Target Name="_SkiaInvalidatePortablePackageCopies" AfterTargets="ResolvePackageAssets" DependsOnTargets="_SkiaUsePortablePackageAssets">
     <PropertyGroup>
@@ -57,6 +59,8 @@
     </PropertyGroup>
 
     <RemoveDir Directories="$(_SkiaPostprocessedDir)" Condition="'$(_SkiaPortableChanged)' == 'true' And Exists('$(_SkiaPostprocessedDir)')" />
+    <!-- The bundle is re-signed only for files its codesign stamps say changed: forget them so it's signed again whole. -->
+    <RemoveDir Directories="$(DeviceSpecificIntermediateOutputPath)codesign" Condition="'$(_SkiaPortableChanged)' == 'true' And Exists('$(DeviceSpecificIntermediateOutputPath)codesign')" />
     <WriteLinesToFile File="$(_SkiaPortableMarker)" Lines="$(_SkiaPortableCurrent)" Overwrite="true"
                       Condition="'$(_SkiaPortableChanged)' == 'true'" />
     <ItemGroup>

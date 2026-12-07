@@ -10,7 +10,7 @@ using SkiaSharp;
 namespace Microsoft.Maui.Platform.Skia.MacOS;
 
 /// <summary>One MAUI window on macOS: an NSWindow whose content view is a Metal surface Skia draws into.</summary>
-public sealed class MacSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHost
+public sealed class MacSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHost, ISkiaNativeViews, ISkiaNativeMenuBar
 {
 	readonly MacSkiaApplication _application;
 	readonly NSWindow _window;
@@ -43,6 +43,38 @@ public sealed class MacSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHo
 	internal SkiaRoot? Root => _root;
 
 	public void Attach(SkiaRoot root) => _root = root;
+
+	MacFlippedView? _overlay;
+
+	/// <summary>The layer native views (web views) sit in, over the Metal view and in the scene's coordinates.</summary>
+	NSView Overlay
+	{
+		get
+		{
+			if (_overlay is null)
+			{
+				_overlay = new MacFlippedView(_view.Bounds) { AutoresizingMask = NSViewResizingMask.WidthSizable | NSViewResizingMask.HeightSizable };
+				_view.AddSubview(_overlay);
+			}
+			return _overlay;
+		}
+	}
+
+	IReadOnlyList<IMenuBarItem> _menuBar = [];
+
+	/// <summary>This window's MenuBarItems, shown in the system menu bar while it is the key window.</summary>
+	public void SetMenuBar(IReadOnlyList<IMenuBarItem> items)
+	{
+		_menuBar = items;
+		if (_window.IsKeyWindow)
+			ApplyMenuBar();
+	}
+
+	void ApplyMenuBar() => MacSkiaApplication.SetMainMenu(MacMenuBar.Items(_menuBar));
+
+	public ISkiaWebView? CreateWebView() => new MacWebView(Overlay);
+
+	public ISkiaHybridWebView? CreateHybridWebView() => MacHybridWebView.Create(Overlay);
 
 	/// <summary>The content area in top-left-origin screen coordinates (AppKit's are bottom-left).</summary>
 	public Rect WindowFrame
@@ -100,6 +132,7 @@ public sealed class MacSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHo
 
 		public override void DidBecomeKey(NSNotification notification)
 		{
+			host.ApplyMenuBar();
 			if (host._root is { } root)
 				host._application.OnWindowActivated(root);
 		}

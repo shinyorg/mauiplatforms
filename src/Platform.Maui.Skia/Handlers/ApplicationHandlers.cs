@@ -148,7 +148,14 @@ public class WindowHandler : ElementHandler<IWindow, SkiaRoot>
 	// The page's menus (Page.MenuBarItems, merged with the Shell's by .NET MAUI) in a strip along the top of the window.
 	public static void MapMenuBar(WindowHandler handler, IWindow window)
 	{
-		handler.PlatformView.MenuBar.Items = (window as IMenuBarElement)?.MenuBar?.ToList() ?? [];
+		IReadOnlyList<IMenuBarItem> items = (window as IMenuBarElement)?.MenuBar?.ToList() ?? [];
+		// A host with a system menu bar shows the items there, and the drawn bar stays hidden.
+		if (handler.PlatformView.Host is ISkiaNativeMenuBar native)
+		{
+			native.SetMenuBar(items);
+			items = [];
+		}
+		handler.PlatformView.MenuBar.Items = items;
 		handler.PlatformView.InvalidateLayout();
 	}
 

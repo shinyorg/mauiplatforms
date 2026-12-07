@@ -38,7 +38,8 @@ public interface ISkiaHybridWebView : ISkiaNativeView
 	Task LoadAsync(string pageUrl);
 	void InvokeResult(string id, string json);
 	void SendRawMessage(string message);
-	string? Evaluate(string script);
+	/// <summary>The script's value as JSON, or null when it throws or has none (as .NET MAUI's native platforms report it).</summary>
+	Task<string?> EvaluateAsync(string script);
 	Task<string?> InvokeAsync(string methodName, string argumentsJson);
 }
 

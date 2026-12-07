@@ -72,10 +72,16 @@ public abstract class MacSkiaApplication : SkiaMauiApplication
 	}
 
 	/// <summary>The standard app menu (Quit, Hide) and the Edit menu, so ⌘Q and the system text shortcuts work.</summary>
-	static void BuildMainMenu()
+	static void BuildMainMenu() => SetMainMenu([]);
+
+	/// <summary>The menu bar: the app menu (Hide, Quit), then <paramref name="items"/> (the key window's MenuBarItems).</summary>
+	internal static void SetMainMenu(IEnumerable<NSMenuItem> items)
 	{
-		var name = NSProcessInfo.ProcessInfo.ProcessName;
-		var menu = new NSMenu();
+		// The app's display name (CFBundleDisplayName, else CFBundleName), as the system shows it in the Dock.
+		var name = NSBundle.MainBundle.ObjectForInfoDictionary("CFBundleDisplayName")?.ToString() is { Length: > 0 } display
+			? display
+			: NSBundle.MainBundle.ObjectForInfoDictionary("CFBundleName")?.ToString() ?? NSProcessInfo.ProcessInfo.ProcessName;
+		var menu = new NSMenu { AutoEnablesItems = false };
 		var appItem = new NSMenuItem();
 		menu.AddItem(appItem);
 		var appMenu = new NSMenu();
@@ -83,6 +89,8 @@ public abstract class MacSkiaApplication : SkiaMauiApplication
 		appMenu.AddItem(NSMenuItem.SeparatorItem);
 		appMenu.AddItem(new NSMenuItem($"Quit {name}", new ObjCRuntime.Selector("terminate:"), "q"));
 		appItem.Submenu = appMenu;
+		foreach (var item in items)
+			menu.AddItem(item);
 		NSApplication.SharedApplication.MainMenu = menu;
 	}
 

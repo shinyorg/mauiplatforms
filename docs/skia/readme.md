@@ -51,6 +51,15 @@ open "samples/SampleSkia/SampleSkia.MacOS/bin/Debug/net11.0-macos/osx-arm64/MAUI
 # SKIA_SNAPSHOT=/tmp/shot.png on the executable writes the first window to a PNG.
 ```
 
+Verification hooks on the macOS head (environment variables on the executable):
+
+- `SKIA_SNAPSHOT=/tmp/shot.png`: the first window, as Skia drew it, to a PNG.
+- `SKIA_PAGE="Page title"`: opens that gallery page at launch.
+- `SKIA_WINDOW_SHOT=/tmp/window.png`: captures the app's own window (native web views included, nothing else on
+  screen) a few seconds in.
+- `SKIA_TOUR=/tmp/tour`: opens every gallery page in turn, writes each to a PNG there and logs backend errors to
+  stderr after a `[tour] page` marker, then quits.
+
 Web (needs the `wasm-tools` workload; Skia's native code links into `dotnet.native.wasm`):
 
 ```bash
@@ -76,6 +85,12 @@ dev server served empty responses with this SDK build, hence publishing.)
   (with a snapshot preview), pointer.
 - **Accessibility**: every window's scene is read as a semantics tree (`SkiaAccessibility`); the web host mirrors it
   as transparent ARIA elements over the canvas, and a screen reader's activation taps the control.
+- **macOS host**: Metal-backed windows, the page's MenuBarItems in the system menu bar (accelerators as key
+  equivalents), WebView and HybridWebView as WKWebViews placed and clipped over the canvas (with .NET MAUI's
+  window.HybridWebView bridge), Essentials (`Platform.Maui.Skia.MacOS.Essentials`, adapted from dotnet/maui-labs'
+  AppKit Essentials: preferences, keychain secure storage, device info, connectivity, clipboard, pickers, geolocation,
+  text to speech and more), and portable assets for libraries whose macOS builds target a native AppKit backend
+  (`SkiaPortablePackage`, see the host's buildTransitive props).
 - **Integrations**: Maps (`Platform.Maui.Skia.Maps`, OpenStreetMap/Esri tiles), SkiaSharp's SKCanvasView
   (`Platform.Maui.Skia.SkiaSharp`), web Essentials (`Platform.Maui.Skia.Web.Essentials`).
 - **Shiny controls** (local to this repo, used by the gallery), with no custom handlers: `Shiny.Maui.Controls.Skia`
