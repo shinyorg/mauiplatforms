@@ -22,6 +22,8 @@
         <!-- libSkiaSharp.a with Graphite and Dawn's emdawnwebgpu port, linked into the app's dotnet.native.wasm
              (WasmBuildNative, which needs the wasm-tools workload). -->
         <PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" Version="$(SkiaBackendSkiaSharpVersion)" />
+        <!-- libHarfBuzzSharp.a, linked into dotnet.native.wasm the same way (text shaping). -->
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.WebAssembly" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
     </ItemGroup>
 
     <PropertyGroup>

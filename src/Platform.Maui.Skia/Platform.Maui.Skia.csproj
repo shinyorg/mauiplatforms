@@ -24,6 +24,8 @@
     <ItemGroup>
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
         <PackageReference Include="SkiaSharp" Version="$(SkiaBackendSkiaSharpVersion)" />
+        <!-- HarfBuzz text shaping (ligatures, kerning, complex scripts). Each host adds its native assets. -->
+        <PackageReference Include="HarfBuzzSharp" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
         <!-- SkiaCanvas (ICanvas over SKCanvas) for GraphicsView, and PathF to SKPath for shapes. -->
         <PackageReference Include="Microsoft.Maui.Graphics.Skia" Version="$(MauiVersion)" />
     </ItemGroup>

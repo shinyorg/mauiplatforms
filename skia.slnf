@@ -10,7 +10,8 @@
       "src\\Platform.Maui.Skia.Web.Essentials\\Platform.Maui.Skia.Web.Essentials.csproj",
       "src\\Platform.Maui.Skia.Web\\Platform.Maui.Skia.Web.csproj",
       "src\\Platform.Maui.Skia.iOS\\Platform.Maui.Skia.iOS.csproj",
-      "src\\Platform.Maui.Skia\\Platform.Maui.Skia.csproj"
+      "src\\Platform.Maui.Skia\\Platform.Maui.Skia.csproj",
+      "tests\\Platform.Maui.Skia.Tests\\Platform.Maui.Skia.Tests.csproj"
     ]
   }
 }

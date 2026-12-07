@@ -8,6 +8,8 @@
         <SkiaSharpVersion>4.151.1</SkiaSharpVersion>
         <!-- The Skia-drawn backend (Platform.Maui.Skia*): Graphite (Metal/Vulkan/Dawn) and the WebGPU wasm build need 4.157+. -->
         <SkiaBackendSkiaSharpVersion>4.159.0</SkiaBackendSkiaSharpVersion>
+        <!-- Text shaping in the Skia backend: the HarfBuzzSharp that SkiaSharp.HarfBuzz $(SkiaBackendSkiaSharpVersion) pairs with. -->
+        <SkiaBackendHarfBuzzSharpVersion>15.0.0.100</SkiaBackendHarfBuzzSharpVersion>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
 

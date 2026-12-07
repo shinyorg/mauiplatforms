@@ -103,4 +103,15 @@
   <Target Name="_SkiaInvalidatePortableBundleCopies" AfterTargets="_GenerateBundleName" Condition="'$(_SkiaPortableChanged)' == 'true' And '$(AppBundleDir)' != ''">
     <RemoveDir Directories="$(AppBundleDir)/Contents/MonoBundle" Condition="Exists('$(AppBundleDir)/Contents/MonoBundle')" />
   </Target>
+  <!--
+    HarfBuzz (text shaping). The macOS SDK gives every bundled dylib a new install name
+    (@executable_path/../../Contents/MonoBundle/...), and libHarfBuzzSharp.dylib from HarfBuzzSharp.NativeAssets.macOS is
+    linked without room in its header for a name that long (install_name_tool fails: "larger updated load commands do
+    not fit"). So it is bundled as it ships, with its own @rpath name: .NET loads it by path and nothing links to it.
+  -->
+  <Target Name="_SkiaKeepHarfBuzzInstallName" AfterTargets="_ComputeDynamicLibrariesToReidentify">
+    <ItemGroup>
+      <_DynamicLibraryToReidentify Remove="@(_DynamicLibraryToReidentify)" Condition="'%(Filename)%(Extension)' == 'libHarfBuzzSharp.dylib'" />
+    </ItemGroup>
+  </Target>
 </Project>
