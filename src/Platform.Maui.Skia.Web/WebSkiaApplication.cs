@@ -144,7 +144,7 @@ public abstract class WebSkiaApplication : SkiaMauiApplication
 
 /// <summary>The page as the app's one window: the canvas, its renderer, and the input it receives.</summary>
 [SupportedOSPlatform("browser")]
-public sealed class WebSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews
+public sealed class WebSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews, ISkiaFullScreenWindowHost
 {
 	readonly WebSkiaApplication _application;
 	IWebRenderer? _renderer;
@@ -384,6 +384,24 @@ public sealed class WebSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews
 	});
 
 	public void SetTitle(string? title) => SkiaWebJs.SetTitle(title);
+
+	// ── Fullscreen: the Fullscreen API on the page's host element (Esc or the browser's UI leave it too) ──
+
+	bool _fullScreen;
+
+	public bool IsFullScreen => _fullScreen;
+
+	public event EventHandler? FullScreenChanged;
+
+	public void SetFullScreen(bool fullScreen) => SkiaWebJs.SetFullScreen(fullScreen);
+
+	internal void OnFullScreen(bool fullScreen)
+	{
+		if (fullScreen == _fullScreen)
+			return;
+		_fullScreen = fullScreen;
+		FullScreenChanged?.Invoke(this, EventArgs.Empty);
+	}
 
 	public void UpdateTextInput(SkiaTextInputState? state)
 	{

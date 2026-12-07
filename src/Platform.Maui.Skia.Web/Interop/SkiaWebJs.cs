@@ -33,6 +33,9 @@ internal static partial class SkiaWebJs
 	[JSImport("setTitle", Module)]
 	public static partial void SetTitle(string? title);
 
+	[JSImport("setFullScreen", Module)]
+	public static partial void SetFullScreen(bool on);
+
 	[JSImport("setCursor", Module)]
 	public static partial void SetCursor(string cursor);
 
@@ -168,6 +171,9 @@ public static partial class SkiaWebExports
 
 	[JSExport]
 	public static void OnTheme(bool dark) => Guard("theme", () => WebSkiaApplication.Current?.OnSystemTheme(dark));
+
+	[JSExport]
+	public static void OnFullScreen(bool fullScreen) => Guard("fullscreen", () => Host?.OnFullScreen(fullScreen));
 
 	[JSExport]
 	public static void OnVisibility(bool visible) => Guard("visibility", () => WebSkiaApplication.Current?.OnVisibility(visible));

@@ -17,7 +17,7 @@ namespace Microsoft.Maui.Platform.Skia.iOS;
 /// is laid out inside the safe area and above the on-screen keyboard; the strips outside it (status bar, home
 /// indicator) show the theme's background.
 /// </summary>
-public sealed class IosSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews
+public sealed class IosSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews, ISkiaFullScreenWindowHost
 {
 	readonly IosSkiaApplication _application;
 	readonly UIWindow _window;
@@ -94,6 +94,25 @@ public sealed class IosSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews
 		_closed = true;
 		if (_window.WindowScene?.Session is { } session)
 			UIApplication.SharedApplication.RequestSceneSessionDestruction(session, null, null);
+	}
+
+	// ── Fullscreen: the status bar and home indicator hidden, the strips around the safe area black ──
+
+	bool _fullScreen;
+
+	public bool IsFullScreen => _fullScreen;
+
+	public event EventHandler? FullScreenChanged;
+
+	public void SetFullScreen(bool fullScreen)
+	{
+		if (fullScreen == _fullScreen)
+			return;
+		_fullScreen = fullScreen;
+		_controller.SetNeedsStatusBarAppearanceUpdate();
+		_controller.SetNeedsUpdateOfHomeIndicatorAutoHidden();
+		_root?.InvalidateVisual();
+		FullScreenChanged?.Invoke(this, EventArgs.Empty);
 	}
 
 	UIView? _overlay;
@@ -239,6 +258,10 @@ sealed class SkiaViewController : UIViewController
 
 	void OnSkiaThemeChanged(object? sender, EventArgs e) => SetNeedsStatusBarAppearanceUpdate();
 
+	public override bool PrefersStatusBarHidden() => _host.IsFullScreen;
+
+	public override bool PrefersHomeIndicatorAutoHidden => _host.IsFullScreen;
+
 	public override UIStatusBarStyle PreferredStatusBarStyle()
 		=> SkiaTheme.Current.Background.Red * 0.299 + SkiaTheme.Current.Background.Green * 0.587 + SkiaTheme.Current.Background.Blue * 0.114 < 128
 			? UIStatusBarStyle.LightContent
@@ -352,7 +375,7 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 		_queue = device.CreateCommandQueue() ?? throw new PlatformNotSupportedException("Metal could not create a command queue.");
 		_context = GRContext.CreateMetal(new GRMtlBackendContext { Device = device, Queue = _queue })
 			?? throw new PlatformNotSupportedException("Skia could not create a Metal context.");
-		_gpuFrame = new AppleMetalFrame(_context, device);
+		_gpuFrame = new AppleMetalFrame(_context, device, this);
 
 		ColorPixelFormat = MTLPixelFormat.BGRA8Unorm;
 		DepthStencilPixelFormat = MTLPixelFormat.Invalid;
@@ -448,6 +471,8 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 			surface.Canvas.Translate((float)insets.Left * scale, (float)insets.Top * scale);
 			using (SkiaGpuFrame.Enter(_gpuFrame))
 				root.RenderFrame(surface.Canvas);
+			if (_host.IsFullScreen)
+				PaintStrips(surface.Canvas, insets, scale, size);
 		}
 		catch (Exception ex)
 		{
@@ -464,6 +489,23 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 			commands.PresentDrawable(drawable);
 			commands.Commit();
 		}
+	}
+
+	/// <summary>Fullscreen: the strips outside the scene black, as around a video, instead of the theme's background.</summary>
+	static void PaintStrips(SKCanvas canvas, UIEdgeInsets insets, float scale, CGSize size)
+	{
+		canvas.ResetMatrix();
+		using var paint = new SKPaint { Color = SKColors.Black };
+		var width = (float)size.Width;
+		var height = (float)size.Height;
+		var left = (float)insets.Left * scale;
+		var top = (float)insets.Top * scale;
+		var right = width - (float)insets.Right * scale;
+		var bottom = height - (float)insets.Bottom * scale;
+		canvas.DrawRect(SKRect.Create(0, 0, width, top), paint);
+		canvas.DrawRect(SKRect.Create(0, bottom, width, height - bottom), paint);
+		canvas.DrawRect(SKRect.Create(0, top, left, bottom - top), paint);
+		canvas.DrawRect(SKRect.Create(right, top, width - right, bottom - top), paint);
 	}
 
 	// ── Touch ───────────────────────────────────────────────────────────────

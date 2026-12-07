@@ -12,7 +12,7 @@ using SkiaSharp;
 namespace Microsoft.Maui.Platform.Skia.MacOS;
 
 /// <summary>One MAUI window on macOS: an NSWindow whose content view is a Metal surface Skia draws into.</summary>
-public sealed class MacSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHost, ISkiaNativeViews, ISkiaNativeMenuBar
+public sealed class MacSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHost, ISkiaNativeViews, ISkiaNativeMenuBar, ISkiaFullScreenWindowHost
 {
 	readonly MacSkiaApplication _application;
 	readonly NSWindow _window;
@@ -33,6 +33,7 @@ public sealed class MacSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHo
 			Title = virtualWindow is ITitledElement { Title: { } title } ? title : NSProcessInfo.ProcessInfo.ProcessName,
 			MinSize = new CGSize(320, 240),
 		};
+		_window.CollectionBehavior |= NSWindowCollectionBehavior.FullScreenPrimary;
 		_view = new SkiaMetalView(this);
 		_window.ContentView = _view;
 		_delegate = new WindowDelegate(this);
@@ -110,6 +111,21 @@ public sealed class MacSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHo
 
 	public ISkiaClipboard Clipboard { get; } = new MacClipboard();
 
+	// ── Fullscreen (the window's own space; the user can also leave it with the green button or Esc) ──
+
+	public bool IsFullScreen => _window.StyleMask.HasFlag(NSWindowStyle.FullScreenWindow);
+
+	public event EventHandler? FullScreenChanged;
+
+	public void SetFullScreen(bool fullScreen)
+	{
+		// ToggleFullScreen while a transition runs would reverse it: the delegate's callbacks settle the state.
+		if (fullScreen != IsFullScreen && !_fullScreenTransition)
+			_window.ToggleFullScreen(null);
+	}
+
+	bool _fullScreenTransition;
+
 	bool _closing;
 
 	public void Close()
@@ -118,6 +134,12 @@ public sealed class MacSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHo
 			return;
 		_closing = true;
 		_window.Close();
+	}
+
+	void OnFullScreenChanged()
+	{
+		_fullScreenTransition = false;
+		FullScreenChanged?.Invoke(this, EventArgs.Empty);
 	}
 
 	sealed class WindowDelegate(MacSkiaWindowHost host) : NSWindowDelegate
@@ -144,6 +166,18 @@ public sealed class MacSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHo
 			if (host._root is { } root)
 				host._application.OnWindowDeactivated(root);
 		}
+
+		public override void WillEnterFullScreen(NSNotification notification) => host._fullScreenTransition = true;
+
+		public override void WillExitFullScreen(NSNotification notification) => host._fullScreenTransition = true;
+
+		public override void DidEnterFullScreen(NSNotification notification) => host.OnFullScreenChanged();
+
+		public override void DidExitFullScreen(NSNotification notification) => host.OnFullScreenChanged();
+
+		public override void DidFailToEnterFullScreen(NSWindow window) => host.OnFullScreenChanged();
+
+		public override void DidFailToExitFullScreen(NSWindow window) => host.OnFullScreenChanged();
 
 		public override void WillClose(NSNotification notification)
 		{
@@ -190,7 +224,7 @@ sealed class SkiaMetalView : MTKView, IMTKViewDelegate, INSTextInputClient
 		_queue = device.CreateCommandQueue() ?? throw new PlatformNotSupportedException("Metal could not create a command queue.");
 		_context = GRContext.CreateMetal(new GRMtlBackendContext { Device = device, Queue = _queue })
 			?? throw new PlatformNotSupportedException("Skia could not create a Metal context.");
-		_gpuFrame = new AppleMetalFrame(_context, device);
+		_gpuFrame = new AppleMetalFrame(_context, device, this);
 
 		ColorPixelFormat = MTLPixelFormat.BGRA8Unorm;
 		DepthStencilPixelFormat = MTLPixelFormat.Invalid;

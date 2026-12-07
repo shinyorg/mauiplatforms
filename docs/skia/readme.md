@@ -121,8 +121,9 @@ Caching across deploys: static hosts let browsers keep a script under the same U
   Android `SurfaceTexture` as a GL external texture, or CPU pixels), so drawn content sits on top of them; on the web,
   sources the page can't read (cross-origin without CORS) fall back to the `<video>` placed over the canvas. macOS and
   iOS share one AVFoundation implementation (`src/Platform.Maui.Skia.Apple`: AVPlayer, AVCaptureSession); Android uses
-  the platform `MediaPlayer`. MediaElement and VideoText work on all four; CameraView works on the web and macOS (iOS
-  built, untested on the simulator, which has no camera; not yet on Android). Apps need `NSCameraUsageDescription` /
+  the platform `MediaPlayer`. MediaElement and VideoText work on all four (picture-in-picture on the web and macOS;
+  fullscreen also makes the window fullscreen on macOS, iOS and the web through the hosts' optional
+  `ISkiaFullScreenWindowHost`); CameraView works on the web and macOS (iOS built, untested on the simulator, which has no camera; not yet on Android). Apps need `NSCameraUsageDescription` /
   `NSMicrophoneUsageDescription` in Info.plist for the camera on Apple. The Shiny MediaElement, VideoText
   (`Shiny.Maui.Controls.MediaElement.Skia`) and CameraView (`Shiny.Maui.Controls.Camera.Skia`) use it through the
   host's `ISkiaMediaPlatform`. Status and remaining work: [media-camera-plan.md](media-camera-plan.md).
@@ -144,7 +145,7 @@ and took the whole page down with it, blank and with no console error, so field 
 2. **Linux** (GTK4 or SDL window, Vulkan/GL) and **Windows** (Win32 + D3D/ANGLE, TSF for the input method).
 3. **Accessibility bridges** for the native hosts (NSAccessibility, UIAccessibility, AccessibilityNodeProvider,
    AT-SPI, UIA) over the same `SkiaAccessibility` tree the web uses; slider adjustment and focus sync on the web.
-4. **Media**: picture-in-picture and window fullscreen on the Apple hosts, iOS camera on a device, the camera on
+4. **Media**: picture-in-picture on an iOS device (done on macOS), iOS camera on a device, the camera on
    Android, camera analysis/barcodes ([plan](media-camera-plan.md)); the rest of the Shiny controls work in
    [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md) (a Shiny.Maui.Controls patch for touch drags
    inside scrollers, gesture arbitration for nested recognizers); ListView and TableView (MAUI's, still

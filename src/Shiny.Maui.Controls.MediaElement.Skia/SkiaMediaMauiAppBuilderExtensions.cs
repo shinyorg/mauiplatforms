@@ -15,6 +15,8 @@ public static class SkiaMediaMauiAppBuilderExtensions
 	{
 		builder.ConfigureMauiHandlers(handlers =>
 		{
+			// MediaElement is a ContentView; its own handler adds real window fullscreen to the drawn fullscreen page.
+			handlers.AddHandler<MediaElement>(static _ => new SkiaMediaElementHandler());
 			handlers.AddHandler<MediaSurface>(static _ => new SkiaMediaSurfaceHandler());
 			handlers.AddHandler<VideoText>(static _ => new SkiaVideoTextHandler());
 		});

@@ -24,7 +24,7 @@ export async function init(hostSelector, api) {
         onFrame: E.OnFrame, onResize: E.OnResize, onPointer: E.OnPointer, onWheel: E.OnWheel, onKey: E.OnKey,
         onText: E.OnText, onComposition: E.OnComposition, onFocus: E.OnFocus, onTheme: E.OnTheme, onVisibility: E.OnVisibility,
         onFrameLoaded: E.OnFrameLoaded, onHybridMessage: E.OnHybridMessage, onHybridInvoke: E.OnHybridInvoke,
-        onSemanticActivate: E.OnSemanticActivate,
+        onSemanticActivate: E.OnSemanticActivate, onFullScreen: E.OnFullScreen,
     };
     host = (hostSelector && document.querySelector(hostSelector)) || document.body;
     if (host === document.body) {
@@ -51,6 +51,9 @@ export async function init(hostSelector, api) {
     const dark = matchMedia('(prefers-color-scheme: dark)');
     dark.addEventListener('change', () => callbacks.onTheme(dark.matches));
     document.addEventListener('visibilitychange', () => callbacks.onVisibility(document.visibilityState === 'visible'));
+    const fullScreenChanged = () => callbacks.onFullScreen(isFullScreen());
+    document.addEventListener('fullscreenchange', fullScreenChanged);
+    document.addEventListener('webkitfullscreenchange', fullScreenChanged);
     document.getElementById('maui-loading')?.remove();
     return dark.matches;
 }
@@ -127,6 +130,25 @@ export function requestFrame() {
 }
 
 export function setTitle(title) { if (title) document.title = title; }
+
+// ── Fullscreen (the Fullscreen API on the host element; it needs a recent user gesture) ──────
+
+export function isFullScreen() { return !!(document.fullscreenElement ?? document.webkitFullscreenElement); }
+
+export function setFullScreen(on) {
+    try {
+        if (on && !isFullScreen()) {
+            const target = host === document.body ? document.documentElement : host;
+            const request = target.requestFullscreen ?? target.webkitRequestFullscreen;
+            request?.call(target)?.catch?.(e => console.warn('[maui-skia] fullscreen refused:', e?.message ?? e));
+        } else if (!on && isFullScreen()) {
+            const exit = document.exitFullscreen ?? document.webkitExitFullscreen;
+            exit?.call(document)?.catch?.(() => { });
+        }
+    } catch (e) {
+        console.warn('[maui-skia] fullscreen failed:', e?.message ?? e);
+    }
+}
 
 export function setCursor(cursor) { canvas.style.cursor = cursor; }
 
