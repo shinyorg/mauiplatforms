@@ -49,6 +49,9 @@ public class SkiaCameraViewHandler : SkiaViewHandler<CameraView, SkiaVideoView>,
 
 	static ISkiaCamera? Camera => IPlatformApplication.Current?.Services.GetService<ISkiaMediaPlatform>()?.Camera;
 
+	// The node, or null once disconnected (PlatformView throws then; a stop or a late start can run after disconnect).
+	SkiaVideoView? Node => ((IElementHandler)this).PlatformView as SkiaVideoView;
+
 	protected override SkiaVideoView CreatePlatformView() => new() { Aspect = SkiaVideoAspect.Fill, ClipsToBounds = true };
 
 	protected override void DisconnectHandler(SkiaVideoView platformView)
@@ -123,7 +126,7 @@ public class SkiaCameraViewHandler : SkiaViewHandler<CameraView, SkiaVideoView>,
 				_ => SkiaCameraFacing.Unknown,
 			};
 			var session = await camera.OpenAsync(new SkiaCameraRequest(string.IsNullOrEmpty(view.CameraId) ? null : view.CameraId, facing));
-			if (generation != _generation || CurrentView is not { } current || PlatformView is not { } node)
+			if (generation != _generation || CurrentView is not { } current || Node is not { } node)
 			{
 				await session.DisposeAsync();
 				return;
@@ -162,7 +165,7 @@ public class SkiaCameraViewHandler : SkiaViewHandler<CameraView, SkiaVideoView>,
 		_starting = null;
 		var session = _session;
 		_session = null;
-		if (PlatformView is { } node)
+		if (Node is { } node)
 			node.Source = null;
 		if (session is null)
 			return;
