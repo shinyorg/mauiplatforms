@@ -116,6 +116,8 @@ public static class SkiaImages
 						return data is null ? (null, 1) : (Decode(data), ScaleOf(data));
 					}
 				case IFontImageSource font:
+					// A font the browser is still fetching would draw a missing-glyph box.
+					await SkiaFonts.WhenFontLoaded(font.Font.Family);
 					return (RenderGlyph(font), 2);
 				default:
 					return (null, 1);
@@ -135,15 +137,26 @@ public static class SkiaImages
 		if (FileCache.TryGetValue(file, out var cached))
 			return cached;
 
-		var bytes = await ReadAppFileAsync(file);
-		// MAUI's resizetizer turns name.svg into name.png; here the SVG itself is shipped, so look for it too.
-		if (bytes is null && Path.GetExtension(file).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg")
-			bytes = await ReadAppFileAsync(Path.ChangeExtension(file, ".svg"));
+		// MAUI's resizetizer turns name.svg into name.png; here the SVG itself is shipped. An app's SVG MauiImages are listed
+		// by the host's build (VectorImages), so those are read as SVG at once; anything else falls back to the SVG.
+		var raster = Path.GetExtension(file).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg";
+		var vector = raster && VectorImages.Contains(Path.GetFileNameWithoutExtension(file));
+		var bytes = await ReadAppFileAsync(vector ? Path.ChangeExtension(file, ".svg") : file);
+		if (bytes is null && raster)
+			bytes = await ReadAppFileAsync(vector ? file : Path.ChangeExtension(file, ".svg"));
 		var result = bytes is null ? (null, 1) : (Decode(bytes), ScaleOf(bytes));
 		if (result.Item1 is not null)
 			FileCache[file] = result;
 		return result;
 	}
+
+	/// <summary>
+	/// The app's SVG MauiImages by name, which the host's build lists in the runtime config (Platform.Maui.Skia.VectorImages,
+	/// ';'-separated), so "logo.png" fetches logo.svg without asking for a PNG that was never shipped.
+	/// </summary>
+	static readonly HashSet<string> VectorImages = new(
+		(AppContext.GetData("Platform.Maui.Skia.VectorImages") as string ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+		StringComparer.OrdinalIgnoreCase);
 
 	/// <summary>Reads an app file: from disk, the host's synchronous loader (app bundle) or its asynchronous one (fetch).</summary>
 	public static async Task<byte[]?> ReadAppFileAsync(string file)

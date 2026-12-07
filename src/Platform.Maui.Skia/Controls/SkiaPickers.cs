@@ -428,175 +428,50 @@ public sealed class SkiaListPopupRows : SkiaScrollView
 /// <summary>A month calendar (DatePicker): navigate months, pick a day; arrows move by day/week, PageUp/Down by month.</summary>
 public sealed class SkiaCalendarPopup : SkiaAnchoredPopup
 {
-	const double Cell = 36;
-	const double HeaderHeight = 44;
-	const double WeekdayHeight = 24;
-	readonly DateTime? _minimum;
-	readonly DateTime? _maximum;
+	readonly SkiaMonthGrid _grid = new();
 	readonly Action<DateTime> _picked;
-	readonly DateTime _selected;
-	DateTime _month;
-	DateTime _focus;
 
 	public SkiaCalendarPopup(Rect anchor, DateTime? selected, DateTime? minimum, DateTime? maximum, Action<DateTime> picked) : base(anchor)
 	{
-		_selected = (selected ?? DateTime.Today).Date;
-		_minimum = minimum?.Date;
-		_maximum = maximum?.Date;
+		var day = (selected ?? DateTime.Today).Date;
+		_grid.Selected = day;
+		_grid.Focus = day;
+		_grid.Minimum = minimum?.Date;
+		_grid.Maximum = maximum?.Date;
+		_grid.ShowMonth(day);
 		_picked = picked;
-		_focus = _selected;
-		_month = new DateTime(_selected.Year, _selected.Month, 1);
 	}
 
 	protected override bool MatchAnchorWidth => false;
 
-	static DayOfWeek FirstDay => CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek;
-
-	protected override Size ContentSize(Size windowSize) => new(Cell * 7 + 24, HeaderHeight + WeekdayHeight + Cell * 6 + 16);
-
-	bool InRange(DateTime day) => (_minimum is null || day >= _minimum) && (_maximum is null || day <= _maximum);
-
-	DateTime GridStart
-	{
-		get
-		{
-			var offset = ((int)_month.DayOfWeek - (int)FirstDay + 7) % 7;
-			return _month.AddDays(-offset);
-		}
-	}
-
-	Rect DayRect(int index)
-	{
-		var card = Card;
-		var column = index % 7;
-		var row = index / 7;
-		return new Rect(card.X + 12 + column * Cell, card.Y + HeaderHeight + WeekdayHeight + row * Cell, Cell, Cell);
-	}
-
-	Rect PreviousRect => new(Card.X + 8, Card.Y + 6, 32, 32);
-	Rect NextRect => new(Card.Right - 40, Card.Y + 6, 32, 32);
-
-	void ShowMonth(DateTime month)
-	{
-		_month = new DateTime(month.Year, month.Month, 1);
-		Invalidate();
-	}
+	protected override Size ContentSize(Size windowSize) => SkiaMonthGrid.Size;
 
 	protected override void OnPointerReleased(SkiaPointerEventArgs e)
 	{
-		if (PreviousRect.Contains(e.Position))
-		{
-			ShowMonth(_month.AddMonths(-1));
-			return;
-		}
-		if (NextRect.Contains(e.Position))
-		{
-			ShowMonth(_month.AddMonths(1));
-			return;
-		}
-		var start = GridStart;
-		var index = Enumerable.Range(0, 42).FirstOrDefault(i => DayRect(i).Contains(e.Position), -1);
-		if (index >= 0)
-			Pick(start.AddDays(index));
+		var picked = _grid.Tap(Card, e.Position, IsRightToLeft);
+		Invalidate();
+		if (picked is { } day)
+			Pick(day);
 	}
 
 	void Pick(DateTime day)
 	{
-		if (!InRange(day))
-			return;
 		Close();
 		_picked(day);
 	}
 
 	protected override void OnKeyDown(SkiaKeyEventArgs e)
 	{
-		var next = e.Key switch
-		{
-			"ArrowLeft" => _focus.AddDays(IsRightToLeft ? 1 : -1),
-			"ArrowRight" => _focus.AddDays(IsRightToLeft ? -1 : 1),
-			"ArrowUp" => _focus.AddDays(-7),
-			"ArrowDown" => _focus.AddDays(7),
-			"PageUp" => _focus.AddMonths(-1),
-			"PageDown" => _focus.AddMonths(1),
-			_ => _focus,
-		};
-		if (e.Key is "Enter" or " ")
-		{
-			e.Handled = true;
-			Pick(_focus);
-			return;
-		}
-		if (next == _focus)
+		var (handled, picked) = _grid.Key(e.Key, IsRightToLeft);
+		if (!handled)
 			return;
 		e.Handled = true;
-		_focus = next;
-		if (_focus.Month != _month.Month || _focus.Year != _month.Year)
-			ShowMonth(_focus);
 		Invalidate();
+		if (picked is { } day)
+			Pick(day);
 	}
 
-	protected override void OnDraw(SKCanvas canvas)
-	{
-		var theme = SkiaTheme.Current;
-		var card = Card;
-		var culture = CultureInfo.CurrentCulture;
-		var title = new TextLayout(_month.ToString("MMMM yyyy", culture), new TextStyle { FontSize = 15, FontWeight = 600, Color = theme.OnSurface }, new TextLayoutOptions());
-		title.Draw(canvas, (float)(card.X + (card.Width - title.Size.Width) / 2), (float)(card.Y + (HeaderHeight - title.Size.Height) / 2), (float)title.Size.Width);
-
-		using var paint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.8f, StrokeCap = SKStrokeCap.Round, Color = theme.OnSurface };
-		DrawChevron(canvas, PreviousRect, -1, paint);
-		DrawChevron(canvas, NextRect, 1, paint);
-
-		var weekdayStyle = new TextStyle { FontSize = 11, FontWeight = 600, Color = theme.OnSurfaceMuted };
-		for (var i = 0; i < 7; i++)
-		{
-			var name = culture.DateTimeFormat.GetShortestDayName((DayOfWeek)(((int)FirstDay + i) % 7));
-			var layout = new TextLayout(name, weekdayStyle, new TextLayoutOptions());
-			var rect = DayRect(i);
-			layout.Draw(canvas, (float)(rect.X + (Cell - layout.Size.Width) / 2), (float)(card.Y + HeaderHeight + (WeekdayHeight - layout.Size.Height) / 2), (float)layout.Size.Width);
-		}
-
-		var start = GridStart;
-		paint.Style = SKPaintStyle.Fill;
-		for (var i = 0; i < 42; i++)
-		{
-			var day = start.AddDays(i);
-			var rect = DayRect(i);
-			var inMonth = day.Month == _month.Month;
-			var enabled = InRange(day);
-			var selected = day == _selected;
-			var circle = new SKPoint((float)(rect.X + Cell / 2), (float)(rect.Y + Cell / 2));
-			if (selected)
-			{
-				paint.Color = theme.Primary;
-				canvas.DrawCircle(circle, 16, paint);
-			}
-			else if (day == _focus)
-			{
-				paint.Color = theme.PrimaryContainer;
-				canvas.DrawCircle(circle, 16, paint);
-			}
-			if (day == DateTime.Today && !selected)
-			{
-				using var ring = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1, Color = theme.Primary };
-				canvas.DrawCircle(circle, 15.5f, ring);
-			}
-			var color = selected ? theme.OnPrimary : !enabled ? theme.OnSurfaceMuted.WithOpacity(0.4) : inMonth ? theme.OnSurface : theme.OnSurfaceMuted;
-			var text = new TextLayout(day.Day.ToString(culture), new TextStyle { FontSize = 13, Color = color, FontWeight = selected ? 600 : 400 }, new TextLayoutOptions());
-			text.Draw(canvas, (float)(circle.X - text.Size.Width / 2), (float)(circle.Y - text.Size.Height / 2), (float)text.Size.Width);
-		}
-	}
-
-	void DrawChevron(SKCanvas canvas, Rect rect, int direction, SKPaint paint)
-	{
-		var flip = direction * (IsRightToLeft ? -1 : 1);
-		var c = new SKPoint((float)(rect.X + rect.Width / 2), (float)(rect.Y + rect.Height / 2));
-		using var path = new SKPath();
-		path.MoveTo(c.X - 3 * flip, c.Y - 6);
-		path.LineTo(c.X + 3 * flip, c.Y);
-		path.LineTo(c.X - 3 * flip, c.Y + 6);
-		canvas.DrawPath(path, paint);
-	}
+	protected override void OnDraw(SKCanvas canvas) => _grid.Draw(canvas, Card, IsRightToLeft, true);
 }
 
 /// <summary>Hour and minute columns (TimePicker), with AM/PM when the format uses a 12-hour clock.</summary>

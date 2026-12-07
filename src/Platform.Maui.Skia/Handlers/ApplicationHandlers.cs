@@ -77,6 +77,7 @@ public class WindowHandler : ElementHandler<IWindow, SkiaRoot>
 			?? throw new InvalidOperationException("The window scope has no SkiaRoot.");
 
 	readonly Dictionary<Page, SkiaView> _modals = new();
+	readonly Dictionary<Page, SkiaView> _modalBackdrops = new();
 
 	protected override void ConnectHandler(SkiaRoot platformView)
 	{
@@ -104,9 +105,6 @@ public class WindowHandler : ElementHandler<IWindow, SkiaRoot>
 			return;
 		var page = e.Modal;
 		var view = (SkiaView)Microsoft.Maui.Platform.ElementExtensions.ToPlatform(page, MauiContext);
-		// A modal page covers what's under it: give it the theme background when it sets none.
-		if (page.Background is null && page.BackgroundColor is null)
-			view.Background = new Microsoft.Maui.Graphics.SolidPaint(FromSK(SkiaTheme.Current.Background));
 
 		if (SkiaPage.GetModalPresentationStyle(page) == SkiaModalPresentationStyle.Dialog)
 		{
@@ -121,17 +119,23 @@ public class WindowHandler : ElementHandler<IWindow, SkiaRoot>
 		}
 		else
 		{
+			// A full-window modal page covers what's under it, in the theme's background where the page sets none. A
+			// layer of its own under the page, so the page's own Background mapping (which can run again at any time)
+			// never uncovers the page below.
+			var backdrop = new SkiaThemeBackdrop();
+			_modalBackdrops[page] = backdrop;
+			PlatformView.PushModal(backdrop, null);
 			_modals[page] = view;
 			PlatformView.PushModal(view, page);
 		}
 	}
 
-	static Microsoft.Maui.Graphics.Color FromSK(SkiaSharp.SKColor c) => Microsoft.Maui.Graphics.Color.FromRgba(c.Red, c.Green, c.Blue, c.Alpha);
-
 	void OnModalPopped(object? sender, ModalPoppedEventArgs e)
 	{
 		if (_modals.Remove(e.Modal, out var view))
 			PlatformView.PopModal(view);
+		if (_modalBackdrops.Remove(e.Modal, out var backdrop))
+			PlatformView.PopModal(backdrop);
 	}
 
 	public static void MapTitle(WindowHandler handler, IWindow window) => handler.PlatformView.Host.SetTitle(window.Title);
@@ -240,5 +244,19 @@ public sealed class SkiaModalDialogHost : SkiaView
 	{
 		if (!_cardRect.Contains(e.Position))
 			BackdropTapped?.Invoke(this, EventArgs.Empty);
+	}
+}
+
+/// <summary>The window's theme background, under a full-window modal page: it hides the page below and takes its input.</summary>
+internal sealed class SkiaThemeBackdrop : SkiaView
+{
+	public SkiaThemeBackdrop() => HandlesInput = true;
+
+	protected override bool HitTestSelf(Point point) => true;
+
+	protected override void OnDraw(SkiaSharp.SKCanvas canvas)
+	{
+		using var paint = new SkiaSharp.SKPaint { Color = SkiaTheme.Current.Background };
+		canvas.DrawRect(Bounds.ToSKRect(), paint);
 	}
 }

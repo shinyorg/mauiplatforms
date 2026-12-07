@@ -70,10 +70,12 @@ public abstract class PickerFieldHandler<TVirtualView> : SkiaViewHandler<TVirtua
 	}
 }
 
-public class PickerHandler : PickerFieldHandler<IPicker>
+public class PickerHandler : PickerFieldHandler<IPicker>, Microsoft.Maui.Handlers.IPickerHandler
 {
+	object Microsoft.Maui.Handlers.IPickerHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<IPicker, PickerHandler> Mapper =
-		new PropertyMapper<IPicker, PickerHandler>(SkiaViewHandler.ViewMapper)
+		new PropertyMapper<IPicker, PickerHandler>(SkiaViewHandler.ViewMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.PickerHandler.Mapper))
 		{
 			[nameof(IPicker.SelectedIndex)] = MapText,
 			[nameof(IPicker.Items)] = MapText,
@@ -146,10 +148,12 @@ public class PickerHandler : PickerFieldHandler<IPicker>
 	}
 }
 
-public class DatePickerHandler : PickerFieldHandler<IDatePicker>
+public class DatePickerHandler : PickerFieldHandler<IDatePicker>, Microsoft.Maui.Handlers.IDatePickerHandler
 {
+	object Microsoft.Maui.Handlers.IDatePickerHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<IDatePicker, DatePickerHandler> Mapper =
-		new PropertyMapper<IDatePicker, DatePickerHandler>(SkiaViewHandler.ViewMapper)
+		new PropertyMapper<IDatePicker, DatePickerHandler>(SkiaViewHandler.ViewMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.DatePickerHandler.Mapper))
 		{
 			[nameof(IDatePicker.Date)] = MapText,
 			[nameof(IDatePicker.Format)] = MapText,
@@ -194,10 +198,12 @@ public class DatePickerHandler : PickerFieldHandler<IDatePicker>
 	}
 }
 
-public class TimePickerHandler : PickerFieldHandler<ITimePicker>
+public class TimePickerHandler : PickerFieldHandler<ITimePicker>, Microsoft.Maui.Handlers.ITimePickerHandler
 {
+	object Microsoft.Maui.Handlers.ITimePickerHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<ITimePicker, TimePickerHandler> Mapper =
-		new PropertyMapper<ITimePicker, TimePickerHandler>(SkiaViewHandler.ViewMapper)
+		new PropertyMapper<ITimePicker, TimePickerHandler>(SkiaViewHandler.ViewMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.TimePickerHandler.Mapper))
 		{
 			[nameof(ITimePicker.Time)] = MapText,
 			[nameof(ITimePicker.Format)] = MapText,

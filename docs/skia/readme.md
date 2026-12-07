@@ -107,6 +107,10 @@ dev server served empty responses with this SDK build, hence publishing.)
   (`Shiny.Maui.Controls.MediaElement.Skia`) and CameraView (`Shiny.Maui.Controls.Camera.Skia`) use it through the
   host's `ISkiaMediaPlatform`. Status and remaining work: [media-camera-plan.md](media-camera-plan.md).
 
+- **The .NET MAUI Gallery** (jfversluis/maui-gallery) runs unchanged on a browser head and a macOS head: setup, the
+  local-feed recipe, a page-by-page status and open issues are in [maui-gallery.md](maui-gallery.md). Apps list their
+  `MauiImage`, `MauiFont` and `MauiAsset` items as in a MAUI single project; both hosts' build targets serve or bundle them.
+
 Package internals the backend needs (Shiny's keyboard and borderless hooks, MAUI's position-carrying drag event
 args) are reached with `UnsafeAccessor`, which binds at compile time: no reflection, trim and AOT safe.
 

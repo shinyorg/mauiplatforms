@@ -68,6 +68,37 @@
     </ItemGroup>
   </Target>
 
+  <!--
+    MAUI resources: an app's MauiImage, MauiFont and MauiAsset items, as a MAUI single project lists them, go into the
+    app bundle's Resources folder, where the host loads them by name: fonts by file name (ConfigureFonts), images by name
+    ("logo.png" finds logo.svg: SVGs are drawn as SVG, not rasterized), raw assets by their LogicalName
+    (FileSystem.OpenAppPackageFileAsync). Nothing is resized: the drawn backend scales images itself. A project that
+    lists none gets nothing, so apps that list their files as BundleResource items (SampleSkia.MacOS) are unaffected.
+  -->
+  <ItemGroup>
+    <AvailableItemName Include="MauiAsset" />
+    <AvailableItemName Include="MauiImage" />
+    <AvailableItemName Include="MauiFont" />
+  </ItemGroup>
+
+  <Target Name="_SkiaMacMauiResources" BeforeTargets="_CollectBundleResources" Condition="'$(UseMaui)' != 'true'">
+    <ItemGroup>
+      <_SkiaMacMauiResource Include="@(MauiImage->Distinct())">
+        <LogicalName Condition="'%(MauiImage.Link)' != ''">$([System.IO.Path]::GetFileNameWithoutExtension('%(MauiImage.Link)'))%(MauiImage.Extension)</LogicalName>
+        <LogicalName Condition="'%(MauiImage.Link)' == ''">%(MauiImage.Filename)%(MauiImage.Extension)</LogicalName>
+      </_SkiaMacMauiResource>
+      <_SkiaMacMauiResource Include="@(MauiFont->Distinct())">
+        <LogicalName>%(Filename)%(Extension)</LogicalName>
+      </_SkiaMacMauiResource>
+      <_SkiaMacMauiResource Include="@(MauiAsset->Distinct())">
+        <LogicalName Condition="'%(MauiAsset.LogicalName)' == ''">%(MauiAsset.RecursiveDir)%(MauiAsset.Filename)%(MauiAsset.Extension)</LogicalName>
+      </_SkiaMacMauiResource>
+      <BundleResource Include="@(_SkiaMacMauiResource)">
+        <LogicalName>$([System.String]::Copy('%(_SkiaMacMauiResource.LogicalName)').Replace('\', '/'))</LogicalName>
+      </BundleResource>
+    </ItemGroup>
+  </Target>
+
   <!-- The app bundle's copies, once the SDK has worked out where the bundle is (_GenerateBundleName sets AppBundleDir). -->
   <Target Name="_SkiaInvalidatePortableBundleCopies" AfterTargets="_GenerateBundleName" Condition="'$(_SkiaPortableChanged)' == 'true' And '$(AppBundleDir)' != ''">
     <RemoveDir Directories="$(AppBundleDir)/Contents/MonoBundle" Condition="Exists('$(AppBundleDir)/Contents/MonoBundle')" />

@@ -1,4 +1,13 @@
 <Project>
+    <!--
+      The package's static web assets (maui-skia-web.js, the HybridWebView bridge, the fallback fonts). Packing with our
+      own build/Platform.Maui.Skia.Web.targets replaces the one the static web assets SDK would generate, so this file
+      imports the SDK's manifest itself. With a project reference (SampleSkia.Web) the file doesn't exist and the assets
+      come from the referenced project.
+    -->
+    <Import Project="$(MSBuildThisFileDirectory)..\build\Microsoft.AspNetCore.StaticWebAssets.targets"
+            Condition="Exists('$(MSBuildThisFileDirectory)..\build\Microsoft.AspNetCore.StaticWebAssets.targets')" />
+
     <!-- WebGL fallback: the host creates the WebGL2 context through Emscripten's GL object, so export it on Module
          (SkiaSharp's own targets already export WebGPU and the wgpu functions the WebGPU path needs). -->
     <ItemGroup Condition="'$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true'">
@@ -12,4 +21,78 @@
         <RuntimeHostConfigurationOption Include="Platform.Maui.Skia.ApplicationDisplayVersion" Value="$(ApplicationDisplayVersion)" Condition="'$(ApplicationDisplayVersion)' != ''" />
         <RuntimeHostConfigurationOption Include="Platform.Maui.Skia.ApplicationVersion" Value="$(ApplicationVersion)" Condition="'$(ApplicationVersion)' != ''" />
     </ItemGroup>
+
+    <!--
+      MAUI resources: an app's MauiImage, MauiFont and MauiAsset items, as a MAUI single project lists them, are served
+      from the site root, where the backend loads them by name: fonts by file name (ConfigureFonts), images by name
+      ("logo.png" finds logo.svg: SVGs are drawn as SVG, not rasterized), raw assets by their LogicalName
+      (FileSystem.OpenAppPackageFileAsync). The MauiIcon is the favicon. A project that lists none gets nothing, so apps
+      that link their files as wwwroot Content (SampleSkia.Web) are unaffected.
+      They are staged under obj/ at their final paths and registered with that folder as their content root, so both the
+      dev server and publish find the real files.
+    -->
+    <ItemGroup>
+        <AvailableItemName Include="MauiAsset" />
+        <AvailableItemName Include="MauiImage" />
+        <AvailableItemName Include="MauiIcon" />
+        <AvailableItemName Include="MauiFont" />
+    </ItemGroup>
+
+    <!-- The SVG MauiImages, by name, so the host asks for name.svg when the app says "name.png" (SkiaImages.VectorImages). -->
+    <Target Name="_MauiSkiaVectorImages" BeforeTargets="_GenerateRuntimeConfigurationFilesInputCache;GenerateBuildRuntimeConfigurationFiles"
+            Condition="'$(OutputType)' == 'Exe' and '$(UseMaui)' != 'true' and '@(MauiImage)' != ''">
+        <ItemGroup>
+            <_MauiSkiaVectorImage Include="@(MauiImage->Distinct())" Condition="'%(Extension)' == '.svg'">
+                <ImageName Condition="'%(MauiImage.Link)' != ''">$([System.IO.Path]::GetFileNameWithoutExtension('%(MauiImage.Link)'))</ImageName>
+                <ImageName Condition="'%(MauiImage.Link)' == ''">%(MauiImage.Filename)</ImageName>
+            </_MauiSkiaVectorImage>
+            <RuntimeHostConfigurationOption Include="Platform.Maui.Skia.VectorImages" Value="@(_MauiSkiaVectorImage->'%(ImageName)')" Condition="'@(_MauiSkiaVectorImage)' != ''" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="_MauiSkiaWebStaticWebAssets" AfterTargets="ResolveProjectStaticWebAssets"
+            Condition="'$(UsingMicrosoftNETSdkStaticWebAssets)' == 'true' and '$(OutputType)' == 'Exe' and '$(UseMaui)' != 'true'">
+        <PropertyGroup>
+            <_MauiSkiaWebStagingDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'mauiskia'))</_MauiSkiaWebStagingDir>
+        </PropertyGroup>
+
+        <ItemGroup>
+            <_MauiSkiaWebResource Include="@(MauiImage->Distinct())">
+                <MauiSkiaPath Condition="'%(MauiImage.Link)' != ''">$([System.IO.Path]::GetFileNameWithoutExtension('%(MauiImage.Link)'))%(MauiImage.Extension)</MauiSkiaPath>
+                <MauiSkiaPath Condition="'%(MauiImage.Link)' == ''">%(MauiImage.Filename)%(MauiImage.Extension)</MauiSkiaPath>
+            </_MauiSkiaWebResource>
+            <_MauiSkiaWebResource Include="@(MauiFont->Distinct())">
+                <MauiSkiaPath>%(Filename)%(Extension)</MauiSkiaPath>
+            </_MauiSkiaWebResource>
+            <_MauiSkiaWebResource Include="@(MauiAsset->Distinct())">
+                <MauiSkiaPath Condition="'%(MauiAsset.LogicalName)' != ''">%(MauiAsset.LogicalName)</MauiSkiaPath>
+                <MauiSkiaPath Condition="'%(MauiAsset.LogicalName)' == ''">%(MauiAsset.RecursiveDir)%(MauiAsset.Filename)%(MauiAsset.Extension)</MauiSkiaPath>
+            </_MauiSkiaWebResource>
+            <_MauiSkiaWebResource Include="@(MauiIcon)">
+                <MauiSkiaPath>favicon%(Extension)</MauiSkiaPath>
+            </_MauiSkiaWebResource>
+        </ItemGroup>
+
+        <Copy SourceFiles="@(_MauiSkiaWebResource)" DestinationFiles="@(_MauiSkiaWebResource->'$(_MauiSkiaWebStagingDir)%(MauiSkiaPath)')" SkipUnchangedFiles="true" Condition="'@(_MauiSkiaWebResource)' != ''">
+            <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+        </Copy>
+
+        <ItemGroup>
+            <_MauiSkiaWebStaged Include="@(_MauiSkiaWebResource->'$(_MauiSkiaWebStagingDir)%(MauiSkiaPath)')">
+                <RelativePath>$([System.String]::Copy('%(_MauiSkiaWebResource.MauiSkiaPath)').Replace('\', '/'))</RelativePath>
+                <ContentRoot>$(_MauiSkiaWebStagingDir)</ContentRoot>
+            </_MauiSkiaWebStaged>
+            <FileWrites Include="@(_MauiSkiaWebStaged)" />
+        </ItemGroup>
+
+        <DefineStaticWebAssets CandidateAssets="@(_MauiSkiaWebStaged)" SourceType="Discovered" SourceId="$(PackageId)"
+                               ContentRoot="$(_MauiSkiaWebStagingDir)" BasePath="/" Condition="'@(_MauiSkiaWebStaged)' != ''">
+            <Output TaskParameter="Assets" ItemName="StaticWebAsset" />
+            <Output TaskParameter="Assets" ItemName="_MauiSkiaWebAsset" />
+        </DefineStaticWebAssets>
+
+        <DefineStaticWebAssetEndpoints CandidateAssets="@(_MauiSkiaWebAsset)" ContentTypeMappings="@(StaticWebAssetContentTypeMapping)" Condition="'@(_MauiSkiaWebAsset)' != ''">
+            <Output TaskParameter="Endpoints" ItemName="StaticWebAssetEndpoint" />
+        </DefineStaticWebAssetEndpoints>
+    </Target>
 </Project>

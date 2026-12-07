@@ -7,10 +7,12 @@ using MauiControls = Microsoft.Maui.Controls;
 
 namespace Microsoft.Maui.Platform.Skia.Handlers;
 
-public class LabelHandler : SkiaViewHandler<ILabel, SkiaLabelView>
+public class LabelHandler : SkiaViewHandler<ILabel, SkiaLabelView>, Microsoft.Maui.Handlers.ILabelHandler
 {
+	object Microsoft.Maui.Handlers.ILabelHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<ILabel, LabelHandler> Mapper =
-		new PropertyMapper<ILabel, LabelHandler>(SkiaViewHandler.ViewMapper)
+		new PropertyMapper<ILabel, LabelHandler>(SkiaViewHandler.ViewMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.LabelHandler.Mapper))
 		{
 			[nameof(ILabel.Text)] = MapText,
 			[nameof(ILabel.TextColor)] = MapText,
@@ -296,10 +298,12 @@ public abstract class TextInputHandler<TVirtualView> : SkiaViewHandler<TVirtualV
 	}
 }
 
-public class EntryHandler : TextInputHandler<IEntry>
+public class EntryHandler : TextInputHandler<IEntry>, Microsoft.Maui.Handlers.IEntryHandler
 {
+	object Microsoft.Maui.Handlers.IEntryHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<IEntry, EntryHandler> Mapper =
-		new PropertyMapper<IEntry, EntryHandler>(TextMapper)
+		new PropertyMapper<IEntry, EntryHandler>(TextMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.EntryHandler.Mapper))
 		{
 			[nameof(IEntry.IsPassword)] = (h, v) => h.PlatformView.IsPassword = v.IsPassword,
 		};
@@ -313,9 +317,11 @@ public class EntryHandler : TextInputHandler<IEntry>
 	protected override void OnCompleted(object? sender, EventArgs e) => CurrentView?.Completed();
 }
 
-public class EditorHandler : TextInputHandler<IEditor>
+public class EditorHandler : TextInputHandler<IEditor>, Microsoft.Maui.Handlers.IEditorHandler
 {
-	public static IPropertyMapper<IEditor, EditorHandler> Mapper = new PropertyMapper<IEditor, EditorHandler>(TextMapper);
+	object Microsoft.Maui.Handlers.IEditorHandler.PlatformView => PlatformView;
+
+	public static IPropertyMapper<IEditor, EditorHandler> Mapper = new PropertyMapper<IEditor, EditorHandler>(TextMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.EditorHandler.Mapper));
 
 	public EditorHandler() : base(Mapper)
 	{
@@ -343,9 +349,13 @@ public class EditorHandler : TextInputHandler<IEditor>
 	}
 }
 
-public class SearchBarHandler : TextInputHandler<ISearchBar>
+public class SearchBarHandler : TextInputHandler<ISearchBar>, Microsoft.Maui.Handlers.ISearchBarHandler
 {
-	public static IPropertyMapper<ISearchBar, SearchBarHandler> Mapper = new PropertyMapper<ISearchBar, SearchBarHandler>(TextMapper);
+	object Microsoft.Maui.Handlers.ISearchBarHandler.PlatformView => PlatformView;
+
+	object Microsoft.Maui.Handlers.ISearchBarHandler.QueryEditor => PlatformView;
+
+	public static IPropertyMapper<ISearchBar, SearchBarHandler> Mapper = new PropertyMapper<ISearchBar, SearchBarHandler>(TextMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.SearchBarHandler.Mapper));
 
 	public SearchBarHandler() : base(Mapper)
 	{
@@ -513,10 +523,12 @@ public class GraphicsViewHandler : SkiaViewHandler<IGraphicsView, SkiaDrawableVi
 	void OnExited(object? sender, SkiaPointerEventArgs e) => CurrentView?.EndHoverInteraction();
 }
 
-public class CheckBoxHandler : SkiaViewHandler<ICheckBox, SkiaCheckBoxView>
+public class CheckBoxHandler : SkiaViewHandler<ICheckBox, SkiaCheckBoxView>, Microsoft.Maui.Handlers.ICheckBoxHandler
 {
+	object Microsoft.Maui.Handlers.ICheckBoxHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<ICheckBox, CheckBoxHandler> Mapper =
-		new PropertyMapper<ICheckBox, CheckBoxHandler>(SkiaViewHandler.ViewMapper)
+		new PropertyMapper<ICheckBox, CheckBoxHandler>(SkiaViewHandler.ViewMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.CheckBoxHandler.Mapper))
 		{
 			[nameof(ICheckBox.IsChecked)] = (h, v) => h.PlatformView.IsChecked = v.IsChecked,
 			[nameof(ICheckBox.Foreground)] = (h, v) => { h.PlatformView.Color = v.Foreground.SolidColor(); h.PlatformView.Invalidate(); },
@@ -547,10 +559,12 @@ public class CheckBoxHandler : SkiaViewHandler<ICheckBox, SkiaCheckBoxView>
 	}
 }
 
-public class SwitchHandler : SkiaViewHandler<ISwitch, SkiaSwitchView>
+public class SwitchHandler : SkiaViewHandler<ISwitch, SkiaSwitchView>, Microsoft.Maui.Handlers.ISwitchHandler
 {
+	object Microsoft.Maui.Handlers.ISwitchHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<ISwitch, SwitchHandler> Mapper =
-		new PropertyMapper<ISwitch, SwitchHandler>(SkiaViewHandler.ViewMapper)
+		new PropertyMapper<ISwitch, SwitchHandler>(SkiaViewHandler.ViewMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.SwitchHandler.Mapper))
 		{
 			[nameof(ISwitch.IsOn)] = (h, v) => h.PlatformView.IsOn = v.IsOn,
 			[nameof(ISwitch.TrackColor)] = (h, v) => { h.PlatformView.TrackColor = v.TrackColor; h.PlatformView.Invalidate(); },
@@ -582,10 +596,12 @@ public class SwitchHandler : SkiaViewHandler<ISwitch, SkiaSwitchView>
 	}
 }
 
-public class SliderHandler : SkiaViewHandler<ISlider, SkiaSliderView>
+public class SliderHandler : SkiaViewHandler<ISlider, SkiaSliderView>, Microsoft.Maui.Handlers.ISliderHandler
 {
+	object Microsoft.Maui.Handlers.ISliderHandler.PlatformView => PlatformView;
+
 	public static IPropertyMapper<ISlider, SliderHandler> Mapper =
-		new PropertyMapper<ISlider, SliderHandler>(SkiaViewHandler.ViewMapper)
+		new PropertyMapper<ISlider, SliderHandler>(SkiaViewHandler.ViewMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.SliderHandler.Mapper))
 		{
 			[nameof(ISlider.Value)] = (h, v) => h.PlatformView.Value = v.Value,
 			[nameof(ISlider.Minimum)] = (h, v) => h.PlatformView.Minimum = v.Minimum,

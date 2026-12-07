@@ -73,9 +73,27 @@ sealed class MacWebView : MacWebViewBase, ISkiaWebView
 
 	public void LoadUrl(string url)
 	{
+		// A path to a file in the app package ("web/index.html", a MauiAsset), as .NET MAUI's WebView loads it from the
+		// bundle on iOS and Mac Catalyst; the page can read the rest of the Resources folder (its CSS, scripts, images).
+		if (AppPackageFile(url) is { } file)
+		{
+			WebView.LoadFileUrl(NSUrl.FromFilename(file), NSUrl.FromFilename(NSBundle.MainBundle.ResourcePath!));
+			return;
+		}
 		var target = NSUrl.FromString(url);
 		if (target is not null)
 			WebView.LoadRequest(new NSUrlRequest(target));
+	}
+
+	/// <summary>The bundle file a relative URL names, or null for web addresses and files the bundle doesn't have.</summary>
+	static string? AppPackageFile(string url)
+	{
+		var hasScheme = Uri.TryCreate(url, UriKind.Absolute, out var absolute) && !absolute.IsFile;
+		var resources = NSBundle.MainBundle.ResourcePath;
+		if (hasScheme || resources is null)
+			return null;
+		var path = Path.Combine(resources, url.TrimStart('/'));
+		return File.Exists(path) ? path : null;
 	}
 
 	public void LoadHtml(string html, string? baseUrl)
