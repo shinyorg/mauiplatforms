@@ -35,6 +35,9 @@ public static class MauiProgram
 			// handlers. It replaces UseSkiaSharpSkia for the whole app, so SKCanvasView everywhere is drawn by it.
 			.UseShinyOfficeSkia()
 			.UseShinyGamepad()
+			// MediaElement and VideoText, with the video drawn inside the scene from the host's players.
+			.UseShinyMediaElementSkia()
+			.UseShinyCameraSkia()
 			// The Shiny Shell tab: Shiny.Maui.Shell with its ShinyDialogs and UxDiversDialogs add-ons.
 			.UseShinyShellDemo()
 			.ConfigureFonts(fonts =>

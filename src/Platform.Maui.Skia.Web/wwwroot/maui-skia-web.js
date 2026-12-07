@@ -77,6 +77,12 @@ export function resetCanvas() { createCanvas(); reportSize(); }
 
 export function getCanvas() { return canvas; }
 
+// For maui-skia-media.js (the lazily loaded video/camera module), which imports these from this module.
+export function getHost() { return host; }
+export function getModule() { return module; }
+export function getGpuDevice() { return gpu?.device ?? null; }
+export function getGl() { return gl; }
+
 let resizeObserver = null;
 let ratioQuery = null;
 

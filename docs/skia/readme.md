@@ -67,7 +67,8 @@ dotnet publish samples/SampleSkia/SampleSkia.Web -c Debug -p:PublishTrimmed=fals
 cd /tmp/skia-web/wwwroot && python3 -m http.server 5319
 ```
 
-The browser console logs which backend draws (`[maui-skia] Drawing with WebGpu.`). (`dotnet run`'s WebAssembly
+The browser console logs which backend draws (`[maui-skia] Drawing with WebGpu.`). Add
+`?maui-skia-backend=webgl` (or `raster`, `webgpu`) to the page URL to force a renderer. (`dotnet run`'s WebAssembly
 dev server served empty responses with this SDK build, hence publishing.)
 
 ## What works
@@ -97,8 +98,12 @@ dev server served empty responses with this SDK build, hence publishing.)
   (the keyboard shortcut key source, borderless fields), `Shiny.Maui.Controls.Office.Skia` (registration order) and
   `Shiny.Maui.Controls.Skia.Web` (browser file drop and the Office File menu). What needs handlers (StaggeredGrid,
   VirtualizedGrid, CarouselGallery, the Office editors' and Spreadsheet's keyboard) is planned in
-  [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md); CameraView and MediaElement in
-  [media-camera-plan.md](media-camera-plan.md).
+  [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md).
+- **Video and camera in the scene** (web so far): `SkiaVideoView` draws video frames as GPU textures inside the frame
+  (WebGPU/Graphite, WebGL2/Ganesh, or CPU pixels), so drawn content sits on top of them; sources the page can't read
+  (cross-origin without CORS) fall back to the `<video>` placed over the canvas. The Shiny MediaElement, VideoText
+  (`Shiny.Maui.Controls.MediaElement.Skia`) and CameraView (`Shiny.Maui.Controls.Camera.Skia`) use it through the
+  host's `ISkiaMediaPlatform`. Status and remaining work: [media-camera-plan.md](media-camera-plan.md).
 
 Package internals the backend needs (Shiny's keyboard and borderless hooks, MAUI's position-carrying drag event
 args) are reached with `UnsafeAccessor`, which binds at compile time: no reflection, trim and AOT safe.
@@ -112,7 +117,7 @@ args) are reached with `UnsafeAccessor`, which binds at compile time: no reflect
 2. **Linux** (GTK4 or SDL window, Vulkan/GL) and **Windows** (Win32 + D3D/ANGLE, TSF for the input method).
 3. **Accessibility bridges** for the native hosts (NSAccessibility, UIAccessibility, AccessibilityNodeProvider,
    AT-SPI, UIA) over the same `SkiaAccessibility` tree the web uses; slider adjustment and focus sync on the web.
-4. **MediaElement and CameraView** ([plan](media-camera-plan.md)); the Shiny handlers in
+4. **MediaElement and CameraView** on macOS, camera analysis/barcodes ([plan](media-camera-plan.md)); the Shiny handlers in
    [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md); ListView and TableView (MAUI's, still
    unsupported); cross-origin images without CORS headers on the web (an `<img>` overlay fallback or a proxy).
 5. **Text**: HarfBuzz shaping and bidi; bundled emoji/CJK fallback fonts (the browser rasterizes glyphs Skia's fonts

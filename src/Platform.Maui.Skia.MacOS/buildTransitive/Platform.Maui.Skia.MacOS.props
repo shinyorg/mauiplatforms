@@ -21,5 +21,10 @@
     <SkiaPortablePackage Include="Shiny.Maui.Controls.FloorPlan" />
     <SkiaPortablePackage Include="Shiny.Maui.Controls.Diagram" />
     <SkiaPortablePackage Include="Shiny.Gamepad" />
+    <!-- Their macOS builds carry AVFoundation NSView handlers for the AppKit backend; the portable builds take the
+         backend's Skia adapters (Shiny.Maui.Controls.Camera.Skia / .MediaElement.Skia). -->
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Camera" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.MediaElement" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Analysis" />
   </ItemGroup>
 </Project>

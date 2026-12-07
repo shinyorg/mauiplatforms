@@ -51,10 +51,31 @@ public abstract class WebSkiaApplication : SkiaMauiApplication
 
 		var host = new WebSkiaWindowHost(this);
 		CurrentHost = host;
-		await host.InitializeRendererAsync(PreferredBackends);
+		await host.InitializeRendererAsync(BackendFromQuery() ?? PreferredBackends);
 		SkiaWebJs.Log($"[maui-skia] Drawing with {host.Backend}.");
 
 		StartMaui();
+	}
+
+	/// <summary>
+	/// <c>?maui-skia-backend=webgpu|webgl|raster</c> on the page's URL forces a renderer (falling back to the CPU), so
+	/// every drawing path can be checked in one browser without rebuilding.
+	/// </summary>
+	static IReadOnlyList<WebRenderBackend>? BackendFromQuery()
+	{
+		var query = JSHost.GlobalThis.GetPropertyAsJSObject("location")?.GetPropertyAsString("search") ?? "";
+		var value = query.TrimStart('?').Split('&')
+			.Select(pair => pair.Split('=', 2))
+			.Where(pair => pair.Length == 2 && pair[0] == "maui-skia-backend")
+			.Select(pair => pair[1].ToLowerInvariant())
+			.FirstOrDefault();
+		return value switch
+		{
+			"webgpu" => [WebRenderBackend.WebGpu, WebRenderBackend.Raster],
+			"webgl" => [WebRenderBackend.WebGl, WebRenderBackend.Raster],
+			"raster" or "cpu" => [WebRenderBackend.Raster],
+			_ => null,
+		};
 	}
 
 	protected override AppTheme InitialSystemTheme => _darkAtStart ? AppTheme.Dark : AppTheme.Light;
@@ -422,6 +443,8 @@ public static class WebSkiaAppHostBuilderExtensions
 		builder.UseMauiApp(createApp);
 		builder.ConfigureSkiaBackend();
 		builder.Services.TryAddSingleton<IAppInfo>(static _ => new WebSkiaAppInfo());
+		// Video players for control adapters (Shiny MediaElement): <video> elements drawn as textures in the scene.
+		builder.Services.TryAddSingleton<Microsoft.Maui.Platform.Skia.Media.ISkiaMediaPlatform>(static _ => new Media.WebMediaPlatform());
 		builder.Services.AddSingleton<IDispatcherProvider>(static _ => new WebSkiaDispatcherProvider());
 		builder.Services.AddScoped(svc =>
 		{

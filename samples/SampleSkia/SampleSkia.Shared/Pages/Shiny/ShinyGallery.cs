@@ -89,8 +89,8 @@ using Sample.Features.ZoomPan;
 namespace SampleSkia.Pages.Shiny;
 
 /// <summary>
-/// The menu's Shiny Controls tab, as in the MAUI web sample minus CameraView, MediaElement and VideoText (the
-/// Skia backend has no camera or media playback). The pages are copied from the Shiny controls sample
+/// The menu's Shiny Controls tab, as in the MAUI web sample. CameraView, MediaElement and VideoText draw their video
+/// inside the scene (Shiny.Maui.Controls.Camera.Skia, Shiny.Maui.Controls.MediaElement.Skia). The pages are copied from the Shiny controls sample
 /// (shinyorg/controls, samples/Sample/Features) and run against the published packages, with the Skia pieces
 /// from this repo: Shiny.Maui.Controls.Skia, Shiny.Maui.Controls.Office.Skia and, in the browser,
 /// Shiny.Maui.Controls.Skia.Web.
@@ -105,6 +105,9 @@ public static class ShinyGallery
 			new("🖼️", "Image Gallery", () => Bind(new ImageGalleryPage(), static _ => new ImageGalleryViewModel())),
 			new("🏞️", "Images", () => Bind(new ImagesPage(), static sp => new ImagesViewModel(sp.GetRequiredService<IImageService>()))),
 			new("🖌️", "Image Editor", () => Bind(new ImageEditorPage(), static sp => new ImageEditorViewModel(sp.GetRequiredService<IDialogs>()))),
+			new("📷", "CameraView", () => new CameraPage()),
+			new("🎬", "MediaElement", () => new MediaElementPage()),
+			new("🔠", "VideoText", () => new VideoTextPage()),
 			new("📸", "Media Picker", () => Bind(new MediaPickerPage(), static _ => new MediaPickerViewModel())),
 			new("🎠", "Carousel Gallery", () => Bind(new CarouselGalleryPage(), static _ => new CarouselGalleryViewModel())),
 			new("💿", "Cover Flow", () => Bind(new CoverFlowPage(), static _ => new CoverFlowViewModel())),

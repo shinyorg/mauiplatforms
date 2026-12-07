@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
+using Microsoft.Maui.Platform.Skia.Media;
 using Microsoft.Maui.Platform.Skia.Web.Interop;
 using SkiaSharp;
 
@@ -32,12 +33,13 @@ internal interface IWebRenderer : IDisposable
 /// current texture in a surface, records the scene into it, and submits without waiting.
 /// </summary>
 [SupportedOSPlatform("browser")]
-internal sealed class WebGpuRenderer : IWebRenderer
+internal sealed class WebGpuRenderer : IWebRenderer, ISkiaGpuFrame
 {
 	readonly SKGraphiteContext _context;
 	readonly SKGraphiteRecorder _recorder;
 	readonly SKGraphiteImageCache _images = new();
 	readonly SKColorType _colorType;
+	readonly List<Action> _completed = new();
 
 	WebGpuRenderer(SKGraphiteContext context, SKColorType colorType)
 	{
@@ -78,7 +80,8 @@ internal sealed class WebGpuRenderer : IWebRenderer
 			using var surface = SKSurface.Create(_recorder, backendTexture, _colorType);
 			if (surface is null)
 				return false;
-			draw(surface.Canvas);
+			using (SkiaGpuFrame.Enter(this))
+				draw(surface.Canvas);
 			using var recording = _recorder.Snap();
 			if (recording is null || _context.InsertRecording(recording) != SKGraphiteInsertStatus.Success)
 				return false;
@@ -89,6 +92,42 @@ internal sealed class WebGpuRenderer : IWebRenderer
 		finally
 		{
 			SkiaWebJs.ReleaseTexture(texture);
+			RunCompleted(_completed);
+		}
+	}
+
+	public SkiaExternalTextureKind TextureKind => SkiaExternalTextureKind.Dawn;
+
+	/// <summary>A WGPUTexture (imported into Dawn by the media module) as an image on this frame's recorder.</summary>
+	public SKImage? Wrap(in SkiaExternalTexture texture)
+	{
+		if (texture.Kind != SkiaExternalTextureKind.Dawn || texture.Handle == 0)
+			return null;
+		using var backendTexture = SKGraphiteBackendTexture.CreateDawn(texture.Handle);
+		if (backendTexture is not { IsValid: true })
+			return null;
+		return SKImage.FromTexture(_recorder, backendTexture, texture.ColorType, SKAlphaType.Premul);
+	}
+
+	// Dawn keeps what submitted work samples alive itself: releasing ours once the frame is submitted is safe.
+	public void OnCompleted(Action release) => _completed.Add(release);
+
+	internal static void RunCompleted(List<Action> completed)
+	{
+		if (completed.Count == 0)
+			return;
+		var actions = completed.ToArray();
+		completed.Clear();
+		foreach (var action in actions)
+		{
+			try
+			{
+				action();
+			}
+			catch (Exception ex)
+			{
+				SkiaDiagnostics.ReportUnhandled("GPU frame completion", ex);
+			}
 		}
 	}
 
@@ -100,11 +139,12 @@ internal sealed class WebGpuRenderer : IWebRenderer
 
 /// <summary>Ganesh over WebGL2, the path SkiaSharp's Blazor views use.</summary>
 [SupportedOSPlatform("browser")]
-internal sealed class WebGlRenderer : IWebRenderer
+internal sealed class WebGlRenderer : IWebRenderer, ISkiaGpuFrame
 {
 	readonly GRContext _context;
 	readonly int _framebuffer;
 	readonly int _stencil;
+	readonly List<Action> _completed = new();
 
 	WebGlRenderer(GRContext context, int framebuffer, int stencil)
 	{
@@ -135,11 +175,35 @@ internal sealed class WebGlRenderer : IWebRenderer
 		using var surface = SKSurface.Create(_context, target, GRSurfaceOrigin.BottomLeft, SKColorType.Rgba8888);
 		if (surface is null)
 			return false;
-		draw(surface.Canvas);
-		surface.Flush();
-		_context.Flush();
+		try
+		{
+			using (SkiaGpuFrame.Enter(this))
+				draw(surface.Canvas);
+			surface.Flush();
+			_context.Flush();
+		}
+		finally
+		{
+			WebGpuRenderer.RunCompleted(_completed);
+		}
 		return true;
 	}
+
+	public SkiaExternalTextureKind TextureKind => SkiaExternalTextureKind.Gl;
+
+	/// <summary>A GL texture name (uploaded by the media module, which changes GL state behind Skia's back) as an image.</summary>
+	public SKImage? Wrap(in SkiaExternalTexture texture)
+	{
+		if (texture.Kind != SkiaExternalTextureKind.Gl || texture.Handle == 0 || texture.Width <= 0 || texture.Height <= 0)
+			return null;
+		_context.ResetContext();
+		// GL_TEXTURE_2D, GL_RGBA8.
+		using var backendTexture = new GRBackendTexture(texture.Width, texture.Height, false, new GRGlTextureInfo(0x0DE1, (uint)texture.Handle, 0x8058));
+		return SKImage.FromTexture(_context, backendTexture, texture.Origin, texture.ColorType, SKAlphaType.Premul);
+	}
+
+	// WebGL runs commands in order: the texture can be reused for the next frame's upload.
+	public void OnCompleted(Action release) => _completed.Add(release);
 
 	public void Dispose() => _context.Dispose();
 }

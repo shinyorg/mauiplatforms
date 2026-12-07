@@ -32,12 +32,14 @@
         <PackageReference Include="Shiny.Maui.Shell.UxDiversDialogs" Version="8.0.1" />
     </ItemGroup>
 
-    <!-- The Shiny Controls tab: the packages the MAUI web sample uses, minus Camera and MediaElement (no camera or media
-         playback on the Skia backend). -->
+    <!-- The Shiny Controls tab: the packages the MAUI web sample uses. -->
     <ItemGroup>
         <PackageReference Include="Shiny.Maui.Controls" Version="$(ShinyControlsVersion)" />
         <!-- Spreadsheet, document, slide and notebook editors, drawn on SKCanvasView (Platform.Maui.Skia.SkiaSharp). -->
         <PackageReference Include="Shiny.Maui.Controls.Office" Version="$(ShinyControlsVersion)" />
+        <!-- CameraView, MediaElement and VideoText, drawn by Shiny.Maui.Controls.Camera.Skia / .MediaElement.Skia. -->
+        <PackageReference Include="Shiny.Maui.Controls.Camera" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.MediaElement" Version="$(ShinyControlsVersion)" />
         <PackageReference Include="Shiny.Maui.Controls.Diagram" Version="$(ShinyControlsVersion)" />
         <PackageReference Include="Shiny.Maui.Controls.MermaidDiagrams" Version="$(ShinyControlsVersion)" />
         <PackageReference Include="Shiny.Maui.Controls.Keyframe" Version="$(ShinyControlsVersion)" />
@@ -67,6 +69,9 @@
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Skia\Shiny.Maui.Controls.Skia.csproj" />
         <!-- The Office editors' and Spreadsheet's keys; registers the Office controls and SKCanvasView itself. -->
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Office.Skia\Shiny.Maui.Controls.Office.Skia.csproj" />
+        <!-- MediaElement and VideoText: video frames drawn as textures in the scene, players from the host. -->
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.MediaElement.Skia\Shiny.Maui.Controls.MediaElement.Skia.csproj" />
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Camera.Skia\Shiny.Maui.Controls.Camera.Skia.csproj" />
     </ItemGroup>
 
     <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time (see NoReflection.props for samples). -->

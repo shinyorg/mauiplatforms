@@ -491,9 +491,10 @@ public class GraphicsViewHandler : SkiaViewHandler<IGraphicsView, SkiaDrawableVi
 		CurrentView?.StartInteraction(Points(e));
 	}
 
+	// The node is the sender: a press can disconnect the handler before its release (a button that closes its page).
 	void OnMoved(object? sender, SkiaPointerEventArgs e)
 	{
-		if (PlatformView.IsPressed)
+		if (sender is SkiaView { IsPressed: true })
 			CurrentView?.DragInteraction(Points(e));
 		else
 			CurrentView?.MoveHoverInteraction(Points(e));
@@ -501,7 +502,9 @@ public class GraphicsViewHandler : SkiaViewHandler<IGraphicsView, SkiaDrawableVi
 
 	void OnReleased(object? sender, SkiaPointerEventArgs e)
 	{
-		var inside = e.Position.X >= 0 && e.Position.Y >= 0 && e.Position.X <= PlatformView.Width && e.Position.Y <= PlatformView.Height;
+		if (sender is not SkiaView node)
+			return;
+		var inside = e.Position.X >= 0 && e.Position.Y >= 0 && e.Position.X <= node.Width && e.Position.Y <= node.Height;
 		CurrentView?.EndInteraction(Points(e), inside);
 	}
 
