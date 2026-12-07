@@ -18,7 +18,8 @@ namespace Shiny.Maui.Controls.Camera.Skia;
 /// <see cref="CameraView.IsActive"/>, zoom and torch where the camera exposes them, <see cref="CameraView.ScaleMode"/>,
 /// <see cref="CameraView.ShowPreview"/>, mirroring of front cameras and webcams (preview only), colour effects and
 /// the built-in colour filters (drawn as a Skia colour matrix and baked into stills), capture effects, JPEG stills and
-/// recordings. Not yet: frame analyzers, flash, focus control, drawn and shader effects (see
+/// recordings, and frame analyzers (<see cref="CameraView.Analyzer"/>: the barcode analyzer and any other
+/// <see cref="IFrameAnalyzer"/>) on luminance the host reads back. Not yet: flash, focus control, drawn and shader effects (see
 /// docs/skia/media-camera-plan.md).
 /// </remarks>
 public class SkiaCameraViewHandler : SkiaViewHandler<CameraView, SkiaVideoView>, ICameraViewController
@@ -35,11 +36,16 @@ public class SkiaCameraViewHandler : SkiaViewHandler<CameraView, SkiaVideoView>,
 			[nameof(CameraView.ShowPreview)] = MapShowPreview,
 			[nameof(CameraView.Filter)] = MapEffects,
 			[nameof(CameraView.Effects)] = MapEffects,
+			[nameof(CameraView.Analyzer)] = MapAnalyzer,
+			[nameof(CameraView.AnalysisResolution)] = MapAnalysisResolution,
 		};
 
 	public SkiaCameraViewHandler() : base(Mapper)
 	{
+		_analysis = new SkiaFrameAnalysisRunner(() => CurrentView);
 	}
+
+	readonly SkiaFrameAnalysisRunner _analysis;
 
 	ISkiaCameraSession? _session;
 	Task? _starting;
@@ -54,9 +60,16 @@ public class SkiaCameraViewHandler : SkiaViewHandler<CameraView, SkiaVideoView>,
 
 	protected override SkiaVideoView CreatePlatformView() => new() { Aspect = SkiaVideoAspect.Fill, ClipsToBounds = true };
 
+	protected override void ConnectHandler(SkiaVideoView platformView)
+	{
+		base.ConnectHandler(platformView);
+		_analysis.Connect();
+	}
+
 	protected override void DisconnectHandler(SkiaVideoView platformView)
 	{
 		StopSession();
+		_analysis.Disconnect();
 		platformView.Source = null;
 		platformView.ColorFilter = null;
 		_colorFilter?.Dispose();
@@ -135,6 +148,7 @@ public class SkiaCameraViewHandler : SkiaViewHandler<CameraView, SkiaVideoView>,
 			_session = session;
 			session.Failed += OnSessionFailed;
 			node.Source = session.Video;
+			_analysis.SetSession(session);
 			current.OnZoomRangeChanged(session.Controls.MinZoom, session.Controls.MaxZoom);
 			MapZoom(this, current);
 			MapTorch(this, current);
@@ -165,6 +179,7 @@ public class SkiaCameraViewHandler : SkiaViewHandler<CameraView, SkiaVideoView>,
 		_starting = null;
 		var session = _session;
 		_session = null;
+		_analysis.SetSession(null);
 		if (Node is { } node)
 			node.Source = null;
 		if (session is null)
@@ -253,6 +268,11 @@ public class SkiaCameraViewHandler : SkiaViewHandler<CameraView, SkiaVideoView>,
 		else
 			handler.StopSession();
 	}
+
+	/// <summary>The view's frame analyzer (barcodes, motion, ...), run on luminance the host reads back.</summary>
+	public static void MapAnalyzer(SkiaCameraViewHandler handler, CameraView view) => handler._analysis.SetAnalyzer(view.Analyzer);
+
+	public static void MapAnalysisResolution(SkiaCameraViewHandler handler, CameraView view) => handler._analysis.SetResolution(view.AnalysisResolution);
 
 	public static void MapCamera(SkiaCameraViewHandler handler, CameraView view)
 	{

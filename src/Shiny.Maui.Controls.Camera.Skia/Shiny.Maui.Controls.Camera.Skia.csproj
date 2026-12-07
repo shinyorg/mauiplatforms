@@ -15,6 +15,10 @@
 
     <ItemGroup>
         <PackageReference Include="Shiny.Maui.Controls.Camera" Version="$(ShinyControlsVersion)" />
+        <!-- Shiny.Maui.Controls.Analysis.Barcode reads codes with ZXing.Net in its portable build, the one the Skia heads use
+             (SkiaPortablePackage), but its Android/iOS/macOS dependency groups list ML Kit or nothing instead: so a Skia
+             app gets ZXing.Net from here. Unused (no barcode analyzer), it's trimmed away. -->
+        <PackageReference Include="ZXing.Net" Version="0.16.11" />
     </ItemGroup>
 
     <ItemGroup>

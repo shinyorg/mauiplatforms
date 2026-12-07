@@ -97,7 +97,8 @@ permission for Battery, iOS `LSApplicationQueriesSchemes` for `CanOpen`).
 | Insets | Edge to edge (Android 15+ enforces it): the scene is laid out inside the system bars, display cutout and IME insets; status and navigation bar icons follow the theme. |
 | Touch | `MotionEvent` pointers, each its own id (pinch works); mouse hover, wheel and pointer icons for desktop-mode and ChromeOS. Exceptions from gesture handlers are reported, not thrown into Android. |
 | Text | `OnCreateInputConnection` returns an `InputConnection`: committed and composing (Gboard's preedit) text go to the field, `deleteSurroundingText`/key events become Backspace/Delete, the action key Enter; `EditorInfo` input type from `Entry.Keyboard`, password and multi-line, `IME_FLAG_NO_EXTRACT_UI`. Hardware keys go to the scene first, then type. When the IME inset grows, the focused field is scrolled into view. |
-| Media | `AndroidMediaPlatform`: Shiny MediaElement and VideoText play through `MediaPlayer` into a `SurfaceTexture` on the window's GL context, drawn as a `GL_TEXTURE_EXTERNAL_OES` texture in the scene (the surface view is the `ISkiaGpuFrame`). Details: [media-camera-plan.md](media-camera-plan.md#android-host-2026-12-07-mediaelement-and-videotext). No camera yet. |
+| Media | `AndroidMediaPlatform`: Shiny MediaElement and VideoText play through `MediaPlayer` into a `SurfaceTexture` on the window's GL context, drawn as a `GL_TEXTURE_EXTERNAL_OES` texture in the scene (the surface view is the `ISkiaGpuFrame`). Details: [media-camera-plan.md](media-camera-plan.md#android-host-2026-12-07-mediaelement-and-videotext). Rotated videos are shown upright (the SurfaceTexture transform's turn is applied). |
+| Camera | `AndroidCamera` (Camera2, no CameraX): the Shiny CameraView previews through the same SurfaceTexture path (the sensor's turn comes from the transform, the display's rotation is undone on top), JPEG stills turned upright, `MediaRecorder` H.264/AAC `.mp4` recordings with an orientation hint, zoom (`CONTROL_ZOOM_RATIO` or a crop region), torch, and a YUV_420_888 `ImageReader` for frame analysis (barcodes). The app's manifest needs `CAMERA` (and `RECORD_AUDIO`). Details: [media-camera-plan.md](media-camera-plan.md#android-camera-and-frame-analysis-2026-12-07). |
 | Other | `Choreographer` ticker, main-`Handler` dispatcher and timers, `ClipboardManager`, light/dark from the configuration, back (also Android 13+'s `OnBackInvokedCallback`, the only path with predictive back) to the scene (Escape: dialogs, popups) then `Window.BackButtonClicked` (navigation, closing the flyout), else the task goes to the background. |
 | Web views | Android `WebView`s over the canvas, placed and clipped like the Apple hosts' WKWebViews. HybridWebView serves the page from the app's Android assets at `https://0.0.0.1/` (MAUI's own Android origin) through `WebViewClient.ShouldInterceptRequest`, which puts .NET MAUI's `window.HybridWebView` bridge at the top of every HTML page's head and answers `_framework/hybridwebview.js`; the page's messages come back as `fetch` requests to `https://0.0.0.1/__mauihybrid?...` that the client takes itself (no `addJavascriptInterface`, whose `[Export]` binding the no-reflection rule rules out), and .NET calls into the page with `evaluateJavascript` (an awaited `InvokeJavaScriptAsync` reports back through the same channel). |
 
@@ -139,6 +140,14 @@ adb exec-out run-as org.shiny.skia.sample ls files/Documents/tour
 adb exec-out screencap -p > /tmp/android.png
 adb shell input tap 70 200; adb shell input text hello # real touches and keyboard input
 ```
+
+Camera on the emulator: `adb shell pm grant org.shiny.skia.sample android.permission.CAMERA` (and `RECORD_AUDIO`)
+skips the runtime prompt; `SKIA_PAGE=CameraView` opens the page. An AVD with `hw.camera.back=emulated` shows a
+pixel-art house (upright in the system Camera app, which makes it a good orientation reference); `virtualscene` shows
+the 3D room whose wall poster can be replaced (`adb emu virtualscene-image wall <png>`), e.g. by a QR code for an
+end-to-end barcode read. When several worktrees share one emulator, a Debug install uses fast deployment (assemblies
+pushed beside the APK), so another checkout's install replaces yours: build with
+`-p:EmbedAssembliesIntoApk=true` and `adb install -r` the APK right before checking.
 
 ## Status
 

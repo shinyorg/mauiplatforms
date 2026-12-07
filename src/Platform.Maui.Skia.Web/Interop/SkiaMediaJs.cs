@@ -118,6 +118,9 @@ internal static partial class SkiaMediaJs
 	[JSImport("cameraOpen", Module)]
 	public static partial Task<string> CameraOpen(string? deviceId, string? facingMode);
 
+	[JSImport("cameraLuma", Module)]
+	public static partial bool CameraLuma(int id, [JSMarshalAs<JSType.MemoryView>] Span<byte> luminance, int width, int height);
+
 	[JSImport("cameraZoom", Module)]
 	public static partial Task CameraZoom(int id, double zoom);
 

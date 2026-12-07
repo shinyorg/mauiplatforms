@@ -9,7 +9,7 @@ token-driven theme (`SkiaTheme`), MAUI's own cross-platform layout.
 | `src/Platform.Maui.Skia.MacOS` (`net11.0-macos`) | AppKit host: `NSWindow` + `MTKView`, Skia Ganesh on Metal, `NSTextInputClient` for the input method |
 | `src/Platform.Maui.Skia.Web` (`net11.0-browser`) | Browser host: one `<canvas>`, Skia **Graphite on WebGPU** (Dawn's emdawnwebgpu), falling back to WebGL2, then the CPU |
 | `src/Platform.Maui.Skia.iOS` (`net11.0-ios`) | UIKit host: a `UIWindowScene` per window, `MTKView` with Ganesh Metal, touch, `UIKeyInput` and the edit menu, MAUI's own iOS Essentials ([ios-android.md](ios-android.md)) |
-| `src/Platform.Maui.Skia.Android` (`net11.0-android`) | Android host: `SkiaActivity`, a `SurfaceView` with Ganesh GL (EGL), touch, `InputConnection`, `MediaPlayer` video as GL textures, MAUI's own Android Essentials ([ios-android.md](ios-android.md)) |
+| `src/Platform.Maui.Skia.Android` (`net11.0-android`) | Android host: `SkiaActivity`, a `SurfaceView` with Ganesh GL (EGL), touch, `InputConnection`, `MediaPlayer` video and Camera2 cameras as GL textures, MAUI's own Android Essentials ([ios-android.md](ios-android.md)) |
 | `samples/SampleSkia` | One shared gallery (`SampleSkia.Shared`) with macOS, web, iOS and Android heads |
 
 ## Zero reflection (an absolute rule)
@@ -125,12 +125,15 @@ Caching across deploys: static hosts let browsers keep a script under the same U
   Android `SurfaceTexture` as a GL external texture, or CPU pixels), so drawn content sits on top of them; on the web,
   sources the page can't read (cross-origin without CORS) fall back to the `<video>` placed over the canvas. macOS and
   iOS share one AVFoundation implementation (`src/Platform.Maui.Skia.Apple`: AVPlayer, AVCaptureSession); Android uses
-  the platform `MediaPlayer`. MediaElement and VideoText work on all four (picture-in-picture on the web and macOS;
-  fullscreen also makes the window fullscreen on macOS, iOS and the web through the hosts' optional
-  `ISkiaFullScreenWindowHost`); CameraView works on the web and macOS (iOS built, untested on the simulator, which has no camera; not yet on Android). Apps need `NSCameraUsageDescription` /
-  `NSMicrophoneUsageDescription` in Info.plist for the camera on Apple. The Shiny MediaElement, VideoText
-  (`Shiny.Maui.Controls.MediaElement.Skia`) and CameraView (`Shiny.Maui.Controls.Camera.Skia`) use it through the
-  host's `ISkiaMediaPlatform`. Status and remaining work: [media-camera-plan.md](media-camera-plan.md).
+  the platform `MediaPlayer` and Camera2. MediaElement and VideoText work on all four (picture-in-picture on the web
+  and macOS; fullscreen also makes the window fullscreen on macOS, iOS and the web through the hosts' optional
+  `ISkiaFullScreenWindowHost`); CameraView works on the web, macOS and Android (iOS built, untested: the simulator
+  has no camera). Frame analyzers run on every host: the camera adapter reads each analysed frame back as a
+  downscaled luminance plane (web canvas, Apple BGRA buffer, Android YUV `ImageReader`) and runs the view's
+  `IFrameAnalyzer`, so Shiny's `BarcodeAnalyzer` (ZXing) reads codes unchanged. Apps need `NSCameraUsageDescription` /
+  `NSMicrophoneUsageDescription` in Info.plist on Apple, `CAMERA` / `RECORD_AUDIO` in the Android manifest. The Shiny
+  MediaElement, VideoText (`Shiny.Maui.Controls.MediaElement.Skia`) and CameraView (`Shiny.Maui.Controls.Camera.Skia`)
+  use it through the host's `ISkiaMediaPlatform`. Status and remaining work: [media-camera-plan.md](media-camera-plan.md).
 
 - **The .NET MAUI Gallery** (jfversluis/maui-gallery) runs unchanged on a browser head and a macOS head: setup, the
   local-feed recipe, a page-by-page status and open issues are in [maui-gallery.md](maui-gallery.md). Apps list their
@@ -145,12 +148,12 @@ and took the whole page down with it, blank and with no console error, so field 
 ## Next
 
 1. **iOS / Android**: done as a first pass (the asset swap, both hosts, both heads; iOS input exercised with
-   XCUITest; see [ios-android.md](ios-android.md)). Next there: `UITextInput`, multiple windows, the camera on Android.
+   XCUITest; see [ios-android.md](ios-android.md)). Next there: `UITextInput`, multiple windows.
 2. **Linux** (GTK4 or SDL window, Vulkan/GL) and **Windows** (Win32 + D3D/ANGLE, TSF for the input method).
 3. **Accessibility bridges** for the native hosts (NSAccessibility, UIAccessibility, AccessibilityNodeProvider,
    AT-SPI, UIA) over the same `SkiaAccessibility` tree the web uses; slider adjustment and focus sync on the web.
-4. **Media**: picture-in-picture on an iOS device (done on macOS), iOS camera on a device, the camera on
-   Android, camera analysis/barcodes ([plan](media-camera-plan.md)); the rest of the Shiny controls work in
+4. **Media**: picture-in-picture on an iOS device (done on macOS), iOS camera on a device, a real-camera barcode
+   pass on hardware ([plan](media-camera-plan.md)); the rest of the Shiny controls work in
    [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md) (touch drags inside scrollers); ListView and TableView (MAUI's, still
    unsupported); cross-origin images without CORS headers on the web (an `<img>` overlay fallback or a proxy).
 5. **Text**: HarfBuzz shaping and bidi; bundled emoji/CJK fallback fonts (the browser rasterizes glyphs Skia's fonts

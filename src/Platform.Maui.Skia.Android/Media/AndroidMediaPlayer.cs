@@ -15,13 +15,16 @@ using Microsoft.Maui.Platform.Skia.Media;
 
 /// <summary>
 /// The Android host's media engines: players on <see cref="MediaPlayer"/> (no extra libraries), decoding into a
-/// SurfaceTexture on the window's GL context so each frame is drawn as a texture inside the scene. No cameras yet.
+/// SurfaceTexture on the window's GL context so each frame is drawn as a texture inside the scene, and cameras on
+/// Camera2 (<see cref="AndroidCamera"/>) through the same texture path.
 /// </summary>
 public sealed class AndroidMediaPlatform : ISkiaMediaPlatform
 {
+	readonly AndroidCamera _camera = new(global::Android.App.Application.Context);
+
 	public ISkiaMediaPlayer CreatePlayer() => new AndroidMediaPlayer(global::Android.App.Application.Context);
 
-	public ISkiaCamera? Camera => null;
+	public ISkiaCamera? Camera => _camera;
 }
 
 /// <summary>
@@ -49,7 +52,9 @@ public sealed class AndroidMediaPlayer : ISkiaMediaPlayer
 	public AndroidMediaPlayer(Context context)
 	{
 		_context = context;
-		_video = new AndroidVideoSource(this);
+		// MediaPlayer reports a rotated video's size as shown (width and height already swapped), while its rotation
+		// reaches the SurfaceTexture's transform.
+		_video = new AndroidVideoSource(OnSurfaceChanged) { SizeIsUpright = true };
 	}
 
 	public ISkiaVideoFrameSource Video => _video;
@@ -395,7 +400,7 @@ public sealed class AndroidMediaPlayer : ISkiaMediaPlayer
 
 	public double Buffered => _buffered;
 
-	public SKSizeI VideoSize => _video.FrameSize;
+	public SKSizeI VideoSize => _video.ReportedSize;
 
 	// Media session (now-playing, background audio) and picture-in-picture: not on Android yet (the features don't claim them).
 	public void SetNowPlaying(bool enabled, string? title, string? artist, string? album, string? artworkUrl)
@@ -407,7 +412,7 @@ public sealed class AndroidMediaPlayer : ISkiaMediaPlayer
 	public Task ExitPictureInPictureAsync() => Task.CompletedTask;
 
 	/// <summary>The video source made (or lost) its surface: the decoder draws there from now on.</summary>
-	internal void OnSurfaceChanged(Surface? surface)
+	void OnSurfaceChanged(Surface? surface)
 	{
 		if (_player is not { } player)
 			return;
@@ -433,13 +438,13 @@ public sealed class AndroidMediaPlayer : ISkiaMediaPlayer
 }
 
 /// <summary>
-/// A player's picture: the decoder renders into a SurfaceTexture attached to a GL_TEXTURE_EXTERNAL_OES texture on the
+/// A player's or camera's picture: the decoder (or camera) renders into a SurfaceTexture attached to a GL_TEXTURE_EXTERNAL_OES texture on the
 /// window's GL context (made the first time a node draws it, on that context). A new frame raises
 /// <see cref="FrameAvailable"/>; the frame is latched (updateTexImage) and wrapped for Skia only when a node draws.
 /// </summary>
 public sealed class AndroidVideoSource : ISkiaVideoFrameSource, IDisposable
 {
-	readonly AndroidMediaPlayer _player;
+	readonly Action<Surface?> _onSurfaceChanged;
 	readonly Handler _mainHandler = new(Looper.MainLooper!);
 	readonly float[] _transform = new float[16];
 	SurfaceTexture? _surfaceTexture;
@@ -452,9 +457,12 @@ public sealed class AndroidVideoSource : ISkiaVideoFrameSource, IDisposable
 	bool _hasFrame;
 	SKImage? _image;
 	SKSizeI _frameSize;
+	int _rotation;
+	bool _transformMirrored;
 	bool _disposed;
 
-	internal AndroidVideoSource(AndroidMediaPlayer player) => _player = player;
+	/// <param name="onSurfaceChanged">Told when the surface the producer should render into is made (or released).</param>
+	internal AndroidVideoSource(Action<Surface?> onSurfaceChanged) => _onSurfaceChanged = onSurfaceChanged;
 
 	public event EventHandler? FrameAvailable;
 
@@ -465,11 +473,32 @@ public sealed class AndroidVideoSource : ISkiaVideoFrameSource, IDisposable
 		remove { }
 	}
 
-	public SKSizeI FrameSize => _frameSize;
+	/// <summary>The size before <see cref="Rotation"/>: the reported size, unswapped when that was already upright.</summary>
+	public SKSizeI FrameSize => SizeIsUpright && _rotation is 90 or 270 ? new SKSizeI(_frameSize.Height, _frameSize.Width) : _frameSize;
 
-	public int Rotation => 0;
+	/// <summary>The size as the producer reported it (<see cref="SetFrameSize"/>).</summary>
+	internal SKSizeI ReportedSize => _frameSize;
 
-	public bool IsMirrored => false;
+	/// <summary>True when the reported size is the picture as shown (MediaPlayer), false when it's the buffer's (cameras).</summary>
+	internal bool SizeIsUpright { get; init; }
+
+	/// <summary>The clockwise turn the SurfaceTexture's transform asks for (a camera's sensor; rotated videos), plus <see cref="ExtraRotation"/>.</summary>
+	public int Rotation => (((_rotation + ExtraRotation) % 360) + 360) % 360;
+
+	/// <summary>A turn the producer adds (a camera compensating the display's rotation).</summary>
+	internal int ExtraRotation { get; set; }
+
+	/// <summary>Whether to show the picture mirrored: <see cref="Mirrored"/>, undoing a mirror the transform already applies.</summary>
+	public bool IsMirrored => Mirrored != _transformMirrored;
+
+	/// <summary>Whether the producer wants its picture shown mirrored (a front camera).</summary>
+	internal bool Mirrored { get; set; }
+
+	/// <summary>Whether the SurfaceTexture's transform mirrors the picture (front cameras on most devices).</summary>
+	internal bool TransformMirrored => _transformMirrored;
+
+	/// <summary>The transform's own clockwise turn (0, 90, 180, 270).</summary>
+	internal int TransformRotation => _rotation;
 
 	public bool IsReadable => true;
 
@@ -491,6 +520,8 @@ public sealed class AndroidVideoSource : ISkiaVideoFrameSource, IDisposable
 		_frameSize = default;
 		_hasFrame = false;
 		_frameWaiting = false;
+		_rotation = 0;
+		_transformMirrored = false;
 		DropImage();
 	}
 
@@ -508,6 +539,7 @@ public sealed class AndroidVideoSource : ISkiaVideoFrameSource, IDisposable
 			{
 				surfaceTexture.UpdateTexImage();
 				surfaceTexture.GetTransformMatrix(_transform);
+				ReadTransform();
 				_hasFrame = true;
 				DropImage();
 			}
@@ -520,10 +552,34 @@ public sealed class AndroidVideoSource : ISkiaVideoFrameSource, IDisposable
 		}
 		if (!_hasFrame || _frameSize.Width <= 0 || _frameSize.Height <= 0)
 			return null;
-		// The SurfaceTexture's transform flips rows (GL's bottom-up order) for decoders that write top-down.
-		var origin = _transform[5] < 0 ? GRSurfaceOrigin.BottomLeft : GRSurfaceOrigin.TopLeft;
-		_image ??= view.Wrap(new SkiaExternalTexture(SkiaExternalTextureKind.GlExternal, _texture, _frameSize.Width, _frameSize.Height, SKColorType.Rgba8888, origin));
+		var origin = _bottomLeft ? GRSurfaceOrigin.BottomLeft : GRSurfaceOrigin.TopLeft;
+		_image ??= view.Wrap(new SkiaExternalTexture(SkiaExternalTextureKind.GlExternal, _texture, FrameSize.Width, FrameSize.Height, SKColorType.Rgba8888, origin));
 		return _image;
+	}
+
+	bool _bottomLeft;
+
+	/// <summary>
+	/// Splits the SurfaceTexture's transform (column-major: s = m0·u + m4·v + m12, t = m1·u + m5·v + m13, for output
+	/// coordinates u, v with v up) into what the node draws: a clockwise turn in 90° steps and a mirror, applied to the
+	/// texture wrapped with its rows top-down. With screen coordinates (X, Y = 1 - v) the texture point is
+	/// [[a, -b], [c, -d]]·(X, Y) + offset, so the picture reaches the screen through that matrix's transpose
+	/// D = [[a, c], [-b, -d]]: a rotation, or a mirror after a rotation when det D &lt; 0. Cameras give their sensor's
+	/// turn (and front cameras a mirror on most devices). The crop part (a decoder's padding rows) is ignored.
+	/// </summary>
+	void ReadTransform()
+	{
+		float a = _transform[0], b = _transform[4], c = _transform[1], d = _transform[5];
+		float d00 = a, d10 = -b;
+		var mirrored = a * -d - c * -b < 0;
+		// D = Mirror·R, so R = Mirror·D (Mirror = diag(-1, 1)).
+		if (mirrored)
+			d00 = -a;
+		var angle = Math.Atan2(d10, d00) * 180 / Math.PI;
+		var quarter = (int)Math.Round(angle / 90);
+		_rotation = (((quarter * 90) % 360) + 360) % 360;
+		_transformMirrored = mirrored;
+		_bottomLeft = false;
 	}
 
 	/// <summary>Makes the external texture and its SurfaceTexture on the drawing view's GL context (again after the context was replaced).</summary>
@@ -555,7 +611,7 @@ public sealed class AndroidVideoSource : ISkiaVideoFrameSource, IDisposable
 		_surfaceTexture.SetOnFrameAvailableListener(_listener, _mainHandler);
 		_surface = new Surface(_surfaceTexture);
 		_hasFrame = false;
-		_player.OnSurfaceChanged(_surface);
+		_onSurfaceChanged(_surface);
 		return true;
 	}
 
@@ -579,7 +635,7 @@ public sealed class AndroidVideoSource : ISkiaVideoFrameSource, IDisposable
 		DropImage();
 		if (_surfaceTexture is null)
 			return;
-		_player.OnSurfaceChanged(null);
+		_onSurfaceChanged(null);
 		_surfaceTexture.SetOnFrameAvailableListener(null);
 		_surface?.Release();
 		_surface?.Dispose();

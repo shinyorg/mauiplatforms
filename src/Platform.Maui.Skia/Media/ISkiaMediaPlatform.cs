@@ -138,6 +138,15 @@ public sealed record SkiaCameraControls(double MinZoom, double MaxZoom, bool Tor
 /// <summary>A still: encoded bytes (JPEG) and its size in pixels, never mirrored.</summary>
 public sealed record SkiaPhoto(byte[] Data, int Width, int Height);
 
+/// <summary>
+/// One frame's luminance for frame analyzers (barcodes, motion): an 8-bit grey plane, rows packed
+/// (<paramref name="Width"/> × <paramref name="Height"/> bytes), downscaled from the camera frame and never mirrored.
+/// <paramref name="Rotation"/> is the clockwise turn that makes it upright; <paramref name="Mirrored"/> says whether the
+/// preview is shown mirrored (so analyzers report boxes that line up with it); <paramref name="Timestamp"/> is the time
+/// since the camera started.
+/// </summary>
+public sealed record SkiaLumaFrame(byte[] Data, int Width, int Height, int Rotation, bool Mirrored, TimeSpan Timestamp);
+
 /// <summary>A finished recording: the encoded clip, its MIME type and length.</summary>
 public sealed record SkiaRecording(byte[] Data, string MimeType, TimeSpan Duration);
 
@@ -172,6 +181,16 @@ public interface ISkiaCameraSession : IAsyncDisposable
 
 	Task StartRecordingAsync(bool audio);
 	Task<SkiaRecording> StopRecordingAsync();
+
+	/// <summary>
+	/// Asks for the luminance of the next camera frame, downscaled so its longer side is at most
+	/// <paramref name="maxSide"/> pixels. The frame arrives once through <see cref="LuminanceReady"/> (on any thread); a
+	/// second request before then only updates the size. False when the host can't read frames back.
+	/// </summary>
+	bool RequestLuminance(int maxSide);
+
+	/// <summary>A frame asked for with <see cref="RequestLuminance"/>; raised on any thread.</summary>
+	event EventHandler<SkiaLumaFrame>? LuminanceReady;
 
 	/// <summary>The camera stopped on its own (unplugged, permission revoked, track ended).</summary>
 	event EventHandler<string>? Failed;

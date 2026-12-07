@@ -50,6 +50,9 @@
     <SkiaPortablePackage Include="Shiny.Maui.Controls.Camera" />
     <SkiaPortablePackage Include="Shiny.Maui.Controls.MediaElement" />
     <SkiaPortablePackage Include="Shiny.Maui.Controls.Analysis" />
+    <!-- Its native builds use ML Kit / Vision; the portable one reads barcodes with ZXing from the luminance frames the
+         backend's camera adapter reads back. -->
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Analysis.Barcode" />
     <SkiaPortablePackage Include="Shiny.Gamepad" />
   </ItemGroup>
 </Project>
