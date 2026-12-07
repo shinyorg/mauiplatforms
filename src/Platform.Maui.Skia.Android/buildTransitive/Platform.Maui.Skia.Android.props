@@ -46,5 +46,10 @@
     <SkiaPortablePackage Include="Shiny.Maui.Controls.Markdown" />
     <SkiaPortablePackage Include="Shiny.Maui.Controls.Office" />
     <SkiaPortablePackage Include="Shiny.Gamepad" />
+    <!-- Their net11.0-android builds bring native handlers (Media3, CameraX); the portable builds go through the
+         backend's Skia adapters (Shiny.Maui.Controls.Camera.Skia / .MediaElement.Skia) and the host's AndroidMediaPlatform. -->
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Camera" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.MediaElement" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Analysis" />
   </ItemGroup>
 </Project>

@@ -1,6 +1,7 @@
 # MediaElement and CameraView on the Skia backend: plan
 
-Status: **M0 (S1, S3 partly, S5), M1, M2 and most of M3 are done on the web**; macOS (M4/M5) not started (see
+Status: **M0 (S1, S3 partly, S5), M1, M2 and most of M3 are done on the web**; macOS (M4/M5) not started; on Android,
+MediaElement and VideoText play through `MediaPlayer` into a GL external texture ([Android host](#android-host-2026-12-07-mediaelement-and-videotext)) (see
 [Progress](#progress-2026-12-07) for what was built, spike results, deviations and what remains). Scope: the Shiny `MediaElement` / `MediaSurface` / `VideoText` (package
 `Shiny.Maui.Controls.MediaElement` 3.1.1) and `CameraView` (`Shiny.Maui.Controls.Camera` 3.1.1, with the
 `Shiny.Maui.Controls.Analysis[.Barcode]` add-ons) on `Platform.Maui.Skia`. Web (WASM, WebGPU first) and macOS now;
@@ -84,6 +85,26 @@ iOS, Android, Windows and Linux later through the same seams.
 3. M4/M5 macOS: `SkiaMetalView` implements `ISkiaGpuFrame` (CVMetalTextureCache import, S4), `MacMediaPlatform` with
    AVPlayer and AVCapture; the adapters and sample pages need no change.
 4. Scene tests on `Snapshot()` with a fake frame source.
+
+### Android host (2026-12-07): MediaElement and VideoText
+
+Verified on the API 37 arm64 emulator (`samples/SampleSkia/SampleSkia.Android`): the MediaElement page plays the
+flower clip inside the scene with the drawn transport bar over it (play, pause, 2× speed, loop wrapping 0:05 → 0:00,
+the poster frame while paused, the fullscreen modal re-targeting the same player); the VideoText page plays its three
+players through the letters (overlay, marquee, no-overlay); `SKIA_TOUR` opens every gallery page.
+
+| Piece | How it works |
+|---|---|
+| Engine | `Platform.Maui.Skia.Android/Media/AndroidMediaPlayer.cs`: `AndroidMediaPlatform` (registered with `TryAddSingleton` in `UseMauiAppSkiaAndroid`) and `AndroidMediaPlayer` over the platform `MediaPlayer`: no extra packages (Media3/ExoPlayer would add HLS/DASH, but it would make every app carry it). `prepareAsync`, state events (Opened, Duration, Size, Playing/Paused, Buffering from `MEDIA_INFO_BUFFERING_START/END`, Progress from `onBufferingUpdate`, Ended, Error), seek (`SEEK_CLOSEST`), volume/mute, rate (`PlaybackParams`, applied as playback starts because setting a speed starts a paused player), loop, keep-screen-on (the current activity's `FLAG_KEEP_SCREEN_ON` while playing). Sources: http(s) URLs, files, app-package assets (`AssetManager.openFd`, or a cache copy when the asset is compressed), bytes (a cache file). Features: Volume, PlaybackRate, BufferProgress. |
+| Frames | The decoder renders into a `SurfaceTexture` on a `GL_TEXTURE_EXTERNAL_OES` texture made on the window's EGL context the first time a node draws the source. `onFrameAvailable` (main looper) raises `FrameAvailable`; the frame is latched with `updateTexImage` only when drawn, then `GRContext.ResetContext()` and `SKImage.FromTexture` with `GRGlTextureInfo(GL_TEXTURE_EXTERNAL_OES, name, RGBA8)`. The SurfaceTexture's transform matrix decides the origin (bottom-left for the usual Y flip). A paused, freshly opened player seeks in place so the first frame shows. |
+| Host | `SkiaSurfaceView` implements `ISkiaGpuFrame` (TextureKind `Gl`, wraps `Gl` and the new `GlExternal`) and enters `SkiaGpuFrame` around `RenderFrame`. A context generation (bumped when the activity's GL is released) makes sources rebuild their SurfaceTexture on the new context; textures of released sources are deleted at the next draw, while their context is current. |
+| Core | One additive enum value: `SkiaExternalTextureKind.GlExternal`. |
+| Packages | `Shiny.Maui.Controls.MediaElement`, `.Camera` and `.Analysis` joined the Android host's `SkiaPortablePackage` list (their `net11.0-android` builds bring native Media3/CameraX handlers). |
+
+Not done on Android: CameraView (`Camera` is null, the page says no camera; Camera2 into the same SurfaceTexture path
+is the natural next step), now-playing/MediaSession and picture-in-picture (not claimed in `Features`), rotated videos
+(the SurfaceTexture transform's rotation and crop are ignored; only its flip is used), snapshots (`SKIA_TOUR`'s CPU
+PNGs show no video: an external texture can't be read on a CPU canvas).
 
 ## Decisions at a glance
 

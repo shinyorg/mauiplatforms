@@ -8,8 +8,8 @@ token-driven theme (`SkiaTheme`), MAUI's own cross-platform layout.
 | `src/Platform.Maui.Skia` (`net11.0`) | The core: scene tree (`SkiaView`, `SkiaRoot`), input routing and focus, text layout, drawn controls, handlers, dialogs |
 | `src/Platform.Maui.Skia.MacOS` (`net11.0-macos`) | AppKit host: `NSWindow` + `MTKView`, Skia Ganesh on Metal, `NSTextInputClient` for the input method |
 | `src/Platform.Maui.Skia.Web` (`net11.0-browser`) | Browser host: one `<canvas>`, Skia **Graphite on WebGPU** (Dawn's emdawnwebgpu), falling back to WebGL2, then the CPU |
-| `src/Platform.Maui.Skia.iOS` (`net11.0-ios`) | UIKit host: a `UIWindowScene` per window, `MTKView` with Ganesh Metal, touch, `UIKeyInput`, MAUI's own iOS Essentials ([ios-android.md](ios-android.md)) |
-| `src/Platform.Maui.Skia.Android` (`net11.0-android`) | Android host: `SkiaActivity`, a `SurfaceView` with Ganesh GL (EGL), touch, `InputConnection`, MAUI's own Android Essentials ([ios-android.md](ios-android.md)) |
+| `src/Platform.Maui.Skia.iOS` (`net11.0-ios`) | UIKit host: a `UIWindowScene` per window, `MTKView` with Ganesh Metal, touch, `UIKeyInput` and the edit menu, MAUI's own iOS Essentials ([ios-android.md](ios-android.md)) |
+| `src/Platform.Maui.Skia.Android` (`net11.0-android`) | Android host: `SkiaActivity`, a `SurfaceView` with Ganesh GL (EGL), touch, `InputConnection`, `MediaPlayer` video as GL textures, MAUI's own Android Essentials ([ios-android.md](ios-android.md)) |
 | `samples/SampleSkia` | One shared gallery (`SampleSkia.Shared`) with macOS, web, iOS and Android heads |
 
 ## Zero reflection (an absolute rule)
@@ -96,7 +96,9 @@ Caching across deploys: static hosts let browsers keep a script under the same U
   BoxView and all Shapes, GraphicsView, WebView and HybridWebView (iframes over the canvas on the web), context menus
   and tooltips, drawn alert/action sheet/prompt dialogs, light/dark theme.
 - **Gestures**: tap, pan, swipe, pinch (two touches, or Ctrl+wheel for trackpads), drag and drop between views
-  (with a snapshot preview), pointer.
+  (with a snapshot preview), pointer. On touch: momentum scrolling, nested scroll views (the inner one keeps the drag
+  until its edge), edge swipe to open and swipe to close the FlyoutPage and Shell flyouts, and the focused field is
+  scrolled above the on-screen keyboard.
 - **Accessibility**: every window's scene is read as a semantics tree (`SkiaAccessibility`); the web host mirrors it
   as transparent ARIA elements over the canvas, and a screen reader's activation taps the control.
 - **macOS host**: Metal-backed windows, the page's MenuBarItems in the system menu bar (accelerators as key
@@ -114,8 +116,8 @@ Caching across deploys: static hosts let browsers keep a script under the same U
   CarouselGallery drawn with MAUI views, the Document/Slide/Notebook editors' keyboard, the Spreadsheet grid's keyboard,
   FrostedGlassView's backdrop blur, the chat composer's frameless editor and Gantt bar dragging. What is left (touch
   drags inside scrollers, DataGrid column drag-and-drop) is in [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md).
-- **Video and camera in the scene** (web so far): `SkiaVideoView` draws video frames as GPU textures inside the frame
-  (WebGPU/Graphite, WebGL2/Ganesh, or CPU pixels), so drawn content sits on top of them; sources the page can't read
+- **Video and camera in the scene** (web; video on Android): `SkiaVideoView` draws video frames as GPU textures inside the frame
+  (WebGPU/Graphite, WebGL2/Ganesh, CPU pixels, or an Android `SurfaceTexture` as a GL external texture), so drawn content sits on top of them; sources the page can't read
   (cross-origin without CORS) fall back to the `<video>` placed over the canvas. The Shiny MediaElement, VideoText
   (`Shiny.Maui.Controls.MediaElement.Skia`) and CameraView (`Shiny.Maui.Controls.Camera.Skia`) use it through the
   host's `ISkiaMediaPlatform`. Status and remaining work: [media-camera-plan.md](media-camera-plan.md).
@@ -132,8 +134,8 @@ and took the whole page down with it, blank and with no console error, so field 
 
 ## Next
 
-1. **iOS / Android**: done as a first pass (the asset swap, both hosts, both heads; see
-   [ios-android.md](ios-android.md)). Next there: exercising iOS input, `UITextInput`, multiple windows.
+1. **iOS / Android**: done as a first pass (the asset swap, both hosts, both heads; iOS input exercised with
+   XCUITest; see [ios-android.md](ios-android.md)). Next there: `UITextInput`, multiple windows, the camera on Android.
 2. **Linux** (GTK4 or SDL window, Vulkan/GL) and **Windows** (Win32 + D3D/ANGLE, TSF for the input method).
 3. **Accessibility bridges** for the native hosts (NSAccessibility, UIAccessibility, AccessibilityNodeProvider,
    AT-SPI, UIA) over the same `SkiaAccessibility` tree the web uses; slider adjustment and focus sync on the web.

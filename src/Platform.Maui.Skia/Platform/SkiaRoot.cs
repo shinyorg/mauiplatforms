@@ -414,6 +414,28 @@ public sealed class SkiaRoot : SkiaView
 		}
 	}
 
+	/// <summary>
+	/// Scrolls every scroll view around the focused text field so the field (or, when it's taller than the viewport,
+	/// its caret line) is visible. Touch hosts call it when the on-screen keyboard shrinks the window or a field gains
+	/// focus under it; the host's own caret rectangle is refreshed afterwards.
+	/// </summary>
+	public void RevealTextInput()
+	{
+		if (FocusedView is not { AcceptsTextInput: true } editor)
+			return;
+		UpdateLayout();
+		for (var v = editor.Parent; v is not null && v != this; v = v.Parent)
+		{
+			if (v is Controls.SkiaScrollView scroll)
+			{
+				var field = editor.BoundsInRoot();
+				var caret = editor.TextInputCaretBounds is { } c ? new Rect(editor.ToRoot(c.Location), c.Size) : field;
+				scroll.RevealRootRect(field.Height <= scroll.Height - 16 ? field : caret, 8);
+			}
+		}
+		UpdateTextInputState();
+	}
+
 	IEnumerable<SkiaView> FocusableViews(SkiaView view)
 	{
 		if (!view.IsVisible || !view.IsEnabled)
@@ -446,6 +468,19 @@ public sealed class SkiaRoot : SkiaView
 		public SkiaView? Capture;
 		public SkiaView? Target;
 		public bool Intercepted;
+		public List<(SkiaView Node, Action<SkiaPointerEventArgs> Released)>? Watchers;
+	}
+
+	/// <summary>
+	/// Calls <paramref name="released"/> when pointer <paramref name="pointerId"/> lifts, even though another view
+	/// (a scroll view under a touch) captured it. For observers that don't take the press, such as a
+	/// PointerGestureRecognizer's Released; not called when <paramref name="node"/> is the capture itself (it gets the
+	/// release anyway).
+	/// </summary>
+	public void WatchPointerRelease(long pointerId, SkiaView node, Action<SkiaPointerEventArgs> released)
+	{
+		if (_pointers.TryGetValue(pointerId, out var state))
+			(state.Watchers ??= new()).Add((node, released));
 	}
 
 	SkiaView? HitTestActive(Point position)
@@ -520,10 +555,16 @@ public sealed class SkiaRoot : SkiaView
 		{
 			if (!state.Intercepted)
 			{
-				// Ancestors, outermost first, may take a drag over (a scroll view, a swipe).
+				// Ancestors of the pressed view, outermost first, may take a drag over (a scroll view, a swipe). That
+				// includes those inside the capturing view: when a scroll view took the press because nothing under
+				// the finger did, a SwipeView or RefreshView inside it still gets its sideways swipe or pull.
 				var ancestors = new List<SkiaView>();
-				for (var v = capture.Parent; v is not null && v != this; v = v.Parent)
-					ancestors.Add(v);
+				var from = state.Target is { } target && capture.IsAncestorOf(target) ? target : capture;
+				for (var v = from.Parent; v is not null && v != this; v = v.Parent)
+				{
+					if (v != capture)
+						ancestors.Add(v);
+				}
 				ancestors.Reverse();
 				var interceptor = ancestors.FirstOrDefault(a =>
 				{
@@ -562,6 +603,14 @@ public sealed class SkiaRoot : SkiaView
 			capture.RaisePointerReleased(e);
 			capture.Invalidate();
 			handled = true;
+		}
+		if (state?.Watchers is { } watchers)
+		{
+			foreach (var (node, released) in watchers.Where(w => w.Node != state.Capture))
+			{
+				e.Position = node.FromRoot(position);
+				released(e);
+			}
 		}
 		if (device == SkiaPointerDevice.Mouse)
 			UpdateHover(position, e);

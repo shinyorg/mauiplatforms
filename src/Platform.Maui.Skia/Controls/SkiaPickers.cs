@@ -373,15 +373,24 @@ public sealed class SkiaListPopupRows : SkiaScrollView
 			Highlight = row;
 	}
 
+	Point _pressedAt;
+
 	protected override void OnPointerPressed(SkiaPointerEventArgs e)
 	{
 		base.OnPointerPressed(e);
+		_pressedAt = e.WindowPosition;
 		e.Handled = true;
 	}
 
 	protected override void OnPointerReleased(SkiaPointerEventArgs e)
 	{
 		base.OnPointerReleased(e);
+		// A touch that moved scrolled the list: it doesn't pick the row it ends on. (A mouse press-drag-release still
+		// picks, as in a desktop menu.)
+		var dx = e.WindowPosition.X - _pressedAt.X;
+		var dy = e.WindowPosition.Y - _pressedAt.Y;
+		if (e.Device != SkiaPointerDevice.Mouse && dx * dx + dy * dy > 64)
+			return;
 		var row = RowAt(e.Position);
 		if (row >= 0 && row < _items.Count && e.Position.X >= 0 && e.Position.X <= Width)
 			Picked?.Invoke(this, row);
