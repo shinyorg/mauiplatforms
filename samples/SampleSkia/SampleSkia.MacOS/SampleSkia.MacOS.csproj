@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <Import Project="../../../src/Platform.Maui.Skia.MacOS/buildTransitive/Platform.Maui.Skia.MacOS.props" />
+
     <PropertyGroup>
         <TargetFramework>$(BaseTargetFramework)-macos</TargetFramework>
         <OutputType>Exe</OutputType>
@@ -35,11 +37,8 @@
     </PropertyGroup>
     <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
 
-    <!-- These Shiny packages also ship net11.0-macos builds for a native AppKit backend; the drawn host uses their
-         portable net11.0 builds (see the host's buildTransitive targets; package consumers get it automatically). -->
-    <ItemGroup>
-        <SkiaPortablePackage Include="Shiny.Maui.Controls.Desktop;Shiny.Maui.Controls.Office;Shiny.Maui.Controls.FloorPlan;Shiny.Maui.Controls.Diagram;Shiny.Gamepad" />
-    </ItemGroup>
+    <!-- Package consumers get these from the package's build folder; a project reference imports them (the props come
+         first, in the body's opening lines, so the default SkiaPortablePackage list can be changed here). -->
     <Import Project="../../../src/Platform.Maui.Skia.MacOS/buildTransitive/Platform.Maui.Skia.MacOS.targets" />
 
 </Project>

@@ -1,0 +1,25 @@
+<Project>
+  <!--
+    Libraries whose net11.0-macos build is written for a native AppKit MAUI backend (NSView handlers, native services)
+    rather than for a host that draws everything itself. The Skia macOS host uses their portable net11.0 builds instead
+    (see Platform.Maui.Skia.MacOS.targets). These are props so an app can change the list in its project file:
+
+      <ItemGroup>
+        <SkiaPortablePackage Include="Some.Other.Package" />
+        <SkiaPortablePackage Remove="Shiny.Gamepad" />
+      </ItemGroup>
+
+    Set SkiaUsePortablePackageAssets to false to turn the swap off entirely.
+  -->
+  <PropertyGroup>
+    <SkiaUsePortablePackageAssets Condition="'$(SkiaUsePortablePackageAssets)' == ''">true</SkiaUsePortablePackageAssets>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(SkiaUsePortablePackageAssets)' == 'true'">
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Desktop" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Office" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.FloorPlan" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Diagram" />
+    <SkiaPortablePackage Include="Shiny.Gamepad" />
+  </ItemGroup>
+</Project>

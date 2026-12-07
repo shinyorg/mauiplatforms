@@ -2,14 +2,15 @@
   <!--
     Portable package assets for the Skia macOS host.
 
-    Some libraries ship a net11.0-macos build written for a native AppKit MAUI backend (NSView handlers, native
-    services). The Skia host draws everything itself, so those builds don't fit it; it needs the libraries' portable
-    net11.0 build instead (the one the browser hosts use). NuGet always picks the closest framework, so list such
-    packages as SkiaPortablePackage items (Include="Package.Id") and this swaps their resolved compile and runtime
-    assemblies for the net11.0 ones. A platform-only assembly with no net11.0 counterpart is dropped. Rebuild clean
-    after changing the list: the app bundle step doesn't notice a swapped assembly on an incremental build.
+    NuGet always resolves the asset folder closest to the project's framework, so a library that also ships a
+    net11.0-macos build for a native AppKit backend would be used in that form. For each SkiaPortablePackage (defaults
+    and how to change them: Platform.Maui.Skia.MacOS.props) this swaps the resolved compile and runtime assemblies from
+    lib/netX-macos* to the same package's portable lib/netX. A platform-only assembly with no portable counterpart is
+    dropped.
   -->
-  <Target Name="_SkiaUsePortablePackageAssets" AfterTargets="ResolvePackageAssets" Condition="'@(SkiaPortablePackage)' != ''">
+  <Target Name="_SkiaUsePortablePackageAssets"
+          AfterTargets="ResolvePackageAssets"
+          Condition="'$(SkiaUsePortablePackageAssets)' == 'true' And '@(SkiaPortablePackage)' != ''">
     <PropertyGroup>
       <_SkiaPortableIds>;@(SkiaPortablePackage->'%(Identity)'->ToLowerInvariant());</_SkiaPortableIds>
       <_SkiaMacLibPattern>lib[/\\]net(\d+\.\d+)-macos[^/\\]*</_SkiaMacLibPattern>
@@ -37,6 +38,34 @@
       <RuntimeCopyLocalItems Include="@(_SkiaPortableRuntime)" Condition="Exists('%(_SkiaPortableRuntime.Identity)')" />
     </ItemGroup>
 
-    <Message Importance="normal" Text="Skia macOS host: portable net11.0 assets for @(SkiaPortablePackage)" />
+    <Message Importance="normal" Text="Skia macOS host: portable assets for @(SkiaPortablePackage)" />
+  </Target>
+
+  <!--
+    Incremental builds. The macOS SDK copies assemblies into its post-processing folder and the app bundle only when
+    the source is newer than the copy already there, and a swapped assembly is usually the older file (both come from
+    the NuGet cache). So whenever the set of swapped assemblies changes, those copies are deleted and made again.
+  -->
+  <Target Name="_SkiaInvalidatePortablePackageCopies" AfterTargets="ResolvePackageAssets" DependsOnTargets="_SkiaUsePortablePackageAssets">
+    <PropertyGroup>
+      <_SkiaPortableMarker>$(IntermediateOutputPath)skia-portable-assets.txt</_SkiaPortableMarker>
+      <_SkiaPortablePrevious Condition="Exists('$(_SkiaPortableMarker)')">$([System.IO.File]::ReadAllText('$(_SkiaPortableMarker)').Trim())</_SkiaPortablePrevious>
+      <!-- One line ('|'-separated): WriteLinesToFile would split a ';' list into lines. -->
+      <_SkiaPortableCurrent>@(_SkiaPortableRuntime->'%(Identity)', '|')</_SkiaPortableCurrent>
+      <_SkiaPortableChanged Condition="'$(_SkiaPortablePrevious)' != '$(_SkiaPortableCurrent)'">true</_SkiaPortableChanged>
+      <_SkiaPostprocessedDir>$(DeviceSpecificIntermediateOutputPath)postprocessed-assemblies</_SkiaPostprocessedDir>
+    </PropertyGroup>
+
+    <RemoveDir Directories="$(_SkiaPostprocessedDir)" Condition="'$(_SkiaPortableChanged)' == 'true' And Exists('$(_SkiaPostprocessedDir)')" />
+    <WriteLinesToFile File="$(_SkiaPortableMarker)" Lines="$(_SkiaPortableCurrent)" Overwrite="true"
+                      Condition="'$(_SkiaPortableChanged)' == 'true'" />
+    <ItemGroup>
+      <FileWrites Include="$(_SkiaPortableMarker)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The app bundle's copies, once the SDK has worked out where the bundle is (_GenerateBundleName sets AppBundleDir). -->
+  <Target Name="_SkiaInvalidatePortableBundleCopies" AfterTargets="_GenerateBundleName" Condition="'$(_SkiaPortableChanged)' == 'true' And '$(AppBundleDir)' != ''">
+    <RemoveDir Directories="$(AppBundleDir)/Contents/MonoBundle" Condition="Exists('$(AppBundleDir)/Contents/MonoBundle')" />
   </Target>
 </Project>

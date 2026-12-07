@@ -25,7 +25,7 @@
     <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
     <!-- Portable net11.0 assets for libraries whose net11.0-macos build targets a native AppKit backend. -->
     <ItemGroup>
-        <None Include="buildTransitive\Platform.Maui.Skia.MacOS.targets" Pack="true" PackagePath="build;buildTransitive" />
+        <None Include="buildTransitive\Platform.Maui.Skia.MacOS.props;buildTransitive\Platform.Maui.Skia.MacOS.targets" Pack="true" PackagePath="build;buildTransitive" />
     </ItemGroup>
 
     <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
