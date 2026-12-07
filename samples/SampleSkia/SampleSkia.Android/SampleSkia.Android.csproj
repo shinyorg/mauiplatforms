@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="../../../src/Platform.Maui.Skia.Android/buildTransitive/Platform.Maui.Skia.Android.props" />
+
+    <!-- No UseMaui: MAUI's packages are referenced directly (through the shared gallery and the host), so none of the
+         native Android backend's build steps run. The host swaps MAUI's Android assemblies for its portable ones. -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-android</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+        <RootNamespace>SampleSkia.Android</RootNamespace>
+        <ApplicationId>org.shiny.skia.sample</ApplicationId>
+        <ApplicationTitle>MAUI Skia</ApplicationTitle>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <!-- The gallery's fonts, images and raw assets, shared with the web sample, as Android assets. -->
+    <ItemGroup>
+        <AndroidAsset Include="..\..\SampleWeb\Resources\Fonts\*.ttf" Link="Assets\%(Filename)%(Extension)" />
+        <AndroidAsset Include="..\..\SampleWeb\Resources\Images\*" Link="Assets\%(Filename)%(Extension)" />
+        <AndroidAsset Include="..\..\SampleWeb\Resources\Raw\*.*" Link="Assets\%(Filename)%(Extension)" />
+        <AndroidAsset Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="Assets\hybrid\%(Filename)%(Extension)" />
+        <AndroidAsset Include="..\..\SampleWeb\Resources\Raw\OfficeFonts\*.ttf" Link="Assets\OfficeFonts\%(Filename)%(Extension)" />
+        <AndroidAsset Include="..\SampleSkia.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="Assets\AgentRecordings\%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.Android\Platform.Maui.Skia.Android.csproj" />
+        <ProjectReference Include="..\SampleSkia.Shared\SampleSkia.Shared.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time (see NoReflection.props for samples). -->
+    <PropertyGroup>
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+    </PropertyGroup>
+    <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- Package consumers get these from the package's build folder; a project reference imports them. -->
+    <Import Project="../../../src/Platform.Maui.Skia.Android/buildTransitive/Platform.Maui.Skia.Android.targets" />
+
+</Project>

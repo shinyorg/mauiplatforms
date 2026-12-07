@@ -1,0 +1,74 @@
+<Project>
+  <!--
+    Portable package assets for the Skia Android host.
+
+    NuGet always resolves the asset folder closest to the project's framework, so MAUI (and libraries built on it) are
+    used in their net11.0-android form: assemblies written for MAUI's Android View handlers. For each SkiaPortablePackage
+    (defaults and how to change them: Platform.Maui.Skia.Android.props) this swaps the resolved compile, runtime and
+    satellite assemblies from lib/netX-android* to the same package's portable lib/netX. A platform-only file with no
+    portable counterpart (MAUI's maui.aar, for one) is dropped, so none of the native backend's Java code or Android
+    resources go into the APK.
+  -->
+  <Target Name="_SkiaUsePortablePackageAssets"
+          AfterTargets="ResolvePackageAssets"
+          Condition="'$(SkiaUsePortablePackageAssets)' == 'true' And '@(SkiaPortablePackage)' != ''">
+    <PropertyGroup>
+      <_SkiaPortableIds>;@(SkiaPortablePackage->'%(Identity)'->ToLowerInvariant());</_SkiaPortableIds>
+      <_SkiaPlatformLibPattern>lib[/\\]net(\d+\.\d+)-android[^/\\]*</_SkiaPlatformLibPattern>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_SkiaPlatformCompile Include="@(ResolvedCompileFileDefinitions)"
+                            Condition="$(_SkiaPortableIds.Contains(';$([System.String]::Copy('%(ResolvedCompileFileDefinitions.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedCompileFileDefinitions.Identity)', '$(_SkiaPlatformLibPattern)'))" />
+      <_SkiaPlatformRuntime Include="@(RuntimeCopyLocalItems)"
+                            Condition="$(_SkiaPortableIds.Contains(';$([System.String]::Copy('%(RuntimeCopyLocalItems.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimeCopyLocalItems.Identity)', '$(_SkiaPlatformLibPattern)'))" />
+      <_SkiaPlatformResource Include="@(ResourceCopyLocalItems)"
+                             Condition="$(_SkiaPortableIds.Contains(';$([System.String]::Copy('%(ResourceCopyLocalItems.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResourceCopyLocalItems.Identity)', '$(_SkiaPlatformLibPattern)'))" />
+
+      <_SkiaPlatformCompile>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_SkiaPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_SkiaPlatformCompile>
+      <_SkiaPlatformRuntime>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_SkiaPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_SkiaPlatformRuntime>
+      <_SkiaPlatformResource>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_SkiaPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_SkiaPlatformResource>
+
+      <ResolvedCompileFileDefinitions Remove="@(_SkiaPlatformCompile)" />
+      <RuntimeCopyLocalItems Remove="@(_SkiaPlatformRuntime)" />
+      <ResourceCopyLocalItems Remove="@(_SkiaPlatformResource)" />
+      <!-- A transform keeps each item's metadata (NuGetPackageId, DestinationSubPath, ...), which copying needs. -->
+      <_SkiaPortableCompile Include="@(_SkiaPlatformCompile->'%(PortablePath)')" />
+      <_SkiaPortableRuntime Include="@(_SkiaPlatformRuntime->'%(PortablePath)')" />
+      <_SkiaPortableResource Include="@(_SkiaPlatformResource->'%(PortablePath)')" />
+      <ResolvedCompileFileDefinitions Include="@(_SkiaPortableCompile)" Condition="Exists('%(_SkiaPortableCompile.Identity)')" />
+      <RuntimeCopyLocalItems Include="@(_SkiaPortableRuntime)" Condition="Exists('%(_SkiaPortableRuntime.Identity)')" />
+      <ResourceCopyLocalItems Include="@(_SkiaPortableResource)" Condition="Exists('%(_SkiaPortableResource.Identity)')" />
+    </ItemGroup>
+
+    <Message Importance="normal" Text="Skia Android host: portable assets for @(SkiaPortablePackage)" />
+  </Target>
+
+  <!--
+    Incremental builds. The Android SDK keeps its own copies of the app's assemblies (obj/.../android/assets) and only
+    refreshes one when the source is newer, and a swapped assembly is usually the older file (both come from the NuGet
+    cache). So whenever the set of swapped assemblies changes, those copies are deleted and made again.
+  -->
+  <Target Name="_SkiaInvalidatePortablePackageCopies" AfterTargets="ResolvePackageAssets" DependsOnTargets="_SkiaUsePortablePackageAssets">
+    <PropertyGroup>
+      <_SkiaPortableMarker>$(IntermediateOutputPath)skia-portable-assets.txt</_SkiaPortableMarker>
+      <_SkiaPortablePrevious Condition="Exists('$(_SkiaPortableMarker)')">$([System.IO.File]::ReadAllText('$(_SkiaPortableMarker)').Trim())</_SkiaPortablePrevious>
+      <!-- One line ('|'-separated): WriteLinesToFile would split a ';' list into lines. -->
+      <_SkiaPortableCurrent>@(_SkiaPortableRuntime->'%(Identity)', '|')</_SkiaPortableCurrent>
+      <_SkiaPortableChanged Condition="'$(_SkiaPortablePrevious)' != '$(_SkiaPortableCurrent)'">true</_SkiaPortableChanged>
+    </PropertyGroup>
+
+    <RemoveDir Directories="$(IntermediateOutputPath)android/assets" Condition="'$(_SkiaPortableChanged)' == 'true' And Exists('$(IntermediateOutputPath)android/assets')" />
+    <WriteLinesToFile File="$(_SkiaPortableMarker)" Lines="$(_SkiaPortableCurrent)" Overwrite="true"
+                      Condition="'$(_SkiaPortableChanged)' == 'true'" />
+    <ItemGroup>
+      <FileWrites Include="$(_SkiaPortableMarker)" />
+    </ItemGroup>
+  </Target>
+</Project>

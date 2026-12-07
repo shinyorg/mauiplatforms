@@ -43,4 +43,8 @@
     <Project Path="src/Shiny.Maui.Controls.Office.Skia/Shiny.Maui.Controls.Office.Skia.csproj"/>
     <Project Path="src/Shiny.Maui.Controls.Skia.Web/Shiny.Maui.Controls.Skia.Web.csproj"/>
     <Project Path="src/Platform.Maui.Skia.MacOS.Essentials/Platform.Maui.Skia.MacOS.Essentials.csproj"/>
+    <Project Path="src/Platform.Maui.Skia.iOS/Platform.Maui.Skia.iOS.csproj"/>
+    <Project Path="src/Platform.Maui.Skia.Android/Platform.Maui.Skia.Android.csproj"/>
+    <Project Path="samples/SampleSkia/SampleSkia.iOS/SampleSkia.iOS.csproj"/>
+    <Project Path="samples/SampleSkia/SampleSkia.Android/SampleSkia.Android.csproj"/>
 </Solution>
