@@ -36,7 +36,11 @@ CarouselGallery's `IsInfinite` is not supported (the row ends at the last item).
 
 ## Left to do
 
-### 1. Touch drags inside scrollers: Kanban, Gantt, DataGrid headers, Scheduler agenda (needs a Shiny.Maui.Controls change)
+### 1. Touch drags inside scrollers: Kanban, Gantt, Scheduler agenda (needs a Shiny.Maui.Controls change)
+
+DataGrid headers are no longer on this list: a drag that starts on a header's title is taken over by the header's pan
+ahead of the horizontal scroller (section 2). A drag that starts on the header's bare padding (the pan view itself) still
+goes to the scroller on touch, like the controls below.
 
 With touch (iOS and Android heads, touch screens on the web) a Kanban card, a Gantt bar or an agenda event drag is taken
 over by the enclosing ScrollView once the finger passes the scroll slop: the backend's scroll views intercept touch drags
@@ -125,23 +129,44 @@ sealed partial class DragTouchHook
 
 The same hook serves the DOM web backend (its scroll containers can stop a touch-action pan the same way).
 
-### 2. DataGrid drag-and-drop column reordering (backend gesture arbitration)
+### 2. DataGrid drag-and-drop column reordering: done (backend gesture arbitration)
 
-Dragging a column header doesn't reorder (mouse or touch). The header cell is a Grid carrying the reorder
-PanGestureRecognizer, and inside it the header content carries the sort TapGestureRecognizer. On the backend the
-innermost recognizer that claims a press owns it, so the tap's view captures the press and the parent's pan never sees
-the movement. On iOS and Windows a parent's pan recognizer still sees touches that start on a child and takes over once
-they move, so the controls rely on that.
+The header cell is a Grid carrying the reorder PanGestureRecognizer; inside it the header content carries the sort
+TapGestureRecognizer. The innermost claimant used to own the press, so the tap's view captured it and the parent's pan
+never saw the movement. The backend now arbitrates as UIKit and WinUI do: a view whose only press recognizers are taps
+yields its press to the nearest ancestor that pans or swipes once the pointer moves past the pan slop (6 units).
 
-**Recommended (backend)**: gesture arbitration in `SkiaGestureManager`/`SkiaRoot`: an ancestor whose view has a
-PanGestureRecognizer may take a press over from a descendant whose recognizers are only taps once the pointer passes
-the pan slop (through the existing `OnInterceptPointerMoved` path: the descendant gets PointerCanceled, the ancestor's
-gesture manager starts its pan from the press position). It needs a public intercept hook on `SkiaView` that the gesture
-manager can subscribe to, since it observes nodes through events rather than subclassing them. This changes how every
-nested tap-in-pan layout behaves (as it does on UIKit), so it wants a pass over the gallery's gesture pages.
+How it works (`SkiaRoot.FindInterceptor`, `SkiaGestureManager`, public hooks on `SkiaView`):
 
-**Alternative (upstream)**: in `DataGrid`'s header cell, put the sort tap on the same Grid as the reorder pan when
-`DragDropColumnReordering` is on, so one view owns both.
+- `SkiaGestureManager` marks its node `YieldsDragToAncestors` (tap recognizers, and no pan, swipe, pinch or drag) and
+  `TakesOverDescendantDrags` (a pan or swipe recognizer).
+- An ancestor's manager notes every press below it from `SkiaView.PreviewPointerPressed`. While a yielding capture
+  holds a press, the root raises `SkiaView.InterceptPointerMoved` on the arbiter; past the slop the manager sets
+  Handled, the descendant gets PointerCanceled (its tap doesn't fire), and the pan starts from the original press
+  position (TotalX/TotalY include the slop), or the swipe fires on release.
+
+Precedence, on each move of a held press that no one has intercepted yet:
+
+1. If the capture yields, its nearest enabled `TakesOverDescendantDrags` ancestor is the press's arbiter.
+2. Built-in interceptors (scroll views, SwipeView, RefreshView, CarouselView, the Shell/FlyoutPage edge swipes) between
+   the press and the arbiter are asked first, outermost first: a scroller or SwipeView nearer the press keeps its drag
+   (a touch drag on a tappable row in a list inside a pan view still scrolls the list).
+3. Then the arbiter: its own built-in interception, then its gesture manager.
+4. Interceptors outside the arbiter are not asked: a pan nearer the press wins over an outer scroll view (the DataGrid
+   header inside its horizontal ScrollView reorders by touch; UIKit's nearest-recognizer behaviour).
+5. With no arbiter (the capture isn't tap-only: a Button, a Slider, a drag source, a view that pans itself) nothing
+   changed: every ancestor is asked, outermost first, as before. In particular a view with its own pan inside a scroll
+   view is still taken over by the scroller on touch (section 1).
+
+Drag sources (DragGestureRecognizer) never yield, so Kanban cards and TableView drag sort keep their own press; pinch
+views don't either. Effects elsewhere, matching UIKit: a drag that starts on a tappable child of a panning view now pans
+it (Cover Flow covers, Tree View expanders, a FloatingPanel's tappable content with the mouse).
+
+Verified: macOS head with real mouse events (CGEvent) on the DataGrid (reorder by dragging a header's title, sort by
+tapping it), and the Android emulator by touch (`adb shell input swipe` reorders a header across the horizontal
+scroller; a tap sorts; a horizontal swipe on tappable rows still scrolls). Gesture pages passed on macOS: Refresh &
+Swipe (SwipeView, swipe-in-pan, swipe gesture), Collection View row taps, Carousel drag, Kanban, Gantt bar drag and row
+collapse, TableView drag sort, Tree View, Cover Flow, Floating Panel; `SKIA_TOUR` clean.
 
 ### 3. Later (optional): drawn virtualizing handlers
 

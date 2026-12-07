@@ -198,6 +198,32 @@ public class SkiaView
 	public event EventHandler<bool>? FocusChanged;
 	public event EventHandler? SizeChanged;
 
+	/// <summary>
+	/// Raised on this node when a press starts on one of its descendants, before the press is delivered (ancestors
+	/// outermost first, after <see cref="OnPreviewPointerPressed"/>). Lets an observer note where a drag may start.
+	/// </summary>
+	public event EventHandler<SkiaPointerEventArgs>? PreviewPointerPressed;
+
+	/// <summary>
+	/// Gesture arbitration: raised on this node, when it <see cref="TakesOverDescendantDrags"/>, on every move of a press
+	/// held by a descendant that <see cref="YieldsDragToAncestors"/>. Set Handled to take the press over: the descendant
+	/// gets PointerCanceled (its tap doesn't fire) and later events come here. The nearest such ancestor is the only one
+	/// asked, and it is asked ahead of scroll views and swipe containers outside it (see SkiaRoot.OnPointerMoved).
+	/// </summary>
+	public event EventHandler<SkiaPointerEventArgs>? InterceptPointerMoved;
+
+	/// <summary>
+	/// The node's press recognizers are only taps: an ancestor that <see cref="TakesOverDescendantDrags"/> may take its
+	/// press over once the pointer moves past that ancestor's slop (as a parent's pan recognizer does on UIKit and WinUI).
+	/// </summary>
+	public bool YieldsDragToAncestors { get; set; }
+
+	/// <summary>
+	/// The node pans or swipes (a gesture recognizer): it may take over a press held by a descendant that
+	/// <see cref="YieldsDragToAncestors"/>, through <see cref="InterceptPointerMoved"/>.
+	/// </summary>
+	public bool TakesOverDescendantDrags { get; set; }
+
 	// ── Tree ────────────────────────────────────────────────────────────────
 
 	public void Add(SkiaView child) => Insert(_children.Count, child);
@@ -517,6 +543,18 @@ public class SkiaView
 	internal void RaisePointerEntered(SkiaPointerEventArgs e) { PointerEntered?.Invoke(this, e); OnPointerEntered(e); }
 	internal void RaisePointerExited(SkiaPointerEventArgs e) { PointerExited?.Invoke(this, e); OnPointerExited(e); }
 	internal void RaisePointerWheel(SkiaPointerEventArgs e) { PointerWheel?.Invoke(this, e); if (!e.Handled) OnPointerWheel(e); }
+	internal void RaisePreviewPointerPressed(SkiaPointerEventArgs e) { OnPreviewPointerPressed(e); PreviewPointerPressed?.Invoke(this, e); }
+
+	/// <summary>Asks this node, as the press's arbitrating ancestor, whether it takes the press over.</summary>
+	internal bool RaiseInterceptPointerMoved(SkiaPointerEventArgs e)
+	{
+		var handled = e.Handled;
+		e.Handled = false;
+		InterceptPointerMoved?.Invoke(this, e);
+		var takes = e.Handled;
+		e.Handled = handled;
+		return takes;
+	}
 	internal void RaiseKeyDown(SkiaKeyEventArgs e) { KeyDown?.Invoke(this, e); if (!e.Handled) OnKeyDown(e); }
 	internal void RaiseKeyUp(SkiaKeyEventArgs e) { KeyUp?.Invoke(this, e); if (!e.Handled) OnKeyUp(e); }
 
