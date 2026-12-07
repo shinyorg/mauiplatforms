@@ -1,7 +1,9 @@
 # MediaElement and CameraView on the Skia backend: plan
 
-Status: **M0 (S1, S3 partly, S5), M1, M2 and most of M3 are done on the web**; macOS (M4/M5) not started (see
-[Progress](#progress-2026-12-07) for what was built, spike results, deviations and what remains). Scope: the Shiny `MediaElement` / `MediaSurface` / `VideoText` (package
+Status: **M0 (S1, S3 partly, S5), M1, M2 and most of M3 are done on the web; M4 and most of M5 are done on macOS,
+and MediaElement, VideoText and CameraView run on iOS through the same shared AVFoundation code** (see
+[Progress](#progress-2026-12-07) and [Apple hosts](#apple-hosts-macos-and-ios-2026-12-07) for what was built, spike
+results, deviations and what remains). Scope: the Shiny `MediaElement` / `MediaSurface` / `VideoText` (package
 `Shiny.Maui.Controls.MediaElement` 3.1.1) and `CameraView` (`Shiny.Maui.Controls.Camera` 3.1.1, with the
 `Shiny.Maui.Controls.Analysis[.Barcode]` add-ons) on `Platform.Maui.Skia`. Web (WASM, WebGPU first) and macOS now;
 iOS, Android, Windows and Linux later through the same seams.
@@ -23,7 +25,7 @@ iOS, Android, Windows and Linux later through the same seams.
 | VideoText: overlay (DstOut) and mask (DstIn) modes drawn with the backend's fonts, auto-fit and line pitch from `VideoTextLayout`, marquee, muted autoplay with the audible-autoplay retry | VideoText gallery page on all three renderers |
 | **CameraView (M3, web):** start/stop (`IsActive`, generation counter), `Facing`/`CameraId` restart, device list, preview as a texture through the same pump, mirroring of front/unknown-facing cameras (preview only), `ScaleMode`, `ShowPreview`, zoom/torch where the track exposes them, colour effects + the built-in colour filters as one `SKColorFilter.CreateColorMatrix` (Shiny's matrices are 0..1-offset row-major, the same as Skia's), JPEG stills with the matrix baked in and `ICaptureEffect`s applied, `MediaRecorder` recordings written to the wasm FS | Camera permission was **not** granted in the browser used for testing (it prompts; not clicked through). Verified instead with `getUserMedia`/`enumerateDevices` replaced from DevTools by a `canvas.captureStream()` test pattern: preview mirrored and cropped, Sepia applied live, photo shows Sepia and is unmirrored, a 3 s recording round-trips into a MediaElement. A real camera remains to be checked |
 | Trimmed Release publish (`-c Release`, the command in the task) | No IL errors; only the existing UXDivers IL2104 warnings. The trimmed app plays the MediaElement page (the `UnsafeAccessor`s survive trimming) |
-| macOS head | Builds; `SkiaPortablePackage` now swaps Shiny.Maui.Controls.Camera / .MediaElement / .Analysis to their `net11.0` assets (S2 resolved by the existing mechanism); `SKIA_PAGE=MediaElement` shows the page with "No media player on this host" (no mac `ISkiaMediaPlatform` yet) |
+| macOS / iOS heads | See [Apple hosts](#apple-hosts-macos-and-ios-2026-12-07) |
 
 ### What was added or changed
 
@@ -81,9 +83,51 @@ iOS, Android, Windows and Linux later through the same seams.
 1. Camera: frame analysis runner + luminance `VideoFrame` (barcode, S6), AGSL/draw effects, `IMediaService` with
    factories, a real-camera pass (Chrome fake-device flags or hardware).
 2. CPU renderer frame cap; PiP/Media Session checks; Safari/Firefox pass.
-3. M4/M5 macOS: `SkiaMetalView` implements `ISkiaGpuFrame` (CVMetalTextureCache import, S4), `MacMediaPlatform` with
-   AVPlayer and AVCapture; the adapters and sample pages need no change.
+3. Apple hosts: see the [Apple hosts](#apple-hosts-macos-and-ios-2026-12-07) section's own next steps.
 4. Scene tests on `Snapshot()` with a fake frame source.
+
+## Apple hosts (macOS and iOS, 2026-12-07)
+
+One implementation in `src/Platform.Maui.Skia.Apple/Media/` (no project of its own: both
+`Platform.Maui.Skia.MacOS` and `Platform.Maui.Skia.iOS` compile it with
+`<Compile Include="..\Platform.Maui.Skia.Apple\**\*.cs" Link="Apple\..." />`, `#if __IOS__` where the
+platforms differ). Both hosts register it in `UseMauiAppSkiaMacOS` / `UseMauiAppSkiaIos` as `ISkiaMediaPlatform`, so
+the two adapters and the gallery pages needed no change.
+
+| File | What it does |
+|---|---|
+| `AppleMetalFrame.cs` | The hosts' `ISkiaGpuFrame` (Ganesh Metal). `SkiaMetalView` (mac) and `SkiaMetalUIView` (iOS) draw inside `SkiaGpuFrame.Enter(frame)` and call `frame.Commit(presentBuffer)` before committing it; `Wrap` makes a `GRBackendTexture(GRMtlTextureInfo)` and `SKImage.FromTexture` on the view's context; `OnCompleted` releases run on the main thread after that command buffer completes. |
+| `AppleVideoSource.cs` | `ISkiaVideoFrameSource` over BGRA `CVPixelBuffer`s. On a Metal frame: `CVMetalTextureCache.TextureFromImage` (zero-copy over the buffer's IOSurface) → `Wrap`; the image is reused while the buffer is unchanged (paused video costs nothing), and the previous texture and buffer are released through `OnCompleted`. With no GPU frame (`Snapshot()`, `SKIA_SNAPSHOT`, `SKIA_TOUR`): lock and `SKImage.FromPixelCopy`. Always readable, so no overlay fallback. |
+| `AppleMediaPlayer.cs` | `AppleMediaPlatform` and the AVPlayer engine. `AVPlayerItemVideoOutput` (BGRA, Metal-compatible) is checked by a 60 Hz `NSTimer` in common modes while an item is loaded (`GetItemTime(CACurrentMediaTime())` → `HasNewPixelBufferForItemTime` → `CopyPixelBuffer`), KVO on `timeControlStatus`, `status`, `duration`, `presentationSize`, `loadedTimeRanges`, the end / failed-to-end notifications (looping is done here). URL, app-package (bundle) and file sources; bytes go to a temp file. |
+| `AppleMediaSystem.cs` | iOS audio session (Playback, non-mixable), keep-screen-on (`IdleTimerDisabled` on iOS, an `IdleDisplaySleepDisabled` activity on macOS) while playing, now-playing info and remote commands (`MPNowPlayingInfoCenter`, `MPRemoteCommandCenter`: play, pause, stop, toggle, seek; artwork loaded from the metadata URL). |
+| `AppleCamera.cs` | `AVCaptureSession` (preset High) with an `AVCaptureVideoDataOutput` (BGRA, Metal-compatible) on a serial queue: the newest buffer is handed to the main thread (coalesced) and goes through the same `AppleVideoSource`. Discovery (`AVCaptureDeviceDiscoverySession`: built-in, external and Continuity cameras on the Mac; wide, ultra-wide, telephoto, external on iOS), selection by id or facing, permission requests, stills with `AVCapturePhotoOutput` (JPEG at the requested quality; EXIF orientation applied to the pixels), recordings with an `AVAssetWriter` fed from the same buffers (H.264 `.mov`, optional AAC from an `AVCaptureAudioDataOutput`; a movie file output can't run beside a video data output on iOS), zoom and torch on iOS, runtime-error / interruption → `Failed`. Async calls resume on the main thread (`AppleMain.Switch()`), since AVFoundation completes on its own queues. Front cameras and Mac webcams are mirrored in the preview only. |
+
+Other changes: the iOS host's `SkiaPortablePackage` list gained Shiny.Maui.Controls.Camera / .MediaElement / .Analysis
+(as macOS had); both sample heads' Info.plists declare `NSCameraUsageDescription` and `NSMicrophoneUsageDescription`
+(required: without them the system ends the app when access is asked for).
+
+### Verified
+
+| Host | What | How |
+|---|---|---|
+| macOS (Apple silicon, Metal) | VideoText: three looping players, overlay, marquee and no-overlay modes | `SKIA_PAGE=VideoText` + `SKIA_WINDOW_SHOT`; logs `video: Metal texture (zero-copy)` |
+| macOS | MediaElement: open (duration 5.01 s, 960×540), play, rate 2 (1.74 s in 1 s), pause, exact seek, volume/mute, loop (wraps past the end), no loop (stops at the end, Ended), stop (→ Stopped at 0), fullscreen modal on the same player and back, switching to the Sintel trailer (which needs the overlay fallback on the web: drawn in-scene here) and to an MP3 (audio only) | A temporary in-process script driving the MediaElement API with window shots (removed afterwards) |
+| macOS | CameraView (built-in MacBook Pro camera): preview drawn as a zero-copy texture and mirrored; camera list; 1920×1080 JPEG; Sepia baked into a still; 3 s recording without audio written as a valid 3.0 s `.mov`; stop and restart; continuations on the main thread | Same kind of temporary script; camera access was already granted to the launching process (no TCC prompt) |
+| macOS | `SKIA_TOUR`: 156 pages, no backend errors; the CPU snapshots of the media pages show the video (pixel-copy path) | `SKIA_TOUR` |
+| iOS 27.2 simulator (iPhone 18 Pro) | VideoText looping and drawn; MediaElement playing (2.66 s in, state Playing) | `SKIA_PAGE` + `xcrun simctl io <udid> screenshot` |
+
+### Not done / open
+
+- **Picture-in-picture**: not reported in `Features` (the transport bar hides it). It needs an `AVPlayerLayer`
+  (or a sample-buffer display layer) in the view hierarchy for `AVPictureInPictureController`.
+- **Window fullscreen**: fullscreen is MediaElement's drawn modal page (as on the web); `NSWindow.ToggleFullScreen`
+  through an optional host seam is not wired.
+- **iOS camera**: compiled and shares the macOS path, but untested (the simulator has no camera). Frames are oriented
+  for portrait only (`AVCaptureConnection.VideoOrientation`); landscape needs rotation following the interface.
+- Recording with audio, now-playing / remote commands and keep-screen-on are implemented but not exercised.
+- No macOS zoom/torch (AVCaptureDevice has none on the Mac); focus and flash not in the seam yet (as on the web).
+- Frame pacing uses a 60 Hz timer per loaded player, not a display link tied to the window's screen.
+- Frame analysis (barcodes) is still M6 for every host.
 
 ## Decisions at a glance
 

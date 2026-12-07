@@ -21,6 +21,12 @@
         <ProjectReference Include="..\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
     </ItemGroup>
 
+    <!-- AVFoundation media and cameras shared by the Apple hosts (macOS and iOS): compiled into each, see
+         src/Platform.Maui.Skia.Apple. -->
+    <ItemGroup>
+        <Compile Include="..\Platform.Maui.Skia.Apple\**\*.cs" Link="Apple\%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
+
     <ItemGroup>
         <PackageReference Include="SkiaSharp" Version="$(SkiaBackendSkiaSharpVersion)" />
         <PackageReference Include="SkiaSharp.NativeAssets.iOS" Version="$(SkiaBackendSkiaSharpVersion)" />

@@ -45,6 +45,11 @@
     <SkiaPortablePackage Include="Shiny.Maui.Controls.Keyframe" />
     <SkiaPortablePackage Include="Shiny.Maui.Controls.Markdown" />
     <SkiaPortablePackage Include="Shiny.Maui.Controls.Office" />
+    <!-- Their iOS builds carry AVFoundation UIView handlers for MAUI's UIKit backend; the portable builds take the
+         backend's Skia adapters (Shiny.Maui.Controls.Camera.Skia / .MediaElement.Skia). -->
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Camera" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.MediaElement" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Analysis" />
     <SkiaPortablePackage Include="Shiny.Gamepad" />
   </ItemGroup>
 </Project>

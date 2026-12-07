@@ -6,6 +6,11 @@
 	<string>MAUI Skia</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- The CameraView page (and its recordings with sound). Without these the system ends the app when access is asked for. -->
+	<key>NSCameraUsageDescription</key>
+	<string>The gallery's CameraView page shows the camera's preview and takes photos and videos.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The gallery's CameraView page records sound with its videos.</string>
 	<key>UIDeviceFamily</key>
 	<array>
 		<integer>1</integer>

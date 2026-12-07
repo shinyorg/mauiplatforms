@@ -172,6 +172,8 @@ public static class IosSkiaAppHostBuilderExtensions
 		});
 		builder.Services.RemoveAll<ITicker>();
 		builder.Services.AddSingleton<ITicker>(static _ => new IosTicker());
+		// AVPlayer and AVCaptureSession for the media adapters (Shiny MediaElement, VideoText, CameraView).
+		builder.Services.AddSingleton<Microsoft.Maui.Platform.Skia.Media.ISkiaMediaPlatform>(static _ => new Microsoft.Maui.Platform.Skia.Apple.Media.AppleMediaPlatform());
 		return builder;
 	}
 }
