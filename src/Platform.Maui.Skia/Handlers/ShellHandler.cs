@@ -332,6 +332,19 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 	{
 		if (e.PropertyName is "Title" or "TitleView" or "NavBarIsVisible" or "TabBarIsVisible" or "BackButtonBehavior" or "BackgroundColor" or "ForegroundColor" or "TitleColor" or "Icon" or "FlyoutIcon")
 			UpdateChrome();
+		// An app that switches between tabs and a sidebar as the window resizes sets TabBarIsVisible on the page on screen.
+		if (e.PropertyName is "TabBarIsVisible")
+			UpdateTabBarVisibility();
+	}
+
+	void UpdateTabBarVisibility()
+	{
+		var bottom = PlatformView.BottomTabs;
+		var visible = (bool)Effective(_page, Shell.TabBarIsVisibleProperty) && _sections.Count > 1;
+		if (bottom.IsVisible == visible)
+			return;
+		bottom.IsVisible = visible;
+		PlatformView.InvalidateLayout();
 	}
 
 	void ObserveTabs(IEnumerable<BaseShellItem> items)

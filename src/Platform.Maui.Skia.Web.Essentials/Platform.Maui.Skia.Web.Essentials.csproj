@@ -27,6 +27,10 @@
         <StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>
         <StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>true</StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>
     </PropertyGroup>
+    <!-- With the SDK's generated build files turned off, this one brings the package's maui-skia-web-essentials.js to apps. -->
+    <ItemGroup>
+        <None Include="buildTransitive\Platform.Maui.Skia.Web.Essentials.targets" Pack="true" PackagePath="build;buildTransitive" />
+    </ItemGroup>
 
     <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
     <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />

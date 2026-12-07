@@ -63,6 +63,22 @@ public static class SkiaFonts
 		Changed();
 	}
 
+	static readonly Dictionary<string, Task> PendingFonts = new(StringComparer.OrdinalIgnoreCase);
+
+	/// <summary>Records a font the host is still fetching (the browser), under the names it will be registered with.</summary>
+	internal static void AddPending(Task load, params string?[] names)
+	{
+		foreach (var name in names.Where(n => !string.IsNullOrWhiteSpace(n)))
+			PendingFonts[name!] = load;
+	}
+
+	/// <summary>
+	/// Completes once a font the host is still fetching under <paramref name="family"/> has arrived (or failed), at once
+	/// otherwise. Pictures drawn from a font (FontImageSource) wait for it, as text re-measures when it arrives.
+	/// </summary>
+	public static Task WhenFontLoaded(string? family) =>
+		family is not null && PendingFonts.TryGetValue(family, out var load) ? load : Task.CompletedTask;
+
 	/// <summary>Registers a font under one or more names (its alias, file name, and family name).</summary>
 	public static void AddFont(SKTypeface typeface, params string?[] names)
 	{
@@ -179,7 +195,7 @@ public sealed class SkiaFontRegistrar : IFontRegistrar
 
 		// Remember the names now so text asks for this family; the font arrives when the host has fetched it.
 		Remember(filename, alias);
-		_ = LoadAsync(filename, alias);
+		SkiaFonts.AddPending(LoadAsync(filename, alias), alias, filename, Path.GetFileNameWithoutExtension(filename));
 	}
 
 	async Task LoadAsync(string filename, string? alias)

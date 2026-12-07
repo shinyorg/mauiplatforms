@@ -16,6 +16,8 @@ public static class SkiaAppHostBuilderExtensions
 	public static MauiAppBuilder ConfigureSkiaBackend(this MauiAppBuilder builder)
 	{
 		builder.Services.AddSingleton(new SkiaBackendMarker());
+		// .NET MAUI's own handler mappers keep only the keys the app adds from here on, and the drawn handlers run them.
+		MauiMapperChain.SealFrameworkKeys();
 
 		SkiaAlertManager.Register(builder.Services);
 
