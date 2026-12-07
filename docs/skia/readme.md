@@ -96,11 +96,13 @@ dev server served empty responses with this SDK build, hence publishing.)
   (`SkiaPortablePackage`, see the host's buildTransitive props).
 - **Integrations**: Maps (`Platform.Maui.Skia.Maps`, OpenStreetMap/Esri tiles), SkiaSharp's SKCanvasView
   (`Platform.Maui.Skia.SkiaSharp`), web Essentials (`Platform.Maui.Skia.Web.Essentials`).
-- **Shiny controls** (local to this repo, used by the gallery), with no custom handlers: `Shiny.Maui.Controls.Skia`
-  (the keyboard shortcut key source, borderless fields), `Shiny.Maui.Controls.Office.Skia` (registration order) and
-  `Shiny.Maui.Controls.Skia.Web` (browser file drop and the Office File menu). What needs handlers (StaggeredGrid,
-  VirtualizedGrid, CarouselGallery, the Office editors' and Spreadsheet's keyboard) is planned in
-  [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md).
+- **Shiny controls** (local to this repo, used by the gallery, none packed to NuGet): `Shiny.Maui.Controls.Skia` (the
+  keyboard shortcut key source, borderless fields), `Shiny.Maui.Controls.Office.Skia` (registration order),
+  `Shiny.Maui.Controls.Skia.Web` (browser file drop and the Office File menu) and `Shiny.Maui.Controls.Skia.Handlers`
+  (`UseShinyControlsSkiaHandlers()`, portable `net11.0` for every head): StaggeredGrid, VirtualizedGrid and
+  CarouselGallery drawn with MAUI views, the Document/Slide/Notebook editors' keyboard, the Spreadsheet grid's keyboard,
+  FrostedGlassView's backdrop blur, the chat composer's frameless editor and Gantt bar dragging. What is left (touch
+  drags inside scrollers, DataGrid column drag-and-drop) is in [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md).
 - **Video and camera in the scene** (web so far): `SkiaVideoView` draws video frames as GPU textures inside the frame
   (WebGPU/Graphite, WebGL2/Ganesh, or CPU pixels), so drawn content sits on top of them; sources the page can't read
   (cross-origin without CORS) fall back to the `<video>` placed over the canvas. The Shiny MediaElement, VideoText
@@ -111,8 +113,11 @@ dev server served empty responses with this SDK build, hence publishing.)
   local-feed recipe, a page-by-page status and open issues are in [maui-gallery.md](maui-gallery.md). Apps list their
   `MauiImage`, `MauiFont` and `MauiAsset` items as in a MAUI single project; both hosts' build targets serve or bundle them.
 
-Package internals the backend needs (Shiny's keyboard and borderless hooks, MAUI's position-carrying drag event
-args) are reached with `UnsafeAccessor`, which binds at compile time: no reflection, trim and AOT safe.
+Package internals the backend needs (Shiny's keyboard and borderless hooks, its collection controls' item and event
+members, the chat composer's grid, MAUI's position-carrying drag event args) are reached with `UnsafeAccessor`, which
+binds at compile time: no reflection, trim and AOT safe. On the web's mono runtime `[UnsafeAccessorType]` works for a
+static member's declaring type, but a field accessor whose field type was named that way (an internal type) failed
+and took the whole page down with it, blank and with no console error, so field accessors use public field types.
 
 ## Next
 
@@ -121,8 +126,9 @@ args) are reached with `UnsafeAccessor`, which binds at compile time: no reflect
 2. **Linux** (GTK4 or SDL window, Vulkan/GL) and **Windows** (Win32 + D3D/ANGLE, TSF for the input method).
 3. **Accessibility bridges** for the native hosts (NSAccessibility, UIAccessibility, AccessibilityNodeProvider,
    AT-SPI, UIA) over the same `SkiaAccessibility` tree the web uses; slider adjustment and focus sync on the web.
-4. **MediaElement and CameraView** on macOS, camera analysis/barcodes ([plan](media-camera-plan.md)); the Shiny handlers in
-   [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md); ListView and TableView (MAUI's, still
+4. **MediaElement and CameraView** on macOS, camera analysis/barcodes ([plan](media-camera-plan.md)); the rest of the
+   Shiny controls work in [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md) (a Shiny.Maui.Controls
+   patch for touch drags inside scrollers, gesture arbitration for nested recognizers); ListView and TableView (MAUI's, still
    unsupported); cross-origin images without CORS headers on the web (an `<img>` overlay fallback or a proxy).
 5. **Text**: HarfBuzz shaping and bidi; bundled emoji/CJK fallback fonts (the browser rasterizes glyphs Skia's fonts
    lack today).

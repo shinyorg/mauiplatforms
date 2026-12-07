@@ -14,7 +14,7 @@ public static class SkiaOfficeMauiAppBuilderExtensions
 	/// <remarks>
 	/// The editors draw and respond to the pointer, and typing reaches them through their hidden text input. The keys a
 	/// text field can't turn into text (navigation, deletion and shortcuts in the editors, the Spreadsheet grid's keys)
-	/// need handlers of their own, planned in docs/skia/shiny-controls-handlers-plan.md.
+	/// come from <c>UseShinyControlsSkiaHandlers()</c> (Shiny.Maui.Controls.Skia.Handlers), called after this.
 	/// </remarks>
 	public static MauiAppBuilder UseShinyOfficeSkia(this MauiAppBuilder builder)
 	{

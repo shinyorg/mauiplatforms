@@ -65,10 +65,13 @@
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.Maps\Platform.Maui.Skia.Maps.csproj" />
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.SkiaSharp\Platform.Maui.Skia.SkiaSharp.csproj" />
-        <!-- StaggeredGrid, VirtualizedGrid and CarouselGallery handlers, keyboard shortcut keys and borderless fields. -->
+        <!-- Keyboard shortcut keys and borderless fields. -->
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Skia\Shiny.Maui.Controls.Skia.csproj" />
-        <!-- The Office editors' and Spreadsheet's keys; registers the Office controls and SKCanvasView itself. -->
+        <!-- Registers the Office controls and SKCanvasView itself. -->
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Office.Skia\Shiny.Maui.Controls.Office.Skia.csproj" />
+        <!-- The Shiny handlers: StaggeredGrid, VirtualizedGrid, CarouselGallery, the Office editors' and Spreadsheet's
+             keys, FrostedGlassView's blur and the chat composer's borderless editor. -->
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Skia.Handlers\Shiny.Maui.Controls.Skia.Handlers.csproj" />
         <!-- MediaElement and VideoText: video frames drawn as textures in the scene, players from the host. -->
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.MediaElement.Skia\Shiny.Maui.Controls.MediaElement.Skia.csproj" />
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Camera.Skia\Shiny.Maui.Controls.Camera.Skia.csproj" />

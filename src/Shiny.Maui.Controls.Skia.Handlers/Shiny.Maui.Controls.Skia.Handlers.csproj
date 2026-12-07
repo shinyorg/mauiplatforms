@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        The Skia handlers the Shiny controls need beyond what the backend draws from plain MAUI views: StaggeredGrid,
+        VirtualizedGrid and CarouselGallery, the Office editors' and the Spreadsheet's keyboard, FrostedGlassView's
+        backdrop blur and the chat composer's borderless editor. Portable net11.0, so the web, macOS, iOS and Android
+        heads all use it; the iOS, Android and macOS hosts swap Shiny's packages to their portable net11.0 builds,
+        which are the assemblies the UnsafeAccessors here bind to.
+    -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Shiny.Maui.Controls.Skia.Handlers</RootNamespace>
+        <!-- Local to this repo: built as part of SampleSkia, never published to NuGet. -->
+        <IsPackable>false</IsPackable>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Shiny.Maui.Controls" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Office" Version="$(ShinyControlsVersion)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
+        <!-- The Spreadsheet's grid is an SKCanvasView: its keyboard handler extends the backend's canvas handler. -->
+        <ProjectReference Include="..\Platform.Maui.Skia.SkiaSharp\Platform.Maui.Skia.SkiaSharp.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

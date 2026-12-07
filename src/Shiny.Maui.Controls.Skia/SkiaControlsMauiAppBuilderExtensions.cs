@@ -1,5 +1,4 @@
 using Microsoft.Maui.Hosting;
-using Microsoft.Maui.Platform.Skia.Handlers;
 using Shiny.Maui.Controls.Skia;
 
 namespace Shiny;
@@ -11,18 +10,12 @@ public static class SkiaControlsMauiAppBuilderExtensions
 	/// shortcuts and frameless drawing for Shiny's borderless text fields. Call it after <c>UseShinyControls()</c>.
 	/// </summary>
 	/// <remarks>
-	/// <c>StaggeredGrid</c>, <c>VirtualizedGrid</c> and <c>CarouselGallery</c> only have native handlers in the package;
-	/// until the Skia ones land (docs/skia/shiny-controls-handlers-plan.md) they show the backend's "not supported yet"
-	/// placeholder instead of failing to resolve a handler.
+	/// The controls that need handlers of their own (<c>StaggeredGrid</c>, <c>VirtualizedGrid</c>, <c>CarouselGallery</c>,
+	/// <c>FrostedGlassView</c>, the Office editors' keyboard) get them from <c>UseShinyControlsSkiaHandlers()</c> in
+	/// Shiny.Maui.Controls.Skia.Handlers.
 	/// </remarks>
 	public static MauiAppBuilder UseShinyControlsSkia(this MauiAppBuilder builder)
 	{
-		builder.ConfigureMauiHandlers(handlers =>
-		{
-			handlers.AddHandler<Shiny.Maui.Controls.StaggeredGrid.StaggeredGrid>(static _ => new UnsupportedViewHandler());
-			handlers.AddHandler<Shiny.Maui.Controls.VirtualizedGrid.VirtualizedGrid>(static _ => new UnsupportedViewHandler());
-			handlers.AddHandler<Shiny.Maui.Controls.CarouselGallery.CarouselGallery>(static _ => new UnsupportedViewHandler());
-		});
 		SkiaKeyboardShortcuts.Install();
 		SkiaBorderlessFields.Install();
 		return builder;

@@ -218,11 +218,11 @@ public static class ShinyGallery
 			new("🎨", "Mermaid Themes", () => new ThemesPage()),
 			new("✏️", "Mermaid Editor", () => new InteractiveEditorPage()),
 		]),
-		// Shiny.Maui.Controls.Office, drawn through Platform.Maui.Skia.SkiaSharp; the editors' keys come from
-		// Shiny.Maui.Controls.Office.Skia, and the File menu's browser dialogs from Shiny.Maui.Controls.Skia.Web.
+		// Shiny.Maui.Controls.Office, drawn through Platform.Maui.Skia.SkiaSharp; the editors' and the Spreadsheet's keys
+		// come from Shiny.Maui.Controls.Skia.Handlers, and the File menu's browser dialogs from Shiny.Maui.Controls.Skia.Web.
 		//
-		// CarouselGallery, StaggeredGrid, VirtualizedGrid and KeyboardShortcuts run on Shiny.Maui.Controls.Skia;
-		// FileDrop on Shiny.Maui.Controls.Skia.Web (in the browser).
+		// CarouselGallery, StaggeredGrid, VirtualizedGrid and FrostedGlass run on Shiny.Maui.Controls.Skia.Handlers,
+		// KeyboardShortcuts on Shiny.Maui.Controls.Skia; FileDrop on Shiny.Maui.Controls.Skia.Web (in the browser).
 		new("Office",
 		[
 			new("📊", "Spreadsheet", () => OfficeFonts.With(new SpreadsheetPage())),
