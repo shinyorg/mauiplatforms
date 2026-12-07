@@ -5,4 +5,8 @@
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<!-- Essentials: Battery (the gallery's sensors page). -->
 	<uses-permission android:name="android.permission.BATTERY_STATS" />
+	<!-- CameraView (the host's Camera2 camera) and its recordings with sound. -->
+	<uses-permission android:name="android.permission.CAMERA" />
+	<uses-permission android:name="android.permission.RECORD_AUDIO" />
+	<uses-feature android:name="android.hardware.camera.any" android:required="false" />
 </manifest>

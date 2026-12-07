@@ -2,6 +2,7 @@ using Microsoft.Maui;
 using Microsoft.Maui.Controls;
 using Shiny.Controls.Analysis;
 using Shiny.Controls.Camera;
+using Shiny.Maui.Controls.Analysis.Barcode;
 using Shiny.Maui.Controls.Camera;
 using Shiny.Maui.Controls.Media;
 
@@ -16,6 +17,8 @@ public class CameraPage : SpecimenPage
 	readonly MediaElement _playback;
 	readonly Slider _zoom;
 	readonly Button _record;
+	readonly BarcodeAnalyzer _barcode = new();
+	readonly Label _barcodeResult;
 
 	public CameraPage() : base("CameraView", "Shiny's CameraView with the preview drawn by Skia as a texture in the scene. In the browser the camera comes from getUserMedia, which asks for permission first and only works over HTTPS or on localhost.")
 	{
@@ -33,7 +36,9 @@ public class CameraPage : SpecimenPage
 				UpdateZoomRange();
 		};
 
-		var stage = new VerticalStackLayout { Spacing = 14, Children = { _camera, _status } };
+		// The analyzer's boxes are drawn over the preview by a CameraOverlayView in the same cell, as in the Shiny gallery.
+		var preview = new Grid { Children = { _camera, new CameraOverlayView { Camera = _camera, InputTransparent = true } } };
+		var stage = new VerticalStackLayout { Spacing = 14, Children = { preview, _status } };
 		Specimen("Preview", "A front camera (or a webcam) is mirrored, as on the native platforms.", stage);
 
 		// ---- options ---------------------------------------------------------
@@ -86,6 +91,35 @@ public class CameraPage : SpecimenPage
 		AddRow(options, ref row, "Zoom", _zoom);
 		AddRow(options, ref row, "Torch", torch);
 		Specimen("Options", "Filters are drawn as a Skia colour matrix. Zoom and torch only light up on cameras that expose them (in browsers, mostly Chrome on Android).", options);
+
+		// ---- barcodes -----------------------------------------------------------
+		_barcodeResult = Muted("Turn the scanner on and point the camera at a QR code or barcode.", 13);
+		_barcode.OnDetected = e =>
+		{
+			_barcodeResult.Text = e.Barcodes.Count == 1
+				? $"{e.First.Format}: {e.First.Value}"
+				: $"{e.Barcodes.Count} codes: " + string.Join(", ", e.Barcodes.Select(b => b.Value));
+			// Keep scanning: the analyzer re-arms after each result.
+			return Task.FromResult(_camera.Analyzer is not null);
+		};
+		var scanner = new Switch();
+		scanner.Toggled += (_, e) =>
+		{
+			_camera.Analyzer = e.Value ? _barcode : null;
+			if (e.Value)
+				_camera.Scan();
+			_barcodeResult.Text = e.Value ? "Scanning…" : "Scanner off.";
+		};
+		var scanGrid = new Grid
+		{
+			ColumnSpacing = 16,
+			RowSpacing = 12,
+			ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) },
+		};
+		var scanRow = 0;
+		AddRow(scanGrid, ref scanRow, "Scanner", scanner);
+		Specimen("Barcodes", "Shiny's BarcodeAnalyzer (ZXing) as the camera's Analyzer: the backend reads each analysed frame back as luminance, and the boxes are drawn over the preview.",
+			new VerticalStackLayout { Spacing = 14, Children = { scanGrid, _barcodeResult } });
 
 		// ---- capture ---------------------------------------------------------
 		_photo = new Image { HeightRequest = 220, Aspect = Aspect.AspectFit, IsVisible = false };

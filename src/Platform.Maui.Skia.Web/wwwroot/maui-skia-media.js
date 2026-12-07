@@ -465,6 +465,29 @@ export async function cameraOpen(deviceId, facingMode) {
     });
 }
 
+/// The current frame's luminance for frame analyzers, drawn at width x height (the browser averages when it scales
+/// down) into `view` as 8-bit grey: (77 R + 150 G + 29 B) / 256. Never mirrored (the preview mirrors when it draws).
+export function cameraLuma(id, view, width, height) {
+    const p = players.get(id);
+    if (!p || !hasFrame(p.video) || width <= 0 || height <= 0) return false;
+    p.luma ??= new OffscreenCanvas(width, height);
+    if (p.luma.width !== width) p.luma.width = width;
+    if (p.luma.height !== height) p.luma.height = height;
+    const ctx = p.luma.getContext('2d', { willReadFrequently: true });
+    try {
+        ctx.drawImage(p.video, 0, 0, width, height);
+        const d = ctx.getImageData(0, 0, width, height).data;
+        const out = new Uint8Array(width * height);
+        for (let i = 0, j = 0; i < out.length; i++, j += 4)
+            out[i] = (77 * d[j] + 150 * d[j + 1] + 29 * d[j + 2]) >> 8;
+        view.set(out);
+        return true;
+    } catch (e) {
+        if (!p.lumaWarned) { p.lumaWarned = true; console.warn('[maui-skia] camera luminance read failed:', e); }
+        return false;
+    }
+}
+
 export async function cameraZoom(id, zoom) {
     const track = players.get(id)?.stream?.getVideoTracks()[0];
     if (track) await track.applyConstraints({ advanced: [{ zoom }] });

@@ -39,6 +39,8 @@
         <PackageReference Include="Shiny.Maui.Controls.Office" Version="$(ShinyControlsVersion)" />
         <!-- CameraView, MediaElement and VideoText, drawn by Shiny.Maui.Controls.Camera.Skia / .MediaElement.Skia. -->
         <PackageReference Include="Shiny.Maui.Controls.Camera" Version="$(ShinyControlsVersion)" />
+        <!-- The CameraView page's barcode scanner: ZXing on the luminance frames the backend reads back. -->
+        <PackageReference Include="Shiny.Maui.Controls.Analysis.Barcode" Version="$(ShinyControlsVersion)" />
         <PackageReference Include="Shiny.Maui.Controls.MediaElement" Version="$(ShinyControlsVersion)" />
         <PackageReference Include="Shiny.Maui.Controls.Diagram" Version="$(ShinyControlsVersion)" />
         <PackageReference Include="Shiny.Maui.Controls.MermaidDiagrams" Version="$(ShinyControlsVersion)" />

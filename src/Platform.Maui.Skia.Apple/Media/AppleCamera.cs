@@ -142,6 +142,13 @@ internal sealed class AppleCameraSession : ISkiaCameraSession
 	// Written on the main thread, read on the capture queue.
 	volatile AppleRecorder? _recorder;
 	bool _disposed;
+	// Frame analysis: the longer side the next luminance read-back is wanted at (0: none wanted). Capture queue reads it.
+	int _lumaWanted;
+	byte[]? _lumaScratch;
+	readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+#if __IOS__
+	AVCaptureVideoOrientation _orientation = AVCaptureVideoOrientation.Portrait;
+#endif
 
 	public AppleCameraSession(AVCaptureDevice device)
 	{
@@ -166,6 +173,15 @@ internal sealed class AppleCameraSession : ISkiaCameraSession
 	public SkiaCameraControls Controls { get; }
 
 	public event EventHandler<string>? Failed;
+
+	public event EventHandler<SkiaLumaFrame>? LuminanceReady;
+
+	/// <summary>The next captured buffer is turned into luminance on the capture queue (BGRA, block-averaged).</summary>
+	public bool RequestLuminance(int maxSide)
+	{
+		Interlocked.Exchange(ref _lumaWanted, Math.Max(1, maxSide));
+		return true;
+	}
 
 	internal async Task StartAsync()
 	{
@@ -193,6 +209,9 @@ internal sealed class AppleCameraSession : ISkiaCameraSession
 			_session.AddOutput(_videoOutput);
 		if (_session.CanAddOutput(_photoOutput))
 			_session.AddOutput(_photoOutput);
+#if __IOS__
+		_orientation = InterfaceOrientation();
+#endif
 		Orient(_videoOutput.ConnectionFromMediaType(AVMediaTypes.Video.GetConstant()!));
 		Orient(_photoOutput.ConnectionFromMediaType(AVMediaTypes.Video.GetConstant()!));
 		_session.CommitConfiguration();
@@ -209,15 +228,16 @@ internal sealed class AppleCameraSession : ISkiaCameraSession
 		await Task.Run(session.StartRunning);
 	}
 
-	// Upright portrait frames on iOS, never mirrored by the connection (the preview mirrors when it draws).
-	static void Orient(AVCaptureConnection? connection)
+	// Upright frames on iOS in the interface's orientation (portrait or landscape), never mirrored by the connection
+	// (the preview mirrors when it draws).
+	void Orient(AVCaptureConnection? connection)
 	{
 		if (connection is null)
 			return;
 #if __IOS__
 #pragma warning disable CA1422 // videoOrientation is deprecated on iOS 17 in favour of videoRotationAngle; it still works and covers iOS 15.
 		if (connection.SupportsVideoOrientation)
-			connection.VideoOrientation = AVCaptureVideoOrientation.Portrait;
+			connection.VideoOrientation = _orientation;
 #pragma warning restore CA1422
 #endif
 		if (connection.SupportsVideoMirroring)
@@ -227,6 +247,48 @@ internal sealed class AppleCameraSession : ISkiaCameraSession
 		}
 	}
 
+#if __IOS__
+	/// <summary>The interface orientation of the app's foreground window scene (main thread).</summary>
+	static AVCaptureVideoOrientation InterfaceOrientation()
+	{
+		var scene = UIKit.UIApplication.SharedApplication.ConnectedScenes.ToArray()
+			.OfType<UIKit.UIWindowScene>()
+			.FirstOrDefault(s => s.ActivationState == UIKit.UISceneActivationState.ForegroundActive);
+#pragma warning disable CA1422 // interfaceOrientation is deprecated on iOS 26 in favour of effectiveGeometry; it still works.
+		var orientation = scene?.InterfaceOrientation ?? UIKit.UIInterfaceOrientation.Portrait;
+#pragma warning restore CA1422
+		// The two enums agree for the landscape cases (AVCam maps one to the other by raw value).
+		return orientation switch
+		{
+			UIKit.UIInterfaceOrientation.LandscapeLeft => AVCaptureVideoOrientation.LandscapeLeft,
+			UIKit.UIInterfaceOrientation.LandscapeRight => AVCaptureVideoOrientation.LandscapeRight,
+			UIKit.UIInterfaceOrientation.PortraitUpsideDown => AVCaptureVideoOrientation.PortraitUpsideDown,
+			_ => AVCaptureVideoOrientation.Portrait,
+		};
+	}
+
+	/// <summary>
+	/// Main thread, per delivered frame: follows the interface when it rotates. Held while recording, so one clip keeps
+	/// one frame size.
+	/// </summary>
+	void FollowInterfaceOrientation()
+	{
+		if (_recorder is not null)
+			return;
+		var orientation = InterfaceOrientation();
+		if (orientation == _orientation)
+			return;
+		_orientation = orientation;
+		var video = _videoOutput.ConnectionFromMediaType(AVMediaTypes.Video.GetConstant()!);
+		var photo = _photoOutput.ConnectionFromMediaType(AVMediaTypes.Video.GetConstant()!);
+		_queue.DispatchAsync(() =>
+		{
+			Orient(video);
+			Orient(photo);
+		});
+	}
+#endif
+
 	// ---- frames (capture queue) -------------------------------------------------------
 
 	void OnVideo(CMSampleBuffer sample)
@@ -234,6 +296,9 @@ internal sealed class AppleCameraSession : ISkiaCameraSession
 		_recorder?.AppendVideo(sample);
 		if (sample.GetImageBuffer() is not CVPixelBuffer buffer)
 			return;
+		var lumaWanted = Interlocked.Exchange(ref _lumaWanted, 0);
+		if (lumaWanted > 0)
+			ReadLuminance(buffer, lumaWanted);
 		lock (_gate)
 		{
 			_pending?.Dispose();
@@ -247,6 +312,32 @@ internal sealed class AppleCameraSession : ISkiaCameraSession
 
 	void OnAudio(CMSampleBuffer sample) => _recorder?.AppendAudio(sample);
 
+	/// <summary>Capture queue: a BGRA buffer to block-averaged luminance at most <paramref name="maxSide"/> pixels on its longer side.</summary>
+	void ReadLuminance(CVPixelBuffer buffer, int maxSide)
+	{
+		if (buffer.PixelFormatType != CVPixelFormatType.CV32BGRA)
+			return;
+		buffer.Lock(CVPixelBufferLock.ReadOnly);
+		try
+		{
+			var width = (int)buffer.Width;
+			var height = (int)buffer.Height;
+			var stride = (int)buffer.BytesPerRow;
+			var length = stride * height;
+			if (_lumaScratch is null || _lumaScratch.Length < length)
+				_lumaScratch = new byte[length];
+			System.Runtime.InteropServices.Marshal.Copy(buffer.BaseAddress, _lumaScratch, 0, length);
+			var step = SkiaCameraFrames.Step(width, height, maxSide);
+			var luma = SkiaCameraFrames.LuminanceFromColor(_lumaScratch.AsSpan(0, length), width, height, stride, true, step, out var w, out var h);
+			// The connection already turns frames upright and never mirrors them; the preview's mirroring is reported.
+			LuminanceReady?.Invoke(this, new SkiaLumaFrame(luma, w, h, 0, _video.IsMirrored, _clock.Elapsed));
+		}
+		finally
+		{
+			buffer.Unlock(CVPixelBufferLock.ReadOnly);
+		}
+	}
+
 	void Deliver()
 	{
 		CVPixelBuffer? buffer;
@@ -259,9 +350,14 @@ internal sealed class AppleCameraSession : ISkiaCameraSession
 		if (buffer is null)
 			return;
 		if (_disposed)
+		{
 			buffer.Dispose();
-		else
-			_video.SetFrame(buffer);
+			return;
+		}
+		_video.SetFrame(buffer);
+#if __IOS__
+		FollowInterfaceOrientation();
+#endif
 	}
 
 	// ---- controls -------------------------------------------------------------------
@@ -305,7 +401,7 @@ internal sealed class AppleCameraSession : ISkiaCameraSession
 		_photoOutput.CapturePhoto(settings, completion);
 		var data = await completion.Task;
 		await AppleMain.Switch();
-		return AppleJpeg.Upright(data, quality);
+		return SkiaCameraFrames.UprightJpeg(data, quality);
 	}
 
 	sealed class PhotoDelegate : AVCapturePhotoCaptureDelegate
@@ -574,48 +670,5 @@ internal sealed class AppleRecorder
 		catch (IOException)
 		{
 		}
-	}
-}
-
-/// <summary>JPEG stills the right way up: an EXIF orientation (iOS photos carry one) is applied to the pixels.</summary>
-internal static class AppleJpeg
-{
-	public static SkiaPhoto Upright(byte[] jpeg, double quality)
-	{
-		using var codec = SKCodec.Create(new SKMemoryStream(jpeg));
-		if (codec is null)
-			return new SkiaPhoto(jpeg, 0, 0);
-		var info = codec.Info;
-		var origin = codec.EncodedOrigin;
-		if (origin == SKEncodedOrigin.TopLeft)
-			return new SkiaPhoto(jpeg, info.Width, info.Height);
-
-		using var bitmap = SKBitmap.Decode(codec);
-		if (bitmap is null)
-			return new SkiaPhoto(jpeg, info.Width, info.Height);
-		var sideways = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
-		var width = sideways ? bitmap.Height : bitmap.Width;
-		var height = sideways ? bitmap.Width : bitmap.Height;
-		using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
-		if (surface is null)
-			return new SkiaPhoto(jpeg, info.Width, info.Height);
-		var canvas = surface.Canvas;
-		canvas.Translate(width / 2f, height / 2f);
-		var degrees = origin switch
-		{
-			SKEncodedOrigin.BottomRight or SKEncodedOrigin.BottomLeft => 180,
-			SKEncodedOrigin.RightTop or SKEncodedOrigin.LeftTop => 90,
-			SKEncodedOrigin.LeftBottom or SKEncodedOrigin.RightBottom => 270,
-			_ => 0,
-		};
-		canvas.RotateDegrees(degrees);
-		// The mirrored origins flip as well (front cameras can write them).
-		if (origin is SKEncodedOrigin.TopRight or SKEncodedOrigin.BottomLeft or SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightBottom)
-			canvas.Scale(-1, 1);
-		using (var source = SKImage.FromBitmap(bitmap))
-			canvas.DrawImage(source, -bitmap.Width / 2f, -bitmap.Height / 2f, new SKSamplingOptions(SKFilterMode.Linear));
-		using var image = surface.Snapshot();
-		using var data = image.Encode(SKEncodedImageFormat.Jpeg, (int)Math.Round(quality * 100));
-		return data is null ? new SkiaPhoto(jpeg, info.Width, info.Height) : new SkiaPhoto(data.ToArray(), width, height);
 	}
 }

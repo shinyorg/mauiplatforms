@@ -104,6 +104,27 @@ internal sealed class WebCameraSession : ISkiaCameraSession
 			Failed?.Invoke(this, e.Text ?? "The camera stopped.");
 	}
 
+	readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+
+	public event EventHandler<SkiaLumaFrame>? LuminanceReady;
+
+	/// <summary>Reads the frame on screen now (the browser scales it down), synchronously: the browser has one thread.</summary>
+	public bool RequestLuminance(int maxSide)
+	{
+		var width = SkiaMediaJs.VideoWidth(_id);
+		var height = SkiaMediaJs.VideoHeight(_id);
+		// No picture yet: the analysis runner asks again on a later frame.
+		if (width <= 0 || height <= 0)
+			return true;
+		var scale = Math.Min(1.0, maxSide / (double)Math.Max(width, height));
+		var w = Math.Max(1, (int)(width * scale));
+		var h = Math.Max(1, (int)(height * scale));
+		var luma = new byte[w * h];
+		if (SkiaMediaJs.CameraLuma(_id, luma, w, h))
+			LuminanceReady?.Invoke(this, new SkiaLumaFrame(luma, w, h, 0, _player.Video.IsMirrored, _clock.Elapsed));
+		return true;
+	}
+
 	public Task SetZoomAsync(double zoom) => SkiaMediaJs.CameraZoom(_id, zoom);
 
 	public Task SetTorchAsync(bool on) => SkiaMediaJs.CameraTorch(_id, on);
