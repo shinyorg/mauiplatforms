@@ -83,6 +83,7 @@ docker run --rm -v $PWD/publish:/app -v $PWD/out:/out <image> bash -c '
 `screen.png` is the X server's screen (what GTK and GL put on it), `snapshot.png` the CPU snapshot. xdotool drove
 typing (the filter box), Ctrl+A/C/V through the GDK clipboard, clicks, wheel scrolling, the dark theme switch and
 Application.OpenWindow (a second GTK window) in that container; Mesa llvmpipe gave an OpenGL ES 3.2 context over EGL.
+`SKIA_TOUR` opened all 156 gallery pages (MAUI, Shiny Controls, Shiny Shell tabs) with no backend error logged.
 
 ## Status
 

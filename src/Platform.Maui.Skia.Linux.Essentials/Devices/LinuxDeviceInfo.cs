@@ -15,7 +15,7 @@ public class LinuxDeviceInfo : IDeviceInfo
 	public string Name => Environment.MachineName;
 	public string VersionString => Environment.OSVersion.VersionString;
 	public Version Version => Environment.OSVersion.Version;
-	public DevicePlatform Platform => DevicePlatform.Create("GTK");
+	public DevicePlatform Platform => DevicePlatform.Create("Linux");
 	public DeviceIdiom Idiom => DeviceIdiom.Desktop;
 	public DeviceType DeviceType => DeviceType.Physical;
 
