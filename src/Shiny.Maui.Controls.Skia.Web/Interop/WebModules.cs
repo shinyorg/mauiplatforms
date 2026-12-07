@@ -10,6 +10,6 @@ static class WebModules
 	public static Task ImportAsync(string module, string file)
 	{
 		var baseUri = JSHost.GlobalThis.GetPropertyAsJSObject("document")?.GetPropertyAsString("baseURI") ?? "/";
-		return JSHost.ImportAsync(module, new Uri(new Uri(baseUri), ContentPath + file).ToString());
+		return JSHost.ImportAsync(module, new Uri(new Uri(baseUri), ContentPath + file + WebModuleVersion.Query).ToString());
 	}
 }

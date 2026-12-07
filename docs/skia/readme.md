@@ -73,6 +73,17 @@ The browser console logs which backend draws (`[maui-skia] Drawing with WebGpu.`
 `?maui-skia-backend=webgl` (or `raster`, `webgpu`) to the page URL to force a renderer. (`dotnet run`'s WebAssembly
 dev server served empty responses with this SDK build, hence publishing.)
 
+Caching across deploys: static hosts let browsers keep a script under the same URL for a while (GitHub Pages:
+10 minutes), and a cached old module beside a new build breaks things. So every script URL changes with its content:
+
+- The libraries' modules (`maui-skia-web.js`, `maui-skia-media.js`, the HybridWebView bridge, the Essentials and
+  Shiny controls modules) are imported with `?v=<hash of the library's wwwroot/*.js>`, generated at build time by
+  `src/Platform.Maui.Skia.Web/SkiaWebModuleVersion.targets` (`WebModuleVersion.Query`). This works in any app.
+- An app's own page should map the .NET runtime scripts to their hashed names and keep its bootstrap inline, as
+  `SampleSkia.Web` does: `<OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>`, an empty
+  `<script type="importmap"></script>` in index.html (filled at build time), and an inline module that imports
+  `./_framework/dotnet.js` instead of a separate main.js.
+
 ## What works
 
 - **MAUI**: Application, Window (title, menu bar and keyboard accelerators, modals in full-window or dialog style,

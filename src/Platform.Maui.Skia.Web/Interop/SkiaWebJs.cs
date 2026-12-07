@@ -12,7 +12,8 @@ internal static partial class SkiaWebJs
 	/// <summary>Where the static web assets SDK serves this package's wwwroot.</summary>
 	public const string ContentPath = "./_content/Platform.Maui.Skia.Web/";
 
-	public const string ModulePath = ContentPath + "maui-skia-web.js";
+	// Versioned by content (WebModuleVersion), so a cached module from an earlier build is never used with this one.
+	public const string ModulePath = ContentPath + "maui-skia-web.js" + WebModuleVersion.Query;
 
 	[JSImport("init", Module)]
 	public static partial Task<bool> Init(string? hostSelector, JSObject dotnetApi);

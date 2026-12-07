@@ -96,7 +96,7 @@ internal sealed class WebHybridFrame() : WebFrame(true), ISkiaHybridWebView
 
 	public void OnInvoke(string requestId, string body) => InvokeDotNetRequested?.Invoke(this, (requestId, body));
 
-	public Task LoadAsync(string pageUrl) => SkiaWebJs.HybridLoad(Id, pageUrl, SkiaWebJs.ContentPath + "maui-hybridwebview.js");
+	public Task LoadAsync(string pageUrl) => SkiaWebJs.HybridLoad(Id, pageUrl, SkiaWebJs.ContentPath + "maui-hybridwebview.js" + WebModuleVersion.Query);
 
 	public void InvokeResult(string id, string json) => SkiaWebJs.HybridInvokeResult(Id, id, json);
 

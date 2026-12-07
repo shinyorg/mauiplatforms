@@ -37,4 +37,6 @@
     <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
     <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
 
+    <!-- WebModuleVersion.Query: a content version on this library's JavaScript module URLs. -->
+    <Import Project="SkiaWebModuleVersion.targets" />
 </Project>

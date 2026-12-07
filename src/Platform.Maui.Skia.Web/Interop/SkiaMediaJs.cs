@@ -20,7 +20,7 @@ internal static partial class SkiaMediaJs
 	static async Task LoadAsync()
 	{
 		var baseUri = JSHost.GlobalThis.GetPropertyAsJSObject("document")?.GetPropertyAsString("baseURI") ?? "/";
-		await JSHost.ImportAsync(Module, new Uri(new Uri(baseUri), SkiaWebJs.ContentPath + "maui-skia-media.js").ToString());
+		await JSHost.ImportAsync(Module, new Uri(new Uri(baseUri), SkiaWebJs.ContentPath + "maui-skia-media.js" + WebModuleVersion.Query).ToString());
 		await Init(JSHost.DotnetInstance);
 		IsLoaded = true;
 	}

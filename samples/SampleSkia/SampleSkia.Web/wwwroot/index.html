@@ -18,7 +18,16 @@
         #backend-switch a:hover { background: rgba(255, 255, 255, .14); }
         #backend-switch span { background: #9B87FF; color: #120F1E; }
     </style>
-    <script type="module" src="./main.js"></script>
+    <!-- Filled at build time with the .NET runtime scripts' content-hashed names (OverrideHtmlAssetPlaceholders), and the
+         bootstrap is inline rather than a main.js: a deploy never runs a cached old script with a new build. (The
+         libraries version their own modules' URLs.) -->
+    <script type="importmap"></script>
+    <script type="module">
+        import { dotnet } from './_framework/dotnet.js';
+
+        const { runMain } = await dotnet.create();
+        await runMain();
+    </script>
 </head>
 <body>
     <!-- Flips between the two builds of the gallery deployed side by side: MAUI as HTML elements (Platform.Maui.Web)

@@ -11,7 +11,9 @@
 // Cross-origin media without CORS headers can't be read; such a player reopens without crossOrigin and is shown as
 // the <video> itself, placed over the canvas (placeVideo).
 
-import { getHost, getModule, getGpuDevice, getGl } from './maui-skia-web.js';
+// The same URL the backend imported maui-skia-web.js with (its content version, "?v=...", is this module's too), so this
+// is the one instance of it rather than a second copy with no host.
+const { getHost, getModule, getGpuDevice, getGl } = await import('./maui-skia-web.js' + new URL(import.meta.url).search);
 
 let onEvent = null;
 

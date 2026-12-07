@@ -11,7 +11,7 @@ internal static partial class EssentialsJs
 	public const string Module = "maui-skia-web-essentials";
 
 	/// <summary>Where the static web assets SDK serves this package's wwwroot, relative to the document's base URI.</summary>
-	public const string ModulePath = "./_content/Platform.Maui.Skia.Web.Essentials/maui-skia-web-essentials.js";
+	public const string ModulePath = "./_content/Platform.Maui.Skia.Web.Essentials/maui-skia-web-essentials.js" + WebModuleVersion.Query;
 
 	// WebAssembly runs .NET on the browser's one thread, so no locking. A failed import stays failed, as before.
 	static Task<JSObject>? _import;
