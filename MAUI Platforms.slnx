@@ -17,6 +17,7 @@
         <File Path="readme.md" />
     </Folder>
     <Project Path="tests\Platform.Maui.Web.Tests\Platform.Maui.Web.Tests.csproj" />
+    <Project Path="tests\Platform.Maui.Skia.Tests\Platform.Maui.Skia.Tests.csproj" />
     <Folder Name="/src/">
         <Project Path="src/Platform.Maui.Skia/Platform.Maui.Skia.csproj" />
     </Folder>
