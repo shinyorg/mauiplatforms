@@ -653,6 +653,13 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 /// typed text goes to the scene as text input, backspace and return as keys. Hardware keys are offered to the scene
 /// first, as on the Mac, and typed by UIKit only when nothing handled them.
 /// </summary>
+/// <remarks>
+/// The protocol and its members are declared explicitly ([Adopts], [Export]): implementing <see cref="IUIKeyInput"/>
+/// alone registered them only with the simulator's dynamic registrar. On a device (static registrar) the class didn't
+/// conform to UIKeyInput and had no insertText:, deleteBackward or hasText, so the keyboard came up for the traits but
+/// the first key press found no responder method and the keyboard went away.
+/// </remarks>
+[Adopts("UIKeyInput")]
 sealed class SkiaKeyInputView : UIView, IUIKeyInput
 {
 	readonly IosSkiaWindowHost _host;
@@ -710,6 +717,7 @@ sealed class SkiaKeyInputView : UIView, IUIKeyInput
 		}
 	}
 
+	[Export("hasText")]
 	public bool HasText => _state is { Text.Length: > 0 };
 
 	// UIResponderStandardEditActions: what the edit menu offers, run as the scene's own shortcuts (the field copies
@@ -747,6 +755,7 @@ sealed class SkiaKeyInputView : UIView, IUIKeyInput
 	/// <summary>Runs before typed text or a backspace is applied (the window hides its edit menu).</summary>
 	internal Action? BeforeEdit { get; set; }
 
+	[Export("insertText:")]
 	public void InsertText(string text)
 	{
 		BeforeEdit?.Invoke();
@@ -768,6 +777,7 @@ sealed class SkiaKeyInputView : UIView, IUIKeyInput
 		root.OnTextInput(text);
 	}
 
+	[Export("deleteBackward")]
 	public void DeleteBackward()
 	{
 		BeforeEdit?.Invoke();
