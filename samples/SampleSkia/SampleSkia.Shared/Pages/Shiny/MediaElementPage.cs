@@ -26,6 +26,7 @@ public class MediaElementPage : SpecimenPage
 			Source = MediaSource.FromUri(Sources[0].Url),
 			Metadata = new MediaMetadata { Title = "Flower", Artist = "MDN (CC0)" },
 			EnableBackgroundPlayback = true,
+			ShowPictureInPictureButton = true,
 		};
 		_status = Muted(string.Empty, 13);
 		_player.StateChanged += (_, _) => UpdateStatus();

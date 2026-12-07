@@ -55,6 +55,23 @@ public interface ISkiaPositionedWindowHost
 	void SetWindowFrame(Rect frame);
 }
 
+/// <summary>
+/// Implemented by hosts that can show a window fullscreen: macOS (the window's own full-screen space), iOS (the status
+/// bar and home indicator hidden) and the web (the Fullscreen API on the page's host element). Controls with a drawn
+/// fullscreen mode (MediaElement's modal page) call it as they enter and leave that mode.
+/// </summary>
+public interface ISkiaFullScreenWindowHost
+{
+	/// <summary>Whether the window is fullscreen now (however it got there: the user can leave it from the system's UI).</summary>
+	bool IsFullScreen { get; }
+
+	/// <summary>Asks for the window to enter or leave fullscreen. It may happen later (an animation) or not at all.</summary>
+	void SetFullScreen(bool fullScreen);
+
+	/// <summary><see cref="IsFullScreen"/> changed, on the UI thread.</summary>
+	event EventHandler? FullScreenChanged;
+}
+
 /// <summary>The focused text field, as the host's input method sees it.</summary>
 public sealed record SkiaTextInputState(Rect CaretBounds, Keyboard? Keyboard, bool IsMultiline, bool IsPassword, string Text, int SelectionStart, int SelectionLength);
 

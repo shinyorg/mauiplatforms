@@ -2,6 +2,11 @@ using CoreFoundation;
 using Metal;
 using Microsoft.Maui.Platform.Skia.Media;
 using SkiaSharp;
+#if __IOS__
+using PlatformView = UIKit.UIView;
+#else
+using PlatformView = AppKit.NSView;
+#endif
 
 namespace Microsoft.Maui.Platform.Skia.Apple.Media;
 
@@ -16,11 +21,18 @@ internal sealed class AppleMetalFrame : ISkiaGpuFrame
 	readonly GRContext _context;
 	List<Action>? _pending;
 
-	public AppleMetalFrame(GRContext context, IMTLDevice device)
+	public AppleMetalFrame(GRContext context, IMTLDevice device, PlatformView view)
 	{
 		_context = context;
 		Device = device;
+		View = view;
 	}
+
+	/// <summary>
+	/// The view being drawn (the host's Metal view): players follow it to pace frames with its display and to put
+	/// their picture-in-picture layer in its window.
+	/// </summary>
+	public PlatformView View { get; }
 
 	/// <summary>The device the host's context draws with (texture caches are made for it).</summary>
 	public IMTLDevice Device { get; }

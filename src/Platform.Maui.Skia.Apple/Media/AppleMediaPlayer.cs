@@ -20,19 +20,23 @@ internal sealed class AppleMediaPlatform : ISkiaMediaPlatform
 }
 
 /// <summary>
-/// A player on AVPlayer. Frames come from an <see cref="AVPlayerItemVideoOutput"/> (BGRA, Metal-compatible) checked on
-/// a timer while an item is loaded: a new pixel buffer becomes the source's frame and the nodes showing it redraw, so
-/// nothing is copied while paused. State comes from key-value observing of the player and the item.
+/// A player on AVPlayer. Frames come from an <see cref="AVPlayerItemVideoOutput"/> (BGRA, Metal-compatible) checked at
+/// each refresh of the display the video is drawn on (a display link) while an item is loaded: a new pixel buffer
+/// becomes the source's frame and the nodes showing it redraw, so nothing is copied while paused. State comes from
+/// key-value observing of the player and the item. Picture-in-picture goes through an AVPlayerLayer on the same player
+/// (<see cref="ApplePictureInPicture"/>).
 /// </summary>
 internal sealed class AppleMediaPlayer : ISkiaMediaPlayer
 {
 	readonly AVPlayer _player;
 	readonly AppleVideoSource _video = new();
+	readonly AppleDrawnVideoSource _drawnVideo;
+	readonly AppleDisplayLink _frameLink;
+	readonly ApplePictureInPicture? _pip;
 	readonly List<IDisposable> _playerObservers = [];
 	readonly List<IDisposable> _itemObservers = [];
 	AVPlayerItem? _item;
 	AVPlayerItemVideoOutput? _output;
-	NSTimer? _timer;
 	string? _tempFile;
 	double _rate = 1;
 	bool _loop;
@@ -51,11 +55,25 @@ internal sealed class AppleMediaPlayer : ISkiaMediaPlayer
 			ActionAtItemEnd = AVPlayerActionAtItemEnd.None,
 		};
 		_playerObservers.Add(_player.AddObserver("timeControlStatus", NSKeyValueObservingOptions.New, _ => OnMain(OnTimeControlStatus)));
+		_drawnVideo = new AppleDrawnVideoSource(_video, OnDrawn);
+		_frameLink = new AppleDisplayLink(PullFrame);
+		if (ApplePictureInPicture.IsSupported)
+			_pip = new ApplePictureInPicture(_player, active => Raise(new SkiaMediaEvent(SkiaMediaEventKind.PictureInPicture, active ? 1 : 0)));
 	}
 
-	public ISkiaVideoFrameSource Video => _video;
+	public ISkiaVideoFrameSource Video => _drawnVideo;
 
-	public SkiaMediaFeatures Features => SkiaMediaFeatures.Volume | SkiaMediaFeatures.PlaybackRate | SkiaMediaFeatures.BufferProgress | SkiaMediaFeatures.NowPlaying;
+	public SkiaMediaFeatures Features => SkiaMediaFeatures.Volume | SkiaMediaFeatures.PlaybackRate | SkiaMediaFeatures.BufferProgress | SkiaMediaFeatures.NowPlaying
+		| (_pip is null ? SkiaMediaFeatures.None : SkiaMediaFeatures.PictureInPicture);
+
+	// A node drew the video in a host view: pace frames with that view's display, and keep the PiP layer in its window.
+	void OnDrawn(AppleMetalFrame frame)
+	{
+		if (_disposed)
+			return;
+		_frameLink.Follow(frame.View);
+		_pip?.Attach(frame.View);
+	}
 
 	public TimeSpan Position => Seconds(_player.CurrentTime) is var s and > 0 ? TimeSpan.FromSeconds(s) : TimeSpan.Zero;
 
@@ -213,20 +231,10 @@ internal sealed class AppleMediaPlayer : ISkiaMediaPlayer
 
 	// ---- frames -------------------------------------------------------------------
 
-	void StartFrameTimer()
-	{
-		StopFrameTimer();
-		// Checked at display rate; a check is a cheap query unless a new frame is due.
-		_timer = NSTimer.CreateRepeatingTimer(1.0 / 60, _ => PullFrame());
-		NSRunLoop.Main.AddTimer(_timer, NSRunLoopMode.Common);
-	}
+	// Checked at the display's refresh rate; a check is a cheap query unless a new frame is due.
+	void StartFrameTimer() => _frameLink.Start(null);
 
-	void StopFrameTimer()
-	{
-		_timer?.Invalidate();
-		_timer?.Dispose();
-		_timer = null;
-	}
+	void StopFrameTimer() => _frameLink.Stop();
 
 	void PullFrame()
 	{
@@ -451,10 +459,10 @@ internal sealed class AppleMediaPlayer : ISkiaMediaPlayer
 
 	internal double CurrentRate => _player.Rate;
 
-	// Picture-in-picture needs an AVPlayerLayer in the view hierarchy; the drawn backend has none (not reported in Features).
-	public Task<bool> EnterPictureInPictureAsync() => Task.FromResult(false);
+	/// <summary>Picture-in-picture, once the video has been drawn in a window (its layer goes there).</summary>
+	public Task<bool> EnterPictureInPictureAsync() => _pip is not null && _item is not null ? _pip.EnterAsync() : Task.FromResult(false);
 
-	public Task ExitPictureInPictureAsync() => Task.CompletedTask;
+	public Task ExitPictureInPictureAsync() => _pip?.ExitAsync() ?? Task.CompletedTask;
 
 	public void Dispose()
 	{
@@ -467,6 +475,8 @@ internal sealed class AppleMediaPlayer : ISkiaMediaPlayer
 		_awake?.Dispose();
 		_awake = null;
 		CloseItem();
+		_pip?.Dispose();
+		_frameLink.Dispose();
 		foreach (var observer in _playerObservers)
 			observer.Dispose();
 		_playerObservers.Clear();

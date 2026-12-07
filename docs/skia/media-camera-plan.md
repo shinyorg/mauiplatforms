@@ -120,13 +120,28 @@ the two adapters and the gallery pages needed no change.
 |---|---|
 | `AppleMetalFrame.cs` | The hosts' `ISkiaGpuFrame` (Ganesh Metal). `SkiaMetalView` (mac) and `SkiaMetalUIView` (iOS) draw inside `SkiaGpuFrame.Enter(frame)` and call `frame.Commit(presentBuffer)` before committing it; `Wrap` makes a `GRBackendTexture(GRMtlTextureInfo)` and `SKImage.FromTexture` on the view's context; `OnCompleted` releases run on the main thread after that command buffer completes. |
 | `AppleVideoSource.cs` | `ISkiaVideoFrameSource` over BGRA `CVPixelBuffer`s. On a Metal frame: `CVMetalTextureCache.TextureFromImage` (zero-copy over the buffer's IOSurface) → `Wrap`; the image is reused while the buffer is unchanged (paused video costs nothing), and the previous texture and buffer are released through `OnCompleted`. With no GPU frame (`Snapshot()`, `SKIA_SNAPSHOT`, `SKIA_TOUR`): lock and `SKImage.FromPixelCopy`. Always readable, so no overlay fallback. |
-| `AppleMediaPlayer.cs` | `AppleMediaPlatform` and the AVPlayer engine. `AVPlayerItemVideoOutput` (BGRA, Metal-compatible) is checked by a 60 Hz `NSTimer` in common modes while an item is loaded (`GetItemTime(CACurrentMediaTime())` → `HasNewPixelBufferForItemTime` → `CopyPixelBuffer`), KVO on `timeControlStatus`, `status`, `duration`, `presentationSize`, `loadedTimeRanges`, the end / failed-to-end notifications (looping is done here). URL, app-package (bundle) and file sources; bytes go to a temp file. |
+| `AppleMediaPlayer.cs` | `AppleMediaPlatform` and the AVPlayer engine. `AVPlayerItemVideoOutput` (BGRA, Metal-compatible) is checked at every refresh of a display link while an item is loaded (`ApplePlayerPresentation.cs`) (`GetItemTime(CACurrentMediaTime())` → `HasNewPixelBufferForItemTime` → `CopyPixelBuffer`), KVO on `timeControlStatus`, `status`, `duration`, `presentationSize`, `loadedTimeRanges`, the end / failed-to-end notifications (looping is done here). URL, app-package (bundle) and file sources; bytes go to a temp file. |
+| `ApplePlayerPresentation.cs` | **Frame pacing**: `AppleDisplayLink`, a `CADisplayLink` in common modes (macOS: `NSView.GetDisplayLink` on the host view the video was last drawn in, so it follows the window to another screen and its refresh rate; before the first draw the key window's view or the main screen; iOS: `CADisplayLink.Create`). `AppleDrawnVideoSource` is what nodes get as the player's `Video`: the same `AppleVideoSource`, noting which host view (`AppleMetalFrame.View`) draws it. **Picture-in-picture**: `ApplePictureInPicture`, an `AVPlayerLayer` on the same `AVPlayer`, added as a 1 pt, 1 % opacity sublayer of the host's Metal view (AVKit refuses a hidden or fully transparent layer), and an `AVPictureInPictureController(playerLayer)` with a delegate: start/stop → `PictureInPicture` events, failure logged, the restore callback brings the window forward (macOS) and completes. The layer and the item's video output share the decoder, so the in-scene texture keeps drawing (zero-copy path untouched). Reported in `Features` only where `AVPictureInPictureController.IsPictureInPictureSupported`. `EnterPictureInPictureAsync` waits up to 3 s for `pictureInPicturePossible` (KVO), then for `DidStart`/`FailedToStart`. |
 | `AppleMediaSystem.cs` | iOS audio session (Playback, non-mixable), keep-screen-on (`IdleTimerDisabled` on iOS, an `IdleDisplaySleepDisabled` activity on macOS) while playing, now-playing info and remote commands (`MPNowPlayingInfoCenter`, `MPRemoteCommandCenter`: play, pause, stop, toggle, seek; artwork loaded from the metadata URL). |
 | `AppleCamera.cs` | `AVCaptureSession` (preset High) with an `AVCaptureVideoDataOutput` (BGRA, Metal-compatible) on a serial queue: the newest buffer is handed to the main thread (coalesced) and goes through the same `AppleVideoSource`. Discovery (`AVCaptureDeviceDiscoverySession`: built-in, external and Continuity cameras on the Mac; wide, ultra-wide, telephoto, external on iOS), selection by id or facing, permission requests, stills with `AVCapturePhotoOutput` (JPEG at the requested quality; EXIF orientation applied to the pixels), recordings with an `AVAssetWriter` fed from the same buffers (H.264 `.mov`, optional AAC from an `AVCaptureAudioDataOutput`; a movie file output can't run beside a video data output on iOS), zoom and torch on iOS, runtime-error / interruption → `Failed`. Async calls resume on the main thread (`AppleMain.Switch()`), since AVFoundation completes on its own queues. Front cameras and Mac webcams are mirrored in the preview only. |
 
+**Window fullscreen** (core seam `ISkiaFullScreenWindowHost` in `Platform/ISkiaWindowHost.cs`: `IsFullScreen`,
+`SetFullScreen(bool)`, `FullScreenChanged`): macOS `MacSkiaWindowHost` uses `NSWindow.ToggleFullScreen` (the window
+gets `FullScreenPrimary`; the delegate's will/did enter/exit/fail callbacks settle the state, and a toggle during a
+transition is ignored); iOS `IosSkiaWindowHost` hides the status bar and home indicator (`PrefersStatusBarHidden`,
+`PrefersHomeIndicatorAutoHidden`) and paints the strips around the safe area black instead of the theme background;
+the web `WebSkiaWindowHost` uses the Fullscreen API on the page's host element (`requestFullscreen` /
+`webkitRequestFullscreen`, `fullscreenchange` → `SkiaWebExports.OnFullScreen`; a refusal, e.g. without a recent user
+gesture, is logged to the console). The adapter's `SkiaMediaElementHandler` (MediaElement's handler on Skia, a
+`ContentViewHandler`) listens to `MediaElement.FullScreenChanged`: entering the drawn modal page also makes the window
+fullscreen, leaving it restores the window; a window that was already fullscreen is left alone, and leaving the
+window's fullscreen from the system's UI (Esc, the green button, the browser's bar) closes the modal page.
+
 Other changes: the iOS host's `SkiaPortablePackage` list gained Shiny.Maui.Controls.Camera / .MediaElement / .Analysis
 (as macOS had); both sample heads' Info.plists declare `NSCameraUsageDescription` and `NSMicrophoneUsageDescription`
-(required: without them the system ends the app when access is asked for).
+(required: without them the system ends the app when access is asked for); the iOS head's Info.plist has
+`UIBackgroundModes` `audio` (picture-in-picture and background audio); the gallery's MediaElement shows the transport
+bar's picture-in-picture button (`ShowPictureInPictureButton`).
 
 ### Verified
 
@@ -137,18 +152,25 @@ Other changes: the iOS host's `SkiaPortablePackage` list gained Shiny.Maui.Contr
 | macOS | CameraView (built-in MacBook Pro camera): preview drawn as a zero-copy texture and mirrored; camera list; 1920×1080 JPEG; Sepia baked into a still; 3 s recording without audio written as a valid 3.0 s `.mov`; stop and restart; continuations on the main thread | Same kind of temporary script; camera access was already granted to the launching process (no TCC prompt) |
 | macOS | `SKIA_TOUR`: 156 pages, no backend errors; the CPU snapshots of the media pages show the video (pixel-copy path) | `SKIA_TOUR` |
 | iOS 27.2 simulator (iPhone 18 Pro) | VideoText looping and drawn; MediaElement playing (2.66 s in, state Playing) | `SKIA_PAGE` + `xcrun simctl io <udid> screenshot` |
+| macOS | Picture-in-picture: `TryEnterPictureInPictureAsync` → true, `PictureInPictureChanged` true, the system's "Picture in Picture" window playing the clip (captured by its window id) while the in-scene texture keeps drawing; exit → false. Capabilities include PictureInPicture; the transport bar shows the button | Temporary in-process script (removed) + window shots; PiP window by id (`screencapture -l`) |
+| macOS | Window fullscreen: `IsFullScreen = true` → the window enters its full-screen space with the modal page; false → back; the window leaving fullscreen on its own (as from the green button) closes the modal page (`IsFullScreen` false) | Same script, window shots, `FullScreenChanged` logs |
+| macOS, iOS | Frame pacing: display link, 59-60 frames in 2 s for the 30 fps clip (as with the timer) | Same script, counting `FrameAvailable` |
+| iOS simulator | Fullscreen: status bar and home indicator hidden, black strips around the safe area, back to normal on exit; the system-exit path closes the page. PiP: `IsPictureInPictureSupported` is false on the simulator, so `Features` (and the transport bar's button) leave it out and the call returns false | Same script, `simctl io screenshot` |
 
 ### Not done / open
 
-- **Picture-in-picture**: not reported in `Features` (the transport bar hides it). It needs an `AVPlayerLayer`
-  (or a sample-buffer display layer) in the view hierarchy for `AVPictureInPictureController`.
-- **Window fullscreen**: fullscreen is MediaElement's drawn modal page (as on the web); `NSWindow.ToggleFullScreen`
-  through an optional host seam is not wired.
+- **Picture-in-picture on iOS**: implemented (same code as macOS) but not exercised: the simulator reports it
+  unsupported. Check on a device (the `audio` background mode is in the sample's Info.plist). Every player that draws
+  in a window gets the 1 pt layer and a controller, VideoText's muted players included (cheap, but could be skipped
+  for players that never offer PiP). `CanStartPictureInPictureAutomaticallyFromInline` is not set.
+- **Web fullscreen** is wired to the same seam but not exercised in a browser (it needs a real user gesture); iPhone
+  Safari has no element fullscreen, so it stays the drawn page there.
 - **iOS camera**: compiled and shares the macOS path, but untested (the simulator has no camera). Frames are oriented
   for portrait only (`AVCaptureConnection.VideoOrientation`); landscape needs rotation following the interface.
 - Recording with audio, now-playing / remote commands and keep-screen-on are implemented but not exercised.
 - No macOS zoom/torch (AVCaptureDevice has none on the Mac); focus and flash not in the seam yet (as on the web).
-- Frame pacing uses a 60 Hz timer per loaded player, not a display link tied to the window's screen.
+- Frame pacing: the display link runs while an item is loaded, also while paused (as the timer did); it could stop
+  while paused and run briefly after a seek. iOS uses the main screen's link (no external-display following).
 - Frame analysis (barcodes) is still M6 for every host.
 
 ## Decisions at a glance
@@ -414,8 +436,8 @@ public interface ISkiaMediaPlayer : IDisposable
 | **File** | read from the in-memory wasm FS → `Blob` → object URL (revoked on next open) | file URL | Large files cost memory on web. Accepted, as in the DOM backend |
 | **Stream** | not in the Shiny API | | Out of scope until the package adds a source type |
 | **Subtitles/captions** | no track API; captions = `CaptionView` fed by `AudioAnalyzer` → needs audio analysis (M6) | same | WebVTT `<track>` rendering is not planned: we'd draw cues ourselves via `CaptionView` anyway |
-| **Fullscreen** | `MediaFullScreenPage` modal (drawn) re-targets `SetOutput`; optionally also `canvas.requestFullscreen()` | modal page + optional `NSWindow.ToggleFullScreen` | Add an optional `ISkiaFullScreenWindowHost { bool IsFullScreen; void SetFullScreen(bool) }` to hosts; the backend calls it when the modal opens/closes (M2/M4, small) |
-| **Picture-in-picture** | `video.requestPictureInPicture()` on the parked element (the browser shows its own PiP window, so the parked element is fine); `enter/leavepictureinpicture` → `PipChanged` | `AVPictureInPictureController(contentSource: playerLayer)` needs an `AVPlayerLayer` in a window: add a zero-size layer to the MTKView's layer tree for the duration | Spike S3 (web) / M4 (mac). Report `PictureInPicture` only when supported |
+| **Fullscreen** | `MediaFullScreenPage` modal (drawn) re-targets `SetOutput`; also the Fullscreen API on the host element | modal page + `NSWindow.ToggleFullScreen` | Done: `ISkiaFullScreenWindowHost { IsFullScreen; SetFullScreen(bool); FullScreenChanged }` on the macOS, iOS and web hosts; the adapter's `SkiaMediaElementHandler` calls it when the modal opens/closes |
+| **Picture-in-picture** | `video.requestPictureInPicture()` on the parked element (the browser shows its own PiP window, so the parked element is fine); `enter/leavepictureinpicture` → `PipChanged` | `AVPictureInPictureController(playerLayer)` with an `AVPlayerLayer` on the same player in the Metal view's layer tree (1 pt, 1 % opacity: a zero-alpha layer isn't accepted) | Done on macOS (iOS: same code, untested). Reported only when supported |
 | **Background audio / now playing** | tabs keep playing; Media Session metadata and action handlers → `RemoteCommandReceived` (port of the DOM code) | `MPNowPlayingInfoCenter.DefaultCenter.NowPlaying` + `MPRemoteCommandCenter` (play/pause/toggle/seek: media keys and Control Center) | `BackgroundAudio` capability on both |
 | **Keep screen on** | Screen Wake Lock while playing (port) | `IOPMAssertionCreateWithName(kIOPMAssertionTypeNoDisplaySleep)` while playing | |
 | **Frame analysis** (`SetAnalysisSink`) | when `WantsFrame()`, a CPU luminance frame from the analysis canvas at ≤ 640 px (§3) | `AVPlayerItemVideoOutput` buffer → Y plane / BGRA → luminance | `FrameAnalysis` capability, M6 |
