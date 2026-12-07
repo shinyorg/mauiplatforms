@@ -72,6 +72,30 @@ public class SkiaScrollView : SkiaView
 	/// <summary>Re-clamps the offset after the content or viewport changed size.</summary>
 	public void Clamp() => SetOffset(ChildrenOffset);
 
+	/// <summary>
+	/// Scrolls at once so a rectangle in window coordinates lies inside the viewport, <paramref name="margin"/> from its
+	/// edges (the top-left edge wins when it doesn't fit). Used to keep the focused text field above the on-screen keyboard.
+	/// </summary>
+	public void RevealRootRect(Rect rectInRoot, double margin)
+	{
+		var topLeft = FromRoot(rectInRoot.Location);
+		var bottomRight = FromRoot(new Point(rectInRoot.Right, rectInRoot.Bottom));
+		var offset = ChildrenOffset;
+		double Delta(double start, double end, double viewport)
+		{
+			if (end + margin > viewport)
+				return Math.Min(end + margin - viewport, start - margin);
+			return start - margin < 0 ? start - margin : 0;
+		}
+		var dx = ScrollsHorizontally ? Delta(topLeft.X, bottomRight.X, Width) : 0;
+		var dy = ScrollsVertically ? Delta(topLeft.Y, bottomRight.Y, Height) : 0;
+		if (dx == 0 && dy == 0)
+			return;
+		_flinging = false;
+		_animation = null;
+		SetOffset(new Point(offset.X + dx, offset.Y + dy));
+	}
+
 	void SetOffset(Point offset)
 	{
 		var clamped = new Point(Math.Clamp(offset.X, 0, MaxX), Math.Clamp(offset.Y, 0, MaxY));
@@ -163,8 +187,31 @@ public class SkiaScrollView : SkiaView
 		var dy = e.WindowPosition.Y - _pressStart.Y;
 		var wants = (ScrollsVertically && MaxY > 0 && Math.Abs(dy) > DragSlop && Math.Abs(dy) >= Math.Abs(dx))
 			|| (ScrollsHorizontally && MaxX > 0 && Math.Abs(dx) > DragSlop && Math.Abs(dx) >= Math.Abs(dy));
+		// Nested scrolling on touch: take the drag only if this view can move that way, and a scroll view under the
+		// finger inside this one can't (it keeps its own drag; at its edge the drag goes to whoever can use it, such
+		// as a RefreshView's pull or this view).
+		if (wants && (!CanScrollToward(dx, dy) || InnerScrollCanTake(dx, dy)))
+			wants = false;
 		_dragging = wants;
 		return wants;
+	}
+
+	/// <summary>Whether a drag by (dx, dy) (finger movement) would move the content, along its main axis.</summary>
+	bool CanScrollToward(double dx, double dy)
+	{
+		if (Math.Abs(dy) >= Math.Abs(dx))
+			return ScrollsVertically && (dy < 0 ? ChildrenOffset.Y < MaxY - 0.5 : ChildrenOffset.Y > 0.5);
+		return ScrollsHorizontally && (dx < 0 ? ChildrenOffset.X < MaxX - 0.5 : ChildrenOffset.X > 0.5);
+	}
+
+	bool InnerScrollCanTake(double dx, double dy)
+	{
+		for (var v = HitTest(FromRoot(_pressStart)); v is not null && v != this; v = v.Parent)
+		{
+			if (v is SkiaScrollView inner && inner.CanScrollToward(dx, dy))
+				return true;
+		}
+		return false;
 	}
 
 	void BeginDrag(SkiaPointerEventArgs e)
@@ -273,8 +320,14 @@ public class SkiaScrollView : SkiaView
 	{
 		if (!_flinging)
 			return;
+		// The first frame only starts the clock: with no time elapsed the offset can't change, which the check below
+		// would take for having stopped (so a touch fling never moved).
 		if (_lastFrame == TimeSpan.MinValue)
+		{
 			_lastFrame = now;
+			RequestAnimationFrame(Fling);
+			return;
+		}
 		var dt = Math.Min(0.05, (now - _lastFrame).TotalSeconds);
 		_lastFrame = now;
 		var before = ChildrenOffset;

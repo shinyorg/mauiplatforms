@@ -8,6 +8,7 @@ using Android.Views.InputMethods;
 using Android.Widget;
 using Java.Lang;
 using Microsoft.Maui.Graphics;
+using Microsoft.Maui.Platform.Skia.Media;
 using SkiaSharp;
 using Exception = System.Exception;
 using Math = System.Math;
@@ -153,8 +154,12 @@ public sealed class AndroidSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews
 		}
 		if (value == _insets)
 			return;
+		var keyboardGrew = value.Item4 > _insets.Bottom;
 		_insets = value;
 		OnLayoutChanged();
+		// The window got smaller (the keyboard came up): keep the field being edited above it.
+		if (keyboardGrew)
+			_root?.RevealTextInput();
 	}
 
 	internal void OnLayoutChanged()
@@ -252,9 +257,11 @@ sealed class AndroidClipboard(Context context) : ISkiaClipboard
 /// thread (where MAUI and the scene live), one frame per vsync while the scene asks for frames. Touches enter the scene
 /// here (each pointer its own id, so pinches work), and so does the on-screen keyboard, through an InputConnection.
 /// </summary>
-sealed class SkiaSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographer.IFrameCallback
+sealed class SkiaSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographer.IFrameCallback, ISkiaGpuFrame
 {
 	const int GlRgba8 = 0x8058;
+	const int GlTexture2D = 0x0DE1;
+	const int GlTextureExternalOes = 0x8D65;
 	readonly AndroidSkiaWindowHost _host;
 	EGLDisplay? _display;
 	EGLConfig? _config;
@@ -339,8 +346,60 @@ sealed class SkiaSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographe
 		_surface = null;
 	}
 
+	// ── Video frames (ISkiaGpuFrame) ────────────────────────────────────────
+
+	/// <summary>Changes whenever the GL context is replaced: textures made on the old one are gone.</summary>
+	internal int ContextGeneration { get; private set; }
+
+	public SkiaExternalTextureKind TextureKind => SkiaExternalTextureKind.Gl;
+
+	/// <summary>Wraps a GL_TEXTURE_2D or (decoders, cameras) GL_TEXTURE_EXTERNAL_OES texture of this context.</summary>
+	public SKImage? Wrap(in SkiaExternalTexture texture)
+	{
+		if (_gr is null || texture.Handle == 0 || texture.Width <= 0 || texture.Height <= 0)
+			return null;
+		var target = texture.Kind switch
+		{
+			SkiaExternalTextureKind.Gl => GlTexture2D,
+			SkiaExternalTextureKind.GlExternal => GlTextureExternalOes,
+			_ => 0,
+		};
+		if (target == 0)
+			return null;
+		using var backendTexture = new GRBackendTexture(texture.Width, texture.Height, false, new GRGlTextureInfo((uint)target, (uint)texture.Handle, GlRgba8));
+		return SKImage.FromTexture(_gr, backendTexture, texture.Origin, texture.ColorType, SKAlphaType.Premul);
+	}
+
+	readonly List<(int Texture, int Generation)> _texturesToDelete = new();
+
+	/// <summary>Deletes a texture of this view's context at its next draw (when the context is current), unless the context is gone by then.</summary>
+	internal void DeleteTextureLater(int texture, int generation)
+	{
+		_texturesToDelete.Add((texture, generation));
+		RequestRender();
+	}
+
+	void DeletePendingTextures()
+	{
+		if (_texturesToDelete.Count == 0)
+			return;
+		var names = _texturesToDelete.Where(t => t.Generation == ContextGeneration).Select(t => t.Texture).ToArray();
+		_texturesToDelete.Clear();
+		if (names.Length == 0)
+			return;
+		GLES20.GlDeleteTextures(names.Length, names, 0);
+		_gr?.ResetContext();
+	}
+
+	/// <summary>GL commands ran outside Skia (a SurfaceTexture latched a frame): Skia must not trust its cached GL state.</summary>
+	internal void ResetSkiaGlState() => _gr?.ResetContext();
+
+	// GL submits in order: what this frame sampled can be released once its commands are queued.
+	public void OnCompleted(Action release) => release();
+
 	internal void ReleaseGl()
 	{
+		ContextGeneration++;
 		_gr?.AbandonContext(true);
 		_gr?.Dispose();
 		_gr = null;
@@ -378,6 +437,7 @@ sealed class SkiaSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographe
 		_gr ??= GRContext.CreateGl(GRGlInterface.Create());
 		if (_gr is null)
 			return;
+		DeletePendingTextures();
 
 		using var target = new GRBackendRenderTarget(Width, Height, 0, _stencilBits, new GRGlFramebufferInfo(0, GlRgba8));
 		using var surface = SKSurface.Create(_gr, target, GRSurfaceOrigin.BottomLeft, SKColorType.Rgba8888);
@@ -389,7 +449,9 @@ sealed class SkiaSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographe
 			// it show the theme's background.
 			var (left, top) = _host.Origin;
 			surface.Canvas.Translate(left, top);
-			root.RenderFrame(surface.Canvas);
+			// Video and camera nodes wrap their textures on this frame (ISkiaGpuFrame).
+			using (SkiaGpuFrame.Enter(this))
+				root.RenderFrame(surface.Canvas);
 		}
 		catch (Exception ex)
 		{
@@ -433,6 +495,20 @@ sealed class SkiaSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographe
 	{
 		if (e is null || _host.Root is not { } root)
 			return false;
+		// An exception from app code (a gesture handler) is reported, not thrown back into Android, where it ends the app.
+		try
+		{
+			DeliverTouch(e, root);
+		}
+		catch (Exception ex)
+		{
+			SkiaDiagnostics.ReportUnhandled("touch", ex);
+		}
+		return true;
+	}
+
+	void DeliverTouch(MotionEvent e, SkiaRoot root)
+	{
 		var modifiers = Modifiers(e.MetaState);
 		switch (e.ActionMasked)
 		{
@@ -461,7 +537,6 @@ sealed class SkiaSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographe
 					root.OnPointerCanceled(PointerId(e, i));
 				break;
 		}
-		return true;
 	}
 
 	public override bool OnGenericMotionEvent(MotionEvent? e)

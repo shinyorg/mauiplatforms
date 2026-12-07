@@ -15,6 +15,11 @@ public enum SkiaExternalTextureKind
 	Vulkan,
 	/// <summary>An ID3D12Resource / D3D11 texture.</summary>
 	Direct3D,
+	/// <summary>
+	/// A GL texture name bound to GL_TEXTURE_EXTERNAL_OES (an Android SurfaceTexture fed by a decoder or camera). A GL
+	/// frame (<see cref="Gl"/>) that accepts it says so by wrapping it.
+	/// </summary>
+	GlExternal,
 }
 
 /// <summary>A platform GPU texture holding one video or camera frame, for <see cref="ISkiaGpuFrame.Wrap"/>.</summary>

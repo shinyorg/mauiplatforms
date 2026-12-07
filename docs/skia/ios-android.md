@@ -84,8 +84,8 @@ permission for Battery, iOS `LSApplicationQueriesSchemes` for `CanOpen`).
 | Start | `IosSkiaApplication.Run<TApp>(args)`; `TApp : IosSkiaApplication` overrides `CreateMauiApp` with `UseMauiAppSkiaIos(_ => new App())`. UIKit's scene life cycle: the head's Info.plist declares `SkiaSceneDelegate` in `UIApplicationSceneManifest`; each connected `UIWindowScene` is one MAUI window (the first starts MAUI). |
 | Surface | `MTKView` with Skia Ganesh on Metal (the macOS host's drawing code). A frame the scene asks for is drawn at the next display refresh by a paused `CADisplayLink`, not with `setNeedsDisplay`: a page that asks for frames while drawing (an animation) otherwise kept Core Animation's commit busy and starved the main queue (the first tour hung on the Scheduler page). UIKit's own redraws (resizes) still come through `setNeedsDisplay`. |
 | Safe area, keyboard | The scene is laid out inside the safe area and above the docked keyboard (`UIKeyboardWillChangeFrame`); the strips outside it show the theme's background. Rotation and resizes relayout. |
-| Touch | `touchesBegan/Moved/Ended/Cancelled`, one pointer id per `UITouch` (multi-touch on, so pinch works); Apple Pencil is `Pen`. |
-| Text | A hidden responder implementing `UIKeyInput` plus the `UITextInputTraits` (keyboard type from `Entry.Keyboard`, secure entry, return key) takes the on-screen keyboard: text goes to the focused field, backspace and return as keys. Hardware keyboards: `pressesBegan` offers every key to the scene first (shortcuts, arrows, backspace), and UIKit types it only when nothing handled it, as on the Mac. |
+| Touch | `touchesBegan/Moved/Ended/Cancelled`, one pointer id per `UITouch` (multi-touch on, so pinch works); Apple Pencil is `Pen`. An exception from a gesture handler is reported (`SkiaDiagnostics`) instead of being thrown back into UIKit, which ended the app. |
+| Text | A hidden responder implementing `UIKeyInput` plus the `UITextInputTraits` (keyboard type from `Entry.Keyboard`, secure entry, return key, sentence capitalization for the default/chat/text keyboards as in MAUI) takes the on-screen keyboard: text goes to the focused field, backspace and return as keys. Done on a single-line field fires Completed and ends editing (the keyboard goes away) unless Completed moved focus; the number and phone pads get MAUI's Done bar. When the keyboard comes up, or a field gains focus under it, the field is scrolled into view (`SkiaRoot.RevealTextInput`). The edit menu (`UIEditMenuInteraction`, iOS 16+: Cut, Copy, Paste, Select All, run as the field's own shortcuts) opens on a long press in the focused field and when a touch leaves text selected (double tap, drag). Hardware keyboards: `pressesBegan` offers every key to the scene first (shortcuts, arrows, backspace), and UIKit types it only when nothing handled it, as on the Mac; keys the field didn't take aren't offered a second time by the view controller. |
 | Other | `CADisplayLink` ticker, main-queue dispatcher, `UIPasteboard` clipboard, light/dark from the trait collection (status bar style follows the theme), scene foreground/background as MAUI's Resumed/Stopped, `WKWebView` WebView and HybridWebView over the canvas (the macOS implementation, ported). |
 
 ## Android host (`Platform.Maui.Skia.Android`)
@@ -95,8 +95,9 @@ permission for Battery, iOS `LSApplicationQueriesSchemes` for `CanOpen`).
 | Start | The app's main activity derives from `SkiaActivity` and overrides `CreateMauiApp` with `UseMauiAppSkiaAndroid(_ => new App())`; declare `ConfigurationChanges = SkiaActivity.HandledConfigurationChanges` so rotation and theme changes resize instead of recreating the activity. The MAUI app lives as long as the process: a recreated activity adopts the window, and after the activity finished, the next one opens a new window (as MAUI does). |
 | Surface | A `SurfaceView` with an EGL window surface and Skia Ganesh GL (ES 3, else 2), drawn on the UI thread (where MAUI and the scene live) at the next `Choreographer` frame after the scene asks. |
 | Insets | Edge to edge (Android 15+ enforces it): the scene is laid out inside the system bars, display cutout and IME insets; status and navigation bar icons follow the theme. |
-| Touch | `MotionEvent` pointers, each its own id (pinch works); mouse hover, wheel and pointer icons for desktop-mode and ChromeOS. |
-| Text | `OnCreateInputConnection` returns an `InputConnection`: committed and composing (Gboard's preedit) text go to the field, `deleteSurroundingText`/key events become Backspace/Delete, the action key Enter; `EditorInfo` input type from `Entry.Keyboard`, password and multi-line, `IME_FLAG_NO_EXTRACT_UI`. Hardware keys go to the scene first, then type. |
+| Touch | `MotionEvent` pointers, each its own id (pinch works); mouse hover, wheel and pointer icons for desktop-mode and ChromeOS. Exceptions from gesture handlers are reported, not thrown into Android. |
+| Text | `OnCreateInputConnection` returns an `InputConnection`: committed and composing (Gboard's preedit) text go to the field, `deleteSurroundingText`/key events become Backspace/Delete, the action key Enter; `EditorInfo` input type from `Entry.Keyboard`, password and multi-line, `IME_FLAG_NO_EXTRACT_UI`. Hardware keys go to the scene first, then type. When the IME inset grows, the focused field is scrolled into view. |
+| Media | `AndroidMediaPlatform`: Shiny MediaElement and VideoText play through `MediaPlayer` into a `SurfaceTexture` on the window's GL context, drawn as a `GL_TEXTURE_EXTERNAL_OES` texture in the scene (the surface view is the `ISkiaGpuFrame`). Details: [media-camera-plan.md](media-camera-plan.md#android-host-2026-12-07-mediaelement-and-videotext). No camera yet. |
 | Other | `Choreographer` ticker, main-`Handler` dispatcher and timers, `ClipboardManager`, light/dark from the configuration, back (also Android 13+'s `OnBackInvokedCallback`, the only path with predictive back) to the scene (Escape: dialogs, popups) then `Window.BackButtonClicked` (navigation, closing the flyout), else the task goes to the background. |
 | Web views | Android `WebView`s over the canvas, placed and clipped like the Apple hosts' WKWebViews. HybridWebView serves the page from the app's Android assets at `https://0.0.0.1/` (MAUI's own Android origin) through `WebViewClient.ShouldInterceptRequest`, which puts .NET MAUI's `window.HybridWebView` bridge at the top of every HTML page's head and answers `_framework/hybridwebview.js`; the page's messages come back as `fetch` requests to `https://0.0.0.1/__mauihybrid?...` that the client takes itself (no `addJavascriptInterface`, whose `[Export]` binding the no-reflection rule rules out), and .NET calls into the page with `evaluateJavascript` (an awaited `InvokeJavaScriptAsync` reports back through the same channel). |
 
@@ -115,6 +116,18 @@ SIMCTL_CHILD_SKIA_SNAPSHOT=/tmp/ios.png xcrun simctl launch --console booted org
 xcrun simctl io booted screenshot /tmp/sim.png        # the simulator's screen only
 xcrun simctl ui booted appearance dark                # live theme switch
 ```
+
+Driving iOS input: `simctl` can't send touches or keys and idb isn't installed, so input was driven with a small
+XCUITest bundle (an app target plus a UI-test target made with xcodegen, outside the repo) whose single test polls a
+command file and runs each line as real XCUITest input against `org.shiny.skia.sample` through
+`XCUIApplication(bundleIdentifier:)`: `tap x y`, `dtap`, `press x y secs`, `drag x1 y1 x2 y2 press velocity hold`
+(slow drags and flicks), `pinch scale velocity`, `rotate landscapeLeft`, soft-keyboard keys by label
+(`app.keyboards.keys["a"]`), hardware keys (`typeKey`), the edit menu (`app.menuItems`), screenshots. Coordinates
+are points in the app's (rotated) frame. It goes through the system's real touch and keyboard paths, the way a finger
+does. `typeText` can't be used: XCUITest wants an accessibility element with keyboard focus, which the drawn scene
+doesn't expose yet (no UIAccessibility bridge). Incremental iOS builds: the R2R step kept stale copies of changed
+project-reference assemblies in the app (`obj/.../R2R`); delete that folder before building to be sure the app has
+your change.
 
 Android emulator:
 
@@ -142,15 +155,42 @@ Verified on the iPhone 18 Pro simulator (iOS 27.2) and an arm64 Android 17 (API 
   keyboard, rotation to landscape (cutout inset), back closing the flyout then backgrounding the task, a recreated
   activity reopening the window, and the HybridWebView bridge in all three directions (JavaScript's `InvokeDotNet`,
   .NET's `InvokeJavaScriptAsync` and raw messages).
-- **iOS:** the simulator has no command-line way to inject touches or keys (`simctl` can't, and idb isn't installed),
-  so the touch, keyboard and web view input paths are built but not yet exercised by a run.
+- **iOS, with real input through XCUITest (2026-12-07, a dedicated iPhone 18 Pro simulator):** every scenario below
+  passes after the fixes listed with it.
+
+  | Scenario | Result |
+  |---|---|
+  | Buttons, Switch, CheckBox, RadioButton, Stepper taps; Slider thumb drags | Pass |
+  | ScrollView / CollectionView drag scrolling; CollectionView item selection | Pass |
+  | Momentum (flick) | **Fixed**: a fling's first animation frame had no elapsed time, so the offset didn't move and the fling stopped at once (`SkiaScrollView.Fling`, every platform's touch scrolling) |
+  | Nested scrolling: a ScrollView inside a scrolling page, RefreshView pull | **Fixed**: the outer scroll view took every vertical drag (outermost ancestors intercept first), so an inner list never scrolled by touch and a RefreshView inside a scrolling page never pulled. A scroll view now takes a drag only if it can move that way and no scroll view under the finger inside it can. |
+  | SwipeView swipe, RefreshView inside a page whose scroll view captured the press | **Fixed**: interception only asked the capturing view's ancestors; when a scroll view took the press because nothing under the finger did, the SwipeView/RefreshView inside it was never asked. Ancestors of the pressed view inside the capture are asked too. |
+  | Swipe, pan, pinch gesture recognizers (gallery demos, Shiny Image Viewer, Zoom & Pan) | **Fixed**: (1) a pinch handler that adds a recognizer (Shiny's ZoomPanController adds its pan once zoomed) crashed the app with "Collection was modified" (recognizer lists are now snapshotted before raising); (2) after a pinch whose last lifted finger wasn't the first one, the press state stayed set and the next touch was taken for a second finger (pans and taps dead until relaunch). |
+  | PointerGestureRecognizer Released on touch | **Fixed**: inside a scrolling page the scroll view captured the touch, so Released never came (`SkiaRoot.WatchPointerRelease`). |
+  | Entry/Editor: soft keyboard shows, typing, digits, shift, backspace, caret placement by tap, double-tap word selection, return | Pass; Done now ends editing on single-line fields (was: the keyboard stayed up) |
+  | Field hidden by the keyboard | **Fixed**: the scene shrank but the focused field stayed under the keyboard; it is now scrolled into view (also in landscape and when focus moves between fields under the keyboard) |
+  | Numeric keyboard | DecimalPad shows; **added** the Done bar (the pad has no return key) |
+  | Cut / copy / paste / select all by touch | **Added**: the edit menu (there was no way to copy or paste by touch) |
+  | Autocorrection, marked text (CJK) | Not supported: needs `UITextInput` (open problem 1) |
+  | Hardware keyboard: letters, arrows, ⌘A, accelerators (⌘⇧B on Menus & Shortcuts) | Pass; unhandled keys were offered to the scene twice (fixed). XCUITest's `typeKey` for Delete/Return delivered no event at all to the app, so those two weren't verified with a hardware keyboard. |
+  | Picker, DatePicker (month navigation, day), TimePicker wheels + Done | Pass; **fixed**: lifting a finger after scrolling a picker list picked the row under it |
+  | FlyoutPage and Shell flyouts: hamburger, scrim tap | Pass; **added** edge swipe to open and swipe to close (`FlyoutPage.IsGestureEnabled`; Shell with `FlyoutBehavior.Flyout`), as the native iOS flyouts do |
+  | Shell bottom tabs, query navigation and back; modals (full window, dialog, tap outside); alerts, action sheet, prompt (keyboard over the dialog) | Pass |
+  | Context menu by long press (Menus & Shortcuts) | Pass |
+  | CarouselView swipe | Pass |
+  | Rotation (landscape and back, with the keyboard up), safe areas | Pass |
+
+  Screenshots of the key ones (tap, flick, swipe, pull, pinch, keyboard reveal, edit menu, landscape) were taken with
+  `simctl io screenshot`; the web views' own input (WKWebView) and Apple Pencil weren't exercised.
 
 Open problems and next steps:
 
-1. **Exercise iOS input**: touches, the on-screen and hardware keyboards and the HybridWebView bridge on iOS, by hand
-   or with idb / XCUITest.
-2. **UITextInput** on iOS instead of `UIKeyInput`: marked text (CJK input methods), autocorrection and the caret
-   magnifier need the text-position protocol; until then autocorrection is turned off.
+1. **UITextInput** on iOS instead of `UIKeyInput`: marked text (CJK input methods), autocorrection, the caret
+   magnifier, selection handles and automatic capitalization (UIKit doesn't shift for a plain `UIKeyInput`) need the
+   text-position protocol; until then autocorrection is turned off.
+2. **iOS input still unverified**: the HybridWebView bridge, Apple Pencil, hardware Delete/Return (see above), iPad
+   pointer and keyboard; the drawn menu bar shows on iPhone too (MAUI's iOS backend ignores `MenuBarItems`; iPadOS 26
+   has a system menu bar the host could fill instead).
 3. **Multiple windows**: iPad scenes beyond the first and Android multi-window / `Application.OpenWindow` aren't wired
    up (each platform shows one MAUI window).
 4. **Accessibility** bridges (UIAccessibility, AccessibilityNodeProvider) over `SkiaAccessibility`.

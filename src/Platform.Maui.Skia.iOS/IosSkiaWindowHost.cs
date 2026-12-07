@@ -143,6 +143,16 @@ public sealed class IosSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews
 			return;
 		_keyboardOverlap = overlap;
 		OnLayoutChanged();
+		// The window got smaller: keep the field being edited above the keyboard.
+		if (overlap > 0)
+			_root?.RevealTextInput();
+	}
+
+	/// <summary>A text field gained focus while the keyboard was already up (its frame won't change): reveal it.</summary>
+	internal void OnTextInputTargetChanged()
+	{
+		if (_keyboardOverlap > 0)
+			CoreFoundation.DispatchQueue.MainQueue.DispatchAsync(() => _root?.RevealTextInput());
 	}
 
 	internal void OnThemeChanged(UITraitCollection traits) => _application.SetSystemTheme(IosTheme.Current(traits));
@@ -236,13 +246,16 @@ sealed class SkiaViewController : UIViewController
 
 	public override void PressesBegan(NSSet<UIPress> presses, UIPressesEvent evt)
 	{
-		if (!IosKeys.Down(_host.Root, presses))
+		// While a field is edited the key input view offered these presses already; they reach this controller
+		// only because the scene didn't handle them, so they aren't offered twice.
+		if (_skiaView.IsEditingText || !IosKeys.Down(_host.Root, presses))
 			base.PressesBegan(presses, evt);
 	}
 
 	public override void PressesEnded(NSSet<UIPress> presses, UIPressesEvent evt)
 	{
-		IosKeys.Up(_host.Root, presses);
+		if (!_skiaView.IsEditingText)
+			IosKeys.Up(_host.Root, presses);
 		base.PressesEnded(presses, evt);
 	}
 
@@ -326,6 +339,7 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 	readonly SkiaKeyInputView _keyInput;
 	long _nextTouchId = 1;
 	CADisplayLink? _frameLink;
+	SkiaView? _textInputTarget;
 
 	public SkiaMetalUIView(IosSkiaWindowHost host) : base(CGRect.Empty, MTLDevice.SystemDefault)
 	{
@@ -349,6 +363,26 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 
 		_keyInput = new SkiaKeyInputView(host) { Frame = new CGRect(0, 0, 1, 1), Alpha = 0 };
 		AddSubview(_keyInput);
+
+		// The text edit menu (cut, copy, paste, select all) for the focused drawn field: on a long press in it, and
+		// when a touch in it leaves text selected (a double tap, a drag). The recognizer only watches: the touches
+		// still reach the scene.
+		if (OperatingSystem.IsIOSVersionAtLeast(16))
+		{
+			// On the key input view: the menu's standard actions come from the responder chain of the interaction's
+			// view, and that view is the first responder implementing them.
+			_editMenu = new UIEditMenuInteraction((IUIEditMenuInteractionDelegate?)null);
+			_keyInput.AddInteraction(_editMenu);
+			_keyInput.BeforeEdit = DismissEditMenu;
+			var longPress = new UILongPressGestureRecognizer(OnLongPress)
+			{
+				CancelsTouchesInView = false,
+				DelaysTouchesBegan = false,
+				DelaysTouchesEnded = false,
+				MinimumPressDuration = 0.5,
+			};
+			AddGestureRecognizer(longPress);
+		}
 	}
 
 	// ── Drawing ─────────────────────────────────────────────────────────────
@@ -449,36 +483,103 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 
 	static IEnumerable<UITouch> Touches(NSSet touches) => touches.ToArray<UITouch>();
 
+	/// <summary>
+	/// Hands one touch to the scene. An exception from app code (a gesture handler) is reported, not thrown back
+	/// into UIKit, where it would end the app.
+	/// </summary>
+	void Safely(UITouch touch, Action<UITouch, SkiaRoot> deliver)
+	{
+		if (_host.Root is not { } root)
+			return;
+		try
+		{
+			deliver(touch, root);
+		}
+		catch (Exception ex)
+		{
+			SkiaDiagnostics.ReportUnhandled("touch", ex);
+		}
+	}
+
 	public override void TouchesBegan(NSSet touches, UIEvent? evt)
 	{
 		foreach (var touch in Touches(touches))
-			_host.Root?.OnPointerPressed(TouchId(touch), _host.ToScene(touch.LocationInView(this)), PointerDevice(touch), SkiaPointerButtons.Primary, Modifiers(evt));
+			Safely(touch, (t, root) => root.OnPointerPressed(TouchId(t), _host.ToScene(t.LocationInView(this)), PointerDevice(t), SkiaPointerButtons.Primary, Modifiers(evt)));
 	}
 
 	public override void TouchesMoved(NSSet touches, UIEvent? evt)
 	{
 		foreach (var touch in Touches(touches))
-			_host.Root?.OnPointerMoved(TouchId(touch), _host.ToScene(touch.LocationInView(this)), PointerDevice(touch), SkiaPointerButtons.Primary, Modifiers(evt));
+			Safely(touch, (t, root) => root.OnPointerMoved(TouchId(t), _host.ToScene(t.LocationInView(this)), PointerDevice(t), SkiaPointerButtons.Primary, Modifiers(evt)));
 	}
 
 	public override void TouchesEnded(NSSet touches, UIEvent? evt)
 	{
-		foreach (var touch in Touches(touches))
-			_host.Root?.OnPointerReleased(EndTouch(touch), _host.ToScene(touch.LocationInView(this)), PointerDevice(touch), SkiaPointerButtons.Primary, Modifiers(evt));
+		var all = Touches(touches).ToList();
+		foreach (var touch in all)
+			Safely(touch, (t, root) => root.OnPointerReleased(EndTouch(t), _host.ToScene(t.LocationInView(this)), PointerDevice(t), SkiaPointerButtons.Primary, Modifiers(evt)));
+		if (all.Count == 1 && _touchIds.Count == 0 && all[0].Type != UITouchType.Stylus)
+			OfferEditMenu(all[0].LocationInView(this), afterLongPress: false);
+	}
+
+	// ── Text edit menu ──────────────────────────────────────────────────────
+
+	readonly UIEditMenuInteraction? _editMenu;
+	bool _longPressInField;
+
+	void OnLongPress(UILongPressGestureRecognizer recognizer)
+	{
+		if (recognizer.State == UIGestureRecognizerState.Began)
+			_longPressInField = InFocusedField(recognizer.LocationInView(this));
+		else if (recognizer.State is UIGestureRecognizerState.Ended && _longPressInField)
+			OfferEditMenu(recognizer.LocationInView(this), afterLongPress: true);
+		if (recognizer.State is UIGestureRecognizerState.Ended or UIGestureRecognizerState.Cancelled or UIGestureRecognizerState.Failed)
+			_longPressInField = false;
+	}
+
+	bool InFocusedField(CGPoint point)
+		=> _host.Root is { IsTextInputFocused: true, FocusedView: { } field } && field.BoundsInRoot().Contains(_host.ToScene(point));
+
+	/// <summary>Shows the edit menu over a touch in the focused field after a long press, or when it left a selection.</summary>
+	void OfferEditMenu(CGPoint point, bool afterLongPress)
+	{
+		if (_editMenu is null || !OperatingSystem.IsIOSVersionAtLeast(16) || !InFocusedField(point))
+			return;
+		var state = _keyInput.State;
+		if (state is null || (!afterLongPress && state.SelectionLength == 0))
+			return;
+		_editMenu.PresentEditMenu(UIEditMenuConfiguration.Create(null, _keyInput.ConvertPointFromView(point, this)));
+	}
+
+	/// <summary>Hides the edit menu (typing, focus moving away).</summary>
+	internal void DismissEditMenu()
+	{
+		if (_editMenu is not null && OperatingSystem.IsIOSVersionAtLeast(16))
+			_editMenu.DismissMenu();
 	}
 
 	public override void TouchesCancelled(NSSet touches, UIEvent? evt)
 	{
 		foreach (var touch in Touches(touches))
-			_host.Root?.OnPointerCanceled(EndTouch(touch));
+			Safely(touch, (t, root) => root.OnPointerCanceled(EndTouch(t)));
 	}
 
 	// ── Text input ──────────────────────────────────────────────────────────
+
+	/// <summary>True while the key input view (a focused text field) is the first responder.</summary>
+	internal bool IsEditingText => _keyInput.IsFirstResponder;
 
 	internal void SetTextInput(SkiaTextInputState? state)
 	{
 		var wasEditing = _keyInput.State is not null;
 		_keyInput.State = state;
+		var target = state is null ? null : _host.Root?.FocusedView;
+		if (target != _textInputTarget)
+		{
+			_textInputTarget = target;
+			if (target is not null)
+				_host.OnTextInputTargetChanged();
+		}
 		if (state is null)
 		{
 			if (wasEditing && _keyInput.IsFirstResponder)
@@ -506,7 +607,7 @@ sealed class SkiaKeyInputView : UIView, IUIKeyInput
 {
 	readonly IosSkiaWindowHost _host;
 	SkiaTextInputState? _state;
-	(UIKeyboardType, bool, UIReturnKeyType) _appliedTraits;
+	(UIKeyboardType, bool, UIReturnKeyType, UITextAutocapitalizationType) _appliedTraits;
 
 	public SkiaKeyInputView(IosSkiaWindowHost host) => _host = host;
 
@@ -517,33 +618,101 @@ sealed class SkiaKeyInputView : UIView, IUIKeyInput
 	}
 
 	/// <summary>Whether the focused field wants another keyboard than the one showing (reloadInputViews applies it).</summary>
-	public bool TraitsChanged => _appliedTraits != (KeyboardType, SecureTextEntry, ReturnKeyType);
+	public bool TraitsChanged => _appliedTraits != (KeyboardType, SecureTextEntry, ReturnKeyType, AutocapitalizationType);
 
 	public override bool CanBecomeFirstResponder => _state is not null;
 
 	public override bool BecomeFirstResponder()
 	{
-		_appliedTraits = (KeyboardType, SecureTextEntry, ReturnKeyType);
+		_appliedTraits = (KeyboardType, SecureTextEntry, ReturnKeyType, AutocapitalizationType);
 		return base.BecomeFirstResponder();
 	}
 
 	public override void ReloadInputViews()
 	{
-		_appliedTraits = (KeyboardType, SecureTextEntry, ReturnKeyType);
+		_appliedTraits = (KeyboardType, SecureTextEntry, ReturnKeyType, AutocapitalizationType);
 		base.ReloadInputViews();
+	}
+
+	UIToolbar? _doneBar;
+
+	/// <summary>
+	/// The number and phone pads have no return key: a Done bar above them ends editing, as MAUI's iOS Entry does
+	/// (MauiDoneAccessoryView).
+	/// </summary>
+	public override UIView? InputAccessoryView
+	{
+		get
+		{
+			if (_state is { IsMultiline: true } || KeyboardType is not (UIKeyboardType.DecimalPad or UIKeyboardType.PhonePad or UIKeyboardType.NumberPad))
+				return null;
+			if (_doneBar is null)
+			{
+				_doneBar = new UIToolbar(new CGRect(0, 0, 320, 44));
+				_doneBar.SetItems(
+				[
+					new UIBarButtonItem(UIBarButtonSystemItem.FlexibleSpace),
+					new UIBarButtonItem(UIBarButtonSystemItem.Done, (_, _) => InsertText("\n")),
+				], false);
+				_doneBar.SizeToFit();
+			}
+			return _doneBar;
+		}
 	}
 
 	public bool HasText => _state is { Text.Length: > 0 };
 
+	// UIResponderStandardEditActions: what the edit menu offers, run as the scene's own shortcuts (the field copies
+	// and pastes through the host clipboard, UIPasteboard).
+
+	public override bool CanPerform(Selector action, NSObject? withSender)
+	{
+		if (_state is not { } state)
+			return false;
+		return action.Name switch
+		{
+			"cut:" or "copy:" => state.SelectionLength > 0 && !state.IsPassword,
+			"paste:" => UIPasteboard.General.HasStrings,
+			"selectAll:" => state.Text.Length > 0 && state.SelectionLength < state.Text.Length,
+			_ => false,
+		};
+	}
+
+	public override void Cut(NSObject? sender) => Shortcut("x");
+
+	public override void Copy(NSObject? sender) => Shortcut("c");
+
+	public override void Paste(NSObject? sender) => Shortcut("v");
+
+	public override void SelectAll(NSObject? sender) => Shortcut("a");
+
+	void Shortcut(string key)
+	{
+		if (_host.Root is not { } root)
+			return;
+		root.OnKeyDown(key, SkiaKeyModifiers.Meta);
+		root.OnKeyUp(key, SkiaKeyModifiers.Meta);
+	}
+
+	/// <summary>Runs before typed text or a backspace is applied (the window hides its edit menu).</summary>
+	internal Action? BeforeEdit { get; set; }
+
 	public void InsertText(string text)
 	{
+		BeforeEdit?.Invoke();
 		if (_host.Root is not { } root)
 			return;
 		if (text == "\n")
 		{
-			if (!root.OnKeyDown("Enter", SkiaKeyModifiers.None) && _state is { IsMultiline: true })
+			var field = root.FocusedView;
+			var multiline = _state is { IsMultiline: true };
+			if (!root.OnKeyDown("Enter", SkiaKeyModifiers.None) && multiline)
 				root.OnTextInput(text);
 			root.OnKeyUp("Enter", SkiaKeyModifiers.None);
+			// The Done key of a single-line field ends editing, as on a native iOS Entry: Completed has fired, and the
+			// keyboard goes away unless the app moved focus elsewhere from Completed.
+			if (!multiline && field is not null && root.FocusedView == field)
+				root.Focus(null);
 			return;
 		}
 		root.OnTextInput(text);
@@ -551,6 +720,7 @@ sealed class SkiaKeyInputView : UIView, IUIKeyInput
 
 	public void DeleteBackward()
 	{
+		BeforeEdit?.Invoke();
 		if (_host.Root is not { } root)
 			return;
 		root.OnKeyDown("Backspace", SkiaKeyModifiers.None);
@@ -593,9 +763,12 @@ sealed class SkiaKeyInputView : UIView, IUIKeyInput
 	[Export("smartDashesType")]
 	public UITextSmartDashesType SmartDashesType => UITextSmartDashesType.No;
 
+	// As MAUI's iOS Entry: sentences for the default, chat and text keyboards, none for the others.
 	[Export("autocapitalizationType")]
 	public UITextAutocapitalizationType AutocapitalizationType
-		=> _state?.Keyboard == Keyboard.Chat || _state?.Keyboard == Keyboard.Text ? UITextAutocapitalizationType.Sentences : UITextAutocapitalizationType.None;
+		=> _state?.Keyboard is not { } keyboard || keyboard == Keyboard.Default || keyboard == Keyboard.Chat || keyboard == Keyboard.Text
+			? UITextAutocapitalizationType.Sentences
+			: UITextAutocapitalizationType.None;
 
 	public override void PressesBegan(NSSet<UIPress> presses, UIPressesEvent evt)
 	{

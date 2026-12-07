@@ -31,6 +31,41 @@ public class SkiaShellView : SkiaView
 	public SkiaFlyoutScrim Scrim { get; } = new();
 	public SkiaFlyoutPane Pane { get; } = new() { ClipsToBounds = true };
 	public SkiaShellFlyoutList Items { get; } = new();
+
+	/// <summary>How far the flyout is open and how wide it is, or null when a touch swipe can't open or close it.</summary>
+	public Func<(double Open, double Width)?>? SwipeState { get; set; }
+
+	/// <summary>A swipe moved the flyout: the new open amount.</summary>
+	public event EventHandler<double>? SwipeMoved;
+
+	/// <summary>A swipe ended: its speed in open amounts per second (positive opens).</summary>
+	public event EventHandler<double>? SwipeEnded;
+
+	readonly SkiaSwipeTracker _swipe = new();
+
+	protected internal override void OnPreviewPointerPressed(SkiaPointerEventArgs e)
+		=> _swipe.Press(e, IsRightToLeft ? e.Position.X > Width - SkiaSwipeTracker.EdgeWidth : e.Position.X < SkiaSwipeTracker.EdgeWidth);
+
+	protected internal override bool OnInterceptPointerMoved(SkiaPointerEventArgs e)
+		=> _swipe.Intercept(e, IsRightToLeft, SwipeState?.Invoke());
+
+	protected override void OnPointerMoved(SkiaPointerEventArgs e)
+	{
+		if (_swipe.Move(e, IsRightToLeft) is { } open)
+			SwipeMoved?.Invoke(this, open);
+	}
+
+	protected override void OnPointerReleased(SkiaPointerEventArgs e)
+	{
+		if (_swipe.End(e, IsRightToLeft) is { } speed)
+			SwipeEnded?.Invoke(this, speed);
+	}
+
+	protected override void OnPointerCanceled(SkiaPointerEventArgs e)
+	{
+		if (_swipe.End(e, IsRightToLeft) is { } speed)
+			SwipeEnded?.Invoke(this, speed);
+	}
 }
 
 /// <summary>Shell's flyout items: a row per item or menu item (icon and title), in groups divided by separators.</summary>
@@ -205,6 +240,7 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 	double _open;
 	TimeSpan _animationStart = TimeSpan.MinValue;
 	double _animationFrom;
+	int _animationGeneration;
 
 	protected override SkiaShellView CreatePlatformView() => new();
 
@@ -217,6 +253,9 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 		platformView.TopTabs.TabSelected += OnTopTab;
 		platformView.BottomTabs.TabSelected += OnBottomTab;
 		platformView.KeyDown += OnKeyDown;
+		platformView.SwipeState = SwipeState;
+		platformView.SwipeMoved += OnSwipeMoved;
+		platformView.SwipeEnded += OnSwipeEnded;
 		VirtualView.Navigated += OnNavigated;
 		Controller.FlyoutItemsChanged += OnStructureChanged;
 		Controller.StructureChanged += OnStructureChanged;
@@ -231,6 +270,9 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 		platformView.TopTabs.TabSelected -= OnTopTab;
 		platformView.BottomTabs.TabSelected -= OnBottomTab;
 		platformView.KeyDown -= OnKeyDown;
+		platformView.SwipeState = null;
+		platformView.SwipeMoved -= OnSwipeMoved;
+		platformView.SwipeEnded -= OnSwipeEnded;
 		VirtualView.Navigated -= OnNavigated;
 		Controller.FlyoutItemsChanged -= OnStructureChanged;
 		Controller.StructureChanged -= OnStructureChanged;
@@ -253,6 +295,26 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 	}
 
 	void OnScrimTapped(object? sender, EventArgs e) => VirtualView.FlyoutIsPresented = false;
+
+	(double Open, double Width)? SwipeState()
+		=> _docked || VirtualView.FlyoutBehavior != FlyoutBehavior.Flyout ? null : (_open, PaneWidth(PlatformView.Width));
+
+	void OnSwipeMoved(object? sender, double open)
+	{
+		_animationGeneration++; // a running open/close animation stops
+		_open = open;
+		ApplyFlyout();
+	}
+
+	void OnSwipeEnded(object? sender, double speed)
+	{
+		var target = SkiaSwipeTracker.Settle(_open, speed);
+		var presented = target == 1;
+		if (VirtualView.FlyoutIsPresented != presented)
+			VirtualView.FlyoutIsPresented = presented; // MapFlyoutPresentation animates the rest of the way
+		else
+			AnimateFlyout(target);
+	}
 
 	void OnKeyDown(object? sender, SkiaKeyEventArgs e)
 	{
@@ -605,10 +667,13 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 		}
 		_animationFrom = _open;
 		_animationStart = TimeSpan.MinValue;
+		var generation = ++_animationGeneration;
 		PlatformView.RequestAnimationFrame(Step);
 
 		void Step(TimeSpan now)
 		{
+			if (generation != _animationGeneration)
+				return;
 			if (_animationStart == TimeSpan.MinValue)
 				_animationStart = now;
 			var t = Math.Clamp((now - _animationStart).TotalMilliseconds / 220, 0, 1);

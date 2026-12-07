@@ -257,6 +257,8 @@ public static class AndroidSkiaAppHostBuilderExtensions
 		});
 		builder.Services.RemoveAll<ITicker>();
 		builder.Services.AddSingleton<ITicker>(static _ => new AndroidTicker());
+		// Video players for the media adapters (Shiny MediaElement, VideoText): MediaPlayer into the scene's GL context.
+		builder.Services.TryAddSingleton<Microsoft.Maui.Platform.Skia.Media.ISkiaMediaPlatform>(static _ => new Media.AndroidMediaPlatform());
 		return builder;
 	}
 }

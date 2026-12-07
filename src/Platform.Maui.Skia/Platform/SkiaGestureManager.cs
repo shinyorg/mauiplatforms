@@ -32,6 +32,7 @@ internal sealed class SkiaGestureManager : IDisposable
 	int _panId;
 	bool _setCursor;
 	bool _pinching;
+	bool _pinched;
 	double _pinchDistance;
 	int _pressGeneration;
 	SkiaDragSession? _drag;
@@ -90,6 +91,10 @@ internal sealed class SkiaGestureManager : IDisposable
 	void OnPressed(object? sender, SkiaPointerEventArgs e)
 	{
 		SendPointer(PointerKind.Pressed, e);
+		// A pointer recognizer doesn't take the press, so on touch a scroll view around it captures the pointer:
+		// still tell the recognizer when it lifts.
+		if (!ClaimsPress && Recognizers.OfType<PointerGestureRecognizer>().Any())
+			_node.Root?.WatchPointerRelease(e.PointerId, _node, released => SendPointer(PointerKind.Released, released));
 		if (!HasPressGestures || !_view.IsEnabled)
 			return;
 
@@ -113,6 +118,7 @@ internal sealed class SkiaGestureManager : IDisposable
 		_pressed = true;
 		_panning = false;
 		_pinching = false;
+		_pinched = false;
 		_pressStart = e.WindowPosition;
 		_pressLocal = e.Position;
 		_pressDevice = e.Device;
@@ -139,7 +145,7 @@ internal sealed class SkiaGestureManager : IDisposable
 		if (_drag is not null && _panning)
 		{
 			_panning = false;
-			foreach (IPanGestureController pan in Recognizers.OfType<PanGestureRecognizer>())
+			foreach (IPanGestureController pan in Recognizers.OfType<PanGestureRecognizer>().ToList())
 				pan.SendPanCanceled(_view, _panId);
 		}
 	}
@@ -202,7 +208,12 @@ internal sealed class SkiaGestureManager : IDisposable
 		if (_pinching)
 		{
 			EndPinch();
-			// The gesture was a pinch: the remaining finger doesn't tap, pan or swipe.
+			_pinched = true;
+		}
+		if (_pinched)
+		{
+			// The gesture was a pinch: the remaining finger doesn't tap, pan or swipe, and lifting the last one (the
+			// primary or not) ends the press, so the next touch starts a new gesture.
 			if (_down.Count == 0)
 				_pressed = false;
 			return;
@@ -225,11 +236,11 @@ internal sealed class SkiaGestureManager : IDisposable
 		if (_panning)
 		{
 			_panning = false;
-			foreach (IPanGestureController pan in Recognizers.OfType<PanGestureRecognizer>())
+			foreach (IPanGestureController pan in Recognizers.OfType<PanGestureRecognizer>().ToList())
 				pan.SendPanCompleted(_view, _panId);
 		}
 
-		foreach (var swipe in Recognizers.OfType<SwipeGestureRecognizer>())
+		foreach (var swipe in Recognizers.OfType<SwipeGestureRecognizer>().ToList())
 			RaiseSwipe(swipe, dx, dy);
 
 		var inside = e.Position.X >= 0 && e.Position.Y >= 0 && e.Position.X <= _node.Width && e.Position.Y <= _node.Height;
@@ -249,12 +260,12 @@ internal sealed class SkiaGestureManager : IDisposable
 	{
 		if (_panning)
 		{
-			foreach (IPanGestureController pan in Recognizers.OfType<PanGestureRecognizer>())
+			foreach (IPanGestureController pan in Recognizers.OfType<PanGestureRecognizer>().ToList())
 				pan.SendPanCanceled(_view, _panId);
 		}
 		if (_pinching)
 		{
-			foreach (IPinchGestureController pinch in Recognizers.OfType<PinchGestureRecognizer>())
+			foreach (IPinchGestureController pinch in Recognizers.OfType<PinchGestureRecognizer>().ToList())
 				pinch.SendPinchCanceled(_view);
 		}
 		_drag?.Cancel();
@@ -289,14 +300,14 @@ internal sealed class SkiaGestureManager : IDisposable
 		if (_panning)
 		{
 			_panning = false;
-			foreach (IPanGestureController pan in Recognizers.OfType<PanGestureRecognizer>())
+			foreach (IPanGestureController pan in Recognizers.OfType<PanGestureRecognizer>().ToList())
 				pan.SendPanCanceled(_view, _panId);
 		}
 		var (a, b) = TwoPointers();
 		_pinching = true;
 		_pinchDistance = Math.Max(1, Distance(a, b));
 		var origin = ScaleOrigin(Midpoint(a, b));
-		foreach (IPinchGestureController pinch in Recognizers.OfType<PinchGestureRecognizer>())
+		foreach (IPinchGestureController pinch in Recognizers.OfType<PinchGestureRecognizer>().ToList())
 			pinch.SendPinchStarted(_view, origin);
 	}
 
@@ -309,14 +320,14 @@ internal sealed class SkiaGestureManager : IDisposable
 		var scale = distance / _pinchDistance;
 		_pinchDistance = distance;
 		var origin = ScaleOrigin(Midpoint(a, b));
-		foreach (IPinchGestureController pinch in Recognizers.OfType<PinchGestureRecognizer>())
+		foreach (IPinchGestureController pinch in Recognizers.OfType<PinchGestureRecognizer>().ToList())
 			pinch.SendPinch(_view, scale, origin);
 	}
 
 	void EndPinch()
 	{
 		_pinching = false;
-		foreach (IPinchGestureController pinch in Recognizers.OfType<PinchGestureRecognizer>())
+		foreach (IPinchGestureController pinch in Recognizers.OfType<PinchGestureRecognizer>().ToList())
 			pinch.SendPinchEnded(_view);
 	}
 
@@ -350,7 +361,7 @@ internal sealed class SkiaGestureManager : IDisposable
 			return;
 		}
 		_wheelPinching = false;
-		foreach (IPinchGestureController pinch in Recognizers.OfType<PinchGestureRecognizer>())
+		foreach (IPinchGestureController pinch in Recognizers.OfType<PinchGestureRecognizer>().ToList())
 			pinch.SendPinchEnded(_view);
 	}
 
