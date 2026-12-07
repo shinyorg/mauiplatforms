@@ -11,7 +11,7 @@ namespace Microsoft.Maui.Platform.Skia.Controls;
 /// editing, word and line navigation, clipboard, undo, input method composition, password masking, and scrolling
 /// to keep the caret in view. Typed characters arrive from the host as text input; this class handles the keys.
 /// </summary>
-public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient
+public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 {
 	string _text = "";
 	string _placeholder = "";
@@ -96,9 +96,10 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient
 	/// <summary>Draws the field's own background and outline. Off for a bare text area inside another control.</summary>
 	public bool ShowFrame { get => _showFrame; set => Set(ref _showFrame, value); }
 
+	/// <summary>Where the selection starts (MAUI's CursorPosition; the caret when nothing is selected).</summary>
 	public int CursorPosition
 	{
-		get => _caret;
+		get => SelectionStart;
 		set => Select(Math.Clamp(value, 0, _text.Length), Math.Clamp(value, 0, _text.Length) + SelectionLength);
 	}
 
@@ -371,6 +372,77 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient
 
 	public SkiaTextInputState GetTextInputState(Rect caretInWindow)
 		=> new(caretInWindow, Keyboard, _isMultiline, _isPassword, _isPassword ? "" : _text, SelectionStart, SelectionLength);
+
+	// ── Assistive technology (ISkiaSemanticText) ───────────────────────────
+
+	/// <summary>A screen reader's activation (double tap, VO-Space): focus the field with the caret at the end, as native fields do.</summary>
+	protected internal override bool OnSemanticAction(SkiaSemanticAction action)
+	{
+		if (action != SkiaSemanticAction.Activate || Root is not { } root || !IsFocusable)
+			return false;
+		root.Focus(this);
+		if (!IsFocused)
+			return false;
+		Select(_text.Length, _text.Length);
+		return true;
+	}
+
+	bool ISkiaSemanticText.SetSemanticText(string text)
+	{
+		if (_isReadOnly)
+			return false;
+		text ??= "";
+		if (!_isMultiline)
+			text = text.Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' ');
+		if (text.Length > _maxLength)
+			text = text[.._maxLength];
+		if (text == _text)
+			return true;
+		_composition = "";
+		Replace(0, _text.Length, text, coalesce: false);
+		return true;
+	}
+
+	void ISkiaSemanticText.SetSemanticSelection(int start, int length)
+	{
+		start = Math.Clamp(start, 0, _text.Length);
+		Select(start, Math.Clamp(start + Math.Max(0, length), 0, _text.Length));
+	}
+
+	Rect? ISkiaSemanticText.GetSemanticRangeBounds(int start, int length)
+	{
+		if (Width <= 0 || _composition.Length > 0)
+			return null;
+		var content = ContentRect;
+		var layout = CurrentLayout;
+		var boxWidth = (float)content.Width;
+		start = Math.Clamp(start, 0, _text.Length);
+		var end = Math.Clamp(start + Math.Max(0, length), start, _text.Length);
+		var rects = end > start
+			? SelectionRects(layout, start, end, boxWidth).ToList()
+			: [layout.CaretBounds(start, boxWidth)];
+		if (rects.Count == 0)
+			return null;
+		var left = rects.Min(r => r.Left);
+		var top = rects.Min(r => r.Top);
+		var right = rects.Max(r => r.Right);
+		var bottom = rects.Max(r => r.Bottom);
+		var origin = ToRoot(new Point(content.Left - _scrollX + left, TextTop(layout) + top));
+		return new Rect(origin.X, origin.Y, Math.Max(1, right - left), bottom - top);
+	}
+
+	int ISkiaSemanticText.GetSemanticLine(int index)
+		=> _isMultiline ? CurrentLayout.LineIndexOf(Math.Clamp(index, 0, _text.Length)) : 0;
+
+	(int Start, int Length) ISkiaSemanticText.GetSemanticLineRange(int line)
+	{
+		var lines = CurrentLayout.Lines;
+		if (!_isMultiline || lines.Count == 0)
+			return (0, _text.Length);
+		var l = lines[Math.Clamp(line, 0, lines.Count - 1)];
+		var start = Math.Clamp(l.Start, 0, _text.Length);
+		return (start, Math.Clamp(l.End, start, _text.Length) - start);
+	}
 
 	int IndexAt(Point point)
 	{

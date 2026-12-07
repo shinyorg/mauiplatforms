@@ -50,7 +50,12 @@ public sealed class IosSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews, ISkia
 
 	internal UIViewController ViewController => _controller;
 
-	public void Attach(SkiaRoot root) => _root = root;
+	public void Attach(SkiaRoot root)
+	{
+		_root = root;
+		_view.Accessibility?.Dispose();
+		_view.Accessibility = new IosAccessibility(_view, this, root);
+	}
 
 	/// <summary>The scene's area in the view: the safe area, less what the keyboard covers below it.</summary>
 	internal UIEdgeInsets ContentInsets
@@ -194,6 +199,8 @@ public sealed class IosSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews, ISkia
 	{
 		_closed = true;
 		_keyboardObserver.Dispose();
+		_view.Accessibility?.Dispose();
+		_view.Accessibility = null;
 		if (_root is { } root)
 			_application.OnWindowClosed(root);
 	}
@@ -412,6 +419,23 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 			AddGestureRecognizer(longPress);
 		}
 	}
+
+	// ── Accessibility: the drawn scene's items as this container's elements (see IosAccessibility) ──
+
+	internal IosAccessibility? Accessibility { get; set; }
+
+	public override bool IsAccessibilityElement { get => false; set { } }
+
+	/// <summary>The scene's items, then the native views placed over it (web views).</summary>
+	[Export("accessibilityElements")]
+	public NSObject[]? SceneAccessibilityElements
+	{
+		get => Accessibility?.Elements(Subviews.Where(v => v != _keyInput && !v.Hidden && v.Subviews.Length > 0));
+	}
+
+	/// <summary>The container side of scroll-to-visible (see <see cref="IosAccessibilityElement.AccessibilityScrollToVisible"/>).</summary>
+	[Export("accessibilityScrollToVisibleWithChild:")]
+	public bool AccessibilityScrollToVisible(NSObject child) => child is IosAccessibilityElement element && element.AccessibilityScrollToVisible();
 
 	// ── Drawing ─────────────────────────────────────────────────────────────
 

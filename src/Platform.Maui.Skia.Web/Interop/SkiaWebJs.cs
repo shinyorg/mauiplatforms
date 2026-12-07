@@ -182,6 +182,10 @@ public static partial class SkiaWebExports
 	[JSExport]
 	public static void OnSemanticActivate(double x, double y) => Guard("accessibility", () => Host?.ActivateSemantic(x, y));
 
+	/// <summary>A screen reader asked an item of the ARIA mirror for "focus", "increment" or "decrement". True when done.</summary>
+	[JSExport]
+	public static bool OnSemanticAction(string id, string action) => Guard("accessibility", () => Host?.SemanticAction(id, action) ?? false);
+
 	static void Guard(string context, Action action)
 	{
 		try

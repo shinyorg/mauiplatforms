@@ -71,6 +71,10 @@ internal sealed class WebSemantics(WebSkiaWindowHost host)
 					json.WriteNumber("level", node.HeadingLevel);
 				if (!node.Enabled)
 					json.WriteBoolean("disabled", true);
+				if (node.RangeFraction is { } fraction)
+					json.WriteNumber("fraction", Math.Round(fraction, 4));
+				if (node.Actions.HasFlag(SkiaSemanticActions.ShowMenu))
+					json.WriteBoolean("menu", true);
 				json.WriteNumber("x", Math.Round(node.Bounds.X + origin.X, 1));
 				json.WriteNumber("y", Math.Round(node.Bounds.Y + origin.Y, 1));
 				json.WriteNumber("w", Math.Round(node.Bounds.Width, 1));
@@ -97,6 +101,9 @@ internal sealed class WebSemantics(WebSkiaWindowHost host)
 		SkiaSemanticRole.List => "list",
 		SkiaSemanticRole.Tab => "tab",
 		SkiaSemanticRole.Group => "group",
+		SkiaSemanticRole.Stepper => "spinbutton",
+		SkiaSemanticRole.MenuBar => "menubar",
+		SkiaSemanticRole.MenuItem => "menuitem",
 		_ => "text",
 	};
 }

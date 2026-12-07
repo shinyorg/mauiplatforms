@@ -146,6 +146,8 @@ public class SkiaView
 	/// <summary>A stable id for the view in the accessibility tree.</summary>
 	internal int SemanticId => _semanticId != 0 ? _semanticId : _semanticId = Interlocked.Increment(ref s_nextSemanticId);
 
+	internal bool HasSemanticId(int id) => _semanticId != 0 && _semanticId == id;
+
 	/// <summary>
 	/// Whether the node acts on the pointer itself (a canvas raising touches, a text field, a scroll view): MAUI
 	/// recognizers that only watch a press (pinch, drag) then leave it to the node instead of taking it.
@@ -162,6 +164,17 @@ public class SkiaView
 	protected internal virtual bool? SemanticChecked => null;
 
 	protected internal virtual string? SemanticPlaceholder => null;
+
+	/// <summary>Sliders, steppers and progress bars: the value's place in its range, 0 to 1.</summary>
+	protected internal virtual double? SemanticRangeFraction => null;
+
+	/// <summary>
+	/// A host bridge asks for <paramref name="action"/> (VoiceOver's press or increment, ...). Return true when handled;
+	/// otherwise <see cref="SkiaAccessibility.Perform"/> falls back to a tap, arrow keys, focus or scrolling.
+	/// </summary>
+	protected internal virtual bool OnSemanticAction(SkiaSemanticAction action) => false;
+
+	internal bool HasContextMenu => Semantics.HasContextMenu;
 
 	/// <summary>Parts of one drawn view that read as items of their own (a tab bar's tabs). Activating one taps its center.</summary>
 	protected internal virtual void AddVirtualSemantics(List<SkiaVirtualSemantic> items)
@@ -615,6 +628,8 @@ public sealed class SkiaSemantics
 	public bool IsHidden { get; set; }
 	/// <summary>The view whose text names this one (AutomationProperties.LabeledBy), looked up when the tree is read.</summary>
 	public Func<SkiaView?>? LabeledBy { get; set; }
+	/// <summary>The view has a context menu (FlyoutBase.ContextFlyout): bridges offer "show menu".</summary>
+	public bool HasContextMenu { get; set; }
 }
 
 public enum SkiaSemanticRole
@@ -635,6 +650,12 @@ public enum SkiaSemanticRole
 	RadioButton,
 	/// <summary>A described container (a Border or layout with a Description).</summary>
 	Group,
+	/// <summary>A control that steps a value up and down (Stepper).</summary>
+	Stepper,
+	/// <summary>The drawn menu bar; its titles are <see cref="MenuItem"/> items.</summary>
+	MenuBar,
+	/// <summary>A menu bar title or an entry of a drawn menu.</summary>
+	MenuItem,
 }
 
 public enum SkiaCursor

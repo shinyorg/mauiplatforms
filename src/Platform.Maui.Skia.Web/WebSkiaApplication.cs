@@ -218,6 +218,25 @@ public sealed class WebSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews, ISkia
 		Root?.ActivateAt(position);
 	}
 
+	/// <summary>An action on an item of the ARIA mirror, by its id (unique across the page's windows).</summary>
+	internal bool SemanticAction(string id, string action)
+	{
+		SkiaSemanticAction? parsed = action switch
+		{
+			"focus" => SkiaSemanticAction.Focus,
+			"increment" => SkiaSemanticAction.Increment,
+			"decrement" => SkiaSemanticAction.Decrement,
+			"activate" => SkiaSemanticAction.Activate,
+			_ => null,
+		};
+		if (parsed is not { } a)
+			return false;
+		var done = SemanticRoots().Any(w => SkiaAccessibility.Perform(w.Root, id, a));
+		if (done)
+			_semantics.Invalidate();
+		return done;
+	}
+
 	public Size Size => _size;
 
 	public double Scale => _ratio;

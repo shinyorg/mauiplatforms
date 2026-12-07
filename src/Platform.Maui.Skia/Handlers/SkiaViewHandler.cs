@@ -185,6 +185,7 @@ public static class SkiaViewHandler
 			return;
 		var menu = (view as IContextFlyoutElement)?.ContextFlyout as IMenuFlyout;
 		var tip = (view as IToolTipElement)?.ToolTip?.Content?.ToString();
+		node.Semantics.HasContextMenu = menu is not null;
 		if (menu is null && string.IsNullOrEmpty(tip))
 		{
 			if (Extras.TryGetValue(node, out var existing))

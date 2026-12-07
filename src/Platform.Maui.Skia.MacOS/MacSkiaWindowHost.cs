@@ -45,7 +45,12 @@ public sealed class MacSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHo
 
 	internal SkiaRoot? Root => _root;
 
-	public void Attach(SkiaRoot root) => _root = root;
+	public void Attach(SkiaRoot root)
+	{
+		_root = root;
+		_view.Accessibility?.Dispose();
+		_view.Accessibility = new MacAccessibility(_view, root);
+	}
 
 	MacFlippedView? _overlay;
 
@@ -182,6 +187,8 @@ public sealed class MacSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHo
 		public override void WillClose(NSNotification notification)
 		{
 			host._closing = true;
+			host._view.Accessibility?.Dispose();
+			host._view.Accessibility = null;
 			if (host._root is { } root)
 				host._application.OnWindowClosed(root);
 		}
@@ -242,6 +249,31 @@ sealed class SkiaMetalView : MTKView, IMTKViewDelegate, INSTextInputClient
 	public override bool AcceptsFirstResponder() => true;
 
 	public override bool AcceptsFirstMouse(NSEvent? theEvent) => true;
+
+	// ── Accessibility: the drawn scene's items as this view's children (see MacAccessibility) ──
+
+	internal MacAccessibility? Accessibility { get; set; }
+
+	public override NSObject[]? AccessibilityChildren
+	{
+		get
+		{
+			var native = base.AccessibilityChildren ?? [];
+			return Accessibility is { } bridge ? [.. bridge.Children, .. native] : native;
+		}
+		set => base.AccessibilityChildren = value;
+	}
+
+	public override NSObject GetAccessibilityHitTest(CGPoint point)
+	{
+		var native = base.GetAccessibilityHitTest(point);
+		// A native view placed over the canvas (a web view) wins where it is.
+		if (native is not null && native != this)
+			return native;
+		return Accessibility?.HitTest(point) ?? this;
+	}
+
+	public override NSObject GetAccessibilityFocusedUIElement() => Accessibility?.Focused ?? base.GetAccessibilityFocusedUIElement();
 
 	internal void UpdateDrawableSize()
 	{

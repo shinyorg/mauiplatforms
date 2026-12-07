@@ -96,6 +96,53 @@ public class SkiaScrollView : SkiaView
 		SetOffset(new Point(offset.X + dx, offset.Y + dy));
 	}
 
+	/// <summary>Whether an accessibility scroll (<see cref="ScrollPage"/>) would move this view.</summary>
+	public bool CanScrollFor(SkiaSemanticAction action) => PageTarget(action) is { } target && target != ChildrenOffset;
+
+	/// <summary>Scrolls a page for assistive technology (VoiceOver's three-finger swipe, TalkBack's scroll actions).</summary>
+	public bool ScrollPage(SkiaSemanticAction action)
+	{
+		if (PageTarget(action) is not { } target || target == ChildrenOffset)
+			return false;
+		ScrollTo(target.X, target.Y, animated: false);
+		return true;
+	}
+
+	Point? PageTarget(SkiaSemanticAction action)
+	{
+		var offset = ChildrenOffset;
+		// A page, less a line of overlap so the reader keeps their place.
+		var pageX = Math.Max(1, Width - 40);
+		var pageY = Math.Max(1, Height - 40);
+		var vertical = MaxY > 0;
+		Point? target = action switch
+		{
+			SkiaSemanticAction.ScrollForward when vertical => new Point(offset.X, offset.Y + pageY),
+			SkiaSemanticAction.ScrollBackward when vertical => new Point(offset.X, offset.Y - pageY),
+			SkiaSemanticAction.ScrollForward or SkiaSemanticAction.ScrollRight => new Point(offset.X + pageX, offset.Y),
+			SkiaSemanticAction.ScrollBackward or SkiaSemanticAction.ScrollLeft => new Point(offset.X - pageX, offset.Y),
+			_ => null,
+		};
+		return target is { } t ? new Point(Math.Clamp(t.X, 0, MaxX), Math.Clamp(t.Y, 0, MaxY)) : null;
+	}
+
+	/// <summary>"Page 2 of 5" style position for assistive technology after a page scroll (1-based page, page count).</summary>
+	public (int Page, int Pages) PagePosition
+	{
+		get
+		{
+			var vertical = MaxY > 0;
+			var viewport = vertical ? Height : Width;
+			var content = vertical ? ContentSize.Height : ContentSize.Width;
+			var offset = vertical ? ChildrenOffset.Y : ChildrenOffset.X;
+			if (viewport <= 0)
+				return (1, 1);
+			var pages = Math.Max(1, (int)Math.Ceiling(content / viewport));
+			var page = Math.Clamp((int)Math.Round(offset / viewport) + 1, 1, pages);
+			return (page, pages);
+		}
+	}
+
 	void SetOffset(Point offset)
 	{
 		var clamped = new Point(Math.Clamp(offset.X, 0, MaxX), Math.Clamp(offset.Y, 0, MaxY));

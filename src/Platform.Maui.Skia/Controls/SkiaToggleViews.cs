@@ -274,6 +274,8 @@ public class SkiaSliderView : SkiaView
 	protected internal override string? SemanticValue => _value.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
 	public double Value { get => _value; set => Set(ref _value, value); }
 
+	protected internal override double? SemanticRangeFraction => Fraction;
+
 	double Fraction => _maximum > _minimum ? Math.Clamp((_value - _minimum) / (_maximum - _minimum), 0, 1) : 0;
 
 	const float ThumbRadius = 10;
@@ -391,6 +393,8 @@ public class SkiaProgressView : SkiaView
 	public double Progress { get => _progress; set => Set(ref _progress, Math.Clamp(value, 0, 1)); }
 
 	protected internal override string? SemanticValue => _progress.ToString("P0", System.Globalization.CultureInfo.CurrentCulture);
+
+	protected internal override double? SemanticRangeFraction => Math.Clamp(_progress, 0, 1);
 	public Color? ProgressColor { get; set; }
 
 	public override Size Measure(double widthConstraint, double heightConstraint)

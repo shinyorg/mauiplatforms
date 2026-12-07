@@ -97,6 +97,23 @@ public class SkiaMenuBarView : SkiaView
 	public SkiaMenuBarView()
 	{
 		HandlesInput = true;
+		Semantics.Role = SkiaSemanticRole.MenuBar;
+	}
+
+	protected internal override string? SemanticText => "Menu bar";
+
+	// Each title reads as a menu item of the bar (selected while its menu is open); activating one opens its menu.
+	protected internal override void AddVirtualSemantics(List<SkiaVirtualSemantic> items)
+	{
+		var origin = ToRoot(Point.Zero);
+		items.AddRange(_items.Select((item, i) =>
+		{
+			var rect = TitleRect(i);
+			return new SkiaVirtualSemantic(SkiaSemanticRole.MenuItem, item.Text ?? "", new Rect(origin.X + rect.X, origin.Y + rect.Y, rect.Width, rect.Height), i == _open)
+			{
+				Enabled = item.IsEnabled,
+			};
+		}));
 	}
 
 	public IReadOnlyList<IMenuBarItem> Items

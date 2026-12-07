@@ -175,6 +175,9 @@ public sealed class SkiaRoot : SkiaView
 		return [MenuBar, _contentLayer, _overlayLayer];
 	}
 
+	/// <summary>Identifies the layer assistive technology is confined to: it changes when a modal page or dialog opens or closes.</summary>
+	internal object SemanticLayerKey => ActiveLayer;
+
 	/// <summary>
 	/// A screen reader activated the item at <paramref name="position"/> (window units): tap it, as a finger would, so
 	/// every control reacts exactly as it does to touch.

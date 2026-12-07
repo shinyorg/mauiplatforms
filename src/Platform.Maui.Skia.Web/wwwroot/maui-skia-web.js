@@ -24,7 +24,7 @@ export async function init(hostSelector, api) {
         onFrame: E.OnFrame, onResize: E.OnResize, onPointer: E.OnPointer, onWheel: E.OnWheel, onKey: E.OnKey,
         onText: E.OnText, onComposition: E.OnComposition, onFocus: E.OnFocus, onTheme: E.OnTheme, onVisibility: E.OnVisibility,
         onFrameLoaded: E.OnFrameLoaded, onHybridMessage: E.OnHybridMessage, onHybridInvoke: E.OnHybridInvoke,
-        onSemanticActivate: E.OnSemanticActivate, onFullScreen: E.OnFullScreen,
+        onSemanticActivate: E.OnSemanticActivate, onSemanticAction: E.OnSemanticAction, onFullScreen: E.OnFullScreen,
     };
     host = (hostSelector && document.querySelector(hostSelector)) || document.body;
     if (host === document.body) {
@@ -536,18 +536,36 @@ function ensureSemanticsLayer() {
     return semanticsLayer;
 }
 
+const semanticActivatable = ['button', 'checkbox', 'radio', 'switch', 'tab', 'link', 'textbox', 'menuitem'];
+const semanticAdjustable = ['slider', 'spinbutton'];
+
 function createSemanticElement(node) {
     const el = document.createElement('div');
     el.dataset.role = node.role;
     if (node.role !== 'text')
         el.setAttribute('role', node.role);
-    if (['button', 'checkbox', 'radio', 'switch', 'tab', 'link', 'textbox', 'slider'].includes(node.role)) {
-        el.tabIndex = -1;
+    if (semanticActivatable.includes(node.role)) {
         el.addEventListener('click', e => {
             e.preventDefault();
             const b = el._bounds;
             callbacks.onSemanticActivate(b.x + b.w / 2, b.y + b.h / 2);
         });
+    }
+    if (semanticAdjustable.includes(node.role)) {
+        // Arrow keys reach the drawn control once it has the scene's focus (below); this covers a reader that sends
+        // them before focus followed.
+        el.addEventListener('keydown', e => {
+            const step = { ArrowUp: 'increment', ArrowRight: 'increment', ArrowDown: 'decrement', ArrowLeft: 'decrement' }[e.key];
+            if (step && callbacks.onSemanticAction(el._bounds.id, step)) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        });
+    }
+    if (semanticActivatable.includes(node.role) || semanticAdjustable.includes(node.role)) {
+        el.tabIndex = -1;
+        // A screen reader moving its focus here moves the scene's keyboard focus too (sliders then take arrow keys).
+        el.addEventListener('focus', () => callbacks.onSemanticAction(el._bounds.id, 'focus'));
     }
     return el;
 }
@@ -575,12 +593,17 @@ function applySemantics(el, node) {
     setAttr(el, 'aria-placeholder', node.role === 'textbox' ? node.placeholder : null);
     setAttr(el, 'aria-checked', node.checked === undefined ? null : node.checked ? 'true' : 'false');
     setAttr(el, 'aria-selected', node.selected === undefined ? null : node.selected ? 'true' : 'false');
-    setAttr(el, 'aria-valuetext', node.role === 'slider' || node.role === 'progressbar' ? node.value : null);
+    const ranged = node.role === 'slider' || node.role === 'progressbar' || node.role === 'spinbutton';
+    setAttr(el, 'aria-valuetext', ranged ? node.value : null);
+    setAttr(el, 'aria-valuenow', ranged && node.fraction !== undefined ? Math.round(node.fraction * 100) : null);
+    setAttr(el, 'aria-valuemin', ranged && node.fraction !== undefined ? 0 : null);
+    setAttr(el, 'aria-valuemax', ranged && node.fraction !== undefined ? 100 : null);
+    setAttr(el, 'aria-haspopup', node.menu ? 'menu' : null);
     setAttr(el, 'aria-disabled', node.disabled ? 'true' : null);
 }
 
 /// Replaces the mirror with `json`: an array of { id, role, label, hint?, value?, placeholder?, checked?, selected?,
-/// level?, disabled?, x, y, w, h } in reading order. Elements are kept by id, so a screen reader's place survives updates.
+/// level?, disabled?, fraction?, menu?, x, y, w, h } in reading order. Elements are kept by id, so a screen reader's place survives updates.
 export function updateSemantics(json) {
     const layer = ensureSemanticsLayer();
     const nodes = JSON.parse(json);

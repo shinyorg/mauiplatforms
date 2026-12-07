@@ -283,9 +283,20 @@ public class SkiaStepperView : SkiaView
 		HandlesInput = true;
 		IsFocusable = true;
 		Cursor = SkiaCursor.Hand;
+		Semantics.Role = SkiaSemanticRole.Stepper;
 	}
 
 	public event EventHandler<int>? Stepped;
+
+	/// <summary>The stepper's value as assistive technology reads it (the handler keeps it current).</summary>
+	public string? ValueText { get; set; }
+
+	/// <summary>Where the value sits between the minimum and maximum, 0 to 1.</summary>
+	public double? ValueFraction { get; set; }
+
+	protected internal override string? SemanticValue => ValueText;
+
+	protected internal override double? SemanticRangeFraction => ValueFraction;
 
 	public bool CanDecrement { get; set; } = true;
 	public bool CanIncrement { get; set; } = true;
@@ -417,6 +428,8 @@ public class StepperHandler : SkiaViewHandler<IStepper, SkiaStepperView>
 	{
 		handler.PlatformView.CanDecrement = view.Value > view.Minimum;
 		handler.PlatformView.CanIncrement = view.Value < view.Maximum;
+		handler.PlatformView.ValueText = view.Value.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
+		handler.PlatformView.ValueFraction = view.Maximum > view.Minimum ? Math.Clamp((view.Value - view.Minimum) / (view.Maximum - view.Minimum), 0, 1) : null;
 		handler.PlatformView.Invalidate();
 	}
 }
