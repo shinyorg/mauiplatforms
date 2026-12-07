@@ -292,7 +292,7 @@ public class PickColorPage : ContentPage
 
 public class DialogsTabPage : ShellDemoPage<DialogsTabViewModel>
 {
-	public DialogsTabPage() : base("Dialogs", "IDialogs and ViewModel dialogs, with two of the providers Shiny Shell ships: MAUI's own (drawn by the Skia backend) and UXDivers Popups.")
+	public DialogsTabPage() : base("Dialogs", "IDialogs and ViewModel dialogs, with each provider Shiny Shell ships: MAUI's own (drawn by the Skia backend), Shiny.Maui.Controls and UXDivers Popups.")
 	{
 		Specimen("Dialog provider", "Shiny Shell registers one IDialogs. This demo's forwards to the one picked here.",
 			EnumPicker<DialogProvider>("Provider", c => Binding.Create(static (DialogsTabViewModel vm) => vm.Settings.Dialogs, BindingMode.TwoWay, c)));

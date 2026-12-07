@@ -18,6 +18,8 @@ public enum DialogProvider
 {
 	/// <summary>Shiny.Maui.Shell's default: the page's DisplayAlertAsync and friends.</summary>
 	Maui,
+	/// <summary>Shiny.Maui.Shell.ShinyDialogs: the Shiny.Maui.Controls dialog service.</summary>
+	ShinyControls,
 	/// <summary>Shiny.Maui.Shell.UxDiversDialogs: UXDivers popups.</summary>
 	UXDivers,
 }
@@ -27,6 +29,8 @@ public enum DialogPresenterKind
 {
 	/// <summary>Shiny.Maui.Shell's default: a page on Shell's modal stack.</summary>
 	ShellModal,
+	/// <summary>Shiny.Maui.Shell.ShinyDialogs: a themed card over the current page.</summary>
+	ShinyOverlay,
 	/// <summary>Shiny.Maui.Shell.UxDiversDialogs: a UXDivers PopupPage.</summary>
 	UXDivers,
 }
@@ -85,13 +89,16 @@ public sealed class DemoDialogs(ShellDemoSettings settings, IServiceProvider ser
 {
 	readonly ShellDialogs _maui = new();
 	readonly UxDiversDialogs _uxDivers = new();
+	ShinyDialogs? _shiny;
 
 	readonly PageDialogs _page = new();
 
 	IDialogs Current => settings.Dialogs switch
 	{
+		DialogProvider.ShinyControls => _shiny ??= new ShinyDialogs(services.GetRequiredService<global::Shiny.Maui.Controls.Dialogs.IDialogService>()),
 		DialogProvider.UXDivers => _uxDivers,
-		// ShellDialogs needs a Shell; the gallery is a plain FlyoutPage.
+		// ShellDialogs needs a Shell. The Shiny Controls gallery is a plain FlyoutPage, and a page copied
+		// from the controls sample (the image editor) asks for IDialogs there too.
 		_ => Microsoft.Maui.Controls.Shell.Current is null ? _page : _maui,
 	};
 
@@ -131,10 +138,12 @@ sealed class PageDialogs : IDialogs
 public sealed class DemoDialogPresenter(ShellDemoSettings settings) : IDialogPresenter
 {
 	readonly ShellModalDialogPresenter _modal = new();
+	readonly ShinyOverlayDialogPresenter _shiny = new(new ShinyDialogPresenterOptions());
 	readonly UxDiversDialogPresenter _uxDivers = new(new UxDiversDialogPresenterOptions());
 
 	public Task Present(Page page, object viewModel, CancellationToken dismiss) => settings.Presenter switch
 	{
+		DialogPresenterKind.ShinyOverlay => _shiny.Present(page, viewModel, dismiss),
 		DialogPresenterKind.UXDivers => _uxDivers.Present(page, viewModel, dismiss),
 		_ => _modal.Present(page, viewModel, dismiss),
 	};

@@ -89,6 +89,12 @@ public sealed class SkiaKeyEventArgs : EventArgs
 
 	public bool IsRepeat { get; }
 
+	/// <summary>
+	/// The physical key, in DOM <c>KeyboardEvent.code</c> naming ("KeyA", "Digit1", "ArrowLeft", "Space"), when the host
+	/// knows it; null otherwise. Shortcut engines that match keys by position use it.
+	/// </summary>
+	public string? Code { get; init; }
+
 	public bool Handled { get; set; }
 
 	public bool Shift => Modifiers.HasFlag(SkiaKeyModifiers.Shift);

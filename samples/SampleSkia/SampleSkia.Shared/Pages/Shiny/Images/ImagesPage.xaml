@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:shiny="http://shiny.net/maui/controls"
+             xmlns:local="clr-namespace:Sample.Features.Images"
+             xmlns:sys="clr-namespace:System;assembly=netstandard"
+             x:Class="Sample.Features.Images.ImagesPage"
+             x:DataType="local:ImagesViewModel"
+             Title="ShinyImage"
+             AutomationId="ImagesPage">
+
+    <!--
+        The photo grid is a virtualized, scrolling CollectionView, so it is the page's one vertical
+        scroller and every demo above it is its Header. A CollectionView with a fixed HeightRequest
+        inside a page ScrollView was a scroller inside a scroller (the Jon Dick nitpick checklist).
+    -->
+    <CollectionView ItemsSource="{Binding Photos}"
+                    AutomationId="PhotoGrid"
+                    Margin="16,0">
+        <CollectionView.ItemsLayout>
+            <GridItemsLayout Orientation="Vertical" Span="3" HorizontalItemSpacing="6" VerticalItemSpacing="6" />
+        </CollectionView.ItemsLayout>
+        <CollectionView.Header>
+        <VerticalStackLayout Spacing="24" Padding="0,16,0,12">
+
+            <!-- Determinate: picsum sends a Content-Length, so the ring fills and counts -->
+            <Label Text="Download progress" FontSize="18" FontAttributes="Bold" />
+            <Label Text="A large photo from a server that sends Content-Length. The ring fills to a real percentage." />
+
+            <Border Stroke="#E5E7EB" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="0">
+                <shiny:ShinyImage AutomationId="LargeImage"
+                                  Uri="{Binding ReloadKey}"
+                                  Aspect="AspectFill"
+                                  HeightRequest="220"
+                                  ImageLoaded="OnImageLoaded" />
+            </Border>
+
+            <Label Text="{Binding LastLoad, StringFormat='Last load: {0}'}" TextColor="#6B7280" />
+
+            <!-- Error artwork -->
+            <Label Text="Error artwork" FontSize="18" FontAttributes="Bold" />
+            <Label Text="A URL that 404s. ErrorImage takes over; the download is never retried on its own." />
+
+            <Border Stroke="#E5E7EB" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="0">
+                <shiny:ShinyImage AutomationId="BrokenImage"
+                                  Uri="{Binding BrokenImageUri}"
+                                  ErrorImage="dotnet_bot.png"
+                                  Aspect="AspectFit"
+                                  HeightRequest="160" />
+            </Border>
+
+            <!-- Placeholder behind the ring -->
+            <Label Text="Placeholder + ring" FontSize="18" FontAttributes="Bold" />
+            <Label Text="PlaceholderImage stays behind the loading ring rather than being swapped out for it." />
+
+            <Border Stroke="#E5E7EB" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="0">
+                <shiny:ShinyImage AutomationId="PlaceholderImage"
+                                  Uri="https://picsum.photos/seed/shiny-placeholder/1200/800"
+                                  PlaceholderImage="dotnet_bot.png"
+                                  CacheEnabled="False"
+                                  Aspect="AspectFill"
+                                  HeightRequest="180" />
+            </Border>
+
+            <!-- Custom loading template, bound to the live ImageLoadProgress -->
+            <Label Text="Custom loading template" FontSize="18" FontAttributes="Bold" />
+            <Label Text="LoadingTemplate replaces the ring entirely. Its BindingContext is the live ImageLoadProgress." />
+
+            <Border Stroke="#E5E7EB" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="0">
+                <shiny:ShinyImage AutomationId="TemplatedImage"
+                                  Uri="https://picsum.photos/seed/shiny-template/1200/800"
+                                  CacheEnabled="False"
+                                  Aspect="AspectFill"
+                                  HeightRequest="180">
+                    <shiny:ShinyImage.LoadingTemplate>
+                        <DataTemplate x:DataType="shiny:ImageLoadProgress">
+                            <VerticalStackLayout Spacing="6" HorizontalOptions="Center" VerticalOptions="Center">
+                                <Label Text="{Binding State}" FontAttributes="Bold" HorizontalTextAlignment="Center" />
+                                <shiny:ProgressBar Value="{Binding PercentDisplay}"
+                                                   IsIndeterminate="{Binding IsIndeterminate}"
+                                                   WidthRequest="160" />
+                                <Label Text="{Binding BytesRead, StringFormat='{0:N0} bytes'}"
+                                       FontSize="11"
+                                       TextColor="#6B7280"
+                                       HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </DataTemplate>
+                    </shiny:ShinyImage.LoadingTemplate>
+                </shiny:ShinyImage>
+            </Border>
+
+            <!-- SVG: drawn as vectors, and parsed once no matter how many controls show it -->
+            <Label Text="SVG" FontSize="18" FontAttributes="Bold" />
+            <Label Text="Vector artwork is drawn rather than rasterized, so the same file is sharp at any size. The format is detected from the payload, not the extension." />
+
+            <Label Text="resource:// - an embedded resource, tinted per placement" FontAttributes="Bold" />
+            <Label Text="The file has no colours of its own: it says fill=none stroke=currentColor, and SvgTintColor decides. All three share one parse." />
+
+            <HorizontalStackLayout Spacing="16" VerticalOptions="Center">
+                <shiny:ShinyImage AutomationId="EmbeddedSvgSmall"
+                                  Uri="resource://Sample.Assets.embedded-icon.svg"
+                                  SvgTintColor="#7C3AED"
+                                  WidthRequest="32"
+                                  HeightRequest="32" />
+                <shiny:ShinyImage AutomationId="EmbeddedSvgMedium"
+                                  Uri="resource://Sample.Assets.embedded-icon.svg"
+                                  SvgTintColor="#0EA5E9"
+                                  WidthRequest="64"
+                                  HeightRequest="64" />
+                <shiny:ShinyImage AutomationId="EmbeddedSvgLarge"
+                                  Uri="resource://Sample.Assets.embedded-icon.svg"
+                                  SvgTintColor="#F59E0B"
+                                  WidthRequest="96"
+                                  HeightRequest="96" />
+            </HorizontalStackLayout>
+
+            <Label Text="A bundled asset - gradients, a clipPath, nested transforms and a &lt;style&gt; block" FontAttributes="Bold" />
+
+            <Border Stroke="#E5E7EB" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="0">
+                <shiny:ShinyImage AutomationId="BundledSvg"
+                                  Uri="sample-vector.svg"
+                                  Aspect="AspectFit"
+                                  HeightRequest="180" />
+            </Border>
+
+            <Label Text="A data: URI - the markup travels inside the binding" FontAttributes="Bold" />
+
+            <shiny:ShinyImage AutomationId="InlineSvg"
+                              Uri="{Binding InlineSvgUri}"
+                              HeightRequest="72"
+                              HorizontalOptions="Start"
+                              WidthRequest="72" />
+
+            <Label Text="A remote SVG - the same download, cache and ring as any other image" FontAttributes="Bold" />
+
+            <Border Stroke="#E5E7EB" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="12">
+                <shiny:ShinyImage AutomationId="RemoteSvg"
+                                  Uri="{Binding RemoteSvgUri}"
+                                  Aspect="AspectFit"
+                                  HeightRequest="140" />
+            </Border>
+
+            <!-- Cache controls -->
+            <Label Text="Cache" FontSize="18" FontAttributes="Bold" />
+            <Label Text="{Binding CacheSize, StringFormat='Disk cache: {0}'}" AutomationId="CacheSizeLabel" />
+            <HorizontalStackLayout Spacing="12">
+                <Button AutomationId="RefreshCacheButton" Text="Refresh size" Command="{Binding RefreshCacheSizeCommand}" />
+                <Button AutomationId="ClearCacheButton" Text="Clear cache" Command="{Binding ClearCacheCommand}" />
+            </HorizontalStackLayout>
+
+            <!-- Queueing: the grid asks for 30 images at once and only a few slots exist -->
+            <Label Text="Queued downloads" FontSize="18" FontAttributes="Bold" />
+            <Label Text="Thirty images requested at once against a small download budget. Cells waiting for a slot show an indeterminate ring - there is nothing to measure yet - and switch to a percentage the moment their download starts." />
+
+        </VerticalStackLayout>
+        </CollectionView.Header>
+        <CollectionView.ItemTemplate>
+            <DataTemplate x:DataType="sys:String">
+                <Border Stroke="#E5E7EB" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="0">
+                    <shiny:ShinyImage Uri="{Binding .}"
+                                      Aspect="AspectFill"
+                                      RingSize="32"
+                                      ShowProgressText="False"
+                                      HeightRequest="110" />
+                </Border>
+            </DataTemplate>
+        </CollectionView.ItemTemplate>
+        <CollectionView.Footer>
+            <BoxView HeightRequest="16" Color="Transparent" />
+        </CollectionView.Footer>
+    </CollectionView>
+</ContentPage>

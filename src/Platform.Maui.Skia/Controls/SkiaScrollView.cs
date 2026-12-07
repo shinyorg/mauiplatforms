@@ -9,6 +9,8 @@ namespace Microsoft.Maui.Platform.Skia.Controls;
 /// </summary>
 public class SkiaScrollView : SkiaView
 {
+	public override bool HandlesPointerNatively => true;
+
 	const double DragSlop = 8;
 	const double BarThickness = 6;
 	const double BarMargin = 2;

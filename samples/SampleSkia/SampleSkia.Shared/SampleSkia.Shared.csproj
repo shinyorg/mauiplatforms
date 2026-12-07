@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <!-- The gallery (the MAUI web sample's pages, minus the Shiny Controls tab) and the Shiny Shell demo, shared by every
-         Skia host head (web, macOS, ...). -->
+    <!-- The gallery (the MAUI web sample's pages, its Shiny Controls tab minus CameraView, MediaElement and VideoText) and
+         the Shiny Shell demo, shared by every Skia host head (web, macOS, ...). -->
     <PropertyGroup>
         <TargetFramework>$(BaseTargetFramework)</TargetFramework>
         <RootNamespace>SampleSkia</RootNamespace>
@@ -26,15 +26,47 @@
         <PackageReference Include="SkiaSharp.Views.Maui.Controls" Version="$(SkiaBackendSkiaSharpVersion)" />
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
         <PackageReference Include="Microsoft.Extensions.AI" Version="10.8.3" />
-        <!-- The Shiny Shell tab: navigation, dialogs and the UXDivers dialog add-on. -->
+        <!-- The Shiny Shell tab: navigation, dialogs and the two dialog add-ons. -->
         <PackageReference Include="Shiny.Maui.Shell" Version="8.0.1" />
+        <PackageReference Include="Shiny.Maui.Shell.ShinyDialogs" Version="8.0.1" />
         <PackageReference Include="Shiny.Maui.Shell.UxDiversDialogs" Version="8.0.1" />
+    </ItemGroup>
+
+    <!-- The Shiny Controls tab: the packages the MAUI web sample uses, minus Camera and MediaElement (no camera or media
+         playback on the Skia backend). -->
+    <ItemGroup>
+        <PackageReference Include="Shiny.Maui.Controls" Version="$(ShinyControlsVersion)" />
+        <!-- Spreadsheet, document, slide and notebook editors, drawn on SKCanvasView (Platform.Maui.Skia.SkiaSharp). -->
+        <PackageReference Include="Shiny.Maui.Controls.Office" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Diagram" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.MermaidDiagrams" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Keyframe" Version="$(ShinyControlsVersion)" />
+        <!-- AgentView and A2UISurfaceView (AG-UI / A2UI), and the Visual-Studio-style DockHostView. -->
+        <PackageReference Include="Shiny.Maui.Controls.Agents" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Desktop" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Markdown" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Barcodes" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.FloorPlan" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Gamepad" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Themes.Aurora" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Themes.Material" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Themes.Ocean" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Themes.Terminal" Version="$(ShinyControlsVersion)" />
+        <!-- The agent page's "Endpoint" and "Your key" sources: an AG-UI HTTP client, and AGUI.Server in-process over an
+             OpenAI-compatible IChatClient, as the controls sample uses them. -->
+        <PackageReference Include="AGUI.Client" Version="1.0.1" />
+        <PackageReference Include="AGUI.Server" Version="1.0.1" />
+        <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="10.8.1" />
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.Maps\Platform.Maui.Skia.Maps.csproj" />
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.SkiaSharp\Platform.Maui.Skia.SkiaSharp.csproj" />
+        <!-- StaggeredGrid, VirtualizedGrid and CarouselGallery handlers, keyboard shortcut keys and borderless fields. -->
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Skia\Shiny.Maui.Controls.Skia.csproj" />
+        <!-- The Office editors' and Spreadsheet's keys; registers the Office controls and SKCanvasView itself. -->
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Office.Skia\Shiny.Maui.Controls.Office.Skia.csproj" />
     </ItemGroup>
 
     <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time (see NoReflection.props for samples). -->

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Shiny.Maui.Controls.Skia</RootNamespace>
+        <!-- Local to this repo: built as part of SampleSkia, never published to NuGet. -->
+        <IsPackable>false</IsPackable>
+        <Description>Shiny .NET MAUI controls on the Skia-drawn backend: the keyboard shortcut key source and Shiny's borderless text fields (no custom handlers).</Description>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Shiny.Maui.Controls" Version="$(ShinyControlsVersion)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

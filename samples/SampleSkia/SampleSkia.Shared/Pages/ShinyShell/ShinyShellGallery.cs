@@ -27,7 +27,8 @@ public static class ShinyShellGallery
 		[
 			Entry("💬", "Dialogs", "ShellDialogs",
 				"IDialogs (alert, confirm, prompt, action sheet) and ViewModel dialogs (IDialogAware<T> with the generated " +
-				"Show…Dialog method), each switchable between MAUI's dialogs and Shiny.Maui.Shell.UxDiversDialogs. " +
+				"Show…Dialog method), each switchable between MAUI's dialogs, Shiny.Maui.Shell.ShinyDialogs and " +
+				"Shiny.Maui.Shell.UxDiversDialogs. " +
 				"UXDivers Popups has no build for the Skia backend; this sample hosts its popups in the window's drawn " +
 				"overlay layer (SkiaPopupManager)."),
 			Entry("📜", "Events & Badges", "ShellEvents",

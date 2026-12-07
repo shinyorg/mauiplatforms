@@ -443,6 +443,12 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient
 
 	// ── Pointer ─────────────────────────────────────────────────────────────
 
+	public override bool HandlesPointerNatively => true;
+
+	bool _selectingLines;
+	bool _dragged;
+	Point _pressPosition;
+
 	protected override void OnPointerPressed(SkiaPointerEventArgs e)
 	{
 		e.Handled = true;
@@ -450,6 +456,9 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient
 			return;
 		var index = IndexAt(e.Position);
 		_selectingWords = false;
+		_selectingLines = false;
+		_pressPosition = e.Position;
+		_dragged = false;
 		switch (e.ClickCount)
 		{
 			case 2:
@@ -460,6 +469,7 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient
 			case >= 3:
 				var (lineStart, lineEnd) = _isMultiline ? LineAt(index) : (0, _text.Length);
 				Select(lineStart, lineEnd);
+				_selectingLines = true;
 				break;
 			default:
 				MoveCaret(index, e.Modifiers.HasFlag(SkiaKeyModifiers.Shift));
@@ -472,8 +482,20 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient
 	{
 		if (!IsPressed && e.Buttons == SkiaPointerButtons.None)
 			return;
+		// A click's own jitter (and the move a click sends) isn't a drag: it would collapse a word or line selection.
+		var dx = e.Position.X - _pressPosition.X;
+		var dy = e.Position.Y - _pressPosition.Y;
+		_dragged |= dx * dx + dy * dy >= 9;
+		if (!_dragged)
+			return;
 		var index = IndexAt(e.Position);
-		if (_selectingWords)
+		if (_selectingLines)
+		{
+			var (lineStart, lineEnd) = _isMultiline ? LineAt(index) : (0, _text.Length);
+			var (anchorStart, anchorEnd) = _isMultiline ? LineAt(_anchor) : (0, _text.Length);
+			Select(index < _anchor ? anchorEnd : anchorStart, index < _anchor ? lineStart : lineEnd);
+		}
+		else if (_selectingWords)
 		{
 			var (start, end) = WordAt(index);
 			var (anchorStart, anchorEnd) = WordAt(_anchor);

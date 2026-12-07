@@ -114,7 +114,7 @@ file static class RectExtensions
 public class SkiaDrawableView : SkiaView
 {
 	IDrawable? _drawable;
-	readonly SkiaCanvas _canvas = new();
+	readonly SkiaGraphicsCanvas _canvas = new();
 
 	public IDrawable? Drawable { get => _drawable; set => SetRef(ref _drawable, value); }
 
@@ -138,4 +138,15 @@ public class SkiaDrawableView : SkiaView
 			canvas.RestoreToCount(save);
 		}
 	}
+}
+
+/// <summary>
+/// Microsoft.Maui.Graphics' <see cref="SkiaCanvas"/>, with its one SkiaSharp call that broke in SkiaSharp 4 replaced:
+/// <c>ConcatenateTransform</c> (an IDrawable's arbitrary transforms, used by gauges, diagrams and charts) built its
+/// matrix in a way 4.x rejects ("The matrix array must have a length of 9").
+/// </summary>
+public class SkiaGraphicsCanvas : SkiaCanvas
+{
+	protected override void PlatformConcatenateTransform(System.Numerics.Matrix3x2 transform)
+		=> Canvas.Concat(new SKMatrix(transform.M11, transform.M21, transform.M31, transform.M12, transform.M22, transform.M32, 0, 0, 1));
 }

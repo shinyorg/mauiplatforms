@@ -39,4 +39,7 @@
     <Project Path="src/Platform.Maui.Skia.Web.Essentials/Platform.Maui.Skia.Web.Essentials.csproj"/>
     <Project Path="src/Platform.Maui.Skia.SkiaSharp/Platform.Maui.Skia.SkiaSharp.csproj"/>
     <Project Path="src/Platform.Maui.Skia.Maps/Platform.Maui.Skia.Maps.csproj"/>
+    <Project Path="src/Shiny.Maui.Controls.Skia/Shiny.Maui.Controls.Skia.csproj"/>
+    <Project Path="src/Shiny.Maui.Controls.Office.Skia/Shiny.Maui.Controls.Office.Skia.csproj"/>
+    <Project Path="src/Shiny.Maui.Controls.Skia.Web/Shiny.Maui.Controls.Skia.Web.csproj"/>
 </Solution>

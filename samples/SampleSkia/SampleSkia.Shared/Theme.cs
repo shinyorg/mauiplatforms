@@ -53,7 +53,8 @@ public static class Theme
 			resources[token.Key] = color;
 			resources[token.BrushKey] = new SolidColorBrush(color);
 		}
-		resources[PageBackground] = dark ? Paper.Dark : Paper.Light;
+		// Paper, or a translucent paper while an app background (AppBackground) shows behind the pages.
+		resources[PageBackground] = AppBackground.PageColor(dark ? Paper.Dark : Paper.Light, dark);
 	}
 
 	/// <summary>The resource key of the gallery pages' background colour.</summary>

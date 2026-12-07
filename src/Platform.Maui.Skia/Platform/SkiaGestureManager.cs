@@ -4,19 +4,39 @@ using Microsoft.Maui.Graphics;
 
 namespace Microsoft.Maui.Platform.Skia;
 
-/// <summary>Raises a view's MAUI gesture recognizers (tap, pan, swipe, pointer) from its node's pointer events.</summary>
+/// <summary>
+/// Raises a view's MAUI gesture recognizers (tap, pan, swipe, pinch, drag, pointer) from its node's pointer events.
+/// </summary>
+/// <remarks>
+/// The first pointer pressed drives tap, pan, swipe and drag. A second touch on the view turns the gesture into a pinch
+/// (canceling a pan in progress). Ctrl+wheel, which is how browsers and trackpads report a pinch on desktops, pinches
+/// too. A drag starts once the press moves past the slop with a mouse or pen, or after a long press on touch.
+/// </remarks>
 internal sealed class SkiaGestureManager : IDisposable
 {
-	/// <summary>Device-independent units the pointer moves before a press becomes a pan.</summary>
+	/// <summary>Device-independent units the pointer moves before a press becomes a pan or a drag.</summary>
 	const double PanSlop = 6;
+
+	static readonly TimeSpan LongPress = TimeSpan.FromMilliseconds(500);
+	static readonly TimeSpan WheelPinchIdle = TimeSpan.FromMilliseconds(250);
 
 	readonly View _view;
 	readonly SkiaView _node;
+	readonly Dictionary<long, Point> _down = new();
+	long _primary = -1;
 	Point _pressStart;
+	Point _pressLocal;
+	SkiaPointerDevice _pressDevice;
 	bool _pressed;
 	bool _panning;
 	int _panId;
 	bool _setCursor;
+	bool _pinching;
+	double _pinchDistance;
+	int _pressGeneration;
+	SkiaDragSession? _drag;
+	bool _wheelPinching;
+	DateTime _lastWheelPinch;
 
 	public SkiaGestureManager(View view, SkiaView node)
 	{
@@ -30,6 +50,7 @@ internal sealed class SkiaGestureManager : IDisposable
 		_node.PointerCanceled += OnCanceled;
 		_node.PointerEntered += OnEntered;
 		_node.PointerExited += OnExited;
+		_node.PointerWheel += OnWheel;
 		Update();
 	}
 
@@ -37,7 +58,17 @@ internal sealed class SkiaGestureManager : IDisposable
 
 	IList<IGestureRecognizer> Recognizers => _view.GestureRecognizers;
 
-	bool HasPressGestures => Recognizers.Any(r => r is TapGestureRecognizer or PanGestureRecognizer or SwipeGestureRecognizer);
+	bool HasPressGestures => Recognizers.Any(r => r is TapGestureRecognizer or PanGestureRecognizer or SwipeGestureRecognizer or PinchGestureRecognizer or DragGestureRecognizer);
+
+	/// <summary>
+	/// Whether a press belongs to the recognizers (so the node's own pointer handling doesn't see it and the pointer is
+	/// captured here). Tap, pan and swipe always take it. Pinch and drag only watch it on a node that handles the pointer
+	/// itself: a zoomable canvas keeps its own touch input, and the second finger or the drag still arrive here.
+	/// </summary>
+	bool ClaimsPress => Recognizers.Any(r => r is TapGestureRecognizer or PanGestureRecognizer or SwipeGestureRecognizer)
+		|| (!_node.HandlesPointerNatively && Recognizers.Any(r => r is PinchGestureRecognizer or DragGestureRecognizer));
+
+	DragGestureRecognizer? Draggable => Recognizers.OfType<DragGestureRecognizer>().FirstOrDefault(d => d.CanDrag);
 
 	void Update()
 	{
@@ -61,31 +92,94 @@ internal sealed class SkiaGestureManager : IDisposable
 		SendPointer(PointerKind.Pressed, e);
 		if (!HasPressGestures || !_view.IsEnabled)
 			return;
+
+		// A second finger on the view: a pinch, if the view has one.
+		if (_pressed && e.PointerId != _primary && e.Device == SkiaPointerDevice.Touch)
+		{
+			_down[e.PointerId] = e.WindowPosition;
+			e.Handled |= ClaimsPress;
+			if (_down.Count == 2 && Recognizers.OfType<PinchGestureRecognizer>().Any())
+				StartPinch();
+			return;
+		}
+
 		var secondary = e.Buttons.HasFlag(SkiaPointerButtons.Secondary);
 		var tapForButton = Recognizers.OfType<TapGestureRecognizer>().Any(t => t.Buttons.HasFlag(secondary ? ButtonsMask.Secondary : ButtonsMask.Primary));
 		if (secondary && !tapForButton)
 			return;
+		_down.Clear();
+		_down[e.PointerId] = e.WindowPosition;
+		_primary = e.PointerId;
 		_pressed = true;
 		_panning = false;
+		_pinching = false;
 		_pressStart = e.WindowPosition;
-		e.Handled = true;
+		_pressLocal = e.Position;
+		_pressDevice = e.Device;
+		e.Handled |= ClaimsPress;
+
+		// Touch drags start on a long press, so a quick swipe still scrolls or pans.
+		var generation = ++_pressGeneration;
+		if (e.Device == SkiaPointerDevice.Touch && Draggable is not null)
+			_view.Dispatcher.DispatchDelayed(LongPress, () => StartDragAfterHold(generation));
+	}
+
+	void StartDragAfterHold(int generation)
+	{
+		var stillHeld = _pressed && generation == _pressGeneration && !_panning && !_pinching && _drag is null;
+		if (stillHeld && _down.TryGetValue(_primary, out var at) && Distance(at, _pressStart) < PanSlop)
+			StartDrag(at);
+	}
+
+	void StartDrag(Point window)
+	{
+		if (Draggable is not { } drag)
+			return;
+		_drag = SkiaDragSession.Start(_view, _node, drag, window, _pressLocal);
+		if (_drag is not null && _panning)
+		{
+			_panning = false;
+			foreach (IPanGestureController pan in Recognizers.OfType<PanGestureRecognizer>())
+				pan.SendPanCanceled(_view, _panId);
+		}
 	}
 
 	void OnMoved(object? sender, SkiaPointerEventArgs e)
 	{
-		if (!_pressed)
+		if (!_pressed || !_down.ContainsKey(e.PointerId))
 		{
 			SendPointer(PointerKind.Moved, e);
+			return;
+		}
+		_down[e.PointerId] = e.WindowPosition;
+
+		if (_pinching)
+		{
+			UpdatePinch();
+			return;
+		}
+		if (e.PointerId != _primary)
+			return;
+		if (_drag is not null)
+		{
+			_drag.Move(e.WindowPosition);
 			return;
 		}
 
 		var dx = e.WindowPosition.X - _pressStart.X;
 		var dy = e.WindowPosition.Y - _pressStart.Y;
+		var beyondSlop = Math.Sqrt(dx * dx + dy * dy) >= PanSlop;
+		if (beyondSlop && _pressDevice != SkiaPointerDevice.Touch && Draggable is not null)
+		{
+			StartDrag(e.WindowPosition);
+			if (_drag is not null)
+				return;
+		}
+
 		var pans = Recognizers.OfType<PanGestureRecognizer>().ToList();
 		if (pans.Count == 0)
 			return;
-
-		if (!_panning && Math.Sqrt(dx * dx + dy * dy) >= PanSlop)
+		if (!_panning && beyondSlop)
 		{
 			_panning = true;
 			_panId++;
@@ -102,9 +196,28 @@ internal sealed class SkiaGestureManager : IDisposable
 	void OnReleased(object? sender, SkiaPointerEventArgs e)
 	{
 		SendPointer(PointerKind.Released, e);
-		if (!_pressed)
+		if (!_pressed || !_down.Remove(e.PointerId))
+			return;
+
+		if (_pinching)
+		{
+			EndPinch();
+			// The gesture was a pinch: the remaining finger doesn't tap, pan or swipe.
+			if (_down.Count == 0)
+				_pressed = false;
+			return;
+		}
+		if (e.PointerId != _primary)
 			return;
 		_pressed = false;
+		_down.Clear();
+
+		if (_drag is { } drag)
+		{
+			_drag = null;
+			drag.Complete(e.WindowPosition);
+			return;
+		}
 
 		var dx = e.WindowPosition.X - _pressStart.X;
 		var dy = e.WindowPosition.Y - _pressStart.Y;
@@ -129,7 +242,7 @@ internal sealed class SkiaGestureManager : IDisposable
 			.Where(t => t.Buttons.HasFlag(button) && e.ClickCount % Math.Max(1, t.NumberOfTapsRequired) == 0)
 			.ToList();
 		foreach (var tap in taps)
-			RaiseTap(tap, e.Position);
+			tap.SendTapped(_view, SkiaGesturePositions.From(e.WindowPosition));
 	}
 
 	void OnCanceled(object? sender, SkiaPointerEventArgs e)
@@ -139,18 +252,113 @@ internal sealed class SkiaGestureManager : IDisposable
 			foreach (IPanGestureController pan in Recognizers.OfType<PanGestureRecognizer>())
 				pan.SendPanCanceled(_view, _panId);
 		}
+		if (_pinching)
+		{
+			foreach (IPinchGestureController pinch in Recognizers.OfType<PinchGestureRecognizer>())
+				pinch.SendPinchCanceled(_view);
+		}
+		_drag?.Cancel();
+		_drag = null;
 		_pressed = false;
 		_panning = false;
+		_pinching = false;
+		_down.Clear();
 	}
 
 	void OnEntered(object? sender, SkiaPointerEventArgs e) => SendPointer(PointerKind.Entered, e);
 
 	void OnExited(object? sender, SkiaPointerEventArgs e) => SendPointer(PointerKind.Exited, e);
 
-	void RaiseTap(TapGestureRecognizer tap, Point position)
+	// ── Pinch ───────────────────────────────────────────────────────────────
+
+	(Point A, Point B) TwoPointers()
 	{
-		tap.SendTapped(_view, relativeTo => relativeTo is null || relativeTo == _view ? position : null);
+		var points = _down.Values.Take(2).ToList();
+		return (points[0], points[1]);
 	}
+
+	/// <summary>The pinch center as MAUI reports it: a fraction (0–1) of the view's size.</summary>
+	Point ScaleOrigin(Point windowCenter)
+	{
+		var local = _node.FromRoot(windowCenter);
+		return new Point(_node.Width > 0 ? local.X / _node.Width : 0.5, _node.Height > 0 ? local.Y / _node.Height : 0.5);
+	}
+
+	void StartPinch()
+	{
+		if (_panning)
+		{
+			_panning = false;
+			foreach (IPanGestureController pan in Recognizers.OfType<PanGestureRecognizer>())
+				pan.SendPanCanceled(_view, _panId);
+		}
+		var (a, b) = TwoPointers();
+		_pinching = true;
+		_pinchDistance = Math.Max(1, Distance(a, b));
+		var origin = ScaleOrigin(Midpoint(a, b));
+		foreach (IPinchGestureController pinch in Recognizers.OfType<PinchGestureRecognizer>())
+			pinch.SendPinchStarted(_view, origin);
+	}
+
+	void UpdatePinch()
+	{
+		if (_down.Count < 2)
+			return;
+		var (a, b) = TwoPointers();
+		var distance = Math.Max(1, Distance(a, b));
+		var scale = distance / _pinchDistance;
+		_pinchDistance = distance;
+		var origin = ScaleOrigin(Midpoint(a, b));
+		foreach (IPinchGestureController pinch in Recognizers.OfType<PinchGestureRecognizer>())
+			pinch.SendPinch(_view, scale, origin);
+	}
+
+	void EndPinch()
+	{
+		_pinching = false;
+		foreach (IPinchGestureController pinch in Recognizers.OfType<PinchGestureRecognizer>())
+			pinch.SendPinchEnded(_view);
+	}
+
+	/// <summary>Ctrl+wheel: a trackpad pinch in browsers, and the desktop's zoom gesture. It ends once the wheel goes quiet.</summary>
+	void OnWheel(object? sender, SkiaPointerEventArgs e)
+	{
+		var pinches = Recognizers.OfType<PinchGestureRecognizer>().ToList();
+		if (pinches.Count == 0 || !e.Modifiers.HasFlag(SkiaKeyModifiers.Control) || !_view.IsEnabled)
+			return;
+		e.Handled = true;
+		var origin = ScaleOrigin(e.WindowPosition);
+		if (!_wheelPinching)
+		{
+			_wheelPinching = true;
+			foreach (IPinchGestureController pinch in pinches)
+				pinch.SendPinchStarted(_view, origin);
+			_view.Dispatcher.DispatchDelayed(WheelPinchIdle, EndWheelPinchWhenIdle);
+		}
+		_lastWheelPinch = DateTime.UtcNow;
+		var scale = Math.Exp(-e.WheelDelta.Y / 200.0);
+		foreach (IPinchGestureController pinch in pinches)
+			pinch.SendPinch(_view, scale, origin);
+	}
+
+	void EndWheelPinchWhenIdle()
+	{
+		var idle = DateTime.UtcNow - _lastWheelPinch;
+		if (idle < WheelPinchIdle)
+		{
+			_view.Dispatcher.DispatchDelayed(WheelPinchIdle - idle, EndWheelPinchWhenIdle);
+			return;
+		}
+		_wheelPinching = false;
+		foreach (IPinchGestureController pinch in Recognizers.OfType<PinchGestureRecognizer>())
+			pinch.SendPinchEnded(_view);
+	}
+
+	static double Distance(Point a, Point b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
+
+	static Point Midpoint(Point a, Point b) => new((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+
+	// ── Swipe and pointer ───────────────────────────────────────────────────
 
 	void RaiseSwipe(SwipeGestureRecognizer swipe, double dx, double dy)
 	{
@@ -178,8 +386,7 @@ internal sealed class SkiaGestureManager : IDisposable
 		var pointers = Recognizers.OfType<PointerGestureRecognizer>().ToList();
 		if (pointers.Count == 0)
 			return;
-		var position = e.Position;
-		Func<IElement?, Point?> getPosition = relativeTo => relativeTo is null || relativeTo == _view ? position : null;
+		var getPosition = SkiaGesturePositions.From(e.WindowPosition);
 		var button = e.Buttons.HasFlag(SkiaPointerButtons.Secondary) ? ButtonsMask.Secondary : ButtonsMask.Primary;
 		foreach (var pointer in pointers)
 		{
@@ -214,5 +421,8 @@ internal sealed class SkiaGestureManager : IDisposable
 		_node.PointerCanceled -= OnCanceled;
 		_node.PointerEntered -= OnEntered;
 		_node.PointerExited -= OnExited;
+		_node.PointerWheel -= OnWheel;
+		_drag?.Cancel();
+		_drag = null;
 	}
 }

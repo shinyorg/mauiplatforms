@@ -12,6 +12,8 @@ namespace Microsoft.Maui.Platform.Skia;
 /// </summary>
 public sealed class SkiaRoot : SkiaView
 {
+	readonly SkiaView _underlayLayer = new() { InputTransparent = true };
+	readonly List<IView> _underlays = new();
 	readonly SkiaView _contentLayer = new() { };
 	readonly SkiaView _modalLayer = new();
 	readonly SkiaView _overlayLayer = new();
@@ -30,6 +32,7 @@ public sealed class SkiaRoot : SkiaView
 	public SkiaRoot(ISkiaWindowHost host)
 	{
 		Host = host;
+		base.Add(_underlayLayer);
 		base.Add(_contentLayer);
 		base.Add(MenuBar);
 		base.Add(_modalLayer);
@@ -141,6 +144,28 @@ public sealed class SkiaRoot : SkiaView
 		}
 	}
 
+	/// <summary>
+	/// Shows <paramref name="view"/> (its node is <paramref name="node"/>) beneath the window's content, filling the
+	/// window: an app-wide backdrop behind every page. It never takes input; pages with a translucent background show it.
+	/// </summary>
+	public void AddUnderlay(IView view, SkiaView node)
+	{
+		node.InputTransparent = true;
+		_underlays.Add(view);
+		_underlayLayer.Add(node);
+		InvalidateLayout();
+	}
+
+	/// <summary>Removes a view shown with <see cref="AddUnderlay"/>.</summary>
+	public void RemoveUnderlay(IView view)
+	{
+		if (!_underlays.Remove(view))
+			return;
+		if (view.Handler?.PlatformView is SkiaView node)
+			_underlayLayer.Remove(node);
+		InvalidateLayout();
+	}
+
 	/// <summary>What assistive technology can reach: the active modal or overlay, else the menu bar, content and non-modal overlays.</summary>
 	internal IEnumerable<SkiaView> SemanticLayers()
 	{
@@ -218,10 +243,15 @@ public sealed class SkiaRoot : SkiaView
 		if (Frame.Size != size)
 		{
 			Frame = new Rect(0, 0, size.Width, size.Height);
-			_contentLayer.Frame = _modalLayer.Frame = _overlayLayer.Frame = Frame;
+			_contentLayer.Frame = _modalLayer.Frame = _overlayLayer.Frame = _underlayLayer.Frame = Frame;
 		}
 
 		var bounds = new Rect(0, 0, size.Width, size.Height);
+		foreach (var underlay in _underlays)
+		{
+			underlay.Measure(bounds.Width, bounds.Height);
+			underlay.Arrange(bounds);
+		}
 		MenuBar.Frame = new Rect(0, 0, size.Width, Controls.SkiaMenuBarView.BarHeight);
 		var contentBounds = MenuBar.IsVisible ? new Rect(0, Controls.SkiaMenuBarView.BarHeight, size.Width, Math.Max(0, size.Height - Controls.SkiaMenuBarView.BarHeight)) : bounds;
 		_contentLayer.Frame = contentBounds;
@@ -434,6 +464,13 @@ public sealed class SkiaRoot : SkiaView
 		return layer.HitTest(local);
 	}
 
+	/// <summary>The view under <paramref name="position"/> (window units) that input would go to: modals and overlays first.</summary>
+	public SkiaView? HitTestWindow(Point position)
+	{
+		UpdateLayout();
+		return HitTestActive(position);
+	}
+
 	public bool OnPointerPressed(long id, Point position, SkiaPointerDevice device, SkiaPointerButtons button, SkiaKeyModifiers modifiers)
 	{
 		UpdateLayout();
@@ -620,9 +657,24 @@ public sealed class SkiaRoot : SkiaView
 	// ── Keyboard and text input ─────────────────────────────────────────────
 
 	/// <summary>A key went down. Returns true when the app handled it (the host then suppresses its default).</summary>
-	public bool OnKeyDown(string key, SkiaKeyModifiers modifiers, bool isRepeat = false)
+	/// <summary>
+	/// Every window's key presses before the focused view sees them (app-wide shortcut engines). Set
+	/// <see cref="SkiaKeyEventArgs.Handled"/> to consume the key. The sender is the window's <see cref="SkiaRoot"/>.
+	/// </summary>
+	public static event EventHandler<SkiaKeyEventArgs>? PreviewKeyDown;
+
+	/// <summary>Key releases, before the focused view sees them.</summary>
+	public static event EventHandler<SkiaKeyEventArgs>? PreviewKeyUp;
+
+	/// <summary>Whether the focused view takes typed text (a text field, editor or search box).</summary>
+	public bool IsTextInputFocused => FocusedView?.AcceptsTextInput == true;
+
+	public bool OnKeyDown(string key, SkiaKeyModifiers modifiers, bool isRepeat = false, string? code = null)
 	{
-		var e = new SkiaKeyEventArgs(key, modifiers, isRepeat);
+		var e = new SkiaKeyEventArgs(key, modifiers, isRepeat) { Code = code };
+		PreviewKeyDown?.Invoke(this, e);
+		if (e.Handled)
+			return true;
 		for (var v = FocusedView ?? ActiveLayer; v is not null && v != this && !e.Handled; v = v.Parent)
 			v.RaiseKeyDown(e);
 		if (e.Handled)
@@ -646,23 +698,24 @@ public sealed class SkiaRoot : SkiaView
 		return false;
 	}
 
-	public bool OnKeyUp(string key, SkiaKeyModifiers modifiers)
+	public bool OnKeyUp(string key, SkiaKeyModifiers modifiers, string? code = null)
 	{
-		var e = new SkiaKeyEventArgs(key, modifiers);
+		var e = new SkiaKeyEventArgs(key, modifiers) { Code = code };
+		PreviewKeyUp?.Invoke(this, e);
 		for (var v = FocusedView; v is not null && v != this && !e.Handled; v = v.Parent)
 			v.RaiseKeyUp(e);
 		return e.Handled;
 	}
 
 	/// <summary>Committed text from the keyboard or input method.</summary>
-	public void OnTextInput(string text)
+	public new void OnTextInput(string text)
 	{
 		if (FocusedView is { AcceptsTextInput: true } editor && !string.IsNullOrEmpty(text))
 			editor.OnTextInput(text);
 	}
 
 	/// <summary>Input method composition (preedit) text; empty when it ends.</summary>
-	public void OnCompositionChanged(string text, int cursor)
+	public new void OnCompositionChanged(string text, int cursor)
 	{
 		if (FocusedView is { AcceptsTextInput: true } editor)
 			editor.OnCompositionChanged(text, cursor);

@@ -1,0 +1,517 @@
+# MediaElement and CameraView on the Skia backend: plan
+
+Status: plan, nothing implemented. Scope: the Shiny `MediaElement` / `MediaSurface` / `VideoText` (package
+`Shiny.Maui.Controls.MediaElement` 3.1.1) and `CameraView` (`Shiny.Maui.Controls.Camera` 3.1.1, with the
+`Shiny.Maui.Controls.Analysis[.Barcode]` add-ons) on `Platform.Maui.Skia`. Web (WASM, WebGPU first) and macOS now;
+iOS, Android, Windows and Linux later through the same seams.
+
+## Decisions at a glance
+
+| Question | Decision |
+|---|---|
+| How video reaches the screen | **Frames are imported into Skia as GPU textures and drawn by a scene node** (`SkiaVideoView`). A platform overlay (`<video>` / `AVPlayerLayer` over the canvas) is kept only as a **fallback for sources the app can't read pixels from** (cross-origin without CORS, DRM). |
+| Web import | WebGPU: `copyExternalImageToTexture(<video>)` into a per-source `GPUTexture`, then `WebGPU.importJsTexture` → `SKGraphiteBackendTexture.CreateDawn` → `SKImage.FromTexture(recorder, …)`. WebGL2: `texImage2D(<video>)` → `GRBackendTexture(GRGlTextureInfo)`. CPU: `drawImage` → `getImageData` → `SKImage.FromPixelCopy`. |
+| macOS import | `AVPlayerItemVideoOutput` / `AVCaptureVideoDataOutput` (BGRA, Metal-compatible) → `CVMetalTextureCache` → `GRBackendTexture(GRMtlTextureInfo)` → `SKImage.FromTexture(canvas.Context, …)`. |
+| Frame pacing | Pull model: the platform says "a new frame exists" (web `requestVideoFrameCallback`, mac `CADisplayLink` + `hasNewPixelBuffer`, camera delegate); the node invalidates; the frame is copied/wrapped **only when drawn**. |
+| Where platform media code lives | Platform-neutral seams in the core (`Platform.Maui.Skia/Media`). Engines (players, cameras, texture import) live **in the host packages** (`Platform.Maui.Skia.Web/Media`, `Platform.Maui.Skia.MacOS/Media`). Two thin `net11.0` adapters (`Shiny.Maui.Controls.MediaElement.Skia`, `Shiny.Maui.Controls.Camera.Skia`) map the Shiny contracts to those seams, the same way `Platform.Maui.Skia.SkiaSharp` maps SKCanvasView. |
+| Barcode / AI | The handler builds a luminance `VideoFrame` subclass and runs the view's `IFrameAnalyzer` itself (max one in flight). The `net11.0` `BarcodeAnalyzer` (ZXing) then works unchanged. |
+| Effects | Better than the DOM backend: `IColorEffect` → `SKColorFilter.CreateColorMatrix`, `INativeEffect.AgslShader` → `SKRuntimeEffect` (AGSL is Skia's SkSL dialect), `IDrawEffect` → drawn through `Microsoft.Maui.Graphics.Skia.SkiaCanvas`. Recordings stay raw in v1 (`EffectSupport.StillOnly` for pixel effects). |
+
+---
+
+## 0. The contract the Shiny packages impose (verified against the 3.1.1 `lib/net11.0` assemblies)
+
+**MediaElement** (`Shiny.Maui.Controls.MediaElement.dll`)
+- `MediaElement` and `VideoText` are `ContentView`s. The transport bar, `MediaSeekBar` (`GraphicsView`), glyph buttons
+  and `MediaFullScreenPage` (a modal `ContentPage`) are ordinary MAUI views. **The Skia backend draws them already.**
+- A backend supplies `IMediaPlayerBackend` through the static `MediaPlayerBackends.Factory` (a `Func<>`; no
+  `IServiceProvider` and no window). Members: `SetOutput(object)`, `OpenAsync(MediaSource)`, `Play/Pause/Stop/Seek`,
+  `SetVolume/SetMuted/SetRate/SetLooping/SetAspect/SetKeepScreenOn`, `SetBackgroundPlayback(bool, MediaMetadata)`,
+  `TryEnterPictureInPictureAsync/ExitPictureInPictureAsync`, `SetAnalysisSink(IMediaAnalysisSink)`,
+  `DecodeAudio(MediaSource, AudioAnalysisFormat, ct)`. It also has the `Capabilities`, `State`, `Position`, `Duration`,
+  `BufferedProgress`, `VideoSize` and `IsPictureInPictureActive` properties and the `StateChanged`, `MediaOpened`,
+  `VideoSizeChanged`, `MediaEnded`, `Failed`, `PictureInPictureChanged` and `RemoteCommandReceived` events.
+- `MediaSurface` (a `View`) binds a native output to the backend through the **internal** `AttachOutput(object)` and
+  `DetachOutput()`. The DOM web handler already calls them with `[UnsafeAccessor]`, which our zero-reflection rule
+  allows. Fullscreen re-points the same backend at the modal page's surface (`SetOutput` again), so playback never
+  re-buffers.
+- `MediaPlaybackCapabilities` decides which buttons the control shows: `Volume | PlaybackRate | BufferProgress |
+  PictureInPicture | BackgroundAudio | FrameAnalysis | AudioAnalysis | SourceAudioAnalysis`. Report only what works.
+- Sources are only `UriMediaSource`, `FileMediaSource` and `ResourceMediaSource`. There is no stream source and no
+  subtitle-track API. Captions come from the analysis package (`ICaptionSource`, `CaptionView`), fed by audio
+  analysis.
+- `VideoText` on `net11.0` has no mask: it shows a fallback label. The DOM backend replaces the whole control with its
+  own handler and so will we. The internal `VideoTextSurface` can't be named in `AddHandler<T>`.
+
+**Camera** (`Shiny.Maui.Controls.Camera.dll`, `Shiny.Controls.Camera.Shared.dll`, `Shiny.Controls.Analysis.Shared.dll`)
+- The `CameraView` handler must implement `ICameraViewController`: `RequestPermissionAsync`,
+  `GetAvailableCamerasAsync`, `StartAsync/StopAsync`, `CapturePhotoAsync`, `StartVideoRecordingAsync(VideoRecordingOptions)`
+  and `StopVideoRecordingAsync`.
+- Mapped properties: `Facing`, `CameraId`, `IsActive`, `IsTorchOn`, `FlashMode`, `Zoom` (with `MinZoom`/`MaxZoom`,
+  reported back through `OnZoomRangeChanged`), `FocusMode`, `ScaleMode`, `ShowPreview`, `Filter`/`Effects`
+  (`EffectChain`), `PhotoQuality`/`PhotoJpegQuality`, `VideoQuality`/`VideoBitrate`/`VideoFrameRate`,
+  `MixWithOtherAudio`, `Orientation`, `AnalysisResolution`, `CaptureFormat`, `Analyzer`/`AudioAnalyzer`,
+  `ShowDetectionOverlay`, `ScanWindow`.
+- Callbacks into the view are public: `OnCameraError`, `OnZoomRangeChanged`,
+  `OnOverlaysChanged(IReadOnlyList<OverlayBox>, RectF?, int, int)`.
+- Analysis: `IFrameAnalyzer { WantsFrame(); AnalyzeAsync(VideoFrame, ct); OnAttached/OnDetached/OnDiscontinuity }`.
+  `VideoFrame` is abstract but subclassable. Its constructor is protected; the abstract members are `Width`, `Height`,
+  `Rotation`, `IsMirrored`, `Format` and `MaterializeLuminance()`; `Timestamp`'s setter is protected internal. The
+  package's own pipeline (`FrameAnalysisPipeline`) is internal, so the handler runs analyzers itself (see §3).
+- `Shiny.Maui.Controls.Analysis.Barcode` on `net11.0` is a `FrameAnalyzer` built on **ZXing.Net** reading luminance.
+  A luminance `VideoFrame` is therefore the whole barcode hand-off.
+- Effects: `IColorEffect.ColorMatrix` (`ColorMatrix4x5`), `IDrawEffect.Draw(ICanvas, RectF, CameraEffectContext)`,
+  `INativeEffect.Descriptor` (`Css`, `AgslShader`, `CoreImageFilterName`, `SvgFilter`, `Managed`), and
+  `ICaptureEffect.ApplyAsync(byte[])`. `CameraEffectChain.ResolveSupport(...)` and `Plan(...)` tell the view what the
+  backend can do.
+- The `net11.0` assembly contains `MediaCapturePage` (a drawn MAUI capture UI behind `IMediaService`). With a working
+  `CameraView` handler, the modal capture flow may work on Skia for free. Verify in M3.
+- `RemoteVideoView` / `VideoEncoder` (H.264 streaming) are out of scope.
+
+**Asset-selection hazard (blocking for macOS).** These packages also ship `net11.0-macos27.2` assets.
+Those assets contain an AVFoundation `CameraViewHandler`/`RemoteVideoPlatformView : NSView` written for the
+maui-labs AppKit backend. A Skia macOS head (`net11.0-macos`) would pick them over `lib/net11.0`. The same problem
+exists for MAUI itself on iOS/Android (readme "Next" item 1), so solve it once (§4.4).
+
+---
+
+## 1. Rendering strategy
+
+### 1.1 Recommendation: textures by default, overlay only as a fallback
+
+The overlay approach (`ISkiaNativeView`, as used for `WebView`) can't serve these controls as the default.
+Overlays sit above the canvas, so **nothing drawn can appear on top of the video**. Yet every demo puts drawn content
+on top:
+
+- `MediaElement`'s own transport bar, seek bar and time labels are drawn **over** the video surface (same
+  `ContentView`).
+- `CameraOverlayView` / `ShowDetectionOverlay` draws barcode boxes over the preview. `MediaCapturePage` draws a
+  shutter over it.
+- `VideoText` needs the video masked by glyphs: impossible with an overlay.
+- Rounded `Border`/`Clip`, `Rotation`/`Scale` animations, `Opacity`, and Shiny overlays/toasts over the page.
+  `SkiaNativeViewHost` can only clip to an axis-aligned rect and hide when covered.
+- `SkiaRoot.Snapshot()` tests would show an empty rectangle.
+- The macOS host doesn't implement `ISkiaNativeViews` yet (WKWebView is still planned), so an overlay-first
+  design would also wait on that.
+
+The texture path costs a per-frame import and makes every video frame redraw the window (see §1.6), but it composites
+correctly on every renderer, including the CPU one.
+
+**Hybrid fallback (overlay), used only when pixels can't be read:**
+
+| Trigger | Platform | Why the texture path fails |
+|---|---|---|
+| Cross-origin URL without CORS headers | web | The `<video>` is not origin-clean; `copyExternalImageToTexture`/`texImage2D`/`getImageData` throw `SecurityError` |
+| EME/DRM (Widevine etc.) | web | Protected frames are never exposed to the page |
+| FairPlay HLS | macOS | `AVPlayerItemVideoOutput` delivers no pixel buffers for protected content |
+
+In fallback mode `SkiaVideoView` behaves like `SkiaNativeViewHost`: the platform element is placed each frame,
+clipped to the rect, and hidden when covered. The drawn transport bar then sits *under* the video, a documented
+limitation. Fallback logs once (`[maui-skia] video falls back to an overlay: <reason>`). Web detection: open with
+`crossOrigin = "anonymous"` first. On a load `error` (CORS failure), reopen without it and switch to overlay mode;
+a `SecurityError` thrown by the first copy also switches. Overlay on macOS (`AVPlayerLayer` sublayer of the
+MTKView's superview) is **deferred** until FairPlay is actually needed.
+
+### 1.2 Core seam (new, `src/Platform.Maui.Skia/Media/`, plain `net11.0`, no platform types)
+
+```csharp
+// SkiaExternalTexture.cs: a platform GPU texture a host can wrap for the frame being drawn.
+public enum SkiaExternalTextureKind { Dawn, Metal, Gl, Vulkan, Direct3D }
+public readonly record struct SkiaExternalTexture(
+    SkiaExternalTextureKind Kind, nint Handle, int Width, int Height, SKColorType ColorType, GRSurfaceOrigin Origin);
+
+// SkiaGpuFrame.cs: set by the renderer around a frame (null during Snapshot() = CPU canvas).
+public interface ISkiaGpuFrame
+{
+    SkiaExternalTextureKind TextureKind { get; }
+    /// <summary>Wraps a texture for drawing on this frame's canvas; the image is valid until the frame is submitted.</summary>
+    SKImage? Wrap(in SkiaExternalTexture texture);
+    /// <summary>Runs after the GPU has finished with this frame (release CVMetalTextures, JS texture refs).</summary>
+    void OnCompleted(Action release);
+}
+public static class SkiaGpuFrame
+{
+    public static ISkiaGpuFrame? Current { get; }          // read by nodes while drawing
+    public static Scope Enter(ISkiaGpuFrame frame);         // hosts: using (SkiaGpuFrame.Enter(this)) root.RenderFrame(canvas);
+}
+
+// ISkiaVideoFrameSource.cs: a decoder/camera producing frames (implemented by hosts).
+public interface ISkiaVideoFrameSource
+{
+    event EventHandler? FrameAvailable;    // raised on the UI thread
+    SKSizeI FrameSize { get; }             // natural size, before rotation
+    int Rotation { get; }                  // 0/90/180/270, clockwise: matters on iOS/Android
+    bool IsMirrored { get; }               // front/external camera preview
+    bool IsReadable { get; }               // false: use the overlay fallback
+    /// <summary>The latest frame for <paramref name="gpu"/>, or a CPU image when gpu is null (snapshots, raster renderer).</summary>
+    SKImage? AcquireFrame(ISkiaGpuFrame? gpu, SKSizeI targetPixels);
+    ISkiaNativeView? CreateOverlay();      // fallback only; null when the host has none
+}
+
+// SkiaVideoView.cs: the scene node.
+public class SkiaVideoView : SkiaView
+{
+    public ISkiaVideoFrameSource? Source { get; set; }     // subscribes FrameAvailable → Invalidate()
+    public SkiaVideoAspect Aspect { get; set; }            // Fit / Fill / Stretch (maps MediaAspect and PreviewScaleMode)
+    public bool Mirror { get; set; }                       // defaults to Source.IsMirrored
+    public SKColorFilter? ColorFilter { get; set; }        // camera colour effects
+    public SKShader? Effect { get; set; }                  // SKRuntimeEffect child shader (AGSL); null = plain image
+    public Action<SKCanvas, SKRect>? DrawOver { get; set; }// IDrawEffect hook
+    public Rect VideoRect { get; }                         // where the picture landed: for analysis overlays
+    protected override void OnDraw(SKCanvas canvas);       // AcquireFrame(SkiaGpuFrame.Current, size*scale) → DrawImage(dest, SKSamplingOptions(Linear))
+}
+```
+
+How it draws: compute `dest` from `Aspect` and the rotated frame size, apply mirror/rotation about the centre, and
+draw the image with `SKSamplingOptions(SKFilterMode.Linear)` (plus the colour filter or shader paint). Node transforms,
+clips, opacity and shadows come from `SkiaView` as for any control. The node also owns the overlay fallback, reusing
+`SkiaNativeViewHost`'s placement logic: move the `OnFrameRendered`/placement code into a shared helper rather than
+inheriting.
+
+The renderers implement `ISkiaGpuFrame`: `WebGpuRenderer`, `WebGlRenderer` and `SkiaMetalView`. `RasterRenderer`
+and `Snapshot()` enter no frame, so `AcquireFrame(null, …)` returns a CPU image. Framed browser windows draw inside
+the page's frame, so they get the same `Current` for free. That is why the seam is frame-scoped rather than a method
+on `ISkiaWindowHost`.
+
+### 1.3 Web import (SkiaSharp 4.159.0 APIs verified in `lib/net10.0/SkiaSharp.dll`)
+
+| Renderer | Per drawn frame | SkiaSharp calls |
+|---|---|---|
+| **WebGPU (Graphite/Dawn)** | JS `videoToTexture(id)`: lazily (re)creates a `GPUTexture` `rgba8unorm`, usage `COPY_DST | TEXTURE_BINDING | RENDER_ATTACHMENT` at the video's size; `device.queue.copyExternalImageToTexture({ source: video }, { texture, colorSpace: 'srgb', premultipliedAlpha: true }, [w, h])`; returns `module.WebGPU.importJsTexture(texture)` (the same import `acquireTexture()` uses for the canvas) | `SKGraphiteBackendTexture.CreateDawn(handle)` → `SKImage.FromTexture(SKGraphiteRecorder, backendTexture, SKColorType.Rgba8888, SKAlphaType.Premul)`; after `Submit`, `_wgpuTextureRelease(handle)` via `OnCompleted` |
+| **WebGL2 (Ganesh)** | JS creates a texture via Emscripten's `GL.textures` table (so it has a GL id), `texImage2D(TEXTURE_2D, 0, RGBA, RGBA, UNSIGNED_BYTE, video)` | `new GRBackendTexture(w, h, false, new GRGlTextureInfo(0x0DE1 /*TEXTURE_2D*/, id, 0x8058 /*RGBA8*/))` → `SKImage.FromTexture(GRContext, …, GRSurfaceOrigin.TopLeft, SKColorType.Rgba8888)`; `GRContext.ResetContext()` after the JS upload |
+| **CPU** | JS `drawImage(video, 0, 0, tw, th)` on an `OffscreenCanvas` at the **node's device-pixel size** (not the video size), `getImageData`, copy into a reusable managed buffer through `JSImport` `Span<byte>` (like `PresentRaster`, reversed) | `SKImage.FromPixelCopy(info, span)` |
+
+- **Why not `importExternalTexture`** (zero copy): it yields a `GPUExternalTexture`, which can only be bound as
+  `texture_external` in WGSL. Graphite has no way to sample one. `copyExternalImageToTexture` is a GPU-side copy in
+  Chrome (from the decoder's shared image), cheap at 1080p.
+- No YUV import API exists in SkiaSharp 4.159 (no `SKYuvaPixmaps`/`FromYuvaTextures` in the assembly), so every path
+  converts to RGBA/BGRA before Skia sees it. The browser and CoreVideo do that conversion on the GPU.
+- The same `AcquireFrame(null, …)` CPU path serves `Snapshot()` on the web: Graphite has no synchronous readback in
+  WASM.
+
+### 1.4 macOS import
+
+- Player: `AVPlayer` + `AVPlayerItemVideoOutput` with `kCVPixelBufferPixelFormatTypeKey = 32BGRA` and
+  `kCVPixelBufferMetalCompatibilityKey = true`. Camera: `AVCaptureVideoDataOutput` with the same attributes and
+  `AlwaysDiscardsLateVideoFrames = true`.
+- One `CVMetalTextureCache` per process on `MTLDevice.SystemDefault` (every `SkiaMetalView` uses the same device).
+  `CVMetalTextureCache.TextureFromImage(pixelBuffer, MTLPixelFormat.BGRA8Unorm, w, h, 0)` gives an `IMTLTexture`.
+- Wrap: `new GRBackendTexture(w, h, false, new GRMtlTextureInfo(texture.Handle))` →
+  `SKImage.FromTexture(canvas.Context /* GRRecordingContext */, bt, GRSurfaceOrigin.TopLeft, SKColorType.Bgra8888, SKAlphaType.Premul)`.
+  Both overloads exist in 4.159.
+- Lifetime: the `CVPixelBuffer` and `CVMetalTexture` must outlive the command buffer that samples them.
+  `SkiaMetalView.Draw` gains `ISkiaGpuFrame.OnCompleted`, run from `commands.AddCompletedHandler`, and the source
+  releases there. Simpler alternative if that proves fiddly: a 3-deep ring per source.
+- CPU path (snapshots): `CVPixelBufferLockBaseAddress` → `SKImage.FromPixelCopy(Bgra8888 info, baseAddress, bytesPerRow)`.
+- When the mac host moves to Graphite Metal (readme "Next" 6): `SKGraphiteBackendTexture.CreateMetal(w, h, handle)`
+  + `SKImage.FromTexture(SKGraphiteRecorder, …)`. Both exist, so only the host's `ISkiaGpuFrame` changes.
+
+### 1.5 Frame pacing
+
+| Source | "New frame" signal | Notes |
+|---|---|---|
+| Web `<video>` (player and camera) | `video.requestVideoFrameCallback` re-armed each callback → one `[JSExport]` `OnMediaEvent(id, Frame)` → `FrameAvailable` → `Invalidate()` (coalesces into the existing `requestAnimationFrame`) | Fires only for presented frames, including after a seek. Paused video means no callbacks and no redraws. Fallback where it's missing: rAF polling while `!paused`. |
+| Mac `AVPlayer` | `CADisplayLink` from `NSView.DisplayLink(target, selector)` (macOS 14, our minimum) on the window's MTKView, running only while a source plays; per tick `output.ItemTimeForHostTime(CACurrentMediaTime())` → `HasNewPixelBufferForItemTime` → `CopyPixelBuffer` into the "latest" slot | The MTKView stays `Paused`/on demand; `RequestFrame` sets `NeedsDisplay`. Stopped with the player and the window. |
+| Mac camera | `DidOutputSampleBuffer` on a serial `DispatchQueue` → `Interlocked.Exchange` into the latest slot → one coalesced `BeginInvokeOnMainThread` | Late frames dropped by AVFoundation and by the slot |
+
+The copy or wrap happens in `AcquireFrame` during draw (the pull), so a hidden, covered or off-screen node costs
+nothing beyond decoding.
+
+### 1.6 Per-frame cost (the real one)
+
+Importing is cheap. What costs is that **today every frame redraws the whole window** (readme "Next" 6). A playing
+video makes the gallery page lay out and draw at 30–60 fps in an *interpreted* WASM runtime (AOT is off). Plan:
+measure in spike S5. If a full frame costs more than ~8 ms, pull a cheap version of dirty-region repaint forward:
+cache the unchanged siblings in an `SKPicture`/layer, or clip the redraw to the union of dirty node bounds. The CPU
+renderer caps video invalidation at 15 fps.
+
+---
+
+## 2. Playback (MediaElement, VideoText)
+
+Core seam `ISkiaMediaPlayer` (in `Platform.Maui.Skia/Media/ISkiaMediaPlatform.cs`) mirrors what both engines can do,
+in platform-neutral types. `SkiaMediaPlayerBackend` in the adapter maps it 1:1 onto `IMediaPlayerBackend`.
+
+```csharp
+public interface ISkiaMediaPlatform            // registered by the host: services.AddSingleton<ISkiaMediaPlatform>(_ => new WebMediaPlatform())
+{
+    ISkiaMediaPlayer CreatePlayer();
+    ISkiaCamera? Camera { get; }                // null where there is no camera support
+}
+public interface ISkiaMediaPlayer : IDisposable
+{
+    ISkiaVideoFrameSource Video { get; }
+    SkiaMediaFeatures Features { get; }         // → MediaPlaybackCapabilities
+    void Open(SkiaMediaSource? source);         // record: Url | FilePath | Bytes(+mime) | AppPackagePath
+    void Play(); void Pause(); void Stop(); void Seek(TimeSpan position);
+    double Volume { set; } bool Muted { set; } double Rate { set; } bool Loop { set; } bool KeepScreenOn { set; }
+    TimeSpan Position { get; } TimeSpan Duration { get; } double Buffered { get; } SKSizeI VideoSize { get; }
+    void SetNowPlaying(bool enabled, string? title, string? artist, string? album, string? artworkUrl);
+    Task<bool> EnterPictureInPictureAsync(); Task ExitPictureInPictureAsync();
+    event EventHandler<SkiaMediaEvent>? Event;  // Opened, Duration, Size, Playing, Paused, Buffering, Ended, Blocked, Error(msg), PipChanged(bool), Remote(cmd, seek)
+}
+```
+
+`MediaPlayerBackends.Factory` has no services, so `UseShinyMediaElementSkia()` sets
+`MediaPlayerBackends.Factory = () => new SkiaMediaPlayerBackend()`. The backend resolves the platform lazily from
+`IPlatformApplication.Current.Services.GetService<ISkiaMediaPlatform>()` (a lookup, not type activation).
+`SetOutput(object)` receives our `SkiaVideoView` node from `SkiaMediaSurfaceHandler` and sets `node.Source = player.Video`.
+
+| Feature | Web | macOS | Notes |
+|---|---|---|---|
+| **Engine** | one `<video>` per player, created by the new `maui-skia-media.js` module, parked in a 1×1, `opacity:0`, `pointer-events:none` container **in the DOM** (not `display:none`) | `AVPlayer` + `AVPlayerItem` + `AVPlayerItemVideoOutput` | Element-level JS (sources, wake lock, Media Session, PiP) is ported from `shiny-mediaelement-web.js`; only `attach()` is replaced by the texture pump |
+| **Audio** | the `<video>` element's own output; volume/muted/rate on the element | `AVPlayer.Volume/Muted/Rate`; `MixWithOtherAudio` n/a on mac | The texture path doesn't touch audio |
+| **State** | element events → `Opening/Buffering/Playing/Paused/Stopped/Ended/Failed`; `play()` rejection (autoplay policy) → `Blocked` → state `Paused`, and the transport bar's play button works after a user gesture | KVO on `timeControlStatus`, `status`, `AVPlayerItemDidPlayToEndTime`, `AVPlayerItemFailedToPlayToEndTime` (observers created with `AddObserver` lambdas; no reflection) | `Stop()` = pause + seek 0 + `Stopped` (the DOM backend's `stopping` flag trick) |
+| **Transport controls** | drawn by the package (MAUI views) | same | Free. Verify hover/auto-hide with pointer input |
+| **Uri** | `src` (+ `crossOrigin="anonymous"`, overlay fallback on CORS failure, §1.1) | `AVUrlAsset(NSUrl)`; HLS plays natively | Chrome/Firefox don't play HLS natively. An optional MSE adapter (hls.js) is out of scope and documented |
+| **Resource** | resolved against the document base URI (MauiAssets sit next to `index.html`), same as the DOM backend | `NSBundle.MainBundle.PathForResource` (the resolver `MacSkiaPlatform.OpenBundleResource` already uses) → file URL | |
+| **File** | read from the in-memory wasm FS → `Blob` → object URL (revoked on next open) | file URL | Large files cost memory on web. Accepted, as in the DOM backend |
+| **Stream** | not in the Shiny API | | Out of scope until the package adds a source type |
+| **Subtitles/captions** | no track API; captions = `CaptionView` fed by `AudioAnalyzer` → needs audio analysis (M6) | same | WebVTT `<track>` rendering is not planned: we'd draw cues ourselves via `CaptionView` anyway |
+| **Fullscreen** | `MediaFullScreenPage` modal (drawn) re-targets `SetOutput`; optionally also `canvas.requestFullscreen()` | modal page + optional `NSWindow.ToggleFullScreen` | Add an optional `ISkiaFullScreenWindowHost { bool IsFullScreen; void SetFullScreen(bool) }` to hosts; the backend calls it when the modal opens/closes (M2/M4, small) |
+| **Picture-in-picture** | `video.requestPictureInPicture()` on the parked element (the browser shows its own PiP window, so the parked element is fine); `enter/leavepictureinpicture` → `PipChanged` | `AVPictureInPictureController(contentSource: playerLayer)` needs an `AVPlayerLayer` in a window: add a zero-size layer to the MTKView's layer tree for the duration | Spike S3 (web) / M4 (mac). Report `PictureInPicture` only when supported |
+| **Background audio / now playing** | tabs keep playing; Media Session metadata and action handlers → `RemoteCommandReceived` (port of the DOM code) | `MPNowPlayingInfoCenter.DefaultCenter.NowPlaying` + `MPRemoteCommandCenter` (play/pause/toggle/seek: media keys and Control Center) | `BackgroundAudio` capability on both |
+| **Keep screen on** | Screen Wake Lock while playing (port) | `IOPMAssertionCreateWithName(kIOPMAssertionTypeNoDisplaySleep)` while playing | |
+| **Frame analysis** (`SetAnalysisSink`) | when `WantsFrame()`, a CPU luminance frame from the analysis canvas at ≤ 640 px (§3) | `AVPlayerItemVideoOutput` buffer → Y plane / BGRA → luminance | `FrameAnalysis` capability, M6 |
+| **Audio analysis / DecodeAudio** | `MediaElementAudioSourceNode` → `AudioWorklet` → Float32 PCM batches to .NET (needs CORS); `DecodeAudio`: `fetch` + `decodeAudioData` | `MTAudioProcessingTap` on the item's audio mix; `DecodeAudio`: `AVAssetReader` | `AudioAnalysis`/`SourceAudioAnalysis`, M6 |
+
+**VideoText** (`SkiaVideoTextHandler : SkiaViewHandler<VideoText, SkiaVideoTextNode>`, replaces the control like
+`WebVideoTextHandler`; maps `Content` to a no-op). It owns its own muted, looping, autoplaying
+`ISkiaMediaPlayer` (no PiP) and draws:
+- with an overlay colour: video (Fill) → `SaveLayer` → overlay rect at `OverlayOpacity` → glyphs with
+  `SKBlendMode.DstOut` → `Restore`;
+- without one: `SaveLayer` → video → glyphs with `SKBlendMode.DstIn` → `Restore`.
+
+Glyphs come from the backend's `TextLayout`/`SkiaFonts`, so **custom fonts work in both modes**. The DOM backend
+falls back to system fonts in mask mode. Line breaking and auto-fit reuse the public
+`Shiny.Controls.Media.VideoTextLayout` so sizes match the other platforms. The marquee animates an offset with
+`RequestAnimationFrame`.
+
+---
+
+## 3. Camera
+
+Core seam (same file):
+
+```csharp
+public interface ISkiaCamera
+{
+    Task<SkiaPermission> RequestPermissionAsync(bool microphone);
+    Task<IReadOnlyList<SkiaCameraDevice>> GetDevicesAsync();            // record(Id, Name, SkiaCameraFacing, IsDefault)
+    Task<ISkiaCameraSession> OpenAsync(SkiaCameraRequest request, CancellationToken ct); // device id or facing, resolution/fps hints
+}
+public interface ISkiaCameraSession : IAsyncDisposable
+{
+    ISkiaVideoFrameSource Video { get; }                                 // preview
+    SkiaCameraFacing Facing { get; }                                     // as opened (drives mirroring)
+    SkiaCameraControls Controls { get; }                                 // zoom range, torch?, focus modes, flash?
+    Task SetZoomAsync(double zoom); Task SetTorchAsync(bool on); Task SetFocusAsync(SkiaFocusMode mode, Point? normalizedPoint);
+    Task<SkiaPhoto> CapturePhotoAsync(SkiaPhotoRequest request);         // JPEG bytes + size; flash mode
+    Task StartRecordingAsync(SkiaRecordingRequest request);              // audio?, bitrate, fps, quality
+    Task<SkiaRecording> StopRecordingAsync();                            // file path + duration + mime
+    /// <summary>Luminance at ≤ maxSide pixels for analyzers; null when no new frame since the last call.</summary>
+    SkiaLumaFrame? TryGetAnalysisFrame(int maxSide);                     // pooled buffer, Width, Height, Rotation, Mirrored, Timestamp
+    event EventHandler<string>? Failed;                                  // track ended, device unplugged, permission revoked
+}
+```
+
+`SkiaCameraViewHandler : SkiaViewHandler<CameraView, SkiaVideoView>, ICameraViewController` lives in
+`Shiny.Maui.Controls.Camera.Skia`. It keeps the DOM handler's proven start/stop **generation counter** so a slow
+start never wins over a newer stop.
+
+| Feature | Web | macOS | Notes |
+|---|---|---|---|
+| **Permission** | `getUserMedia` prompt; `navigator.permissions.query({name:'camera'})` for state; secure context required (HTTPS/localhost) | `AVCaptureDevice.GetAuthorizationStatus` / `RequestAccessForMediaTypeAsync(AVAuthorizationMediaType.Video/Audio)`; app needs `NSCameraUsageDescription`/`NSMicrophoneUsageDescription` and, if sandboxed, `com.apple.security.device.camera`/`.audio-input` | Denied → `OnCameraError` + `RequestPermissionAsync` returns false |
+| **Enumeration** | `enumerateDevices()` (labels only after permission); facing guessed from the label until opened (as the DOM handler does) | `AVCaptureDeviceDiscoverySession` (`BuiltInWideAngleCamera`, `External`, `ContinuityCamera`); `Position` gives facing | |
+| **Switching** | stop the tracks → `getUserMedia({deviceId | facingMode})` | `BeginConfiguration` → swap `AVCaptureDeviceInput` → `CommitConfiguration` (no session restart) | `Facing`/`CameraId` mappers restart |
+| **Preview** | `MediaStream` on a parked `<video>`, same texture pump as playback | `AVCaptureVideoDataOutput` → CVMetalTextureCache | `ShowPreview=false` hides the node's image only; the session keeps running |
+| **ScaleMode** | `SkiaVideoView.Aspect` (Fit/Fill) | same | |
+| **Mirroring** | front/`user` and desktop webcams (no facing reported) mirror the **preview only** | front/external/Continuity mirror the preview; `AVCaptureConnection.AutomaticallyAdjustsVideoMirroring=false` so frames stay unmirrored | Stills and recordings are never mirrored; `VideoFrame.IsMirrored` tells analyzers |
+| **Rotation** | none (the browser delivers upright frames) | none on mac (fixed sensors) | `ISkiaVideoFrameSource.Rotation` is the iOS/Android seam (sensor orientation + `CameraView.Orientation`) |
+| **Photo** | `ImageCapture.takePhoto()` (full sensor resolution, Chrome) else the analysis canvas grab at track size → JPEG bytes | `AVCapturePhotoOutput.CapturePhoto` (JPEG, `PhotoQuality` → prioritization, `FlashMode`) | Effects then baked in managed code: decode → draw with the same filter/shader/draw effects into a raster `SKSurface` → `Encode(Jpeg, PhotoJpegQuality*100)` → each `ICaptureEffect.ApplyAsync`. Same code on both platforms |
+| **Recording** | `MediaRecorder` on the stream (+ audio track); WebM or MP4 by browser; bytes → wasm FS file (port of the DOM code) | `AVCaptureMovieFileOutput` alongside the data output (macOS supports both at once; confirm in M5) → `.mov`/`.mp4` | Raw stream in v1 (pixel effects `StillOnly`). Baked effects later via an encoder fed from our composited frames (web `canvas.captureStream`/WebCodecs; mac `AVAssetWriter`) |
+| **Torch / zoom** | `track.applyConstraints({advanced:[{torch}|{zoom}]})` where `getCapabilities()` exposes them (mostly Chrome Android) | `LockForConfiguration` → `TorchMode`, `VideoZoomFactor` (range from `MinAvailableVideoZoomFactor`/`MaxAvailable…`) | Range → `OnZoomRangeChanged`; the package's pinch-to-zoom gesture works because pinch is a MAUI gesture (check the Skia pinch recognizer covers trackpad magnify on mac) |
+| **Focus** | `focusMode` constraint + `pointsOfInterest` where supported | `FocusMode` (`ContinuousAutoFocus`/`AutoFocus`/`Locked`), `FocusPointOfInterest` | Tap-to-focus: map the tap through `SkiaVideoView.VideoRect` to normalized sensor coordinates |
+| **Flash** | n/a (report unsupported) | `AVCapturePhotoSettings.FlashMode` where the device has one | |
+| **Effects** | `IColorEffect` → `SKColorFilter.CreateColorMatrix(matrix)`; `INativeEffect.AgslShader` → `SKRuntimeEffect.CreateShader(agsl)` with the frame as the `AgslInputName` child (`SKRuntimeShaderBuilder`); `IDrawEffect` via `DrawOver` + `Microsoft.Maui.Graphics.Skia.SkiaCanvas`; `Css`/`CoreImage` ignored | same code | Report support through `EffectSupport`: `Full` for preview, `StillOnly` for recordings. AGSL compile errors → effect disabled + `OnCameraError` once |
+| **Analysis / barcode** | `TryGetAnalysisFrame`: `drawImage` to an `OffscreenCanvas` at `AnalysisResolution` (≤ 640 px default), `getImageData`, Y = (77R+150G+29B)>>8 computed in JS into a `Uint8Array` copied into a pooled managed buffer | BGRA buffer → luminance into a pooled buffer on the capture queue (or the Y plane directly if we request `420YpCbCr8BiPlanarFullRange` for the analysis output) | See below |
+
+**Analysis runner** (in the adapter, `SkiaFrameAnalysisRunner`):
+1. A frame tick (the same `FrameAvailable`) arrives while `view.Analyzer is { IsEnabled: true }`, the analyzer's
+   `WantsFrame()` is true, and nothing is in flight. Then `TryGetAnalysisFrame`, wrapped in a pooled
+   `SkiaLumaVideoFrame : VideoFrame` (`Format = Grayscale8`, `MaterializeLuminance()` returns the buffer, `Dispose`
+   returns it to the pool).
+2. `await analyzer.AnalyzeAsync(frame, ct)`: the threadpool on mac, inline on WASM.
+3. `view.OnOverlaysChanged(boxes, view.ScanWindow, frame.Width, frame.Height)` on the UI thread. `CameraOverlayView`
+   (a `GraphicsView`, drawn) paints the boxes **over** the preview. That works because the preview is a texture
+   (§1.1).
+4. `OnAttached/OnDetached/OnDiscontinuity` on analyzer change, camera switch and stop.
+
+The `net11.0` `BarcodeAnalyzer` (ZXing) needs nothing else. `AudioAnalyzer` on the camera (microphone PCM: web
+`AudioWorklet` on the mic track, mac `AVCaptureAudioDataOutput`) is part of M6.
+
+---
+
+## 4. Project structure, seams, interop, threading
+
+### 4.1 Projects
+
+| Project | TFM | New contents |
+|---|---|---|
+| `src/Platform.Maui.Skia` | `net11.0` | `Media/SkiaExternalTexture.cs`, `Media/SkiaGpuFrame.cs`, `Media/ISkiaVideoFrameSource.cs`, `Media/SkiaVideoView.cs`, `Media/ISkiaMediaPlatform.cs` (player, camera, DTOs), shared overlay-placement helper extracted from `SkiaNativeViewHost` |
+| `src/Platform.Maui.Skia.Web` | `net11.0-browser` | `WebRenderers.cs`: each renderer implements `ISkiaGpuFrame`. `Media/WebVideoSource.cs` (texture pump per renderer), `Media/WebMediaPlayer.cs`, `Media/WebCamera.cs`, `Media/WebMediaPlatform.cs`, `Interop/SkiaMediaJs.cs`, `wwwroot/maui-skia-media.js` (**lazy-loaded** on first player/camera, so apps without media download nothing) |
+| `src/Platform.Maui.Skia.MacOS` | `net11.0-macos` | `SkiaMetalView`: `ISkiaGpuFrame` + `OnCompleted` via `AddCompletedHandler`. `Media/MacMetalTextures.cs` (CVMetalTextureCache), `Media/MacPlayerVideoSource.cs` (display link), `Media/MacMediaPlayer.cs`, `Media/MacCamera.cs`, `Media/MacNowPlaying.cs`, `Media/MacMediaPlatform.cs` |
+| `src/Shiny.Maui.Controls.MediaElement.Skia` (new) | `net11.0` | `SkiaMediaPlayerBackend`, `SkiaMediaSurfaceHandler` (+ `[UnsafeAccessor]` `AttachOutput`/`DetachOutput`), `SkiaVideoTextHandler` + `SkiaVideoTextNode`, `UseShinyMediaElementSkia()` |
+| `src/Shiny.Maui.Controls.Camera.Skia` (new) | `net11.0` | `SkiaCameraViewHandler`, `SkiaFrameAnalysisRunner`, `SkiaLumaVideoFrame`, `SkiaCameraEffects` (colour matrix, AGSL, draw effects, still baking), `UseShinyCameraSkia()` |
+| `samples/SampleSkia/SampleSkia.Shared` | | Port `CameraWebPage`, `MediaElementWebPage` and `Media/VideoTextPage` as gallery pages (no sample-side workarounds: gaps get fixed in the backend) |
+
+**Why engines in the hosts, not in per-control platform packages.** Texture import needs renderer internals
+(`WebGpuRenderer`'s recorder, the GL context, the MTKView's command buffer) that are rightly `internal`. Players and
+cameras are generic platform services, like `ISkiaNativeViews` web views, and any future integration can reuse
+them (a Lottie-video control, a SkiaSharp video-texture helper). The adapters then stay plain `net11.0` with one
+build for every host, like `Platform.Maui.Skia.SkiaSharp`. Cost: the host packages grow by ~1.5k lines each.
+On the web, trimming removes them when unused and the JS is lazy. On mac, AVFoundation is a system framework. If size
+ever matters, the `Media/` folders can move out to `Platform.Maui.Skia.{Web,MacOS}.Media` add-on packages without
+changing the core seam.
+
+**Apple code sharing for iOS later:** keep the AVFoundation code free of AppKit, except the display link and the PiP
+layer. Put it in `src/Platform.Maui.Skia.Apple/Media/*.cs`, compiled into both hosts with
+`<Compile Include="..\Platform.Maui.Skia.Apple\Media\**\*.cs" />`. Start with the mac host; split when iOS lands.
+
+### 4.2 Registration (zero reflection)
+
+```csharp
+builder.UseMauiAppSkiaWeb(_ => new App())            // host registers ISkiaMediaPlatform with a factory
+       .UseShinyMediaElementSkia()                   // handlers.AddHandler<MediaSurface>(_ => new SkiaMediaSurfaceHandler()),
+                                                     // AddHandler<VideoText>(_ => new SkiaVideoTextHandler()), MediaPlayerBackends.Factory = ...
+       .UseShinyCameraSkia();                        // AddHandler<CameraView>(_ => new SkiaCameraViewHandler()), plus the
+                                                     // package's shared services (see below)
+```
+
+- Factories only: `AddHandler<TView, THandler>()` and type-based `AddSingleton<,>` are banned by `BannedSymbols.txt`.
+- `UseShinyCamera()` on `net11.0` (which the DOM backend calls for `IMediaService`) is third-party code. Check what it
+  registers. If it activates types by reflection or registers a conflicting handler, register `IMediaService` and its
+  options ourselves with factories instead of calling it.
+- Each adapter project imports `NoReflection.props`, like every Skia project.
+
+### 4.3 JS interop shape (web)
+
+- `[JSImport]` partial `SkiaMediaJs` against module `maui-skia-media`, imported on first use (`JSHost.ImportAsync`).
+- **Integer handles**, not `JSObject`s, for players, cameras and textures, like `WebFrames`/`createFrame`.
+- **One callback**: `[JSExport] static void OnMediaEvent(int id, int kind, double a, double b, string? text)`
+  dispatches to the `WebMediaPlayer`/`WebCamera` by id. No JSON on hot paths; JSON only for one-off payloads
+  (device lists, track capabilities).
+- Hot-path calls per drawn frame: one `videoToTexture(id, backend)` returning an `int` (Dawn handle, GL id, or 0 when
+  there's no new frame and the previous texture can be reused). The CPU path passes a `Span<byte>` view to copy into.
+- Buffers (photos, recordings, PCM): the DOM camera's `takeBuffer(id)` + `copyBuffer(id, view)` pattern.
+
+### 4.4 Asset selection on Skia heads
+
+Add `src/Platform.Maui.Skia/build/PortableAssets.targets`, imported by the mac host's `buildTransitive` and by
+samples. After `ResolvePackageAssets`, for each package in an item list (`SkiaPortablePackage Include=
+"Shiny.Maui.Controls.Camera;Shiny.Maui.Controls.MediaElement;Shiny.Maui.Controls.Analysis;Shiny.Maui.Controls.Analysis.Barcode;…"`),
+it replaces the resolved `ResolvedCompileFileDefinitions`/`RuntimeCopyLocalItems` for `lib/net11.0-<platform>` with
+the package's `lib/net11.0` files. The same target is what the iOS/Android spike needs for MAUI itself, so build it
+generically there and reuse it. No reflection is involved; it's an MSBuild item swap.
+
+### 4.5 Threading
+
+- **Web:** single-threaded WASM. Every JS callback, decode notification and analyzer run is on the main thread.
+  Analyzer work must stay short. ZXing at 640 px under the Mono **interpreter** is a risk (S6): throttle analysis to
+  ≤ 5 fps and let `AnalysisResolution` go smaller.
+- **macOS:** AVFoundation delivers on its own serial queues. Sources keep a "latest frame" slot written with
+  `Interlocked.Exchange` and post **one** coalesced notification to the main thread. `FrameAvailable`, all
+  `ISkiaMediaPlayer.Event`s, `SkiaView.Invalidate` and every Shiny callback (`OnOverlaysChanged`, `StateChanged`) run
+  on main. Analyzers run on the threadpool with max one in flight. CVMetalTexture creation happens on main at draw
+  time, the only place the GPU frame is known.
+
+---
+
+## 5. Verification, risks, phases
+
+### 5.1 Testing
+
+- **Scene tests on `Snapshot()` (CPU, any OS):** a `FakeVideoFrameSource` (a checkerboard with a frame counter)
+  drives `SkiaVideoView`. Golden PNGs check Fit/Fill/Stretch, mirroring, rotation 90/180/270, a rounded `Border`
+  clip, rotation/scale transforms, a drawn bar *over* the video, the `VideoText` overlay and mask modes, and the
+  camera colour matrix and an AGSL shader. These live in a test project, not in the sample (no sample hacks), and
+  are the readme's planned `Snapshot()`-based tests.
+- **Chrome (web):** the publish recipe from the readme (`dotnet publish samples/SampleSkia/SampleSkia.Web …`,
+  `python3 -m http.server`).
+  - Log the import path once per source (`[maui-skia] video: WebGpu texture`, `… overlay fallback: CORS`).
+  - Run with `PreferredBackends` forced to WebGl and Raster to cover all three importers.
+  - Camera without hardware or prompts: launch Chrome with `--use-fake-device-for-media-stream
+    --use-fake-ui-for-media-stream`, and `--use-file-for-fake-video-capture=qr.y4m` (a clip containing a QR code) so
+    the barcode path is checked end to end.
+  - Check pixels: a screenshot at a known point shows video colour and the transport bar is visible over it.
+  - Pacing: a debug counter (presented frames from `requestVideoFrameCallback` metadata vs drawn frames) shown
+    through `SkiaDiagnostics`; the Performance panel for frame cost; `chrome://media-internals` to confirm players
+    are destroyed after navigating away 20 times.
+  - Browser matrix: Chrome and Edge (WebGPU); Safari 26 (WebGPU; confirm `copyExternalImageToTexture` with video);
+    Firefox (WebGPU where shipped, else WebGL2).
+- **macOS:**
+  - `SKIA_SNAPSHOT=/tmp/shot.png` renders through `Snapshot()`, which exercises the **CPU** frame path. Extend the
+    hook with `SKIA_SNAPSHOT_ROUTE=<gallery route>` and `SKIA_SNAPSHOT_DELAY=<seconds>` so it can open the media page
+    and wait for the first frame.
+  - Add `SKIA_SNAPSHOT_GPU=1`: read back the presented drawable (`FramebufferOnly = false` is already set) to cover
+    the Metal texture path the CPU snapshot skips.
+  - Reset camera permission between runs with `tccutil reset Camera org.shiny.skia.sample`.
+  - Without a camera (CI), the scene tests' fake source covers rendering. Device behaviour is checked manually with
+    a built-in or Continuity camera.
+  - Leaks: navigate in and out 20 times; Instruments (Allocations / Metal) shows `AVPlayer`, `CVMetalTexture` and
+    the display link released.
+
+### 5.2 Spikes first (ordered by what they unblock)
+
+| # | Spike | Question | Effort |
+|---|---|---|---|
+| **S1** | WebGPU video → Graphite | Within one frame: does `copyExternalImageToTexture(video)` + `WebGPU.importJsTexture` + `SKGraphiteBackendTexture.CreateDawn` + `SKImage.FromTexture(recorder, …)` draw correctly? Do the texture usage flags satisfy Graphite (it may require `TEXTURE_BINDING` only, or validate the format)? Is the release after an async `Submit` safe? **Go/no-go for the texture-first decision on web.** | 1–2 d |
+| **S2** | Portable assets on the mac head | Can the MSBuild swap force the Shiny `lib/net11.0` assets in a `net11.0-macos` app, cleanly for restore, build and bundle? | 1 d |
+| **S3** | Browser constraints | CORS taint detection and the reopen-without-`crossOrigin` fallback with the demo's MDN URLs. Does a parked (1×1, opacity 0) `<video>` keep decoding and firing `requestVideoFrameCallback` in Chrome and Safari, or is it throttled like off-screen muted autoplay? Does PiP work from the parked element? | 1 d |
+| **S4** | Metal import | CVMetalTextureCache → Ganesh `FromTexture(canvas.Context, …)` in `SkiaMetalView.Draw`, with lifetime through `AddCompletedHandler`. `NSView.DisplayLink` cadence with an on-demand MTKView. | 1–2 d |
+| **S5** | Redraw cost | Gallery page with a playing 1080p video on WebGPU (interpreted WASM) and on mac: ms per frame. Decides whether dirty-region repaint or layer caching moves into M2. | 1 d |
+| S6 | ZXing on WASM | `BarcodeAnalyzer` at 640/480/320 px under the interpreter: ms per frame | 0.5 d |
+
+### 5.3 Risks
+
+1. **Full-window redraw at video frame rate** (S5). Mitigation: layer caching / dirty regions; the CPU renderer
+   capped at 15 fps.
+2. **Graphite/Dawn external-texture details on emdawnwebgpu** (S1). Mixing a WebGL2 video importer with the WebGPU UI
+   isn't possible (different contexts). The fallback is to copy into a texture *Graphite created*
+   (`SKGraphiteRecorder.CreateBackendTexture`, its handle exported to JS) instead of one JS created. Worst case: the
+   CPU importer on the WebGPU renderer.
+3. **Wrong package assets on Apple heads** (S2). Without the swap, the mac head loads an AppKit `NSView` handler and
+   fails at runtime.
+4. **CORS-less remote videos** fall back to an overlay, with the drawn transport bar hidden beneath it. This is
+   visible in demos that use third-party URLs. Mitigation: document it; samples use same-origin or CORS-enabled
+   media.
+5. **ZXing performance in interpreted WASM** (S6): throttle and downscale; revisit when Mono AOT works with
+   SkiaSharp 4.159 (`RunAOTCompilation` is off today).
+6. **Shiny contract drift:** `AttachOutput`/`DetachOutput` are internal (UnsafeAccessor by name). Pin the package
+   version and add a test that fails if the accessor no longer binds.
+7. **Browser gaps:** torch, zoom and focus constraints are mostly Chrome Android; `ImageCapture` is Chrome-only;
+   HLS is Safari-only. Each is reported through capabilities, not faked.
+
+### 5.4 Phases
+
+| Phase | Content | Exit criteria | Effort |
+|---|---|---|---|
+| **M0** | Spikes S1–S6 | Written go/no-go per spike, appended to this doc | ~1 wk |
+| **M1** | Core seam (`SkiaExternalTexture`, `SkiaGpuFrame`, `ISkiaVideoFrameSource`, `SkiaVideoView`, `ISkiaMediaPlatform`), renderers implement `ISkiaGpuFrame`, fake source + snapshot tests, overlay helper extracted from `SkiaNativeViewHost` | Golden tests green; no behaviour change for existing pages | 3–4 d |
+| **M2** | **Web MediaElement + VideoText:** `WebMediaPlayer`, the three importers, `requestVideoFrameCallback` pacing, Uri/Resource/File sources, state/events, transport bar, fullscreen modal (+ optional page fullscreen), PiP, Media Session, wake lock, CORS overlay fallback; `Shiny.Maui.Controls.MediaElement.Skia`; gallery pages | The DOM demos behave the same in Chrome on all three renderers; the bar draws over the video | 1.5–2 wk |
+| **M3** | **Web Camera:** permission, enumeration, switching, preview, mirroring, photo (+ baked effects), recording, torch/zoom/focus where exposed, colour/AGSL/draw effects, analysis runner + barcode; verify the `IMediaService` capture page | Fake-device Chrome run decodes the QR clip; photo and recording round-trip into `Image`/`MediaElement` | 1.5 wk |
+| **M4** | **macOS MediaElement + VideoText:** AVPlayer engine, display link, CVMetalTextureCache import, now playing / remote commands, keep-screen-on, PiP spike → implementation, window fullscreen | Same demos on mac; `SKIA_SNAPSHOT` (CPU) and `SKIA_SNAPSHOT_GPU` both show the video frame | 1.5 wk |
+| **M5** | **macOS Camera:** capture session, discovery/switching, preview, photo (flash, quality), movie recording, torch/zoom/focus, analysis frames, permissions/entitlements doc | Built-in and Continuity camera manual pass; barcode demo works | 1.5–2 wk |
+| M6 (optional) | Analysis extras: media frame analysis, audio taps (web AudioWorklet, mac MTAudioProcessingTap / AVCaptureAudioDataOutput), `DecodeAudio`, captions; effects baked into recordings | `FrameAnalysis`/`AudioAnalysis`/`SourceAudioAnalysis` capabilities reported and demoed | ~2 wk |
+| Later | **iOS:** shares the Apple `Media/` code; `CAMetalLayer` host with `CADisplayLink`; sensor rotation via `ISkiaVideoFrameSource.Rotation`; `AVAudioSession` for background audio. **Android:** ExoPlayer/CameraX → `SurfaceTexture` (GL `TEXTURE_EXTERNAL_OES`, wrapped with `GRGlTextureInfo` target `0x8D65`) or `HardwareBuffer` → Vulkan (`GRVkImageInfo`). **Windows:** Media Foundation / `MediaPlayer` → D3D11 shared texture → `GRD3DTextureResourceInfo` (or ANGLE GL). **Linux:** GStreamer `appsink` (or dmabuf) → GL/Vulkan texture. Each host only adds its `SkiaExternalTextureKind` to `ISkiaGpuFrame.Wrap` plus an `ISkiaMediaPlatform`; the adapters don't change. | | per host 2–3 wk |
+
+**Rough totals:** web MVP (M0–M3) ≈ 5 weeks; web + macOS complete (M0–M5) ≈ 9–10 weeks; M6 adds ~2.
+
+### 5.5 Code-style reminders for this work
+
+- No `continue` in loops: filter first (`Where(e => e.IsEnabled).OfType<IColorEffect>()`), or invert the condition
+  and nest.
+- No objects constructed inside `if` conditions. Assign first:
+  `using var bt = SKGraphiteBackendTexture.CreateDawn(handle); if (bt is not { IsValid: true }) return null;`
+- No reflection anywhere. Internal Shiny members only through `[UnsafeAccessor]`; KVO and NSNotification observers
+  through the lambda overloads; handlers and services registered with factories.

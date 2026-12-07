@@ -88,7 +88,20 @@ public abstract class MacSkiaApplication : SkiaMauiApplication
 
 	sealed class AppDelegate(MacSkiaApplication app) : NSApplicationDelegate
 	{
-		public override void DidFinishLaunching(NSNotification notification) => app.Launch();
+		// AppKit swallows exceptions thrown from its callbacks, which would leave a running app with no window and no
+		// word why: report a failed start and quit.
+		public override void DidFinishLaunching(NSNotification notification)
+		{
+			try
+			{
+				app.Launch();
+			}
+			catch (Exception ex)
+			{
+				SkiaDiagnostics.ReportUnhandled("Starting the app", ex);
+				Environment.Exit(1);
+			}
+		}
 
 		public override bool ApplicationShouldTerminateAfterLastWindowClosed(NSApplication sender) => true;
 

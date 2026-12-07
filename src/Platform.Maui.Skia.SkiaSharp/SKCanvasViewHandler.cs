@@ -33,6 +33,8 @@ public class SkiaCanvasViewNode : SkiaView
 
 	public bool IgnorePixelScaling { get; set; }
 
+	public override bool HandlesPointerNatively => Owner?.EnableTouchEvents == true;
+
 	public void InvalidateSurface()
 	{
 		_dirty = true;

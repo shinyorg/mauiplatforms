@@ -22,12 +22,17 @@
          by reflection: keep the sample's own members out of trimming. The backend itself has none. -->
     <ItemGroup>
         <TrimmerRootAssembly Include="SampleSkia.Shared" />
+        <!-- AGUI.Server's JSON options reach AGUI.Abstractions' interrupt content types by reflection; trimmed, every
+             "Your key" run of the agent page fails. The controls and MAUI web samples root it for the same reason. -->
+        <TrimmerRootAssembly Include="AGUI.Abstractions" />
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.Web\Platform.Maui.Skia.Web.csproj" />
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.Web.Essentials\Platform.Maui.Skia.Web.Essentials.csproj" />
         <ProjectReference Include="..\SampleSkia.Shared\SampleSkia.Shared.csproj" />
+        <!-- Shiny Controls tab: browser file drop and the Office editors' File menu through the browser's dialogs. -->
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Skia.Web\Shiny.Maui.Controls.Skia.Web.csproj" />
     </ItemGroup>
 
     <!-- The gallery's fonts, images and raw assets, shared with the web sample and served from the site root, where the
@@ -38,6 +43,10 @@
         <Content Include="..\..\SampleWeb\Resources\AppIcon\appicon.svg" Link="wwwroot\app_logo.svg" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\..\SampleWeb\Resources\Raw\*.*" Link="wwwroot\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="wwwroot\hybrid\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <!-- The Shiny Office pages' fonts (OfficeFonts.cs opens "OfficeFonts/x.ttf"), and the agent page's AG-UI recordings
+             (ReplayAgentSession opens "AgentRecordings/x.sse"). -->
+        <Content Include="..\..\SampleWeb\Resources\Raw\OfficeFonts\*.ttf" Link="wwwroot\OfficeFonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\SampleSkia.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="wwwroot\AgentRecordings\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <!-- Package consumers get this from the package's build/ folder; a project reference must import it. -->

@@ -144,8 +144,8 @@ public static partial class SkiaWebExports
 		=> Guard("wheel", () => Host?.OnWheel(x, y, deltaX, deltaY, (SkiaKeyModifiers)modifiers) ?? false);
 
 	[JSExport]
-	public static bool OnKey(bool down, string key, int modifiers, bool repeat)
-		=> Guard("key", () => Host?.OnKey(down, key, (SkiaKeyModifiers)modifiers, repeat) ?? false);
+	public static bool OnKey(bool down, string key, string code, int modifiers, bool repeat)
+		=> Guard("key", () => Host?.OnKey(down, key, code.Length == 0 ? null : code, (SkiaKeyModifiers)modifiers, repeat) ?? false);
 
 	[JSExport]
 	public static void OnText(string text) => Guard("text input", () => Host?.Root?.OnTextInput(text));

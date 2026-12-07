@@ -3,6 +3,7 @@ using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Controls.Shapes;
 using SampleSkia.Pages;
+using SampleSkia.Pages.Shiny;
 
 namespace SampleSkia;
 
@@ -105,10 +106,11 @@ public class MainShell : FlyoutPage
 	/// <summary>Every MAUI entry, in menu order.</summary>
 	public static IReadOnlyList<GalleryItem> Items { get; } = GalleryGroup.Flatten(Groups);
 
-	/// <summary>The menu's tabs: the MAUI and Shiny Shell galleries, each in sections.</summary>
+	/// <summary>The menu's tabs: the MAUI, Shiny Controls and Shiny Shell galleries, each in sections.</summary>
 	public static IReadOnlyList<(string Name, IReadOnlyList<GalleryGroup> Groups, IReadOnlyList<GalleryItem> Items)> Tabs { get; } =
 	[
 		("MAUI", Groups, Items),
+		("Shiny Controls", ShinyGallery.Groups, ShinyGallery.Items),
 		("Shiny Shell", Pages.ShinyShellDemo.ShinyShellGallery.Groups, Pages.ShinyShellDemo.ShinyShellGallery.Items),
 	];
 

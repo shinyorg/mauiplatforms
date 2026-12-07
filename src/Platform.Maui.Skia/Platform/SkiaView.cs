@@ -146,6 +146,12 @@ public class SkiaView
 	/// <summary>A stable id for the view in the accessibility tree.</summary>
 	internal int SemanticId => _semanticId != 0 ? _semanticId : _semanticId = Interlocked.Increment(ref s_nextSemanticId);
 
+	/// <summary>
+	/// Whether the node acts on the pointer itself (a canvas raising touches, a text field, a scroll view): MAUI
+	/// recognizers that only watch a press (pinch, drag) then leave it to the node instead of taking it.
+	/// </summary>
+	public virtual bool HandlesPointerNatively => false;
+
 	/// <summary>What the view says when the app gives it no Description: a label's or button's text.</summary>
 	protected internal virtual string? SemanticText => null;
 
@@ -394,6 +400,16 @@ public class SkiaView
 	/// <summary>Children in drawing order: by ZIndex, then insertion order.</summary>
 	protected IEnumerable<SkiaView> ChildrenInDrawOrder()
 		=> _children.Any(c => c._zIndex != 0) ? _children.OrderBy(c => c._zIndex) : _children;
+
+	/// <summary>Records the node and its children as a picture at its own origin (a drag preview, a snapshot).</summary>
+	public SKPicture RecordPicture()
+	{
+		using var recorder = new SKPictureRecorder();
+		var canvas = recorder.BeginRecording(new SKRect(0, 0, (float)Math.Max(1, Width), (float)Math.Max(1, Height)));
+		canvas.Translate(-(float)_frame.X, -(float)_frame.Y);
+		Render(canvas);
+		return recorder.EndRecording();
+	}
 
 	internal void Render(SKCanvas canvas)
 	{

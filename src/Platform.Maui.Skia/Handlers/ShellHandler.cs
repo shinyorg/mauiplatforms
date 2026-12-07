@@ -552,14 +552,17 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 
 	async Task SelectFlyoutItemAsync(Element element)
 	{
+		// Kept from before the selection: a menu item's command may replace the window's page (leaving this Shell),
+		// which disconnects the handler and clears VirtualView.
+		var shell = VirtualView;
 		try
 		{
 			if (element is MenuItem menuItem)
 				((IMenuItemController)menuItem).Activate();
 			else
 				await Controller.OnFlyoutItemSelectedAsync(element);
-			if (!_docked)
-				VirtualView.FlyoutIsPresented = false;
+			if (!_docked && shell.Handler == this)
+				shell.FlyoutIsPresented = false;
 		}
 		catch (Exception ex)
 		{

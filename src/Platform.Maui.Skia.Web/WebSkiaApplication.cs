@@ -333,12 +333,12 @@ public sealed class WebSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews
 		return Root?.OnPointerWheel(position, new Vector2(deltaX, deltaY), modifiers) ?? false;
 	}
 
-	internal bool OnKey(bool down, string key, SkiaKeyModifiers modifiers, bool repeat)
+	internal bool OnKey(bool down, string key, string? code, SkiaKeyModifiers modifiers, bool repeat)
 	{
 		var root = _active?.Root ?? Root;
 		if (root is null)
 			return false;
-		return down ? root.OnKeyDown(key, modifiers, repeat) : root.OnKeyUp(key, modifiers);
+		return down ? root.OnKeyDown(key, modifiers, repeat, code) : root.OnKeyUp(key, modifiers, code);
 	}
 
 	internal void OnWindowFocus(bool focused)

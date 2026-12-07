@@ -18,6 +18,9 @@
         <BundleResource Include="..\..\SampleWeb\Resources\Images\*" Link="Resources\%(Filename)%(Extension)" />
         <BundleResource Include="..\..\SampleWeb\Resources\Raw\*.*" Link="Resources\%(Filename)%(Extension)" />
         <BundleResource Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="Resources\hybrid\%(Filename)%(Extension)" />
+        <!-- The Shiny Office pages' fonts and the agent page's AG-UI recordings, opened as app package files. -->
+        <BundleResource Include="..\..\SampleWeb\Resources\Raw\OfficeFonts\*.ttf" Link="Resources\OfficeFonts\%(Filename)%(Extension)" />
+        <BundleResource Include="..\SampleSkia.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="Resources\AgentRecordings\%(Filename)%(Extension)" />
     </ItemGroup>
 
     <ItemGroup>
@@ -31,5 +34,12 @@
         <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
     </PropertyGroup>
     <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- These Shiny packages also ship net11.0-macos builds for a native AppKit backend; the drawn host uses their
+         portable net11.0 builds (see the host's buildTransitive targets; package consumers get it automatically). -->
+    <ItemGroup>
+        <SkiaPortablePackage Include="Shiny.Maui.Controls.Desktop;Shiny.Maui.Controls.Office;Shiny.Maui.Controls.FloorPlan;Shiny.Maui.Controls.Diagram;Shiny.Gamepad" />
+    </ItemGroup>
+    <Import Project="../../../src/Platform.Maui.Skia.MacOS/buildTransitive/Platform.Maui.Skia.MacOS.targets" />
 
 </Project>

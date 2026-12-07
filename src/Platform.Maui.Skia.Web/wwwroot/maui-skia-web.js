@@ -173,7 +173,7 @@ function attachKeyboard() {
     const onKey = (down) => (e) => {
         // The input method owns keys while it composes (Enter commits, Escape cancels).
         if (e.isComposing || composing || e.keyCode === 229) return;
-        if (callbacks.onKey(down, e.key, modifiers(e), e.repeat)) {
+        if (callbacks.onKey(down, e.key, e.code || '', modifiers(e), e.repeat)) {
             e.preventDefault();
             e.stopPropagation();
         }

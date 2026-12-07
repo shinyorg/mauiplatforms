@@ -16,6 +16,9 @@ public class App : Application
 
 	protected override Window CreateWindow(Microsoft.Maui.IActivationState? activationState)
 	{
-		return new Window(new MainShell()) { Title = "MAUI Skia Gallery" };
+		var window = new Window(new MainShell()) { Title = "MAUI Skia Gallery" };
+		// The animated app background picked on the Animated Backgrounds page, behind every page.
+		AppBackground.Attach(window);
+		return window;
 	}
 }

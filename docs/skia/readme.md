@@ -61,16 +61,32 @@ cd /tmp/skia-web/wwwroot && python3 -m http.server 5319
 The browser console logs which backend draws (`[maui-skia] Drawing with WebGpu.`). (`dotnet run`'s WebAssembly
 dev server served empty responses with this SDK build, hence publishing.)
 
-## Milestone 1: done
+## What works
 
-Application, Window (title, modals), ContentPage, Page, ContentView/TemplatedView, every Layout, Border/Frame,
-ScrollView (wheel, touch drag with momentum, draggable overlay bars, ScrollTo), Label (spans, decorations, HTML
-stripped to text), Button (image, stroke, corner radius), Entry/Editor/SearchBar (selection, word/line navigation,
-clipboard, undo/redo, IME composition, password, max length), Image (file, URI, stream, font glyph), CheckBox,
-Switch, Slider, ProgressBar, ActivityIndicator, BoxView and all Shapes, GraphicsView (with interactions),
-NavigationPage (drawn bar, back, slide-in), gesture recognizers (tap, pan, swipe, pointer), DisplayAlert /
-ActionSheet / Prompt as drawn dialogs, light/dark theme following the system and `UserAppTheme`, focus rings for
-keyboard navigation.
+- **MAUI**: Application, Window (title, menu bar and keyboard accelerators, modals in full-window or dialog style,
+  several windows: real windows on macOS, framed windows inside the page on the web), every page type (ContentPage,
+  NavigationPage, TabbedPage, FlyoutPage, Shell with flyout, tabs, badges and query navigation), every Layout,
+  Border/Frame, ScrollView, CollectionView (virtualized; linear and grid, grouping, selection, headers/footers,
+  RemainingItemsThreshold), CarouselView and IndicatorView, RefreshView, SwipeView, Label (spans), Button,
+  ImageButton, Entry/Editor/SearchBar (IME, clipboard, undo), Picker/DatePicker/TimePicker (drawn popups), CheckBox,
+  RadioButton, Switch, Slider, Stepper, ProgressBar, ActivityIndicator, Image (file, URI, stream, font glyph, SVG),
+  BoxView and all Shapes, GraphicsView, WebView and HybridWebView (iframes over the canvas on the web), context menus
+  and tooltips, drawn alert/action sheet/prompt dialogs, light/dark theme.
+- **Gestures**: tap, pan, swipe, pinch (two touches, or Ctrl+wheel for trackpads), drag and drop between views
+  (with a snapshot preview), pointer.
+- **Accessibility**: every window's scene is read as a semantics tree (`SkiaAccessibility`); the web host mirrors it
+  as transparent ARIA elements over the canvas, and a screen reader's activation taps the control.
+- **Integrations**: Maps (`Platform.Maui.Skia.Maps`, OpenStreetMap/Esri tiles), SkiaSharp's SKCanvasView
+  (`Platform.Maui.Skia.SkiaSharp`), web Essentials (`Platform.Maui.Skia.Web.Essentials`).
+- **Shiny controls** (local to this repo, used by the gallery), with no custom handlers: `Shiny.Maui.Controls.Skia`
+  (the keyboard shortcut key source, borderless fields), `Shiny.Maui.Controls.Office.Skia` (registration order) and
+  `Shiny.Maui.Controls.Skia.Web` (browser file drop and the Office File menu). What needs handlers (StaggeredGrid,
+  VirtualizedGrid, CarouselGallery, the Office editors' and Spreadsheet's keyboard) is planned in
+  [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md); CameraView and MediaElement in
+  [media-camera-plan.md](media-camera-plan.md).
+
+Package internals the backend needs (Shiny's keyboard and borderless hooks, MAUI's position-carrying drag event
+args) are reached with `UnsafeAccessor`, which binds at compile time: no reflection, trim and AOT safe.
 
 ## Next
 
@@ -79,12 +95,12 @@ keyboard navigation.
    shape of those hosts, so it comes first. Then iOS (`CAMetalLayer`, `UITextInput`) and Android (Vulkan/GL
    `SurfaceView`, `InputConnection`).
 2. **Linux** (GTK4 or SDL window, Vulkan/GL) and **Windows** (Win32 + D3D/ANGLE, TSF for the input method).
-3. **Accessibility bridges**: `SkiaSemantics` is populated by the handlers; each host needs to project the tree
-   (NSAccessibility, UIAccessibility, AccessibilityNodeProvider, AT-SPI, UIA, an ARIA DOM layer on the web).
-4. **Controls still placeholders**: CollectionView (virtualized), Picker/DatePicker/TimePicker (drawn popups),
-   RadioButton, Stepper, ImageButton, Shell, TabbedPage, FlyoutPage, RefreshView, SwipeView, CarouselView; WebView
-   needs a native overlay.
-5. **Text**: HarfBuzz shaping and bidi; bundled emoji/CJK fallback fonts for the browser (it has no system fonts, so
-   those currently draw as boxes there).
-6. **Rendering**: dirty-region repaint (today every frame redraws the window), Graphite Metal on Apple, tests built
-   on `Snapshot()`.
+3. **Accessibility bridges** for the native hosts (NSAccessibility, UIAccessibility, AccessibilityNodeProvider,
+   AT-SPI, UIA) over the same `SkiaAccessibility` tree the web uses; slider adjustment and focus sync on the web.
+4. **MediaElement and CameraView** ([plan](media-camera-plan.md)); the Shiny handlers in
+   [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md); ListView and TableView (MAUI's, still
+   unsupported); cross-origin images without CORS headers on the web (an `<img>` overlay fallback or a proxy).
+5. **Text**: HarfBuzz shaping and bidi; bundled emoji/CJK fallback fonts (the browser rasterizes glyphs Skia's fonts
+   lack today).
+6. **Rendering**: dirty-region repaint (today every frame redraws the window), Graphite Metal on Apple, AOT on the
+   web once mono-aot-cross stops crashing on SkiaSharp 4.159, tests built on `Snapshot()`.

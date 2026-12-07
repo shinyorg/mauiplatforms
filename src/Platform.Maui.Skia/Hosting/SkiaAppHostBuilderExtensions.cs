@@ -24,6 +24,9 @@ public static class SkiaAppHostBuilderExtensions
 		builder.Services.RemoveAll<IEmbeddedFontLoader>();
 		builder.Services.AddSingleton<IFontRegistrar>(static _ => new SkiaFontRegistrar());
 		builder.Services.AddSingleton<IFontManager>(static _ => new SkiaFontManager());
+		// Microsoft.Maui.Graphics images (IImage) decoded by Skia, which the GraphicsView canvas draws natively: controls
+		// that load a bitmap to draw (Shiny's ImageEditor, charts with images) resolve this service.
+		builder.Services.TryAddSingleton<Microsoft.Maui.Graphics.IImageLoadingService>(static _ => new Microsoft.Maui.Graphics.Skia.SkiaImageLoadingService());
 
 #pragma warning disable CS0612, CS0618
 		// An instance, not a type: DependencyService would otherwise activate the type by reflection.
