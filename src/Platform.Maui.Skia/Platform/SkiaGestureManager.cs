@@ -11,6 +11,12 @@ namespace Microsoft.Maui.Platform.Skia;
 /// The first pointer pressed drives tap, pan, swipe and drag. A second touch on the view turns the gesture into a pinch
 /// (canceling a pan in progress). Ctrl+wheel, which is how browsers and trackpads report a pinch on desktops, pinches
 /// too. A drag starts once the press moves past the slop with a mouse or pen, or after a long press on touch.
+/// <para>
+/// Arbitration: a view whose only press recognizers are taps yields its press to the nearest ancestor that pans or
+/// swipes once the pointer moves past <see cref="PanSlop"/> (as UIKit and WinUI do). The ancestor's manager notes the
+/// press from <see cref="SkiaView.PreviewPointerPressed"/>, takes it in <see cref="SkiaView.InterceptPointerMoved"/>,
+/// and pans from the original press position; the tapping view gets PointerCanceled, so its tap doesn't fire.
+/// </para>
 /// </remarks>
 internal sealed class SkiaGestureManager : IDisposable
 {
@@ -38,6 +44,11 @@ internal sealed class SkiaGestureManager : IDisposable
 	SkiaDragSession? _drag;
 	bool _wheelPinching;
 	DateTime _lastWheelPinch;
+	// The last press that started on a descendant (from PreviewPointerPressed), for taking it over.
+	long _previewId = -1;
+	Point _previewStart;
+	Point _previewLocal;
+	SkiaPointerDevice _previewDevice;
 
 	public SkiaGestureManager(View view, SkiaView node)
 	{
@@ -52,6 +63,8 @@ internal sealed class SkiaGestureManager : IDisposable
 		_node.PointerEntered += OnEntered;
 		_node.PointerExited += OnExited;
 		_node.PointerWheel += OnWheel;
+		_node.PreviewPointerPressed += OnPreviewPressed;
+		_node.InterceptPointerMoved += OnInterceptMoved;
 		Update();
 	}
 
@@ -75,6 +88,11 @@ internal sealed class SkiaGestureManager : IDisposable
 	{
 		if (Recognizers.Count > 0)
 			_node.HandlesInput = true;
+		var drags = Recognizers.Any(r => r is PanGestureRecognizer or SwipeGestureRecognizer);
+		_node.TakesOverDescendantDrags = drags;
+		_node.YieldsDragToAncestors = Recognizers.Any(r => r is TapGestureRecognizer)
+			&& !drags
+			&& !Recognizers.Any(r => r is PinchGestureRecognizer or DragGestureRecognizer);
 		var tappable = Recognizers.OfType<TapGestureRecognizer>().Any();
 		if (tappable && _node.Cursor == SkiaCursor.Default)
 		{
@@ -128,6 +146,39 @@ internal sealed class SkiaGestureManager : IDisposable
 		var generation = ++_pressGeneration;
 		if (e.Device == SkiaPointerDevice.Touch && Draggable is not null)
 			_view.Dispatcher.DispatchDelayed(LongPress, () => StartDragAfterHold(generation));
+	}
+
+	void OnPreviewPressed(object? sender, SkiaPointerEventArgs e)
+	{
+		var primaryButton = e.Device != SkiaPointerDevice.Mouse || !e.Buttons.HasFlag(SkiaPointerButtons.Secondary);
+		_previewId = primaryButton && !_pressed ? e.PointerId : -1;
+		_previewStart = e.WindowPosition;
+		_previewLocal = e.Position;
+		_previewDevice = e.Device;
+	}
+
+	/// <summary>
+	/// A descendant that only taps holds a press: take it over once it moves past the pan slop, and pan (or swipe) from
+	/// where it started. The root then moves the press here, and <see cref="OnMoved"/> starts the pan.
+	/// </summary>
+	void OnInterceptMoved(object? sender, SkiaPointerEventArgs e)
+	{
+		var mine = !_pressed && _view.IsEnabled && e.PointerId == _previewId && _node.TakesOverDescendantDrags;
+		if (!mine || Distance(e.WindowPosition, _previewStart) < PanSlop)
+			return;
+		_down.Clear();
+		_down[e.PointerId] = e.WindowPosition;
+		_primary = e.PointerId;
+		_pressed = true;
+		_panning = false;
+		_pinching = false;
+		_pinched = false;
+		_pressStart = _previewStart;
+		_pressLocal = _previewLocal;
+		_pressDevice = _previewDevice;
+		++_pressGeneration;
+		_previewId = -1;
+		e.Handled = true;
 	}
 
 	void StartDragAfterHold(int generation)
@@ -433,6 +484,10 @@ internal sealed class SkiaGestureManager : IDisposable
 		_node.PointerEntered -= OnEntered;
 		_node.PointerExited -= OnExited;
 		_node.PointerWheel -= OnWheel;
+		_node.PreviewPointerPressed -= OnPreviewPressed;
+		_node.InterceptPointerMoved -= OnInterceptMoved;
+		_node.TakesOverDescendantDrags = false;
+		_node.YieldsDragToAncestors = false;
 		_drag?.Cancel();
 		_drag = null;
 	}

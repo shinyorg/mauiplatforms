@@ -532,7 +532,7 @@ public sealed class SkiaRoot : SkiaView
 		for (var i = ancestors.Count - 1; i >= 0; i--)
 		{
 			e.Position = ancestors[i].FromRoot(position);
-			ancestors[i].OnPreviewPointerPressed(e);
+			ancestors[i].RaisePreviewPointerPressed(e);
 		}
 		ShowFocusRings = false;
 
@@ -555,22 +555,8 @@ public sealed class SkiaRoot : SkiaView
 		{
 			if (!state.Intercepted)
 			{
-				// Ancestors of the pressed view, outermost first, may take a drag over (a scroll view, a swipe). That
-				// includes those inside the capturing view: when a scroll view took the press because nothing under
-				// the finger did, a SwipeView or RefreshView inside it still gets its sideways swipe or pull.
-				var ancestors = new List<SkiaView>();
-				var from = state.Target is { } target && capture.IsAncestorOf(target) ? target : capture;
-				for (var v = from.Parent; v is not null && v != this; v = v.Parent)
-				{
-					if (v != capture)
-						ancestors.Add(v);
-				}
-				ancestors.Reverse();
-				var interceptor = ancestors.FirstOrDefault(a =>
-				{
-					e.Position = a.FromRoot(position);
-					return a.OnInterceptPointerMoved(e);
-				});
+				// Ancestors of the pressed view may take a drag over (a scroll view, a swipe, a parent's pan).
+				var interceptor = FindInterceptor(state, capture, position, e);
 				if (interceptor is not null)
 				{
 					capture.IsPressed = false;
@@ -589,6 +575,50 @@ public sealed class SkiaRoot : SkiaView
 
 		UpdateHover(position, e);
 		return false;
+	}
+
+	/// <summary>The ancestor that takes a held press over on this move, if any.</summary>
+	/// <remarks>
+	/// Precedence (the recognizer nearest the press wins, as on UIKit):
+	/// <list type="number">
+	/// <item>When the capture only taps (<see cref="SkiaView.YieldsDragToAncestors"/>), its nearest enabled ancestor that
+	/// pans or swipes (<see cref="SkiaView.TakesOverDescendantDrags"/>) is the press's arbiter.</item>
+	/// <item>Built-in interceptors (scroll views, SwipeView, RefreshView, CarouselView, the flyout edge swipes) between the
+	/// press and the arbiter are asked first, outermost first: a scroller nearer the press keeps its drag.</item>
+	/// <item>Then the arbiter: its own built-in interception, then <see cref="SkiaView.InterceptPointerMoved"/> (its
+	/// gesture manager takes the press once it passes the pan slop).</item>
+	/// <item>Interceptors outside the arbiter are not asked: a pan nearer the press wins over an outer scroll view.</item>
+	/// </list>
+	/// Without an arbiter every ancestor is asked, outermost first. That includes those inside the capturing view: when a
+	/// scroll view took the press because nothing under the finger did, a SwipeView or RefreshView inside it still gets its
+	/// sideways swipe or pull.
+	/// </remarks>
+	SkiaView? FindInterceptor(PointerState state, SkiaView capture, Point position, SkiaPointerEventArgs e)
+	{
+		var ancestors = new List<SkiaView>();
+		var from = state.Target is { } target && capture.IsAncestorOf(target) ? target : capture;
+		for (var v = from.Parent; v is not null && v != this; v = v.Parent)
+		{
+			if (v != capture)
+				ancestors.Add(v);
+		}
+
+		// ancestors runs nearest first here.
+		var arbiter = capture.YieldsDragToAncestors
+			? ancestors.FirstOrDefault(a => a.TakesOverDescendantDrags && a.IsEffectivelyEnabled && a.IsAncestorOf(capture))
+			: null;
+		var candidates = arbiter is null ? ancestors : ancestors.Where(a => arbiter.IsAncestorOf(a)).ToList();
+		candidates.Reverse();
+		var interceptor = candidates.FirstOrDefault(a =>
+		{
+			e.Position = a.FromRoot(position);
+			return a.OnInterceptPointerMoved(e);
+		});
+		if (interceptor is not null || arbiter is null)
+			return interceptor;
+
+		e.Position = arbiter.FromRoot(position);
+		return arbiter.OnInterceptPointerMoved(e) || arbiter.RaiseInterceptPointerMoved(e) ? arbiter : null;
 	}
 
 	public bool OnPointerReleased(long id, Point position, SkiaPointerDevice device, SkiaPointerButtons button, SkiaKeyModifiers modifiers)
