@@ -168,6 +168,41 @@ public class SkiaView
 	{
 	}
 
+	// Optional semantics that bridges with richer models (TalkBack, VoiceOver, UIA) read and act on; see SkiaSemanticActions.
+
+	/// <summary>A slider's or progress bar's range and position (TalkBack RangeInfo, VoiceOver adjustable).</summary>
+	protected internal virtual SkiaSemanticRange? SemanticRange => null;
+
+	/// <summary>Sets the value a screen reader asked for (clamped by the view); false when the view isn't adjustable.</summary>
+	protected internal virtual bool SemanticSetValue(double value) => false;
+
+	/// <summary>An editable field's selection (caret when the length is 0), in UTF-16 units of <see cref="SemanticValue"/>.</summary>
+	protected internal virtual SkiaTextSelection? SemanticTextSelection => null;
+
+	/// <summary>Replaces an editable field's text, as an edit by the user; false when it isn't editable.</summary>
+	protected internal virtual bool SemanticSetText(string text) => false;
+
+	/// <summary>Selects text in an editable field (caret when the length is 0); false when it isn't editable.</summary>
+	protected internal virtual bool SemanticSetTextSelection(int start, int length) => false;
+
+	/// <summary>True for a password field: bridges announce it as one and never read its text.</summary>
+	protected internal virtual bool SemanticIsPassword => false;
+
+	/// <summary>
+	/// The ways the view can scroll right now. A view that returns anything but <see cref="SkiaSemanticScroll.None"/>
+	/// for <see cref="SkiaSemanticScroll.Container"/> is a scroll container: SkiaAccessibility.Collect emits it when asked to.
+	/// </summary>
+	protected internal virtual SkiaSemanticScroll SemanticScroll => SkiaSemanticScroll.None;
+
+	/// <summary>Scrolls about a page forward (down / right) or backward; false when it can't move that way.</summary>
+	protected internal virtual bool SemanticScrollPage(bool forward) => false;
+
+	/// <summary>
+	/// True while the view covers and blocks what's drawn beneath it (a flyout's scrim): the accessibility tree then
+	/// skips its earlier siblings, as a screen reader can't reach them by touch either.
+	/// </summary>
+	protected internal virtual bool SemanticBlocksBelow => false;
+
 	/// <summary>The pointer cursor while the pointer is over this node (the nearest ancestor that sets one wins).</summary>
 	public SkiaCursor Cursor { get; set; }
 
@@ -635,6 +670,8 @@ public enum SkiaSemanticRole
 	RadioButton,
 	/// <summary>A described container (a Border or layout with a Description).</summary>
 	Group,
+	/// <summary>A scroll container; only emitted by <c>SkiaAccessibility.Collect(root, includeScrollContainers: true)</c>.</summary>
+	ScrollView,
 }
 
 public enum SkiaCursor

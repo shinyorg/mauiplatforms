@@ -96,6 +96,33 @@ public class SkiaScrollView : SkiaView
 		SetOffset(new Point(offset.X + dx, offset.Y + dy));
 	}
 
+	protected internal override SkiaSemanticScroll SemanticScroll
+	{
+		get
+		{
+			var offset = ChildrenOffset;
+			var horizontal = !ScrollsVertically && ScrollsHorizontally;
+			var position = horizontal ? offset.X : offset.Y;
+			var max = horizontal ? MaxX : MaxY;
+			var scroll = SkiaSemanticScroll.Container | (horizontal ? SkiaSemanticScroll.Horizontal : SkiaSemanticScroll.None);
+			if (position < max - 0.5)
+				scroll |= SkiaSemanticScroll.Forward;
+			if (position > 0.5)
+				scroll |= SkiaSemanticScroll.Backward;
+			return scroll;
+		}
+	}
+
+	/// <summary>A screen reader's page scroll: most of a viewport, so the last visible line stays in view.</summary>
+	protected internal override bool SemanticScrollPage(bool forward)
+	{
+		var horizontal = !ScrollsVertically && ScrollsHorizontally;
+		var page = (horizontal ? Width : Height) * 0.8 * (forward ? 1 : -1);
+		var before = ChildrenOffset;
+		ScrollTo(before.X + (horizontal ? page : 0), before.Y + (horizontal ? 0 : page), animated: false);
+		return ChildrenOffset != before;
+	}
+
 	void SetOffset(Point offset)
 	{
 		var clamped = new Point(Math.Clamp(offset.X, 0, MaxX), Math.Clamp(offset.Y, 0, MaxY));

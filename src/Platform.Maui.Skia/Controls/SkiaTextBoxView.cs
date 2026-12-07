@@ -85,6 +85,27 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient
 	protected internal override string? SemanticValue => _isPassword ? null : Text;
 
 	protected internal override string? SemanticPlaceholder => Placeholder.Length > 0 ? Placeholder : null;
+
+	protected internal override bool SemanticIsPassword => _isPassword;
+
+	protected internal override SkiaTextSelection? SemanticTextSelection => new(SelectionStart, SelectionLength);
+
+	protected internal override bool SemanticSetText(string text)
+	{
+		if (_isReadOnly)
+			return false;
+		text ??= "";
+		if (text.Length > _maxLength)
+			text = text[.._maxLength];
+		Replace(0, _text.Length, text, coalesce: false);
+		return true;
+	}
+
+	protected internal override bool SemanticSetTextSelection(int start, int length)
+	{
+		Select(start, start + Math.Max(0, length));
+		return true;
+	}
 	public bool IsMultiline { get => _isMultiline; set { _isMultiline = value; TextChanged(); InvalidateLayout(); } }
 	public bool IsReadOnly { get => _isReadOnly; set { _isReadOnly = value; Root?.UpdateTextInputState(); } }
 	public int MaxLength { get => _maxLength; set => _maxLength = value < 0 ? int.MaxValue : value; }
@@ -96,10 +117,20 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient
 	/// <summary>Draws the field's own background and outline. Off for a bare text area inside another control.</summary>
 	public bool ShowFrame { get => _showFrame; set => Set(ref _showFrame, value); }
 
+	/// <summary>
+	/// MAUI's CursorPosition: where the selection starts (the caret when nothing is selected), so it round-trips with
+	/// the setter. Returning the moving end made a forward selection collapse once the handler wrote it back.
+	/// </summary>
 	public int CursorPosition
 	{
-		get => _caret;
-		set => Select(Math.Clamp(value, 0, _text.Length), Math.Clamp(value, 0, _text.Length) + SelectionLength);
+		get => SelectionStart;
+		set
+		{
+			// Writing back the current value (the handler echoing a change) keeps the selection's direction.
+			var start = Math.Clamp(value, 0, _text.Length);
+			if (start != SelectionStart)
+				Select(start, start + SelectionLength);
+		}
 	}
 
 	public int SelectionLength
@@ -108,7 +139,8 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient
 		set
 		{
 			var start = SelectionStart;
-			Select(start, Math.Clamp(start + Math.Max(0, value), 0, _text.Length));
+			if (Math.Max(0, value) != SelectionLength)
+				Select(start, Math.Clamp(start + Math.Max(0, value), 0, _text.Length));
 		}
 	}
 
