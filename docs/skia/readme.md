@@ -41,6 +41,8 @@ files rather than assembly resources, and app identity comes from the bundle (ma
 - **Text** (`Text/TextLayout.cs`): per-character font fallback, word/character wrapping, MaxLines, head/middle/tail
   truncation, alignment, line height, caret and hit testing. No shaping yet (HarfBuzz is the next step for ligatures
   and complex scripts; bidi text draws in logical order).
+- `OperatingSystem.IsSkia()` tells shared code it runs on this backend (true once a host's `UseMauiAppSkia...` has
+  run); combine it with `IsBrowser()`, `IsMacOS()` and so on for a particular host.
 - `SkiaRoot.Snapshot()` renders any window to a CPU bitmap: the scene doesn't depend on its host's GPU surface.
 
 ## Running the samples

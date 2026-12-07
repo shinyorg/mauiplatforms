@@ -25,6 +25,9 @@ builder.UseMauiAppSkiaMacOS(_ => new App());   // or UseMauiAppSkiaIos / UseMaui
 return builder.Build();
 ```
 
+`OperatingSystem.IsSkia()` returns true once a host's `UseMauiAppSkia...` has run, so shared code can tell it is
+on the Skia backend (with `OperatingSystem.IsBrowser()` and the rest saying which host).
+
 The backend uses no reflection and is trim and AOT friendly. Handlers and services are registered with factories, so
 there are no type-activated registrations.
 
