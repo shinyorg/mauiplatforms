@@ -81,4 +81,13 @@
     </ItemGroup>
     <Delete Files="@(_SkiaStaleBundleAssembly)" />
   </Target>
+
+  <!--
+    The scene manifest UIKit requires (and a default launch screen), merged into an app's Info.plist so apps don't write
+    them. An app that writes its own UIApplicationSceneManifest keeps working; set SkiaIosSceneManifest=false to leave
+    the Info.plist entirely to the app.
+  -->
+  <ItemGroup Condition="'$(OutputType)' == 'Exe' And '$(SkiaIosSceneManifest)' != 'false'">
+    <PartialAppManifest Include="$(MSBuildThisFileDirectory)Platform.Maui.Skia.iOS.SceneManifest.plist" />
+  </ItemGroup>
 </Project>

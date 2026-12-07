@@ -7,7 +7,7 @@
 # - Pushes to main also deploy the web samples to GitHub Pages: the MAUI web gallery (HTML elements) at
 #   https://shinyorg.github.io/mauiplatforms/ and the same gallery drawn by Skia at .../mauiplatforms/skia/,
 #   two separate apps with a DOM | Skia switch in each.
-# - Pushing a tag skia-vX.Y.Z (e.g. skia-v0.1.0-beta) runs only the skia-release job: it publishes the Skia-drawn
+# - Pushing a tag skia-vX.Y.Z (e.g. skia-v0.1.0-beta.1) runs only the skia-release job: it publishes the Skia-drawn
 #   backend's packages (Platform.Maui.Skia*) at exactly X.Y.Z, and nothing of tvOS or web. A vX.Y.Z tag never
 #   publishes the Skia packages (build.slnf doesn't contain them).
 # NextVersion and SkiaNextVersion live in Directory.build.props.

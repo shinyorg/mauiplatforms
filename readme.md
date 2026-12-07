@@ -1,12 +1,14 @@
-# .NET MAUI Backends for Apple TV & the Web
+# .NET MAUI Backends for Apple TV, the Web & Skia
 
 [![NuGet](https://img.shields.io/nuget/v/Platform.Maui.TvOS.svg?label=Platform.Maui.TvOS)](https://www.nuget.org/packages/Platform.Maui.TvOS/)
 [![NuGet](https://img.shields.io/nuget/v/Platform.Maui.Essentials.TvOS.svg?label=Platform.Maui.Essentials.TvOS)](https://www.nuget.org/packages/Platform.Maui.Essentials.TvOS/)
 [![NuGet](https://img.shields.io/nuget/v/Platform.Maui.Web.svg?label=Platform.Maui.Web)](https://www.nuget.org/packages/Platform.Maui.Web/)
 [![NuGet](https://img.shields.io/nuget/v/Platform.Maui.Web.Essentials.svg?label=Platform.Maui.Web.Essentials)](https://www.nuget.org/packages/Platform.Maui.Web.Essentials/)
+[![NuGet](https://img.shields.io/nuget/vpre/Platform.Maui.Skia.svg?label=Platform.Maui.Skia)](https://www.nuget.org/packages/Platform.Maui.Skia/)
 
 Custom .NET MAUI backends for platforms MAUI doesn't officially support: **Apple TV** (tvOS via UIKit) and
-the **web** (WebAssembly, rendering real DOM elements, without Blazor).
+the **web** (WebAssembly, rendering real DOM elements, without Blazor). A third backend, **Skia**, draws the whole UI
+itself on macOS, iOS, Android and the web: the same pixels everywhere ([beta](#skia-drawn-backend-macos-ios-android-web)).
 
 **▶ Try the web sample live: [shinyorg.github.io/mauiplatforms](https://shinyorg.github.io/mauiplatforms/)**: the MAUI
 gallery plus a Shiny Controls tab, running entirely in your browser. The
@@ -15,7 +17,7 @@ gallery plus a Shiny Controls tab, running entirely in your browser. The
 Both backends use the platform-agnostic MAUI NuGet packages (`net11.0` fallback assemblies) and provide custom
 handler implementations that bridge MAUI's layout/rendering system to the native UI of each platform.
 
-**Getting started:** [new app from the template](#quick-start-the-template) · [set up a web app](#setting-up-a-web-app) · [add the browser to a MAUI app](docs/web/readme.md#single-project-the-browser-as-another-target-framework) · [ship web assets from a library](docs/web/readme.md#shipping-web-assets-from-a-library) · [set up an Apple TV app](#setting-up-an-apple-tv-app)
+**Getting started:** [new app from the template](#quick-start-the-template) · [set up a web app](#setting-up-a-web-app) · [add the browser to a MAUI app](docs/web/readme.md#single-project-the-browser-as-another-target-framework) · [ship web assets from a library](docs/web/readme.md#shipping-web-assets-from-a-library) · [set up an Apple TV app](#setting-up-an-apple-tv-app) · [set up a Skia app](#setting-up-a-skia-app)
 
 > **macOS has moved.** The macOS (AppKit) backend that started here was merged into
 > [dotnet/maui-labs](https://github.com/dotnet/maui-labs) and continues there as
@@ -453,6 +455,290 @@ signed with a provisioning profile, as for any Apple app.
 [`samples/SampleTv`](samples/SampleTv) is a streaming-style catalog (tabs, navigation, CollectionView shelves)
 built this way.
 
+## Skia-drawn backend (macOS, iOS, Android, web)
+
+`Platform.Maui.Skia` draws a MAUI app itself instead of using native controls: each window is one GPU surface, and
+Skia draws the whole UI into it. You get the same pixels on every platform, from MAUI's own layout and your existing
+pages. One portable core runs on four hosts:
+
+| Host | Package | Draws with |
+|---|---|---|
+| macOS (AppKit) | `Platform.Maui.Skia.MacOS` | Metal |
+| iOS (UIKit) | `Platform.Maui.Skia.iOS` | Metal |
+| Android | `Platform.Maui.Skia.Android` | OpenGL ES |
+| Web (WebAssembly) | `Platform.Maui.Skia.Web` | WebGPU, falling back to WebGL2 and then the CPU |
+
+Add-ons: `Platform.Maui.Skia.MacOS.Essentials` and `Platform.Maui.Skia.Web.Essentials` (iOS and Android use MAUI's
+own Essentials, so they need nothing extra), `Platform.Maui.Skia.Maps` (MAUI's Map drawn by Skia, with OpenStreetMap
+and Esri tiles) and `Platform.Maui.Skia.SkiaSharp` (SkiaSharp's `SKCanvasView`).
+
+**▶ Try it live: [shinyorg.github.io/mauiplatforms/skia](https://shinyorg.github.io/mauiplatforms/skia/)**, the same
+gallery drawn by Skia (switch between the two with the DOM | Skia toggle at the top right).
+
+The Skia packages are a beta with their own version (0.1.0-beta.1), apart from the tvOS and web ones. The backend uses
+no reflection and is trim friendly: handlers and services are registered with factories. Details, status and design
+notes are in [docs/skia/readme.md](docs/skia/readme.md).
+
+### Setting up a Skia app
+
+Every host follows the same pattern: a small platform project references the host package, and a class derived from
+the host's application type builds MAUI with `UseMauiAppSkia...`. Your pages, `App` and services are ordinary MAUI
+code, so put them in a shared project (or shared files) and reference it from each host project.
+
+#### 1. Shared code (`App.cs`, `MauiProgram.cs`)
+
+```csharp
+using Microsoft.Maui.Controls;
+using Microsoft.Maui.Hosting;
+
+namespace MyApp;
+
+public class App : Application
+{
+    protected override Window CreateWindow(Microsoft.Maui.IActivationState? activationState)
+        => new(new MainPage());   // XAML or C# pages, Shell, bindings: everything MAUI
+}
+
+public static class MauiProgram
+{
+    // Each host calls its UseMauiAppSkia... first; the rest of the setup is shared.
+    public static MauiAppBuilder ConfigureApp(this MauiAppBuilder builder)
+    {
+        builder.ConfigureFonts(fonts => fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular"));
+        return builder;
+    }
+}
+```
+
+A shared library targets plain `net11.0` and references `Microsoft.Maui.Controls` (which also compiles its `*.xaml`
+files). Shared code can check `OperatingSystem.IsSkia()` to tell it's running on this backend.
+
+#### 2a. macOS
+
+```xml title="MyApp.MacOS.csproj"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-macos</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
+    <ApplicationTitle>My App</ApplicationTitle>
+    <ApplicationId>com.example.myapp</ApplicationId>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Platform.Maui.Skia.MacOS" Version="0.1.0-beta.1" />
+    <PackageReference Include="Platform.Maui.Skia.MacOS.Essentials" Version="0.1.0-beta.1" />
+    <MauiImage Include="Resources\Images\*" />
+    <MauiFont Include="Resources\Fonts\*" />
+  </ItemGroup>
+</Project>
+```
+
+```csharp title="Program.cs"
+using Microsoft.Maui.Essentials.Skia.MacOS;
+using Microsoft.Maui.Hosting;
+using Microsoft.Maui.Platform.Skia.MacOS;
+
+namespace MyApp;
+
+public class MyMacApp : MacSkiaApplication
+{
+    protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
+        .UseMauiAppSkiaMacOS(_ => new App())
+        .UseSkiaMacOSEssentials()
+        .ConfigureApp()
+        .Build();
+
+    public static void Main(string[] args) => MacSkiaApplication.Run<MyMacApp>(args);
+}
+```
+
+Run it with `dotnet run`. No `Info.plist` is needed (add one for usage descriptions such as `NSCameraUsageDescription`).
+
+#### 2b. iOS
+
+```xml title="MyApp.iOS.csproj"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-ios</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <ApplicationTitle>My App</ApplicationTitle>
+    <ApplicationId>com.example.myapp</ApplicationId>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Platform.Maui.Skia.iOS" Version="0.1.0-beta.1" />
+    <!-- Images, fonts and raw files by name, at the bundle's root. -->
+    <BundleResource Include="Resources\**\*" Link="Resources\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
+```
+
+```csharp title="Program.cs"
+using Microsoft.Maui.Hosting;
+using Microsoft.Maui.Platform.Skia.iOS;
+
+namespace MyApp;
+
+public class MyIosApp : IosSkiaApplication
+{
+    protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
+        .UseMauiAppSkiaIos(_ => new App())
+        .ConfigureApp()
+        .Build();
+}
+
+public static class Program
+{
+    public static void Main(string[] args) => IosSkiaApplication.Run<MyIosApp>(args);
+}
+```
+
+The package adds the scene manifest UIKit requires to the app's `Info.plist`, so an `Info.plist` is only needed for
+your own keys (usage descriptions, orientations, background modes). Run with `dotnet run` on a simulator or device.
+
+#### 2c. Android
+
+```xml title="MyApp.Android.csproj"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+    <ApplicationTitle>My App</ApplicationTitle>
+    <ApplicationId>com.example.myapp</ApplicationId>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Platform.Maui.Skia.Android" Version="0.1.0-beta.1" />
+    <!-- Images, fonts and raw files by name, as Android assets. -->
+    <AndroidAsset Include="Resources\**\*" Link="Assets\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
+```
+
+```csharp title="MainActivity.cs"
+using Android.App;
+using Microsoft.Maui.Hosting;
+using Microsoft.Maui.Platform.Skia.Android;
+
+namespace MyApp;
+
+[Activity(MainLauncher = true, Exported = true, Theme = "@android:style/Theme.DeviceDefault.NoActionBar",
+    ConfigurationChanges = HandledConfigurationChanges)]
+public class MainActivity : SkiaActivity
+{
+    protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
+        .UseMauiAppSkiaAndroid(_ => new App())
+        .ConfigureApp()
+        .Build();
+}
+```
+
+```xml title="AndroidManifest.xml"
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application android:label="My App" android:supportsRtl="true"></application>
+  <uses-permission android:name="android.permission.INTERNET" />
+</manifest>
+```
+
+Run with `dotnet build -t:Run` on an emulator or device.
+
+#### 2d. Web
+
+```xml title="MyApp.Web.csproj"
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net11.0-browser</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ApplicationTitle>My App</ApplicationTitle>
+    <ApplicationId>com.example.myapp</ApplicationId>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Content-hashed .NET runtime script names through index.html's import map. -->
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Platform.Maui.Skia.Web" Version="0.1.0-beta.1" />
+    <PackageReference Include="Platform.Maui.Skia.Web.Essentials" Version="0.1.0-beta.1" />
+    <MauiImage Include="Resources\Images\*" />
+    <MauiFont Include="Resources\Fonts\*" />
+  </ItemGroup>
+</Project>
+```
+
+```csharp title="Program.cs"
+using Microsoft.Maui.Essentials.Skia.Web;
+using Microsoft.Maui.Hosting;
+using Microsoft.Maui.Platform.Skia.Web;
+
+namespace MyApp;
+
+public class MyWebApp : WebSkiaApplication
+{
+    protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
+        .UseMauiAppSkiaWeb(_ => new App())
+        .UseSkiaWebEssentials()
+        .ConfigureApp()
+        .Build();
+}
+
+public static class Program
+{
+    public static Task Main() => new MyWebApp().RunAsync();
+}
+```
+
+```html title="wwwroot/index.html"
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>My App</title>
+    <style>html, body { margin: 0; height: 100%; }</style>
+    <!-- Filled at build time with the runtime scripts' hashed names, so a deploy never mixes cached old scripts. -->
+    <script type="importmap"></script>
+    <script type="module">
+        import { dotnet } from './_framework/dotnet.js';
+        const { runMain } = await dotnet.create();
+        await runMain();
+    </script>
+</head>
+<body></body>
+</html>
+```
+
+The web host needs the `wasm-tools` workload, since Skia's native code links into `dotnet.native.wasm`. Publish with
+`dotnet publish -c Release` and serve the `wwwroot` folder from any static host. Leave `RunAOTCompilation` off for now:
+.NET 11's AOT compiler crashes on SkiaSharp 4.159. The browser console logs which renderer draws
+(`[maui-skia] Drawing with WebGpu.`); add `?maui-skia-backend=webgl` (or `raster`) to the URL to force one.
+
+#### 3. Optional add-ons
+
+```csharp
+builder
+    .UseMauiAppSkiaWeb(_ => new App())   // or another host
+    .UseMauiMapsSkia()                   // Platform.Maui.Skia.Maps, instead of UseMauiMaps()
+    .UseSkiaSharpSkia();                 // Platform.Maui.Skia.SkiaSharp, instead of UseSkiaSharp()
+```
+
+Resources: on macOS and the web, list `MauiImage`, `MauiFont` and `MauiAsset` items as in a MAUI single project; the
+hosts bundle or serve them and load them by name (`"logo.png"` finds `logo.svg`, and SVGs are drawn as vectors, not
+rasterized). On iOS and Android, add the same files as `BundleResource` and `AndroidAsset` items, as above.
+
+[`samples/SampleSkia`](samples/SampleSkia) is the full gallery (MAUI controls plus the Shiny controls) with all four
+hosts sharing one project; its heads reference the source projects rather than the packages.
+
 ## Project Structure
 
 ```
@@ -468,17 +754,28 @@ src/
   Shiny.Maui.Controls.MediaElement.Web/ # Web backend for the Shiny MediaElement and VideoText (<video>)
   Shiny.Maui.Controls.Office.Web/   # Keys, file dialogs and downloads for the Shiny Office editors
   Shiny.Maui.Controls.Web/          # Web backends for core Shiny controls (grids, carousel, shortcuts, file drop)
+  Platform.Maui.Skia/               # Skia-drawn backend core (net11.0): scene, input, text, drawn controls, handlers
+  Platform.Maui.Skia.MacOS/         # Skia host for macOS (AppKit + Metal), with .Essentials
+  Platform.Maui.Skia.iOS/           # Skia host for iOS (UIKit + Metal)
+  Platform.Maui.Skia.Android/       # Skia host for Android (OpenGL ES)
+  Platform.Maui.Skia.Web/           # Skia host for the browser (WebGPU / WebGL2 / CPU), with .Essentials
+  Platform.Maui.Skia.Apple/         # Media code shared by the macOS and iOS hosts (compiled into both)
+  Platform.Maui.Skia.Maps/          # MAUI's Map drawn by Skia
+  Platform.Maui.Skia.SkiaSharp/     # SkiaSharp's SKCanvasView on the Skia backend
+  Shiny.Maui.Controls.*.Skia/       # Skia support for the Shiny controls (local to the gallery, not packed)
 samples/
   SampleTv/                         # tvOS sample app (a streaming-style catalog driven by the Siri Remote)
   SampleWeb/                        # Web gallery app (MAUI and Shiny Controls tabs)
   SampleSingle/                     # One MAUI project for Mac Catalyst and the browser (Platform.Maui.Web.Sdk)
   SampleLibrary/                    # Multi-targeted MAUI library shipping web assets (TypeScript, CSS, image)
+  SampleSkia/                       # The gallery on the Skia backend: one shared project, macOS/iOS/Android/web heads
 tests/
   Platform.Maui.Web.Tests/          # Web unit tests (xUnit)
   browser/                          # Web end-to-end smoke test (headless Chrome)
   playwright/                       # Web end-to-end suite (Playwright: Chromium, WebKit, phone)
 docs/
   web/                              # Web backend guide
+  skia/                             # Skia backend: design, status, per-host notes and plans
 ```
 
 ## Handlers Implemented
@@ -827,7 +1124,8 @@ dotnet workload install tvos
 dotnet workload list   # verify
 ```
 
-The web backend needs no workload.
+The web backend needs no workload. The Skia backend needs the workload of each host you build: `macos`, `ios`,
+`android`, and `wasm-tools` for the Skia web host (`dotnet workload install macos ios android wasm-tools`).
 
 ### Xcode
 
@@ -855,6 +1153,12 @@ cd tests/playwright && npm ci && npx playwright install chromium webkit && npx p
 
 # Web: regenerate the README screenshots (docs/web/images) from the published sample
 cd tests/playwright && npm run screenshots
+
+# Skia: each gallery head (build one at a time; they share outputs)
+dotnet build samples/SampleSkia/SampleSkia.MacOS -t:Run
+dotnet build samples/SampleSkia/SampleSkia.iOS -r iossimulator-arm64 -t:Run
+dotnet build samples/SampleSkia/SampleSkia.Android -t:Run
+dotnet publish samples/SampleSkia/SampleSkia.Web -c Release -o artifacts/SampleSkia   # then serve artifacts/SampleSkia/wwwroot
 ```
 
 ## Versions & releases
@@ -868,6 +1172,10 @@ builds and tests every push and pull request:
 | Tag `vX.Y.Z` or `vX.Y.Z-beta.N` | exactly `X.Y.Z` / `X.Y.Z-beta.N` | nuget.org, plus a GitHub Release with the packages and the web sample |
 | Branch pushes (including `main`), pull requests | `<NextVersion>-preview.<run number>` | build artifacts only |
 | Local builds | `<NextVersion>-dev` | `artifacts/nuget` |
+
+The Skia packages (`Platform.Maui.Skia*`) have their own version, `SkiaNextVersion`: a tag `skia-vX.Y.Z` (for example
+`skia-v0.1.0-beta.1`) publishes exactly that version of the Skia packages and nothing else, and a `vX.Y.Z` tag never
+publishes them. Other builds are `<SkiaNextVersion>-preview.<run>` or `-dev`.
 
 To release, push a tag, e.g. `git tag v0.4.0 && git push origin v0.4.0`. A tag with a suffix
 (`v0.4.0-beta.1`) is marked as a prerelease. After a release, bump `NextVersion` (here to `0.4.1` or

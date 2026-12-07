@@ -81,7 +81,7 @@ permission for Battery, iOS `LSApplicationQueriesSchemes` for `CanOpen`).
 
 | | |
 |---|---|
-| Start | `IosSkiaApplication.Run<TApp>(args)`; `TApp : IosSkiaApplication` overrides `CreateMauiApp` with `UseMauiAppSkiaIos(_ => new App())`. UIKit's scene life cycle: the head's Info.plist declares `SkiaSceneDelegate` in `UIApplicationSceneManifest`; each connected `UIWindowScene` is one MAUI window (the first starts MAUI). |
+| Start | `IosSkiaApplication.Run<TApp>(args)`; `TApp : IosSkiaApplication` overrides `CreateMauiApp` with `UseMauiAppSkiaIos(_ => new App())`. UIKit's scene life cycle: the package merges a scene manifest declaring `SkiaSceneDelegate` into the app's Info.plist (`PartialAppManifest`; `SkiaIosSceneManifest=false` opts out), so apps don't write one; each connected `UIWindowScene` is one MAUI window (the first starts MAUI). |
 | Surface | `MTKView` with Skia Ganesh on Metal (the macOS host's drawing code). A frame the scene asks for is drawn at the next display refresh by a paused `CADisplayLink`, not with `setNeedsDisplay`: a page that asks for frames while drawing (an animation) otherwise kept Core Animation's commit busy and starved the main queue (the first tour hung on the Scheduler page). UIKit's own redraws (resizes) still come through `setNeedsDisplay`. |
 | Safe area, keyboard | The scene is laid out inside the safe area and above the docked keyboard (`UIKeyboardWillChangeFrame`); the strips outside it show the theme's background. Rotation and resizes relayout. |
 | Touch | `touchesBegan/Moved/Ended/Cancelled`, one pointer id per `UITouch` (multi-touch on, so pinch works); Apple Pencil is `Pen`. An exception from a gesture handler is reported (`SkiaDiagnostics`) instead of being thrown back into UIKit, which ended the app. |

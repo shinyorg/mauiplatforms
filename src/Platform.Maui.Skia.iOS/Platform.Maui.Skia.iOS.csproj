@@ -34,7 +34,7 @@
 
     <!-- Portable net11.0 assets for MAUI and the libraries whose net11.0-ios build targets MAUI's UIKit backend. -->
     <ItemGroup>
-        <None Include="buildTransitive\Platform.Maui.Skia.iOS.props;buildTransitive\Platform.Maui.Skia.iOS.targets" Pack="true" PackagePath="build;buildTransitive" />
+        <None Include="buildTransitive\Platform.Maui.Skia.iOS.props;buildTransitive\Platform.Maui.Skia.iOS.targets;buildTransitive\Platform.Maui.Skia.iOS.SceneManifest.plist" Pack="true" PackagePath="build;buildTransitive" />
     </ItemGroup>
 
     <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
