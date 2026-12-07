@@ -4,7 +4,7 @@
         <TargetFramework>$(BaseTargetFramework)</TargetFramework>
         <RootNamespace>Microsoft.Maui.Platform.Skia.SkiaSharpViews</RootNamespace>
         <PackageId>Platform.Maui.Skia.SkiaSharp</PackageId>
-        <PackageVersion>$(PlatformsPackageVersion)</PackageVersion>
+        <PackageVersion>$(SkiaPackageVersion)</PackageVersion>
         <Description>SkiaSharp's SKCanvasView on the Skia-drawn MAUI backend: the app's PaintSurface draws straight into the window's scene.</Description>
         <PackageTags>$(PackageTags) skia skiasharp canvas</PackageTags>
         <IsTrimmable>true</IsTrimmable>

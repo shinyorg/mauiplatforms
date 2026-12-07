@@ -11,7 +11,7 @@
         <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
         <RootNamespace>Microsoft.Maui.Platform.Skia.iOS</RootNamespace>
         <PackageId>Platform.Maui.Skia.iOS</PackageId>
-        <PackageVersion>$(PlatformsPackageVersion)</PackageVersion>
+        <PackageVersion>$(SkiaPackageVersion)</PackageVersion>
         <Description>The iOS (UIKit) host for Platform.Maui.Skia: each MAUI window is one UIWindow with a Metal surface that Skia draws the whole UI into.</Description>
         <PackageTags>$(PackageTags) skia ios uikit metal</PackageTags>
         <NoWarn>$(NoWarn);CS1591</NoWarn>

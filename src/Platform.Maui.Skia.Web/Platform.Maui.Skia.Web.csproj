@@ -5,7 +5,7 @@
         <TargetFramework>$(WebTargetFramework)</TargetFramework>
         <RootNamespace>Microsoft.Maui.Platform.Skia.Web</RootNamespace>
         <PackageId>Platform.Maui.Skia.Web</PackageId>
-        <PackageVersion>$(PlatformsPackageVersion)</PackageVersion>
+        <PackageVersion>$(SkiaPackageVersion)</PackageVersion>
         <Description>The browser host for Platform.Maui.Skia: a MAUI app on WebAssembly drawn by Skia into one canvas, with WebGPU (Graphite over Dawn), falling back to WebGL2 and then the CPU.</Description>
         <PackageTags>$(PackageTags) skia web wasm webassembly browser webgpu canvas</PackageTags>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

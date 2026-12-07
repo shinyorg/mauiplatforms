@@ -11,7 +11,7 @@
         <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
         <RootNamespace>Microsoft.Maui.Platform.Skia.Android</RootNamespace>
         <PackageId>Platform.Maui.Skia.Android</PackageId>
-        <PackageVersion>$(PlatformsPackageVersion)</PackageVersion>
+        <PackageVersion>$(SkiaPackageVersion)</PackageVersion>
         <Description>The Android host for Platform.Maui.Skia: each MAUI window is one Activity with an OpenGL ES surface that Skia draws the whole UI into.</Description>
         <PackageTags>$(PackageTags) skia android opengl</PackageTags>
         <NoWarn>$(NoWarn);CS1591</NoWarn>

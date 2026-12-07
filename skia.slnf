@@ -1,0 +1,16 @@
+{
+  "solution": {
+    "path": "MAUI Platforms.slnx",
+    "projects": [
+      "src\\Platform.Maui.Skia.Android\\Platform.Maui.Skia.Android.csproj",
+      "src\\Platform.Maui.Skia.MacOS.Essentials\\Platform.Maui.Skia.MacOS.Essentials.csproj",
+      "src\\Platform.Maui.Skia.MacOS\\Platform.Maui.Skia.MacOS.csproj",
+      "src\\Platform.Maui.Skia.Maps\\Platform.Maui.Skia.Maps.csproj",
+      "src\\Platform.Maui.Skia.SkiaSharp\\Platform.Maui.Skia.SkiaSharp.csproj",
+      "src\\Platform.Maui.Skia.Web.Essentials\\Platform.Maui.Skia.Web.Essentials.csproj",
+      "src\\Platform.Maui.Skia.Web\\Platform.Maui.Skia.Web.csproj",
+      "src\\Platform.Maui.Skia.iOS\\Platform.Maui.Skia.iOS.csproj",
+      "src\\Platform.Maui.Skia\\Platform.Maui.Skia.csproj"
+    ]
+  }
+}

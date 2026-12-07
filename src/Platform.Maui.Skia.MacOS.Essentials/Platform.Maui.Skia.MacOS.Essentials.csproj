@@ -5,7 +5,7 @@
         <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
         <RootNamespace>Microsoft.Maui.Essentials.Skia.MacOS</RootNamespace>
         <PackageId>Platform.Maui.Skia.MacOS.Essentials</PackageId>
-        <PackageVersion>$(PlatformsPackageVersion)</PackageVersion>
+        <PackageVersion>$(SkiaPackageVersion)</PackageVersion>
         <Description>MAUI Essentials for Platform.Maui.Skia.MacOS, the Skia-drawn AppKit host: preferences, secure storage, device info, connectivity, clipboard, file and media pickers, geolocation, text to speech and more. Adapted from dotnet/maui-labs' macOS Essentials; no reflection.</Description>
         <PackageTags>$(PackageTags) skia macos appkit essentials</PackageTags>
         <IsTrimmable>true</IsTrimmable>

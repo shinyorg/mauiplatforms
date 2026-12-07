@@ -4,7 +4,7 @@
         <TargetFramework>$(BaseTargetFramework)</TargetFramework>
         <RootNamespace>Microsoft.Maui.Platform.Skia.Maps</RootNamespace>
         <PackageId>Platform.Maui.Skia.Maps</PackageId>
-        <PackageVersion>$(PlatformsPackageVersion)</PackageVersion>
+        <PackageVersion>$(SkiaPackageVersion)</PackageVersion>
         <Description>.NET MAUI's Map control on the Skia-drawn backend: raster tiles (OpenStreetMap, Esri imagery), pins, info windows, shapes and clustering, all drawn by Skia. No API key.</Description>
         <PackageTags>$(PackageTags) skia maps openstreetmap</PackageTags>
         <IsTrimmable>true</IsTrimmable>

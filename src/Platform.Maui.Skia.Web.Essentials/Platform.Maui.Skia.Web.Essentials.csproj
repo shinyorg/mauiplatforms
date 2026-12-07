@@ -5,7 +5,7 @@
         <TargetFramework>$(WebTargetFramework)</TargetFramework>
         <RootNamespace>Microsoft.Maui.Essentials.Skia.Web</RootNamespace>
         <PackageId>Platform.Maui.Skia.Web.Essentials</PackageId>
-        <PackageVersion>$(PlatformsPackageVersion)</PackageVersion>
+        <PackageVersion>$(SkiaPackageVersion)</PackageVersion>
         <Description>MAUI Essentials for Platform.Maui.Skia.Web, the Skia-drawn browser backend: preferences, device info, connectivity, clipboard, geolocation, sensors, sharing, file picking and more using Web APIs. No reflection.</Description>
         <PackageTags>$(PackageTags) skia web wasm webassembly browser essentials</PackageTags>
         <!-- The [JSImport] source generator emits unsafe code. -->
