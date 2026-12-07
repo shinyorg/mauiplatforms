@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- MAUI ships no macOS (AppKit) assemblies, so NuGet picks its platform-agnostic net11.0 ones: exactly what a drawn backend needs. -->
+        <TargetFramework>$(BaseTargetFramework)-macos</TargetFramework>
+        <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
+        <RootNamespace>Microsoft.Maui.Platform.Skia.MacOS</RootNamespace>
+        <PackageId>Platform.Maui.Skia.MacOS</PackageId>
+        <PackageVersion>$(PlatformsPackageVersion)</PackageVersion>
+        <Description>The macOS (AppKit) host for Platform.Maui.Skia: each MAUI window is one NSWindow with a Metal surface that Skia draws the whole UI into.</Description>
+        <PackageTags>$(PackageTags) skia macos appkit metal</PackageTags>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="SkiaSharp" Version="$(SkiaBackendSkiaSharpVersion)" />
+        <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="$(SkiaBackendSkiaSharpVersion)" />
+    </ItemGroup>
+
+
+    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

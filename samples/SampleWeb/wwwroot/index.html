@@ -32,10 +32,25 @@
             font: 15px system-ui, sans-serif; color: #6A6483;
         }
         @media (prefers-color-scheme: dark) { html, body { background: #121019; } #maui-loading { color: #A39DBB; } }
+        #backend-switch {
+            position: fixed; top: 8px; right: 8px; z-index: 2147483000; display: flex; padding: 2px; gap: 2px;
+            border-radius: 999px; background: rgba(27, 21, 48, .72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            font: 600 11px/1 system-ui, -apple-system, "Segoe UI", sans-serif; opacity: .7; transition: opacity .15s;
+        }
+        #backend-switch:hover, #backend-switch:focus-within { opacity: 1; }
+        #backend-switch a, #backend-switch span { padding: 5px 10px; border-radius: 999px; color: #EEEAFB; text-decoration: none; }
+        #backend-switch a:hover { background: rgba(255, 255, 255, .14); }
+        #backend-switch span { background: #9B87FF; color: #120F1E; }
     </style>
     <script type="module" src="./main.js"></script>
 </head>
 <body>
+    <!-- Flips between the two builds of the gallery deployed side by side: MAUI as HTML elements (Platform.Maui.Web)
+         at the site root, and MAUI drawn by Skia (Platform.Maui.Skia.Web) under skia/. -->
+    <nav id="backend-switch" aria-label="Rendering backend">
+        <span aria-current="page" title="MAUI rendered as HTML elements">DOM</span>
+        <a href="skia/" title="MAUI drawn by Skia on WebGPU">Skia</a>
+    </nav>
     <div id="maui-loading">Starting .NET…</div>
 </body>
 </html>

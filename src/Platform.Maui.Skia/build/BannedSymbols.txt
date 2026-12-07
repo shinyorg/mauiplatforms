@@ -1,0 +1,114 @@
+T:System.Reflection.Assembly;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.AssemblyName;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.Module;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.MemberInfo;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.MethodBase;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.MethodInfo;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.ConstructorInfo;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.PropertyInfo;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.FieldInfo;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.EventInfo;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.ParameterInfo;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.TypeInfo;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.BindingFlags;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.DispatchProxy;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.CustomAttributeExtensions;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.IntrospectionExtensions;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.RuntimeReflectionExtensions;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.TypeDelegator;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.Binder;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.ManifestResourceInfo;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.MethodBody;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+T:System.Reflection.CustomAttributeData;No reflection in the Skia backend (absolute rule): use public APIs, source generators or factories
+N:System.Reflection.Emit;No reflection in the Skia backend (absolute rule)
+T:System.Activator;No reflection in the Skia backend: construct with new or a factory
+M:System.Object.GetType;No reflection in the Skia backend: use pattern matching or virtual members
+P:System.Type.Assembly;No reflection in the Skia backend
+M:Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton``2(Microsoft.Extensions.DependencyInjection.IServiceCollection);Register with a factory: type-based registrations are activated by reflection
+M:Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton``1(Microsoft.Extensions.DependencyInjection.IServiceCollection);Register with a factory: type-based registrations are activated by reflection
+M:Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddScoped``2(Microsoft.Extensions.DependencyInjection.IServiceCollection);Register with a factory: type-based registrations are activated by reflection
+M:Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddScoped``1(Microsoft.Extensions.DependencyInjection.IServiceCollection);Register with a factory: type-based registrations are activated by reflection
+M:Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddTransient``2(Microsoft.Extensions.DependencyInjection.IServiceCollection);Register with a factory: type-based registrations are activated by reflection
+M:Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddTransient``1(Microsoft.Extensions.DependencyInjection.IServiceCollection);Register with a factory: type-based registrations are activated by reflection
+M:Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton``2(Microsoft.Extensions.DependencyInjection.IServiceCollection);Register with a factory: type-based registrations are activated by reflection
+M:Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton``1(Microsoft.Extensions.DependencyInjection.IServiceCollection);Register with a factory: type-based registrations are activated by reflection
+M:Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped``2(Microsoft.Extensions.DependencyInjection.IServiceCollection);Register with a factory: type-based registrations are activated by reflection
+M:Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddTransient``2(Microsoft.Extensions.DependencyInjection.IServiceCollection);Register with a factory: type-based registrations are activated by reflection
+M:Microsoft.Maui.Hosting.MauiHandlersCollectionExtensions.AddHandler``2(Microsoft.Maui.Hosting.IMauiHandlersCollection);Register handlers with a factory: AddHandler<TView>(_ => new THandler())
+M:Microsoft.Maui.Hosting.MauiHandlersCollectionExtensions.AddHandler(Microsoft.Maui.Hosting.IMauiHandlersCollection,System.Type,System.Type);Register handlers with a factory: AddHandler<TView>(_ => new THandler())
+M:Microsoft.Maui.Controls.Hosting.AppHostBuilderExtensions.UseMauiApp``1(Microsoft.Maui.Hosting.MauiAppBuilder);Use the UseMauiApp(Func<IServiceProvider, TApp>) overload: the parameterless one activates the app by reflection
+M:Microsoft.Maui.Controls.DependencyService.Register``1;DependencyService activates types by reflection: use RegisterSingleton with an instance
+M:Microsoft.Maui.Controls.DependencyService.Register``2;DependencyService activates types by reflection: use RegisterSingleton with an instance
+M:Microsoft.Maui.Controls.DependencyService.Get``1;DependencyService activates types by reflection: use DI with factories
+M:System.Type.FindInterfaces(System.Reflection.TypeFilter,System.Object);No reflection in the Skia backend (absolute rule)
+M:System.Type.FindMembers(System.Reflection.MemberTypes,System.Reflection.BindingFlags,System.Reflection.MemberFilter,System.Object);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetConstructor(System.Reflection.BindingFlags,System.Reflection.Binder,System.Reflection.CallingConventions,System.Type[],System.Reflection.ParameterModifier[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetConstructor(System.Reflection.BindingFlags,System.Reflection.Binder,System.Type[],System.Reflection.ParameterModifier[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetConstructor(System.Reflection.BindingFlags,System.Type[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetConstructor(System.Type[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetConstructors;No reflection in the Skia backend (absolute rule)
+M:System.Type.GetConstructors(System.Reflection.BindingFlags);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetDefaultMembers;No reflection in the Skia backend (absolute rule)
+M:System.Type.GetEvent(System.String);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetEvent(System.String,System.Reflection.BindingFlags);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetEvents;No reflection in the Skia backend (absolute rule)
+M:System.Type.GetEvents(System.Reflection.BindingFlags);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetField(System.String);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetField(System.String,System.Reflection.BindingFlags);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetFields;No reflection in the Skia backend (absolute rule)
+M:System.Type.GetFields(System.Reflection.BindingFlags);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetInterface(System.String);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetInterface(System.String,System.Boolean);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetInterfaces;No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMember(System.String);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMember(System.String,System.Reflection.BindingFlags);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMember(System.String,System.Reflection.MemberTypes,System.Reflection.BindingFlags);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMembers;No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMembers(System.Reflection.BindingFlags);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMethod(System.String);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMethod(System.String,System.Int32,System.Reflection.BindingFlags,System.Reflection.Binder,System.Reflection.CallingConventions,System.Type[],System.Reflection.ParameterModifier[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMethod(System.String,System.Int32,System.Reflection.BindingFlags,System.Reflection.Binder,System.Type[],System.Reflection.ParameterModifier[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMethod(System.String,System.Int32,System.Reflection.BindingFlags,System.Type[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMethod(System.String,System.Int32,System.Type[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMethod(System.String,System.Int32,System.Type[],System.Reflection.ParameterModifier[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMethod(System.String,System.Reflection.BindingFlags);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMethod(System.String,System.Reflection.BindingFlags,System.Reflection.Binder,System.Reflection.CallingConventions,System.Type[],System.Reflection.ParameterModifier[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMethod(System.String,System.Reflection.BindingFlags,System.Reflection.Binder,System.Type[],System.Reflection.ParameterModifier[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMethod(System.String,System.Reflection.BindingFlags,System.Type[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMethod(System.String,System.Type[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMethod(System.String,System.Type[],System.Reflection.ParameterModifier[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMethods;No reflection in the Skia backend (absolute rule)
+M:System.Type.GetMethods(System.Reflection.BindingFlags);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetNestedType(System.String);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetNestedType(System.String,System.Reflection.BindingFlags);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetNestedTypes;No reflection in the Skia backend (absolute rule)
+M:System.Type.GetNestedTypes(System.Reflection.BindingFlags);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetProperties;No reflection in the Skia backend (absolute rule)
+M:System.Type.GetProperties(System.Reflection.BindingFlags);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetProperty(System.String);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetProperty(System.String,System.Reflection.BindingFlags);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetProperty(System.String,System.Reflection.BindingFlags,System.Reflection.Binder,System.Type,System.Type[],System.Reflection.ParameterModifier[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetProperty(System.String,System.Type);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetProperty(System.String,System.Type,System.Type[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetProperty(System.String,System.Type,System.Type[],System.Reflection.ParameterModifier[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetProperty(System.String,System.Type[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetType;No reflection in the Skia backend (absolute rule)
+M:System.Type.GetType(System.String);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetType(System.String,System.Boolean);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetType(System.String,System.Boolean,System.Boolean);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetType(System.String,System.Func{System.Reflection.AssemblyName,System.Reflection.Assembly},System.Func{System.Reflection.Assembly,System.String,System.Boolean,System.Type});No reflection in the Skia backend (absolute rule)
+M:System.Type.GetType(System.String,System.Func{System.Reflection.AssemblyName,System.Reflection.Assembly},System.Func{System.Reflection.Assembly,System.String,System.Boolean,System.Type},System.Boolean);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetType(System.String,System.Func{System.Reflection.AssemblyName,System.Reflection.Assembly},System.Func{System.Reflection.Assembly,System.String,System.Boolean,System.Type},System.Boolean,System.Boolean);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetTypeFromCLSID(System.Guid);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetTypeFromCLSID(System.Guid,System.Boolean);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetTypeFromCLSID(System.Guid,System.String);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetTypeFromCLSID(System.Guid,System.String,System.Boolean);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetTypeFromProgID(System.String);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetTypeFromProgID(System.String,System.Boolean);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetTypeFromProgID(System.String,System.String);No reflection in the Skia backend (absolute rule)
+M:System.Type.GetTypeFromProgID(System.String,System.String,System.Boolean);No reflection in the Skia backend (absolute rule)
+M:System.Type.InvokeMember(System.String,System.Reflection.BindingFlags,System.Reflection.Binder,System.Object,System.Object[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.InvokeMember(System.String,System.Reflection.BindingFlags,System.Reflection.Binder,System.Object,System.Object[],System.Globalization.CultureInfo);No reflection in the Skia backend (absolute rule)
+M:System.Type.InvokeMember(System.String,System.Reflection.BindingFlags,System.Reflection.Binder,System.Object,System.Object[],System.Reflection.ParameterModifier[],System.Globalization.CultureInfo,System.String[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.MakeGenericType(System.Type[]);No reflection in the Skia backend (absolute rule)
+M:System.Type.ReflectionOnlyGetType(System.String,System.Boolean,System.Boolean);No reflection in the Skia backend (absolute rule)

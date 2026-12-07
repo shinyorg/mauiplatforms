@@ -1,0 +1,23 @@
+<Project>
+    <!--
+        The Skia backend's absolute rule: ZERO reflection. Every project of it (core, hosts, samples) imports this file.
+        BannedApiAnalyzers turns any use of System.Reflection, GetType(), Activator, the reflective members of
+        System.Type, and type-activated DI / handler / app registrations into a build error (RS0030); the trim and
+        AOT analyzers catch reflection reached any other way.
+
+        Samples set SkiaNoReflectionSample=true: their handwritten code is held to the same ban, but the code
+        third-party source generators emit into them (System.Text.Json, MAUI's HybridWebView interop, Shiny Shell)
+        can't be changed and Roslyn can't scope analyzer severity to generated trees, so there RS0030 is a warning.
+    -->
+    <PropertyGroup>
+        <IsAotCompatible Condition="'$(OutputType)' != 'Exe'">true</IsAotCompatible>
+        <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+        <EnableAotAnalyzer>true</EnableAotAnalyzer>
+        <WarningsAsErrors Condition="'$(SkiaNoReflectionSample)' != 'true'">$(WarningsAsErrors);RS0030</WarningsAsErrors>
+        <WarningsAsErrors>$(WarningsAsErrors);IL2026;IL2046;IL2050;IL2057;IL2060;IL2062;IL2065;IL2067;IL2070;IL2072;IL2075;IL2080;IL2087;IL2090;IL2091;IL3050;IL3051</WarningsAsErrors>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" PrivateAssets="all" />
+        <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+    </ItemGroup>
+</Project>

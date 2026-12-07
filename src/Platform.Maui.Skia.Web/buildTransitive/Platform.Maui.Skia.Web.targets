@@ -1,0 +1,15 @@
+<Project>
+    <!-- WebGL fallback: the host creates the WebGL2 context through Emscripten's GL object, so export it on Module
+         (SkiaSharp's own targets already export WebGPU and the wgpu functions the WebGPU path needs). -->
+    <ItemGroup Condition="'$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true'">
+        <EmccExportedRuntimeMethod Include="GL" />
+    </ItemGroup>
+
+    <!-- The app's identity for IAppInfo, through runtimeconfig.json (AppContext.GetData) rather than assembly attributes. -->
+    <ItemGroup Condition="'$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true'">
+        <RuntimeHostConfigurationOption Include="Platform.Maui.Skia.ApplicationTitle" Value="$(ApplicationTitle)" Condition="'$(ApplicationTitle)' != ''" />
+        <RuntimeHostConfigurationOption Include="Platform.Maui.Skia.ApplicationId" Value="$(ApplicationId)" Condition="'$(ApplicationId)' != ''" />
+        <RuntimeHostConfigurationOption Include="Platform.Maui.Skia.ApplicationDisplayVersion" Value="$(ApplicationDisplayVersion)" Condition="'$(ApplicationDisplayVersion)' != ''" />
+        <RuntimeHostConfigurationOption Include="Platform.Maui.Skia.ApplicationVersion" Value="$(ApplicationVersion)" Condition="'$(ApplicationVersion)' != ''" />
+    </ItemGroup>
+</Project>

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Platform.Skia.SkiaSharpViews</RootNamespace>
+        <PackageId>Platform.Maui.Skia.SkiaSharp</PackageId>
+        <PackageVersion>$(PlatformsPackageVersion)</PackageVersion>
+        <Description>SkiaSharp's SKCanvasView on the Skia-drawn MAUI backend: the app's PaintSurface draws straight into the window's scene.</Description>
+        <PackageTags>$(PackageTags) skia skiasharp canvas</PackageTags>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="SkiaSharp.Views.Maui.Controls" Version="$(SkiaBackendSkiaSharpVersion)" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

@@ -1,0 +1,40 @@
+<!-- The static web assets SDK ships wwwroot/maui-skia-web.js to consumers under _content/Platform.Maui.Skia.Web/. -->
+<Project Sdk="Microsoft.NET.Sdk.StaticWebAssets">
+
+    <PropertyGroup>
+        <TargetFramework>$(WebTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Platform.Skia.Web</RootNamespace>
+        <PackageId>Platform.Maui.Skia.Web</PackageId>
+        <PackageVersion>$(PlatformsPackageVersion)</PackageVersion>
+        <Description>The browser host for Platform.Maui.Skia: a MAUI app on WebAssembly drawn by Skia into one canvas, with WebGPU (Graphite over Dawn), falling back to WebGL2 and then the CPU.</Description>
+        <PackageTags>$(PackageTags) skia web wasm webassembly browser webgpu canvas</PackageTags>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="SkiaSharp" Version="$(SkiaBackendSkiaSharpVersion)" />
+        <!-- libSkiaSharp.a with Graphite and Dawn's emdawnwebgpu port, linked into the app's dotnet.native.wasm
+             (WasmBuildNative, which needs the wasm-tools workload). -->
+        <PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" Version="$(SkiaBackendSkiaSharpVersion)" />
+    </ItemGroup>
+
+    <PropertyGroup>
+        <StaticWebAssetsDisableProjectBuildPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>true</StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>
+    </PropertyGroup>
+    <ItemGroup>
+        <None Include="buildTransitive\Platform.Maui.Skia.Web.targets" Pack="true" PackagePath="build;buildTransitive" />
+    </ItemGroup>
+
+
+    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The gallery (the MAUI web sample's pages, minus the Shiny Controls tab) and the Shiny Shell demo, shared by every
+         Skia host head (web, macOS, ...). -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>SampleSkia</RootNamespace>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+        <!-- Shiny Shell app links: one scheme, so the generator also writes Create{Route}AppLink(). The SHINY10x
+             warnings are the native manifest entries, which a library has no manifest for. -->
+        <ShinyAppLinkSchemes>shinyskia</ShinyAppLinkSchemes>
+        <ShinyMauiShell_GenerateAiExtensions>true</ShinyMauiShell_GenerateAiExtensions>
+        <NoWarn>$(NoWarn);SHINY101;SHINY102;SHINY103;SHINY104;SHINY105</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- The Images page's resource:// demo, under the name the controls sample gives it. -->
+        <EmbeddedResource Include="Assets\embedded-icon.svg" LogicalName="Sample.Assets.embedded-icon.svg" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <PackageReference Include="Microsoft.Maui.Controls.Maps" Version="$(MauiVersion)" />
+        <PackageReference Include="SkiaSharp.Views.Maui.Controls" Version="$(SkiaBackendSkiaSharpVersion)" />
+        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+        <PackageReference Include="Microsoft.Extensions.AI" Version="10.8.3" />
+        <!-- The Shiny Shell tab: navigation, dialogs and the UXDivers dialog add-on. -->
+        <PackageReference Include="Shiny.Maui.Shell" Version="8.0.1" />
+        <PackageReference Include="Shiny.Maui.Shell.UxDiversDialogs" Version="8.0.1" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.Maps\Platform.Maui.Skia.Maps.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.SkiaSharp\Platform.Maui.Skia.SkiaSharp.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time (see NoReflection.props for samples). -->
+    <PropertyGroup>
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+    </PropertyGroup>
+    <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

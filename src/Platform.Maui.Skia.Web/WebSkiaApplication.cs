@@ -1,0 +1,543 @@
+using System.Runtime.InteropServices.JavaScript;
+using System.Runtime.Versioning;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Maui.Animations;
+using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.Dispatching;
+using Microsoft.Maui.Graphics;
+using Microsoft.Maui.Hosting;
+using Microsoft.Maui.Platform.Skia.Controls;
+using Microsoft.Maui.Platform.Skia.Hosting;
+using Microsoft.Maui.Platform.Skia.Web.Interop;
+
+namespace Microsoft.Maui.Platform.Skia.Web;
+
+/// <summary>
+/// Entry point for a Skia-drawn MAUI app in the browser. Subclass it, return your MauiApp from CreateMauiApp, and
+/// await <see cref="RunAsync"/> from Main. The page needs no markup: the module creates the canvas.
+/// </summary>
+[SupportedOSPlatform("browser")]
+public abstract class WebSkiaApplication : SkiaMauiApplication
+{
+	internal static new WebSkiaApplication? Current { get; private set; }
+
+	internal static WebSkiaWindowHost? CurrentHost { get; private set; }
+
+	/// <summary>CSS selector of the element to fill. Defaults to the document body.</summary>
+	protected virtual string? HostElementSelector => null;
+
+	/// <summary>The GPU paths to try, best first. Override to force one (Raster for pixel-exact tests).</summary>
+	protected virtual IReadOnlyList<WebRenderBackend> PreferredBackends => [WebRenderBackend.WebGpu, WebRenderBackend.WebGl, WebRenderBackend.Raster];
+
+	/// <summary>The backend drawing the page, once started.</summary>
+	public WebRenderBackend? Backend => CurrentHost?.Backend;
+
+	bool _darkAtStart;
+
+	/// <summary>Starts MAUI. The returned task completes once the first window is displayed.</summary>
+	public async Task RunAsync()
+	{
+		Current = this;
+		var baseUri = JSHost.GlobalThis.GetPropertyAsJSObject("document")?.GetPropertyAsString("baseURI") ?? "/";
+		await JSHost.ImportAsync(SkiaWebJs.Module, new Uri(new Uri(baseUri), SkiaWebJs.ModulePath).ToString());
+		_darkAtStart = await SkiaWebJs.Init(HostElementSelector, JSHost.DotnetInstance);
+		SkiaPlatform.IsApple = SkiaWebJs.IsApplePlatform();
+
+		await LoadDefaultFontsAsync();
+		SkiaFonts.AssetLoader = FetchAsync;
+		SkiaImages.AssetLoader = FetchAsync;
+		SkiaFonts.GlyphRasterizer = RasterizeGlyph;
+
+		var host = new WebSkiaWindowHost(this);
+		CurrentHost = host;
+		await host.InitializeRendererAsync(PreferredBackends);
+		SkiaWebJs.Log($"[maui-skia] Drawing with {host.Backend}.");
+
+		StartMaui();
+	}
+
+	protected override AppTheme InitialSystemTheme => _darkAtStart ? AppTheme.Dark : AppTheme.Light;
+
+	/// <summary>The first window is the page; windows opened after it float inside the page in frames of their own.</summary>
+	protected override ISkiaWindowHost CreateWindowHost(IWindow window)
+	{
+		var page = CurrentHost ?? throw new InvalidOperationException("The page host isn't ready.");
+		return page.Root is null ? page : page.AddFramedWindow(window);
+	}
+
+	internal void OnSystemTheme(bool dark) => SetSystemTheme(dark ? AppTheme.Dark : AppTheme.Light);
+
+	internal void OnVisibility(bool visible)
+	{
+		if (visible)
+			OnResumed();
+		else
+			OnStopped();
+	}
+
+	/// <summary>The default UI font, served next to the module (the browser gives WebAssembly no system fonts).</summary>
+	static readonly string[] DefaultFonts = ["OpenSans-Regular.ttf", "OpenSans-Semibold.ttf"];
+
+	static async Task LoadDefaultFontsAsync()
+	{
+		foreach (var file in DefaultFonts)
+		{
+			using var stream = await FetchAsync(SkiaWebJs.ContentPath + "fonts/" + file);
+			var typeface = stream is null ? null : SkiaFonts.Load(stream);
+			if (typeface is not null)
+				SkiaFonts.AddFallback(typeface);
+			else
+				SkiaWebJs.Log($"[maui-skia] Default font {file} failed to load.");
+		}
+	}
+
+	/// <summary>Emoji and scripts the bundled fonts lack, drawn by the browser (which has the system's fonts).</summary>
+	static SkiaRasterGlyph? RasterizeGlyph(string text, Text.TextStyle style)
+	{
+		// At least twice the size, so the glyph stays crisp at the device pixel ratio and when zoomed.
+		var scale = Math.Max(2, Math.Ceiling(CurrentHost?.Scale ?? 2));
+		var color = style.Color;
+		var css = $"rgba({color.Red},{color.Green},{color.Blue},{(color.Alpha / 255.0).ToString(System.Globalization.CultureInfo.InvariantCulture)})";
+		using var result = SkiaWebJs.RasterizeText(text, style.FontSize * scale, style.FontWeight, style.Italic, css);
+		var width = result.GetPropertyAsInt32("width");
+		var height = result.GetPropertyAsInt32("height");
+		var pixels = result.GetPropertyAsByteArray("data");
+		if (pixels is null || width <= 0 || height <= 0)
+			return null;
+		var info = new SkiaSharp.SKImageInfo(width, height, SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Unpremul);
+		using var data = SkiaSharp.SKData.CreateCopy(pixels);
+		var image = SkiaSharp.SKImage.FromPixels(info, data, info.RowBytes);
+		if (image is null)
+			return null;
+		var s = (float)scale;
+		return new SkiaRasterGlyph(image, (float)(result.GetPropertyAsDouble("advance") / s), (float)(result.GetPropertyAsDouble("ascent") / s), s);
+	}
+
+	static async Task<Stream?> FetchAsync(string path)
+	{
+		var bytes = await SkiaWebJs.FetchBytes(path) as byte[];
+		return bytes is null ? null : new MemoryStream(bytes);
+	}
+}
+
+/// <summary>The page as the app's one window: the canvas, its renderer, and the input it receives.</summary>
+[SupportedOSPlatform("browser")]
+public sealed class WebSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews
+{
+	readonly WebSkiaApplication _application;
+	IWebRenderer? _renderer;
+	Size _size;
+	double _ratio = 1;
+
+	internal WebSkiaWindowHost(WebSkiaApplication application)
+	{
+		_application = application;
+		_semantics = new WebSemantics(this);
+		using var size = SkiaWebJs.GetSize();
+		_size = new Size(size.GetPropertyAsDouble("width"), size.GetPropertyAsDouble("height"));
+		_ratio = size.GetPropertyAsDouble("ratio");
+	}
+
+	internal SkiaRoot? Root { get; private set; }
+
+	internal WebRenderBackend? Backend => _renderer?.Backend;
+
+	internal async Task InitializeRendererAsync(IReadOnlyList<WebRenderBackend> backends)
+	{
+		foreach (var backend in backends)
+		{
+			try
+			{
+				_renderer = backend switch
+				{
+					WebRenderBackend.WebGpu => await WebGpuRenderer.CreateAsync(),
+					WebRenderBackend.WebGl => WebGlRenderer.Create(),
+					_ => new RasterRenderer(),
+				};
+			}
+			catch (Exception ex)
+			{
+				SkiaWebJs.Log($"[maui-skia] {backend} failed to start: {ex.Message}");
+				_renderer = null;
+			}
+			if (_renderer is not null)
+				return;
+			// A canvas keeps the first context type it was asked for: the next backend needs a fresh one.
+			SkiaWebJs.ResetCanvas();
+		}
+	}
+
+	public void Attach(SkiaRoot root)
+	{
+		Root = root;
+		root.FrameRendered += (_, _) => _semantics.Invalidate();
+	}
+
+	readonly WebSemantics _semantics;
+
+	internal IEnumerable<(SkiaRoot Root, Point Origin)> SemanticRoots()
+	{
+		if (Root is { } root)
+			yield return (root, Point.Zero);
+		foreach (var framed in _framed.Where(f => f.Root is not null))
+			yield return (framed.Root!, framed.WindowFrame.Location);
+	}
+
+	internal void InvalidateSemantics() => _semantics.Invalidate();
+
+	internal void ActivateSemantic(double x, double y)
+	{
+		var position = new Point(x, y);
+		if (FramedAt(position) is { } framed)
+		{
+			framed.Root?.ActivateAt(new Point(x - framed.WindowFrame.X, y - framed.WindowFrame.Y));
+			return;
+		}
+		Root?.ActivateAt(position);
+	}
+
+	public Size Size => _size;
+
+	public double Scale => _ratio;
+
+	public void RequestFrame() => SkiaWebJs.RequestFrame();
+
+	internal void RenderFrame()
+	{
+		if (Root is not { } root || _renderer is null)
+			return;
+		var width = Math.Max(1, (int)Math.Round(_size.Width * _ratio));
+		var height = Math.Max(1, (int)Math.Round(_size.Height * _ratio));
+		if (_renderer.Render(canvas => Compose(root, canvas), width, height))
+			return;
+
+		// The GPU path failed mid-flight (a lost device, an unsupported format): fall back to the CPU for good.
+		SkiaWebJs.Log($"[maui-skia] {_renderer.Backend} failed to draw a frame; falling back to the CPU.");
+		_renderer.Dispose();
+		SkiaWebJs.ResetCanvas();
+		_renderer = new RasterRenderer();
+		root.InvalidateVisual();
+	}
+
+	// ── Framed windows ──────────────────────────────────────────────────────
+
+	readonly List<WebFramedWindowHost> _framed = new();
+	WebFramedWindowHost? _active;
+	readonly Dictionary<long, object> _pointerTargets = new();
+
+	internal WebFramedWindowHost AddFramedWindow(IWindow window)
+	{
+		var offset = 40 * (_framed.Count + 1);
+		var width = window.Width > 0 && double.IsFinite(window.Width) ? window.Width : 480;
+		var height = window.Height > 0 && double.IsFinite(window.Height) ? window.Height : 360;
+		var x = window.X > 0 && double.IsFinite(window.X) ? window.X : 80 + offset;
+		var y = window.Y > 0 && double.IsFinite(window.Y) ? window.Y : 60 + offset;
+		var framed = new WebFramedWindowHost(this, window, new Rect(x, y, width, height + WebFramedWindowHost.TitleHeight));
+		_framed.Add(framed);
+		_active = framed;
+		RequestFrame();
+		return framed;
+	}
+
+	internal void RemoveFramedWindow(WebFramedWindowHost framed)
+	{
+		_framed.Remove(framed);
+		if (_active == framed)
+			_active = _framed.LastOrDefault();
+		RequestFrame();
+	}
+
+	internal void BringToFront(WebFramedWindowHost framed)
+	{
+		_framed.Remove(framed);
+		_framed.Add(framed);
+		_active = framed;
+		if (framed.Root is { } root)
+			_application.OnWindowActivated(root);
+		RequestFrame();
+	}
+
+	void Compose(SkiaRoot root, SkiaSharp.SKCanvas canvas)
+	{
+		root.RenderFrame(canvas);
+		foreach (var framed in _framed.ToList())
+			framed.Draw(canvas, _ratio, framed == _active);
+	}
+
+	WebFramedWindowHost? FramedAt(Point p) => Enumerable.Reverse(_framed).FirstOrDefault(f => f.Frame.Contains(p));
+
+	internal void OnResized(double width, double height, double ratio)
+	{
+		_size = new Size(width, height);
+		_ratio = ratio;
+		Root?.OnHostResized();
+		foreach (var framed in _framed)
+			framed.Root?.OnHostResized();
+	}
+
+	internal bool OnPointer(int kind, int id, double x, double y, int device, int buttons, int modifiers)
+	{
+		if (Root is not { } root)
+			return false;
+		var position = new Point(x, y);
+		var pointerDevice = (SkiaPointerDevice)device;
+		var pointerButtons = (SkiaPointerButtons)buttons;
+		var mods = (SkiaKeyModifiers)modifiers;
+
+		// A press picks the window under it (and keeps it for the rest of the gesture); hover goes to the window under the pointer.
+		object target = _pointerTargets.TryGetValue(id, out var captured) ? captured : (object?)FramedAt(position) ?? root;
+		if (kind == 0)
+		{
+			_pointerTargets[id] = target;
+			if (target is WebFramedWindowHost framed)
+				BringToFront(framed);
+			else if (_active is not null)
+			{
+				_active = null;
+				_application.OnWindowActivated(root);
+			}
+		}
+		if (kind is 2 or 3)
+			_pointerTargets.Remove(id);
+
+		if (target is WebFramedWindowHost window)
+			return window.OnPointer(kind, id, position, pointerDevice, pointerButtons, mods);
+		return Dispatch(root, kind, id, position, pointerDevice, pointerButtons, mods);
+	}
+
+	internal static bool Dispatch(SkiaRoot root, int kind, long id, Point position, SkiaPointerDevice device, SkiaPointerButtons buttons, SkiaKeyModifiers mods)
+	{
+		switch (kind)
+		{
+			case 0:
+				return root.OnPointerPressed(id, position, device, buttons, mods);
+			case 1:
+				return root.OnPointerMoved(id, position, device, buttons, mods);
+			case 2:
+				return root.OnPointerReleased(id, position, device, buttons, mods);
+			case 3:
+				root.OnPointerCanceled(id);
+				return true;
+			default:
+				root.OnPointerExitedWindow();
+				return false;
+		}
+	}
+
+	internal bool OnWheel(double x, double y, double deltaX, double deltaY, SkiaKeyModifiers modifiers)
+	{
+		var position = new Point(x, y);
+		if (FramedAt(position) is { } framed)
+			return framed.OnWheel(position, new Vector2(deltaX, deltaY), modifiers);
+		return Root?.OnPointerWheel(position, new Vector2(deltaX, deltaY), modifiers) ?? false;
+	}
+
+	internal bool OnKey(bool down, string key, SkiaKeyModifiers modifiers, bool repeat)
+	{
+		var root = _active?.Root ?? Root;
+		if (root is null)
+			return false;
+		return down ? root.OnKeyDown(key, modifiers, repeat) : root.OnKeyUp(key, modifiers);
+	}
+
+	internal void OnWindowFocus(bool focused)
+	{
+		if (Root is not { } root)
+			return;
+		if (focused)
+			_application.OnWindowActivated(root);
+		else
+			_application.OnWindowDeactivated(root);
+	}
+
+	public void SetCursor(SkiaCursor cursor) => SkiaWebJs.SetCursor(cursor switch
+	{
+		SkiaCursor.Hand => "pointer",
+		SkiaCursor.IBeam => "text",
+		SkiaCursor.Move => "move",
+		SkiaCursor.ResizeHorizontal => "ew-resize",
+		SkiaCursor.ResizeVertical => "ns-resize",
+		SkiaCursor.NotAllowed => "not-allowed",
+		_ => "default",
+	});
+
+	public void SetTitle(string? title) => SkiaWebJs.SetTitle(title);
+
+	public void UpdateTextInput(SkiaTextInputState? state)
+	{
+		if (_active is not null && state is null)
+			return;
+		if (state is null)
+		{
+			SkiaWebJs.HideTextInput();
+			return;
+		}
+		var keyboard = state.Keyboard;
+		var mode = keyboard == Keyboard.Numeric ? 2
+			: keyboard == Keyboard.Telephone ? 3
+			: keyboard == Keyboard.Email ? 4
+			: keyboard == Keyboard.Url ? 5
+			: 0;
+		SkiaWebJs.ShowTextInput(state.CaretBounds.X, state.CaretBounds.Y, state.CaretBounds.Height, mode, state.IsMultiline);
+	}
+
+	public ISkiaClipboard Clipboard { get; } = new WebClipboard();
+
+	/// <summary>Web content in iframes over the canvas.</summary>
+	public ISkiaWebView? CreateWebView() => new WebViewFrame();
+
+	public ISkiaHybridWebView? CreateHybridWebView() => new WebHybridFrame();
+
+	/// <summary>The page can't close itself.</summary>
+	public void Close()
+	{
+	}
+}
+
+/// <summary>The async Clipboard API; pasting goes through the browser's paste event on the hidden text input.</summary>
+[SupportedOSPlatform("browser")]
+sealed class WebClipboard : IBrowserClipboard
+{
+	public Task<string?> GetTextAsync() => SkiaWebJs.ReadClipboard();
+
+	public Task SetTextAsync(string? text)
+	{
+		SkiaWebJs.WriteClipboard(text ?? "");
+		return Task.CompletedTask;
+	}
+}
+
+[SupportedOSPlatform("browser")]
+public static class WebSkiaAppHostBuilderExtensions
+{
+	/// <summary>
+	/// Configures MAUI to draw the app with Skia into a canvas. Use instead of <c>UseMauiApp</c>. The app is created by
+	/// <paramref name="createApp"/> (no reflection: nothing is activated by type).
+	/// </summary>
+	// The annotation is MAUI's own on UseMauiApp<TApp>: it only tells the trimmer to keep TApp's constructors.
+	public static MauiAppBuilder UseMauiAppSkiaWeb<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors)] TApp>(this MauiAppBuilder builder, Func<IServiceProvider, TApp> createApp)
+		where TApp : class, IApplication
+	{
+		builder.UseMauiApp(createApp);
+		builder.ConfigureSkiaBackend();
+		builder.Services.TryAddSingleton<IAppInfo>(static _ => new WebSkiaAppInfo());
+		builder.Services.AddSingleton<IDispatcherProvider>(static _ => new WebSkiaDispatcherProvider());
+		builder.Services.AddScoped(svc =>
+		{
+			DispatcherProvider.SetCurrent(svc.GetRequiredService<IDispatcherProvider>());
+			return Dispatcher.GetForCurrentThread()!;
+		});
+		builder.Services.RemoveAll<ITicker>();
+		builder.Services.AddSingleton<ITicker>(static _ => new WebSkiaTicker());
+		return builder;
+	}
+}
+
+[SupportedOSPlatform("browser")]
+sealed class WebSkiaDispatcherProvider : IDispatcherProvider
+{
+	static readonly WebSkiaDispatcher Instance = new();
+
+	// One thread on WebAssembly: the dispatcher is always the current thread's.
+	public IDispatcher? GetForCurrentThread() => Instance;
+}
+
+[SupportedOSPlatform("browser")]
+sealed class WebSkiaDispatcher : IDispatcher
+{
+	public bool IsDispatchRequired => false;
+
+	public bool Dispatch(Action action) => DispatchDelayed(TimeSpan.Zero, action);
+
+	public bool DispatchDelayed(TimeSpan delay, Action action)
+	{
+		SkiaWebJs.SetTimer(() => Run(action), (int)Math.Max(0, delay.TotalMilliseconds));
+		return true;
+	}
+
+	public IDispatcherTimer CreateTimer() => new WebSkiaDispatcherTimer();
+
+	internal static void Run(Action action)
+	{
+		try
+		{
+			action();
+		}
+		catch (Exception ex)
+		{
+			SkiaDiagnostics.ReportUnhandled("dispatched action", ex);
+		}
+	}
+}
+
+[SupportedOSPlatform("browser")]
+sealed class WebSkiaDispatcherTimer : IDispatcherTimer
+{
+	int _id = -1;
+
+	public TimeSpan Interval { get; set; } = TimeSpan.FromMilliseconds(16);
+	public bool IsRepeating { get; set; } = true;
+	public bool IsRunning => _id >= 0;
+	public event EventHandler? Tick;
+
+	public void Start()
+	{
+		Stop();
+		Arm();
+	}
+
+	void Arm() => _id = SkiaWebJs.SetTimer(OnTimer, (int)Math.Max(0, Interval.TotalMilliseconds));
+
+	void OnTimer()
+	{
+		_id = -1;
+		if (IsRepeating)
+			Arm();
+		WebSkiaDispatcher.Run(() => Tick?.Invoke(this, EventArgs.Empty));
+	}
+
+	public void Stop()
+	{
+		if (_id >= 0)
+			SkiaWebJs.ClearTimer(_id);
+		_id = -1;
+	}
+}
+
+/// <summary>MAUI animations, stepped by a 16ms timer (requestAnimationFrame drives drawing).</summary>
+[SupportedOSPlatform("browser")]
+sealed class WebSkiaTicker : Ticker
+{
+	readonly WebSkiaDispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
+
+	public WebSkiaTicker() => _timer.Tick += (_, _) => Fire?.Invoke();
+
+	public override bool IsRunning => _timer.IsRunning;
+
+	public override void Start() => _timer.Start();
+
+	public override void Stop() => _timer.Stop();
+}
+
+/// <summary>
+/// The app's identity from MSBuild (ApplicationTitle, ApplicationId, ApplicationDisplayVersion, ApplicationVersion),
+/// passed through runtimeconfig.json by buildTransitive/Platform.Maui.Skia.Web.targets: no assembly attributes.
+/// </summary>
+[SupportedOSPlatform("browser")]
+sealed class WebSkiaAppInfo : IAppInfo
+{
+	static string? Setting(string name) => AppContext.GetData("Platform.Maui.Skia." + name) as string is { Length: > 0 } value ? value : null;
+
+	public string PackageName => Setting("ApplicationId") ?? "app";
+	public string Name => Setting("ApplicationTitle") ?? "App";
+	public string VersionString => Setting("ApplicationDisplayVersion") ?? "1.0";
+	public Version Version => Version.TryParse(Setting("ApplicationDisplayVersion"), out var v) ? v : new Version(1, 0);
+	public string BuildString => Setting("ApplicationVersion") ?? "1";
+	public AppTheme RequestedTheme => SkiaTheme.SystemTheme;
+	public AppPackagingModel PackagingModel => AppPackagingModel.Unpackaged;
+	public LayoutDirection RequestedLayoutDirection => LayoutDirection.LeftToRight;
+	public void ShowSettingsUI()
+	{
+	}
+}

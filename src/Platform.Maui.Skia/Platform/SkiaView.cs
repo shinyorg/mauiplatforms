@@ -1,0 +1,596 @@
+using Microsoft.Maui.Graphics;
+using Microsoft.Maui.Graphics.Skia;
+using SkiaSharp;
+
+namespace Microsoft.Maui.Platform.Skia;
+
+/// <summary>
+/// A node in a window's drawn scene: the platform view of every Skia handler. MAUI's cross-platform layout
+/// sets <see cref="Frame"/>; the node draws itself in its own coordinates, then its children, and takes part in
+/// hit testing, pointer and keyboard routing and focus. Nothing here is native: one GPU surface per window
+/// (see <see cref="SkiaRoot"/>) shows the whole tree.
+/// </summary>
+public class SkiaView
+{
+	readonly List<SkiaView> _children = new();
+	Rect _frame;
+	double _opacity = 1;
+	bool _isVisible = true;
+	bool _isEnabled = true;
+	Paint? _background;
+	IShape? _clip;
+	IShadow? _shadow;
+	bool _clipsToBounds;
+	int _zIndex;
+	double _translationX, _translationY, _scaleX = 1, _scaleY = 1, _rotation, _anchorX = 0.5, _anchorY = 0.5;
+	SkiaRoot? _root;
+
+	public SkiaView? Parent { get; private set; }
+
+	public IReadOnlyList<SkiaView> Children => _children;
+
+	/// <summary>The window this node is shown in, once it is attached to one.</summary>
+	public SkiaRoot? Root => _root;
+
+	/// <summary>Position in the parent and size, in device-independent units. Set by layout.</summary>
+	public Rect Frame
+	{
+		get => _frame;
+		set
+		{
+			if (_frame == value)
+				return;
+			var resized = _frame.Size != value.Size;
+			_frame = value;
+			if (resized)
+				OnSizeChanged();
+			Invalidate();
+		}
+	}
+
+	public double Width => _frame.Width;
+
+	public double Height => _frame.Height;
+
+	public Rect Bounds => new(0, 0, _frame.Width, _frame.Height);
+
+	public double Opacity { get => _opacity; set => Set(ref _opacity, value); }
+
+	public bool IsVisible { get => _isVisible; set => Set(ref _isVisible, value); }
+
+	public bool IsEnabled
+	{
+		get => _isEnabled;
+		set
+		{
+			if (_isEnabled == value)
+				return;
+			_isEnabled = value;
+			if (!value && IsFocused)
+				_root?.Focus(null);
+			Invalidate();
+		}
+	}
+
+	/// <summary>True when this node and every ancestor are enabled.</summary>
+	public bool IsEffectivelyEnabled => _isEnabled && (Parent?.IsEffectivelyEnabled ?? true);
+
+	/// <summary>Not hit by the pointer itself; children still are (MAUI cascades the property where it should).</summary>
+	public bool InputTransparent { get; set; }
+
+	public Paint? Background { get => _background; set => SetRef(ref _background, value); }
+
+	/// <summary>MAUI's IView.Clip geometry, in local coordinates.</summary>
+	public IShape? Clip { get => _clip; set => SetRef(ref _clip, value); }
+
+	public IShadow? Shadow { get => _shadow; set => SetRef(ref _shadow, value); }
+
+	public bool ClipsToBounds { get => _clipsToBounds; set => Set(ref _clipsToBounds, value); }
+
+	public int ZIndex
+	{
+		get => _zIndex;
+		set
+		{
+			if (_zIndex == value)
+				return;
+			_zIndex = value;
+			Parent?.Invalidate();
+		}
+	}
+
+	public double TranslationX { get => _translationX; set => Set(ref _translationX, value); }
+	public double TranslationY { get => _translationY; set => Set(ref _translationY, value); }
+	public double ScaleX { get => _scaleX; set => Set(ref _scaleX, value); }
+	public double ScaleY { get => _scaleY; set => Set(ref _scaleY, value); }
+	public double Rotation { get => _rotation; set => Set(ref _rotation, value); }
+	public double AnchorX { get => _anchorX; set => Set(ref _anchorX, value); }
+	public double AnchorY { get => _anchorY; set => Set(ref _anchorY, value); }
+
+	Point _childrenOffset;
+
+	/// <summary>
+	/// Shifts the children (not this node's own drawing) up and left by this much: a scroll view's scroll position.
+	/// Drawing, hit testing and coordinate conversion all account for it.
+	/// </summary>
+	public Point ChildrenOffset
+	{
+		get => _childrenOffset;
+		protected set
+		{
+			if (_childrenOffset == value)
+				return;
+			_childrenOffset = value;
+			Invalidate();
+		}
+	}
+
+	public FlowDirection FlowDirection { get; set; } = FlowDirection.MatchParent;
+
+	/// <summary>Right-to-left after resolving MatchParent up the tree.</summary>
+	public bool IsRightToLeft => FlowDirection switch
+	{
+		FlowDirection.RightToLeft => true,
+		FlowDirection.LeftToRight => false,
+		_ => Parent?.IsRightToLeft ?? false,
+	};
+
+	public string? AutomationId { get; set; }
+
+	/// <summary>Accessible name, hint and role, for the host's accessibility bridge.</summary>
+	public SkiaSemantics Semantics { get; } = new();
+
+	static int s_nextSemanticId;
+	int _semanticId;
+
+	/// <summary>A stable id for the view in the accessibility tree.</summary>
+	internal int SemanticId => _semanticId != 0 ? _semanticId : _semanticId = Interlocked.Increment(ref s_nextSemanticId);
+
+	/// <summary>What the view says when the app gives it no Description: a label's or button's text.</summary>
+	protected internal virtual string? SemanticText => null;
+
+	/// <summary>The view's current value for assistive technology: a field's text, a slider's position.</summary>
+	protected internal virtual string? SemanticValue => null;
+
+	/// <summary>Checked / on state for check boxes, switches and radio buttons.</summary>
+	protected internal virtual bool? SemanticChecked => null;
+
+	protected internal virtual string? SemanticPlaceholder => null;
+
+	/// <summary>Parts of one drawn view that read as items of their own (a tab bar's tabs). Activating one taps its center.</summary>
+	protected internal virtual void AddVirtualSemantics(List<SkiaVirtualSemantic> items)
+	{
+	}
+
+	/// <summary>The pointer cursor while the pointer is over this node (the nearest ancestor that sets one wins).</summary>
+	public SkiaCursor Cursor { get; set; }
+
+	/// <summary>Takes keyboard focus when clicked or tabbed to.</summary>
+	public bool IsFocusable { get; set; }
+
+	public bool IsFocused => _root?.FocusedView == this;
+
+	/// <summary>True while the pointer is over this node or one of its children.</summary>
+	public bool IsPointerOver { get; internal set; }
+
+	/// <summary>True while a press that started on this node is held.</summary>
+	public bool IsPressed { get; internal set; }
+
+	/// <summary>The MAUI view this node renders, for tooling and the accessibility bridge.</summary>
+	public IView? VirtualView { get; set; }
+
+	// Input events, raised before the matching virtual method. Setting Handled stops the route.
+	public event EventHandler<SkiaPointerEventArgs>? PointerPressed;
+	public event EventHandler<SkiaPointerEventArgs>? PointerMoved;
+	public event EventHandler<SkiaPointerEventArgs>? PointerReleased;
+	public event EventHandler<SkiaPointerEventArgs>? PointerCanceled;
+	public event EventHandler<SkiaPointerEventArgs>? PointerEntered;
+	public event EventHandler<SkiaPointerEventArgs>? PointerExited;
+	public event EventHandler<SkiaPointerEventArgs>? PointerWheel;
+	public event EventHandler<SkiaKeyEventArgs>? KeyDown;
+	public event EventHandler<SkiaKeyEventArgs>? KeyUp;
+	public event EventHandler<bool>? FocusChanged;
+	public event EventHandler? SizeChanged;
+
+	// ── Tree ────────────────────────────────────────────────────────────────
+
+	public void Add(SkiaView child) => Insert(_children.Count, child);
+
+	public void Insert(int index, SkiaView child)
+	{
+		ArgumentNullException.ThrowIfNull(child);
+		child.Parent?.Remove(child);
+		_children.Insert(Math.Clamp(index, 0, _children.Count), child);
+		child.Parent = this;
+		if (_root is not null)
+			child.Attach(_root);
+		Invalidate();
+	}
+
+	public bool Remove(SkiaView child)
+	{
+		if (!_children.Remove(child))
+			return false;
+		child.Parent = null;
+		child.Detach();
+		Invalidate();
+		return true;
+	}
+
+	public void RemoveAt(int index)
+	{
+		if (index >= 0 && index < _children.Count)
+			Remove(_children[index]);
+	}
+
+	public void Replace(int index, SkiaView child)
+	{
+		if (index >= 0 && index < _children.Count)
+		{
+			if (_children[index] == child)
+				return;
+			RemoveAt(index);
+		}
+		Insert(index, child);
+	}
+
+	public void Clear()
+	{
+		foreach (var child in _children.ToArray())
+			Remove(child);
+	}
+
+	public bool IsAncestorOf(SkiaView? view)
+	{
+		for (var v = view?.Parent; v is not null; v = v.Parent)
+		{
+			if (v == this)
+				return true;
+		}
+		return false;
+	}
+
+	internal void Attach(SkiaRoot root)
+	{
+		_root = root;
+		foreach (var child in _children)
+			child.Attach(root);
+		OnAttached();
+	}
+
+	internal void Detach()
+	{
+		var root = _root;
+		foreach (var child in _children)
+			child.Detach();
+		_root = null;
+		root?.OnViewDetached(this);
+		OnDetached();
+	}
+
+	protected virtual void OnAttached()
+	{
+	}
+
+	protected virtual void OnDetached()
+	{
+	}
+
+	protected virtual void OnSizeChanged() => SizeChanged?.Invoke(this, EventArgs.Empty);
+
+	/// <summary>Raised when the light/dark theme changed: colors that came from <see cref="SkiaTheme"/> tokens need resolving again.</summary>
+	public event EventHandler? ThemeChanged;
+
+	internal void RaiseThemeChanged()
+	{
+		OnThemeChanged();
+		ThemeChanged?.Invoke(this, EventArgs.Empty);
+		foreach (var child in _children.ToArray())
+			child.RaiseThemeChanged();
+	}
+
+	/// <summary>The theme changed. Controls that cache theme colors (in text styles, layouts) drop those caches here.</summary>
+	protected virtual void OnThemeChanged() => Invalidate();
+
+	// ── Invalidation ────────────────────────────────────────────────────────
+
+	/// <summary>Asks the window to draw a new frame.</summary>
+	public void Invalidate() => _root?.InvalidateVisual();
+
+	/// <summary>Asks the window to run MAUI's layout before the next frame.</summary>
+	public void InvalidateLayout() => _root?.InvalidateLayout();
+
+	/// <summary>Calls <paramref name="callback"/> before the next frame is drawn, with the frame time.</summary>
+	public void RequestAnimationFrame(Action<TimeSpan> callback) => _root?.RequestAnimationFrame(callback);
+
+	protected void Set<T>(ref T field, T value) where T : struct
+	{
+		if (EqualityComparer<T>.Default.Equals(field, value))
+			return;
+		field = value;
+		Invalidate();
+	}
+
+	protected void SetRef<T>(ref T field, T value) where T : class?
+	{
+		if (ReferenceEquals(field, value))
+			return;
+		field = value;
+		Invalidate();
+	}
+
+	// ── Measure ─────────────────────────────────────────────────────────────
+
+	/// <summary>The natural size of the node's own content within the constraints (infinite = unconstrained).</summary>
+	public virtual Size Measure(double widthConstraint, double heightConstraint) => Size.Zero;
+
+	// ── Transforms ──────────────────────────────────────────────────────────
+
+	bool HasRenderTransform => _translationX != 0 || _translationY != 0 || _scaleX != 1 || _scaleY != 1 || _rotation != 0;
+
+	/// <summary>Maps local coordinates to the parent's: frame offset, then translation, scale and rotation about the anchor.</summary>
+	public SKMatrix LocalTransform
+	{
+		get
+		{
+			var m = SKMatrix.CreateTranslation((float)(_frame.X + _translationX), (float)(_frame.Y + _translationY));
+			if (_scaleX == 1 && _scaleY == 1 && _rotation == 0)
+				return m;
+			var ax = (float)(_frame.Width * _anchorX);
+			var ay = (float)(_frame.Height * _anchorY);
+			m = m.PreConcat(SKMatrix.CreateTranslation(ax, ay));
+			if (_rotation != 0)
+				m = m.PreConcat(SKMatrix.CreateRotationDegrees((float)_rotation));
+			if (_scaleX != 1 || _scaleY != 1)
+				m = m.PreConcat(SKMatrix.CreateScale((float)_scaleX, (float)_scaleY));
+			return m.PreConcat(SKMatrix.CreateTranslation(-ax, -ay));
+		}
+	}
+
+	/// <summary>Maps a child's coordinates into its parent's, including the parent's <see cref="ChildrenOffset"/>.</summary>
+	SKMatrix ToParentTransform()
+	{
+		var m = LocalTransform;
+		if (Parent is { } parent && parent._childrenOffset != Point.Zero)
+			m = SKMatrix.CreateTranslation((float)-parent._childrenOffset.X, (float)-parent._childrenOffset.Y).PreConcat(m);
+		return m;
+	}
+
+	/// <summary>Maps local coordinates to the window's.</summary>
+	public SKMatrix TransformToRoot()
+	{
+		var m = SKMatrix.Identity;
+		for (var v = this; v is not null && v is not SkiaRoot; v = v.Parent)
+			m = v.ToParentTransform().PreConcat(m);
+		return m;
+	}
+
+	/// <summary>Converts a point in window coordinates to this node's coordinates.</summary>
+	public Point FromRoot(Point point)
+	{
+		var p = new SKPoint((float)point.X, (float)point.Y);
+		return TransformToRoot().TryInvert(out var inverse) ? inverse.MapPoint(p).ToPoint() : point;
+	}
+
+	/// <summary>Converts a point in this node's coordinates to window coordinates.</summary>
+	public Point ToRoot(Point point) => TransformToRoot().MapPoint(new SKPoint((float)point.X, (float)point.Y)).ToPoint();
+
+	/// <summary>This node's bounds in window coordinates (the bounding box, when transformed).</summary>
+	public Rect BoundsInRoot()
+	{
+		var a = ToRoot(Point.Zero);
+		var b = ToRoot(new Point(Width, Height));
+		var c = ToRoot(new Point(Width, 0));
+		var d = ToRoot(new Point(0, Height));
+		var left = Math.Min(Math.Min(a.X, b.X), Math.Min(c.X, d.X));
+		var top = Math.Min(Math.Min(a.Y, b.Y), Math.Min(c.Y, d.Y));
+		var right = Math.Max(Math.Max(a.X, b.X), Math.Max(c.X, d.X));
+		var bottom = Math.Max(Math.Max(a.Y, b.Y), Math.Max(c.Y, d.Y));
+		return new Rect(left, top, right - left, bottom - top);
+	}
+
+	// ── Rendering ───────────────────────────────────────────────────────────
+
+	/// <summary>Children in drawing order: by ZIndex, then insertion order.</summary>
+	protected IEnumerable<SkiaView> ChildrenInDrawOrder()
+		=> _children.Any(c => c._zIndex != 0) ? _children.OrderBy(c => c._zIndex) : _children;
+
+	internal void Render(SKCanvas canvas)
+	{
+		if (!_isVisible || _opacity <= 0 || _frame.Width < 0 || _frame.Height < 0)
+			return;
+
+		var save = canvas.Save();
+		canvas.Concat(LocalTransform);
+
+		// A shadow, or partial opacity, applies to the node with its children: draw them into a layer.
+		using var shadowFilter = _shadow is null ? null : SkiaPaints.CreateShadowFilter(_shadow);
+		if (shadowFilter is not null || _opacity < 1)
+		{
+			using var layerPaint = new SKPaint { ImageFilter = shadowFilter, Color = SKColors.Black.WithAlpha((byte)(Math.Min(1, _opacity) * 255)) };
+			canvas.SaveLayer(layerPaint);
+		}
+
+		if (_clip is not null)
+		{
+			using var path = SkiaPaints.ShapePath(_clip, Bounds);
+			if (path is not null)
+				canvas.ClipPath(path, antialias: true);
+		}
+
+		DrawBackground(canvas);
+		OnDraw(canvas);
+
+		if (_children.Count > 0)
+		{
+			var childSave = canvas.Save();
+			ClipChildren(canvas);
+			if (_childrenOffset != Point.Zero)
+				canvas.Translate((float)-_childrenOffset.X, (float)-_childrenOffset.Y);
+			foreach (var child in ChildrenInDrawOrder())
+				child.Render(canvas);
+			canvas.RestoreToCount(childSave);
+		}
+
+		OnDrawOverlay(canvas);
+		canvas.RestoreToCount(save);
+	}
+
+	/// <summary>Clips the children before they draw. Clips to the bounds when <see cref="ClipsToBounds"/> is set.</summary>
+	protected virtual void ClipChildren(SKCanvas canvas)
+	{
+		if (_clipsToBounds)
+			canvas.ClipRect(Bounds.ToSKRect());
+	}
+
+	/// <summary>Fills <see cref="Background"/> over the bounds. Controls with a shaped background override it.</summary>
+	protected virtual void DrawBackground(SKCanvas canvas)
+	{
+		if (_background is null || _background.IsNullOrEmpty())
+			return;
+		using var paint = SkiaPaints.Fill(_background, Bounds);
+		if (paint is not null)
+			canvas.DrawRect(Bounds.ToSKRect(), paint);
+	}
+
+	/// <summary>Draws the node's own content in local coordinates, under its children.</summary>
+	protected virtual void OnDraw(SKCanvas canvas)
+	{
+	}
+
+	/// <summary>Draws over the children (scroll bars, focus rings).</summary>
+	protected virtual void OnDrawOverlay(SKCanvas canvas)
+	{
+	}
+
+	// ── Hit testing ─────────────────────────────────────────────────────────
+
+	/// <summary>The deepest visible node under <paramref name="point"/> (local coordinates) that takes input, or null.</summary>
+	public virtual SkiaView? HitTest(Point point)
+	{
+		if (!_isVisible || _opacity <= 0)
+			return null;
+
+		var inside = point.X >= 0 && point.Y >= 0 && point.X < _frame.Width && point.Y < _frame.Height;
+		if (!inside && (_clipsToBounds || _clip is not null))
+			return null;
+
+		var target = new SKPoint((float)(point.X + _childrenOffset.X), (float)(point.Y + _childrenOffset.Y));
+		foreach (var child in ChildrenInDrawOrder().Reverse())
+		{
+			var hit = child.LocalTransform.TryInvert(out var inverse) ? child.HitTest(inverse.MapPoint(target).ToPoint()) : null;
+			if (hit is not null)
+				return hit;
+		}
+
+		return inside && !InputTransparent && HitTestSelf(point) ? this : null;
+	}
+
+	/// <summary>Whether a point inside the bounds hits this node itself (not a child). Plain containers let it through.</summary>
+	protected virtual bool HitTestSelf(Point point) => _background is not null && !_background.IsNullOrEmpty() || HandlesInput;
+
+	/// <summary>True when the node reacts to the pointer (a control, or a view with gesture recognizers).</summary>
+	public bool HandlesInput { get; set; }
+
+	// ── Input routing (called by SkiaRoot) ──────────────────────────────────
+
+	internal void RaisePointerPressed(SkiaPointerEventArgs e) { PointerPressed?.Invoke(this, e); if (!e.Handled) OnPointerPressed(e); }
+	internal void RaisePointerMoved(SkiaPointerEventArgs e) { PointerMoved?.Invoke(this, e); if (!e.Handled) OnPointerMoved(e); }
+	internal void RaisePointerReleased(SkiaPointerEventArgs e) { PointerReleased?.Invoke(this, e); if (!e.Handled) OnPointerReleased(e); }
+	internal void RaisePointerCanceled(SkiaPointerEventArgs e) { PointerCanceled?.Invoke(this, e); OnPointerCanceled(e); }
+	internal void RaisePointerEntered(SkiaPointerEventArgs e) { PointerEntered?.Invoke(this, e); OnPointerEntered(e); }
+	internal void RaisePointerExited(SkiaPointerEventArgs e) { PointerExited?.Invoke(this, e); OnPointerExited(e); }
+	internal void RaisePointerWheel(SkiaPointerEventArgs e) { PointerWheel?.Invoke(this, e); if (!e.Handled) OnPointerWheel(e); }
+	internal void RaiseKeyDown(SkiaKeyEventArgs e) { KeyDown?.Invoke(this, e); if (!e.Handled) OnKeyDown(e); }
+	internal void RaiseKeyUp(SkiaKeyEventArgs e) { KeyUp?.Invoke(this, e); if (!e.Handled) OnKeyUp(e); }
+
+	internal void RaiseFocusChanged(bool focused)
+	{
+		OnFocusChanged(focused);
+		FocusChanged?.Invoke(this, focused);
+		Invalidate();
+	}
+
+	protected virtual void OnPointerPressed(SkiaPointerEventArgs e) { }
+	protected virtual void OnPointerMoved(SkiaPointerEventArgs e) { }
+	protected virtual void OnPointerReleased(SkiaPointerEventArgs e) { }
+	protected virtual void OnPointerCanceled(SkiaPointerEventArgs e) { }
+	protected virtual void OnPointerEntered(SkiaPointerEventArgs e) { }
+	protected virtual void OnPointerExited(SkiaPointerEventArgs e) { }
+	protected virtual void OnPointerWheel(SkiaPointerEventArgs e) { }
+	protected virtual void OnKeyDown(SkiaKeyEventArgs e) { }
+	protected virtual void OnKeyUp(SkiaKeyEventArgs e) { }
+	protected virtual void OnFocusChanged(bool focused) { }
+
+	/// <summary>
+	/// Called for each ancestor of the press target, outermost first, on every move of a held pointer. Return true
+	/// to take the gesture over (a scroll view does once the drag passes the slop): the target gets
+	/// PointerCanceled and later events come here.
+	/// </summary>
+	protected internal virtual bool OnInterceptPointerMoved(SkiaPointerEventArgs e) => false;
+
+	/// <summary>Called for each ancestor of the press target, outermost first, before the press is delivered.</summary>
+	protected internal virtual void OnPreviewPointerPressed(SkiaPointerEventArgs e) { }
+
+	/// <summary>Text typed while this node has focus (after the input method has composed it).</summary>
+	protected internal virtual void OnTextInput(string text) { }
+
+	/// <summary>Input method composition (preedit) text, or empty when composition ends.</summary>
+	protected internal virtual void OnCompositionChanged(string text, int cursor) { }
+
+	/// <summary>True when the node edits text: the host shows the on-screen keyboard and routes the input method here.</summary>
+	public virtual bool AcceptsTextInput => false;
+
+	/// <summary>Where the caret is, in local coordinates, so the host can place the input method's candidate window.</summary>
+	public virtual Rect? TextInputCaretBounds => null;
+
+	public override string ToString() => $"SkiaView {AutomationId} {_frame}";
+}
+
+/// <summary>Accessibility information for the host bridge (VoiceOver, TalkBack, UIA, AT-SPI, ARIA).</summary>
+public sealed class SkiaSemantics
+{
+	/// <summary>The app's name for the view (SemanticProperties.Description, AutomationProperties.Name): wins over the view's own text.</summary>
+	public string? Description { get; set; }
+	public string? Hint { get; set; }
+	public SkiaSemanticRole Role { get; set; }
+	public int HeadingLevel { get; set; }
+	/// <summary>Removes the view and everything in it (AutomationProperties.ExcludedWithChildren).</summary>
+	public bool IsExcluded { get; set; }
+	/// <summary>Removes the view but keeps its children (AutomationProperties.IsInAccessibleTree = false).</summary>
+	public bool IsHidden { get; set; }
+	/// <summary>The view whose text names this one (AutomationProperties.LabeledBy), looked up when the tree is read.</summary>
+	public Func<SkiaView?>? LabeledBy { get; set; }
+}
+
+public enum SkiaSemanticRole
+{
+	None,
+	Text,
+	Button,
+	TextField,
+	CheckBox,
+	Switch,
+	Slider,
+	ProgressBar,
+	Image,
+	Header,
+	Link,
+	List,
+	Tab,
+	RadioButton,
+	/// <summary>A described container (a Border or layout with a Description).</summary>
+	Group,
+}
+
+public enum SkiaCursor
+{
+	Default,
+	Arrow,
+	Hand,
+	IBeam,
+	Move,
+	ResizeHorizontal,
+	ResizeVertical,
+	NotAllowed,
+}

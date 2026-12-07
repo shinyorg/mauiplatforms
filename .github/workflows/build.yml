@@ -4,7 +4,9 @@
 # - Only a tag publishes to nuget.org. Branch builds are <NextVersion>-preview.<run number>, kept as build artifacts.
 # - Pushing a tag vX.Y.Z (or vX.Y.Z-beta.1 and so on) publishes exactly that version to nuget.org
 #   and creates a GitHub Release with the packages and the web sample attached.
-# - Pushes to main also deploy the web sample to GitHub Pages (https://shinyorg.github.io/mauiplatforms/).
+# - Pushes to main also deploy the web samples to GitHub Pages: the MAUI web gallery (HTML elements) at
+#   https://shinyorg.github.io/mauiplatforms/ and the same gallery drawn by Skia at .../mauiplatforms/skia/,
+#   two separate apps with a DOM | Skia switch in each.
 # NextVersion lives in Directory.build.props.
 
 on:
@@ -80,6 +82,10 @@ jobs:
       # No packing here: the packages were built above, and a rebuild would add -dev copies to artifacts/nuget.
       run: dotnet publish samples/SampleWeb/SampleWeb.csproj -c Release -o artifacts/SampleWeb -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
 
+    - name: Publish Skia Web Sample
+      # The gallery on the drawn backend (Platform.Maui.Skia.Web): a separate app, deployed beside the web sample.
+      run: dotnet publish samples/SampleSkia/SampleSkia.Web/SampleSkia.Web.csproj -c Release -o artifacts/SampleSkia -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
+
     - name: Web Smoke Test (headless Chrome)
       if: github.event_name == 'pull_request'
       run: node tests/browser/smoke.mjs artifacts/SampleWeb/wwwroot
@@ -123,14 +129,22 @@ jobs:
         name: SampleWeb
         path: 'artifacts/SampleWeb/wwwroot'
 
+    - name: Post Skia Web Sample
+      uses: actions/upload-artifact@v7
+      with:
+        name: SampleSkia
+        path: 'artifacts/SampleSkia/wwwroot'
+
     - name: Prepare GitHub Pages Site
       if: github.event_name == 'push' && github.ref == 'refs/heads/main'
       # The same trimmed, AOT-compiled build the smoke test just ran. Pages can't serve the
       # precompressed .br/.gz copies, so they're left out. Relative URLs in index.html and main.js
-      # let the app run below the site root (/mauiplatforms/).
+      # let the app run below the site root (/mauiplatforms/). The Skia gallery is its own app in skia/
+      # (its own _framework and assets), so the two never share files.
       run: |
         mkdir -p artifacts/pages
         rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleWeb/wwwroot/ artifacts/pages/
+        rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleSkia/wwwroot/ artifacts/pages/skia/
         touch artifacts/pages/.nojekyll
 
     - name: Post GitHub Pages Site

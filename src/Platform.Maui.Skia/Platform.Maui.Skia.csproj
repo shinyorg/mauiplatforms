@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- Platform-agnostic: the drawn controls, scene tree, text layout and handlers. Each platform host
+             (Platform.Maui.Skia.Web, .MacOS, ...) adds a GPU surface, input, a dispatcher and a ticker. -->
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Platform.Skia</RootNamespace>
+        <PackageId>Platform.Maui.Skia</PackageId>
+        <PackageVersion>$(PlatformsPackageVersion)</PackageVersion>
+        <Description>A .NET MAUI backend drawn entirely by Skia: one GPU surface per window, the same pixels on every platform. The platform-agnostic core; add a host package for each platform.</Description>
+        <PackageTags>$(PackageTags) skia skiasharp drawn canvas gpu</PackageTags>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Platform.Maui.Skia.Web" />
+        <InternalsVisibleTo Include="Platform.Maui.Skia.MacOS" />
+        <InternalsVisibleTo Include="Platform.Maui.Skia.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <PackageReference Include="SkiaSharp" Version="$(SkiaBackendSkiaSharpVersion)" />
+        <!-- SkiaCanvas (ICanvas over SKCanvas) for GraphicsView, and PathF to SKPath for shapes. -->
+        <PackageReference Include="Microsoft.Maui.Graphics.Skia" Version="$(MauiVersion)" />
+    </ItemGroup>
+
+
+    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
+    <Import Project="build/NoReflection.props" />
+
+</Project>

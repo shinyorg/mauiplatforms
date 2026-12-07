@@ -1,0 +1,1028 @@
+using System.Collections;
+using System.Collections.Specialized;
+using System.ComponentModel;
+using Microsoft.Maui.Controls;
+using Microsoft.Maui.Graphics;
+using Microsoft.Maui.Platform.Skia.Controls;
+using SkiaSharp;
+
+namespace Microsoft.Maui.Platform.Skia.Handlers;
+
+/// <summary>A scrolling viewport whose extent is computed by its owner rather than from its children (a virtualized list).</summary>
+public class SkiaItemsView : SkiaScrollView
+{
+	Size _extent;
+
+	/// <summary>The full size of the content, realized or not.</summary>
+	public Size Extent
+	{
+		get => _extent;
+		set
+		{
+			if (_extent == value)
+				return;
+			_extent = value;
+			Clamp();
+			Invalidate();
+		}
+	}
+
+	public override Size ContentSize => _extent;
+
+	/// <summary>Called on a drag release; a carousel snaps to a page here.</summary>
+	public Func<Vector2, bool>? DragReleased { get; set; }
+
+	protected override bool OnDragReleased(Vector2 velocity) => DragReleased?.Invoke(velocity) ?? false;
+}
+
+/// <summary>Wraps one realized item: draws the selection and hover highlight and turns a tap into a selection.</summary>
+public class SkiaItemContainer : SkiaView
+{
+	bool _isSelected;
+
+	public SkiaItemContainer()
+	{
+		HandlesInput = true;
+	}
+
+	public event EventHandler? Tapped;
+
+	public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
+
+	/// <summary>Draw the default highlight (when the item's template has no Selected visual state of its own).</summary>
+	public bool DrawsHighlight { get; set; }
+
+	public bool IsSelectable { get; set; }
+
+	protected override void DrawBackground(SKCanvas canvas)
+	{
+		base.DrawBackground(canvas);
+		if (!DrawsHighlight || !IsSelectable)
+			return;
+		var theme = SkiaTheme.Current;
+		var alpha = _isSelected ? 1.0 : IsPointerOver ? 0.4 : 0;
+		if (alpha <= 0)
+			return;
+		using var paint = new SKPaint { IsAntialias = true, Color = theme.PrimaryContainer.WithOpacity(alpha) };
+		canvas.DrawRect(Bounds.ToSKRect(), paint);
+	}
+
+	protected override void OnPointerPressed(SkiaPointerEventArgs e)
+	{
+		if (IsSelectable && e.Buttons != SkiaPointerButtons.Secondary)
+			e.Handled = true;
+	}
+
+	protected override void OnPointerReleased(SkiaPointerEventArgs e)
+	{
+		if (e.Position.X >= 0 && e.Position.Y >= 0 && e.Position.X <= Width && e.Position.Y <= Height)
+			Tapped?.Invoke(this, EventArgs.Empty);
+	}
+}
+
+/// <summary>
+/// CollectionView (and the base of CarouselView): a virtualized, recycling items host. Linear and grid layouts in
+/// either orientation, grouping with group headers and footers, a header and footer, the empty view, single and
+/// multiple selection (with the Selected visual state), RemainingItemsThreshold, ScrollTo and Scrolled.
+/// </summary>
+public class ItemsViewHandler<TItemsView> : SkiaViewHandler<TItemsView, SkiaItemsView>
+	where TItemsView : ItemsView
+{
+	public static IPropertyMapper<TItemsView, ItemsViewHandler<TItemsView>> ItemsMapper =
+		new PropertyMapper<TItemsView, ItemsViewHandler<TItemsView>>(SkiaViewHandler.ViewMapper)
+		{
+			[nameof(ItemsView.ItemsSource)] = (h, _) => h.Engine.Reset(),
+			[nameof(ItemsView.ItemTemplate)] = (h, _) => h.Engine.Reset(recycle: false),
+			[nameof(ItemsView.EmptyView)] = (h, _) => h.Engine.Reset(),
+			[nameof(ItemsView.EmptyViewTemplate)] = (h, _) => h.Engine.Reset(),
+			[nameof(StructuredItemsView.Header)] = (h, _) => h.Engine.Reset(),
+			[nameof(StructuredItemsView.HeaderTemplate)] = (h, _) => h.Engine.Reset(),
+			[nameof(StructuredItemsView.Footer)] = (h, _) => h.Engine.Reset(),
+			[nameof(StructuredItemsView.FooterTemplate)] = (h, _) => h.Engine.Reset(),
+			[nameof(StructuredItemsView.ItemsLayout)] = (h, _) => h.Engine.UpdateLayoutSettings(),
+			[nameof(StructuredItemsView.ItemSizingStrategy)] = (h, _) => h.Engine.Reset(),
+			[nameof(GroupableItemsView.IsGrouped)] = (h, _) => h.Engine.Reset(),
+			[nameof(GroupableItemsView.GroupHeaderTemplate)] = (h, _) => h.Engine.Reset(recycle: false),
+			[nameof(GroupableItemsView.GroupFooterTemplate)] = (h, _) => h.Engine.Reset(recycle: false),
+			[nameof(SelectableItemsView.SelectionMode)] = (h, _) => h.Engine.UpdateSelection(),
+			[nameof(SelectableItemsView.SelectedItem)] = (h, _) => h.Engine.UpdateSelection(),
+			[nameof(SelectableItemsView.SelectedItems)] = (h, _) => h.Engine.WatchSelectedItems(),
+			[nameof(ItemsView.HorizontalScrollBarVisibility)] = MapScrollBars,
+			[nameof(ItemsView.VerticalScrollBarVisibility)] = MapScrollBars,
+		};
+
+	public ItemsViewHandler() : base(ItemsMapper)
+	{
+	}
+
+	protected ItemsViewHandler(IPropertyMapper mapper) : base(mapper)
+	{
+	}
+
+	ItemsEngine? _engine;
+
+	internal ItemsEngine Engine => _engine ??= CreateEngine();
+
+	private protected virtual ItemsEngine CreateEngine() => new(this);
+
+	protected override SkiaItemsView CreatePlatformView() => new();
+
+	protected override void ConnectHandler(SkiaItemsView platformView)
+	{
+		base.ConnectHandler(platformView);
+		platformView.Scrolled += OnScrolled;
+		VirtualView.ScrollToRequested += OnScrollToRequested;
+		Engine.Attach();
+	}
+
+	protected override void DisconnectHandler(SkiaItemsView platformView)
+	{
+		platformView.Scrolled -= OnScrolled;
+		VirtualView.ScrollToRequested -= OnScrollToRequested;
+		Engine.Detach();
+		base.DisconnectHandler(platformView);
+	}
+
+	void OnScrolled(object? sender, Point offset) => Engine.OnScrolled(offset);
+
+	void OnScrollToRequested(object? sender, ScrollToRequestEventArgs e) => Engine.ScrollTo(e);
+
+	public override Size GetDesiredSize(double widthConstraint, double heightConstraint)
+	{
+		IView view = VirtualView;
+		var (wc, hc) = SkiaViewHandler.ConstrainToView(view, widthConstraint, heightConstraint);
+		var desired = Engine.Measure(wc, hc);
+		return new Size(
+			Microsoft.Maui.Layouts.LayoutManager.ResolveConstraints(widthConstraint, view.Width, desired.Width, view.MinimumWidth, view.MaximumWidth),
+			Microsoft.Maui.Layouts.LayoutManager.ResolveConstraints(heightConstraint, view.Height, desired.Height, view.MinimumHeight, view.MaximumHeight));
+	}
+
+	public override void PlatformArrange(Rect frame)
+	{
+		base.PlatformArrange(frame);
+		Engine.Arrange(frame.Size);
+	}
+
+	static void MapScrollBars(ItemsViewHandler<TItemsView> handler, TItemsView view)
+	{
+		handler.PlatformView.HorizontalScrollBarVisibility = view.HorizontalScrollBarVisibility;
+		handler.PlatformView.VerticalScrollBarVisibility = view.VerticalScrollBarVisibility;
+	}
+
+	internal new IMauiContext? MauiContext => base.MauiContext;
+}
+
+public class CollectionViewHandler : ItemsViewHandler<ReorderableItemsView>
+{
+}
+
+/// <summary>The rows of an items view (header, group headers and footers, lines of items, footer), virtualized.</summary>
+internal class ItemsEngine
+{
+	protected enum RowKind
+	{
+		Header,
+		Footer,
+		GroupHeader,
+		GroupFooter,
+		Items,
+		Empty,
+	}
+
+	protected sealed class Row
+	{
+		public RowKind Kind;
+		/// <summary>The items on this line (one for a linear layout, up to the span for a grid).</summary>
+		public List<object?> Items = new();
+		public object? Group;
+		public int FirstItemIndex;
+		public double Offset;
+		public double Size = double.NaN;
+	}
+
+	protected sealed class Realized
+	{
+		public required IView View;
+		public required SkiaView Node;
+		public required SkiaItemContainer Container;
+		public required DataTemplate? Template;
+		public object? Item;
+		public bool IsItem;
+	}
+
+	readonly object _handlerObject;
+	protected readonly List<Row> Rows = new();
+	readonly Dictionary<(int Row, int Cell), Realized> _realized = new();
+	readonly Dictionary<DataTemplate, Stack<Realized>> _pool = new();
+	readonly List<INotifyCollectionChanged> _watchedCollections = new();
+	INotifyCollectionChanged? _watchedSelection;
+	INotifyPropertyChanged? _watchedLayout;
+	readonly List<object?> _flatItems = new();
+	Size _viewport;
+	double _cross;
+	double _estimate = 44;
+	bool _arranging;
+	Point _lastOffset;
+	int _lastRemainingTrigger = -1;
+
+	public ItemsEngine(object handler)
+	{
+		_handlerObject = handler;
+	}
+
+	protected ItemsView Owner => ((IElementHandler)_handlerObject).VirtualView as ItemsView ?? throw new InvalidOperationException("No items view.");
+	SkiaItemsView? _node;
+
+	/// <summary>The node, kept from Attach: MAUI clears the handler's PlatformView before DisconnectHandler runs.</summary>
+	protected SkiaItemsView Node => _node ??= (SkiaItemsView)((IElementHandler)_handlerObject).PlatformView!;
+	protected IMauiContext? Context => ((IElementHandler)_handlerObject).MauiContext;
+
+	// ── Layout settings ─────────────────────────────────────────────────────
+
+	protected virtual IItemsLayout? ItemsLayout => (Owner as StructuredItemsView)?.ItemsLayout;
+
+	protected bool Horizontal => ItemsLayout is ItemsLayout { Orientation: ItemsLayoutOrientation.Horizontal };
+
+	protected int Span => ItemsLayout is GridItemsLayout grid ? Math.Max(1, grid.Span) : 1;
+
+	protected double ItemSpacing => ItemsLayout switch
+	{
+		LinearItemsLayout linear => linear.ItemSpacing,
+		GridItemsLayout grid => Horizontal ? grid.HorizontalItemSpacing : grid.VerticalItemSpacing,
+		_ => 0,
+	};
+
+	double SpanSpacing => ItemsLayout is GridItemsLayout grid ? (Horizontal ? grid.VerticalItemSpacing : grid.HorizontalItemSpacing) : 0;
+
+	public void UpdateLayoutSettings()
+	{
+		if (_watchedLayout is not null)
+			_watchedLayout.PropertyChanged -= OnLayoutPropertyChanged;
+		_watchedLayout = ItemsLayout as INotifyPropertyChanged;
+		if (_watchedLayout is not null)
+			_watchedLayout.PropertyChanged += OnLayoutPropertyChanged;
+		Node.Orientation = Horizontal ? ScrollOrientation.Horizontal : ScrollOrientation.Vertical;
+		Reset();
+	}
+
+	void OnLayoutPropertyChanged(object? sender, PropertyChangedEventArgs e) => Reset();
+
+	// ── Attach / reset ──────────────────────────────────────────────────────
+
+	public void Attach()
+	{
+		_node = (SkiaItemsView)((IElementHandler)_handlerObject).PlatformView!;
+		UpdateLayoutSettings();
+		WatchSelectedItems();
+	}
+
+	public void Detach()
+	{
+		UnwatchCollections();
+		if (_watchedSelection is not null)
+			_watchedSelection.CollectionChanged -= OnSelectedItemsChanged;
+		if (_watchedLayout is not null)
+			_watchedLayout.PropertyChanged -= OnLayoutPropertyChanged;
+		ReleaseAll(recycle: false);
+	}
+
+	void UnwatchCollections()
+	{
+		foreach (var collection in _watchedCollections)
+			collection.CollectionChanged -= OnCollectionChanged;
+		_watchedCollections.Clear();
+	}
+
+	void Watch(object? source)
+	{
+		if (source is INotifyCollectionChanged observable)
+		{
+			observable.CollectionChanged += OnCollectionChanged;
+			_watchedCollections.Add(observable);
+		}
+	}
+
+	void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => Reset();
+
+	bool _resetPending;
+
+	/// <summary>Rebuilds the rows from the items source. Realized views are kept for items that are still there.</summary>
+	public void Reset(bool recycle = true)
+	{
+		if (Node is null)
+			return;
+		if (!recycle)
+			ReleaseAll(recycle: false);
+		_resetPending = true;
+		Node.InvalidateLayout();
+		((IView)Owner).InvalidateMeasure();
+	}
+
+	void Rebuild()
+	{
+		_resetPending = false;
+		UnwatchCollections();
+		ReleaseAll(recycle: true);
+		Rows.Clear();
+		_flatItems.Clear();
+
+		var view = Owner;
+		var structured = view as StructuredItemsView;
+		var groupable = view as GroupableItemsView;
+		var source = view.ItemsSource;
+		Watch(source);
+
+		if (structured?.Header is not null)
+			Rows.Add(new Row { Kind = RowKind.Header, Items = { structured.Header } });
+
+		var span = Span;
+		void AddItems(IEnumerable items, object? group)
+		{
+			Row? line = null;
+			foreach (var item in items)
+			{
+				if (line is null || line.Items.Count >= span)
+				{
+					line = new Row { Kind = RowKind.Items, Group = group, FirstItemIndex = _flatItems.Count };
+					Rows.Add(line);
+				}
+				line.Items.Add(item);
+				_flatItems.Add(item);
+			}
+		}
+
+		if (source is not null)
+		{
+			if (groupable is { IsGrouped: true })
+			{
+				foreach (var group in source)
+				{
+					Rows.Add(new Row { Kind = RowKind.GroupHeader, Group = group, Items = { group } });
+					Watch(group);
+					if (group is IEnumerable children)
+						AddItems(children, group);
+					if (groupable.GroupFooterTemplate is not null)
+						Rows.Add(new Row { Kind = RowKind.GroupFooter, Group = group, Items = { group } });
+				}
+				// A group header without a template has nothing to show.
+				if (groupable.GroupHeaderTemplate is null)
+					Rows.RemoveAll(r => r.Kind == RowKind.GroupHeader);
+			}
+			else
+			{
+				AddItems(source, null);
+			}
+		}
+
+		if (_flatItems.Count == 0 && (view.EmptyView is not null || view.EmptyViewTemplate is not null))
+			Rows.Add(new Row { Kind = RowKind.Empty, Items = { view.EmptyView } });
+
+		if (structured?.Footer is not null)
+			Rows.Add(new Row { Kind = RowKind.Footer, Items = { structured.Footer } });
+
+		_lastRemainingTrigger = -1;
+		UpdateOffsets(0);
+	}
+
+	// ── Measuring and arranging ─────────────────────────────────────────────
+
+	double Gap(int rowIndex) => rowIndex > 0 && Rows[rowIndex].Kind == RowKind.Items && Rows[rowIndex - 1].Kind == RowKind.Items ? ItemSpacing : 0;
+
+	/// <summary>Space before the first row and after the last (a carousel's peek insets).</summary>
+	protected virtual (double Leading, double Trailing) Insets => (0, 0);
+
+	void UpdateOffsets(int from)
+	{
+		var offset = from == 0 ? Insets.Leading : Rows[from - 1].Offset + SizeOf(from - 1);
+		for (var i = from; i < Rows.Count; i++)
+		{
+			offset += Gap(i);
+			Rows[i].Offset = offset;
+			offset += SizeOf(i);
+		}
+		var extent = offset + Insets.Trailing;
+		Node.Extent = Horizontal ? new Size(extent, _viewport.Height) : new Size(_viewport.Width, extent);
+	}
+
+	double SizeOf(int row) => double.IsNaN(Rows[row].Size) ? (Rows[row].Kind == RowKind.Empty ? MainSize(_viewport) : _estimate) : Rows[row].Size;
+
+	double MainSize(Size size) => Horizontal ? size.Height : size.Width;
+
+	double TotalExtent => Rows.Count == 0 ? 0 : Rows[^1].Offset + SizeOf(Rows.Count - 1) + Insets.Trailing;
+
+	/// <summary>The desired size: the constraint along the cross axis; the content's extent (capped) along the scrolling axis.</summary>
+	public Size Measure(double width, double height)
+	{
+		if (_resetPending || Rows.Count == 0)
+			Rebuild();
+		var cross = Horizontal ? height : width;
+		if (!double.IsFinite(cross))
+			cross = Horizontal ? 200 : 400;
+		_viewport = Horizontal ? new Size(Math.Max(_viewport.Width, 1), cross) : new Size(cross, Math.Max(_viewport.Height, 1));
+		_cross = cross;
+
+		var available = Horizontal ? width : height;
+		if (double.IsFinite(available))
+			return Horizontal ? new Size(width, CrossExtent(height)) : new Size(width, height);
+
+		// Unbounded along the scrolling axis (a CollectionView in a StackLayout): measure everything.
+		for (var i = 0; i < Rows.Count; i++)
+			MeasureRow(i, keepRealized: false);
+		UpdateOffsets(0);
+		return Horizontal ? new Size(TotalExtent, CrossExtent(height)) : new Size(cross, TotalExtent);
+	}
+
+	double CrossExtent(double constraint) => double.IsFinite(constraint) ? constraint : 200;
+
+	public void Arrange(Size size)
+	{
+		if (_resetPending)
+			Rebuild();
+		var resized = size != _viewport;
+		_viewport = size;
+		_cross = Horizontal ? size.Height : size.Width;
+		if (resized)
+		{
+			foreach (var row in Rows)
+				row.Size = double.NaN;
+		}
+		UpdateOffsets(0);
+		RealizeVisible();
+	}
+
+	public void OnScrolled(Point offset)
+	{
+		RealizeVisible();
+		var view = Owner;
+		var (first, center, last) = VisibleItems();
+		view.SendScrolled(new ItemsViewScrolledEventArgs
+		{
+			HorizontalOffset = offset.X,
+			VerticalOffset = offset.Y,
+			HorizontalDelta = offset.X - _lastOffset.X,
+			VerticalDelta = offset.Y - _lastOffset.Y,
+			FirstVisibleItemIndex = first,
+			CenterItemIndex = center,
+			LastVisibleItemIndex = last,
+		});
+		_lastOffset = offset;
+		CheckRemainingItems(last);
+		OnScrolledCore(offset);
+	}
+
+	protected virtual void OnScrolledCore(Point offset)
+	{
+	}
+
+	void CheckRemainingItems(int last)
+	{
+		var threshold = Owner.RemainingItemsThreshold;
+		if (threshold < 0 || _flatItems.Count == 0 || last < 0)
+			return;
+		if (last >= _flatItems.Count - 1 - threshold && _lastRemainingTrigger != _flatItems.Count)
+		{
+			_lastRemainingTrigger = _flatItems.Count;
+			Owner.SendRemainingItemsThresholdReached();
+		}
+	}
+
+	(int First, int Center, int Last) VisibleItems()
+	{
+		var start = Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y;
+		var end = start + MainLength;
+		var center = (start + end) / 2;
+		int first = -1, last = -1, middle = -1;
+		foreach (var row in Rows.Where(r => r.Kind == RowKind.Items && r.Offset + SizeOfRow(r) > start && r.Offset < end))
+		{
+			if (first < 0)
+				first = row.FirstItemIndex;
+			last = row.FirstItemIndex + row.Items.Count - 1;
+			if (middle < 0 && row.Offset + SizeOfRow(row) >= center)
+				middle = row.FirstItemIndex;
+		}
+		return (first, middle < 0 ? first : middle, last);
+	}
+
+	double SizeOfRow(Row row) => double.IsNaN(row.Size) ? _estimate : row.Size;
+
+	protected double MainLength => Horizontal ? _viewport.Width : _viewport.Height;
+
+	protected virtual double Buffer => MainLength * 0.5;
+
+	protected void RealizeVisible()
+	{
+		if (_arranging || Rows.Count == 0)
+		{
+			if (Rows.Count == 0)
+				ReleaseAll(recycle: true);
+			return;
+		}
+		_arranging = true;
+		try
+		{
+			var start = (Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y) - Buffer;
+			var end = (Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y) + MainLength + Buffer;
+
+			// Measure rows from the first visible one; offsets after a measured row move with it.
+			var visible = new HashSet<int>();
+			var first = FirstRowAt(Math.Max(0, start));
+			for (var i = first; i < Rows.Count && Rows[i].Offset <= end; i++)
+			{
+				if (double.IsNaN(Rows[i].Size))
+				{
+					MeasureRow(i, keepRealized: true);
+					UpdateOffsets(i);
+				}
+				visible.Add(i);
+			}
+
+			foreach (var key in _realized.Keys.Where(k => !visible.Contains(k.Row)).ToList())
+				Release(key, recycle: true);
+
+			foreach (var row in visible)
+				ArrangeRow(row);
+		}
+		finally
+		{
+			_arranging = false;
+		}
+	}
+
+	int FirstRowAt(double offset)
+	{
+		int lo = 0, hi = Rows.Count - 1, result = 0;
+		while (lo <= hi)
+		{
+			var mid = (lo + hi) / 2;
+			if (Rows[mid].Offset <= offset)
+			{
+				result = mid;
+				lo = mid + 1;
+			}
+			else
+			{
+				hi = mid - 1;
+			}
+		}
+		return result;
+	}
+
+	double CellCross(Row row)
+	{
+		if (row.Kind != RowKind.Items)
+			return _cross;
+		var span = Span;
+		return Math.Max(0, (_cross - SpanSpacing * (span - 1)) / span);
+	}
+
+	protected virtual double ItemMainSize(Row row) => double.NaN;
+
+	void MeasureRow(int index, bool keepRealized)
+	{
+		var row = Rows[index];
+		if (row.Kind == RowKind.Empty)
+		{
+			row.Size = MainLength > 1 ? MainLength : 200;
+			return;
+		}
+		var fixedSize = ItemMainSize(row);
+		if (!double.IsNaN(fixedSize))
+		{
+			row.Size = fixedSize;
+			return;
+		}
+		if (row.Kind == RowKind.Items && Owner is StructuredItemsView { ItemSizingStrategy: ItemSizingStrategy.MeasureFirstItem } && _measuredFirst > 0)
+		{
+			row.Size = _measuredFirst;
+			return;
+		}
+
+		var cross = CellCross(row);
+		var size = 0.0;
+		for (var cell = 0; cell < row.Items.Count; cell++)
+		{
+			var realized = Realize(index, cell);
+			if (realized is not null)
+			{
+				var measured = Horizontal ? realized.View.Measure(double.PositiveInfinity, cross) : realized.View.Measure(cross, double.PositiveInfinity);
+				size = Math.Max(size, Horizontal ? measured.Width : measured.Height);
+				if (!keepRealized)
+					Release((index, cell), recycle: true);
+			}
+		}
+		row.Size = size;
+		if (row.Kind == RowKind.Items && _measuredFirst <= 0)
+		{
+			_measuredFirst = size;
+			_estimate = Math.Max(1, size);
+		}
+	}
+
+	double _measuredFirst;
+
+	void ArrangeRow(int index)
+	{
+		var row = Rows[index];
+		var cross = CellCross(row);
+		var size = SizeOf(index);
+		var rtl = Node.IsRightToLeft;
+		for (var cell = 0; cell < row.Items.Count; cell++)
+		{
+			var realized = Realize(index, cell);
+			if (realized is not null)
+			{
+				var crossOffset = cell * (cross + SpanSpacing);
+				var rect = Horizontal
+					? new Rect(row.Offset, crossOffset, size, cross)
+					: new Rect(rtl ? _cross - crossOffset - cross : crossOffset, row.Offset, cross, size);
+				realized.Container.Frame = rect;
+				realized.View.Measure(rect.Width, rect.Height);
+				realized.View.Arrange(new Rect(0, 0, rect.Width, rect.Height));
+			}
+		}
+	}
+
+	// ── Realizing and recycling item views ──────────────────────────────────
+
+	DataTemplate? TemplateFor(Row row, object? data)
+	{
+		var view = Owner;
+		var template = row.Kind switch
+		{
+			RowKind.Header => (view as StructuredItemsView)?.HeaderTemplate,
+			RowKind.Footer => (view as StructuredItemsView)?.FooterTemplate,
+			RowKind.GroupHeader => (view as GroupableItemsView)?.GroupHeaderTemplate,
+			RowKind.GroupFooter => (view as GroupableItemsView)?.GroupFooterTemplate,
+			RowKind.Empty => view.EmptyViewTemplate,
+			_ => view.ItemTemplate,
+		};
+		return template is DataTemplateSelector selector ? selector.SelectTemplate(data, view) : template;
+	}
+
+	Realized? Realize(int rowIndex, int cell)
+	{
+		if (_realized.TryGetValue((rowIndex, cell), out var existing))
+			return existing;
+		var context = Context;
+		if (context is null)
+			return null;
+
+		var row = Rows[rowIndex];
+		var data = row.Items[cell];
+		var template = TemplateFor(row, data);
+		var isItem = row.Kind == RowKind.Items;
+
+		Realized? realized = null;
+		if (template is not null && _pool.TryGetValue(template, out var pool) && pool.Count > 0)
+			realized = pool.Pop();
+
+		if (realized is null)
+		{
+			var view = CreateView(row, data, template);
+			if (view is null)
+				return null;
+			var container = new SkiaItemContainer();
+			container.Tapped += OnItemTapped;
+			Owner.AddLogicalChild(view);
+			var node = (SkiaView)Microsoft.Maui.Platform.ElementExtensions.ToPlatform(view, context);
+			container.Add(node);
+			realized = new Realized { View = view, Node = node, Container = container, Template = template };
+		}
+
+		if (realized.View is BindableObject bindable && template is not null)
+			bindable.BindingContext = data;
+		realized.Item = data;
+		realized.IsItem = isItem;
+		realized.Container.IsSelectable = isItem && Owner is SelectableItemsView { SelectionMode: not SelectionMode.None };
+		realized.Container.DrawsHighlight = realized.View is VisualElement element && !HasSelectedState(element);
+		ApplySelection(realized);
+		Node.Add(realized.Container);
+		_realized[(rowIndex, cell)] = realized;
+		return realized;
+	}
+
+	static bool HasSelectedState(VisualElement element)
+		=> VisualStateManager.HasVisualStateGroups(element)
+			&& VisualStateManager.GetVisualStateGroups(element).Any(g => g.States.Any(s => s.Name == VisualStateManager.CommonStates.Selected));
+
+	View? CreateView(Row row, object? data, DataTemplate? template)
+	{
+		if (template is not null)
+			return template.CreateContent() as View;
+		// No template: a Owner is shown as is; anything else as its text.
+		return data switch
+		{
+			View view => view,
+			null => null,
+			_ => new Label
+			{
+				Text = data.ToString(),
+				Padding = row.Kind == RowKind.Empty ? new Thickness(16) : new Thickness(12, 8),
+				HorizontalTextAlignment = row.Kind == RowKind.Empty ? TextAlignment.Center : TextAlignment.Start,
+				VerticalTextAlignment = TextAlignment.Center,
+			},
+		};
+	}
+
+	void Release((int Row, int Cell) key, bool recycle)
+	{
+		if (!_realized.Remove(key, out var realized))
+			return;
+		Node.Remove(realized.Container);
+		if (recycle && realized.Template is not null)
+		{
+			if (!_pool.TryGetValue(realized.Template, out var pool))
+				_pool[realized.Template] = pool = new Stack<Realized>();
+			pool.Push(realized);
+		}
+		else
+		{
+			Discard(realized);
+		}
+	}
+
+	void Discard(Realized realized)
+	{
+		realized.Container.Tapped -= OnItemTapped;
+		if (realized.View is Element element)
+		{
+			Owner.RemoveLogicalChild(element);
+			element.Handler?.DisconnectHandler();
+		}
+	}
+
+	void ReleaseAll(bool recycle)
+	{
+		foreach (var key in _realized.Keys.ToList())
+			Release(key, recycle);
+		if (!recycle)
+		{
+			foreach (var realized in _pool.Values.SelectMany(p => p))
+				Discard(realized);
+			_pool.Clear();
+		}
+	}
+
+	// ── Selection ───────────────────────────────────────────────────────────
+
+	void OnItemTapped(object? sender, EventArgs e)
+	{
+		var realized = _realized.Values.FirstOrDefault(r => r.Container == sender);
+		if (realized is null || !realized.IsItem || Owner is not SelectableItemsView selectable)
+			return;
+		var item = realized.Item;
+		switch (selectable.SelectionMode)
+		{
+			case SelectionMode.Single:
+				selectable.SelectedItem = item;
+				break;
+			case SelectionMode.Multiple:
+				if (selectable.SelectedItems.Contains(item))
+					selectable.SelectedItems.Remove(item);
+				else
+					selectable.SelectedItems.Add(item);
+				break;
+		}
+		OnItemTappedCore(item);
+	}
+
+	protected virtual void OnItemTappedCore(object? item)
+	{
+	}
+
+	public void WatchSelectedItems()
+	{
+		if (_watchedSelection is not null)
+			_watchedSelection.CollectionChanged -= OnSelectedItemsChanged;
+		_watchedSelection = (Owner as SelectableItemsView)?.SelectedItems as INotifyCollectionChanged;
+		if (_watchedSelection is not null)
+			_watchedSelection.CollectionChanged += OnSelectedItemsChanged;
+		UpdateSelection();
+	}
+
+	void OnSelectedItemsChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdateSelection();
+
+	public void UpdateSelection()
+	{
+		foreach (var realized in _realized.Values)
+		{
+			realized.Container.IsSelectable = realized.IsItem && Owner is SelectableItemsView { SelectionMode: not SelectionMode.None };
+			ApplySelection(realized);
+		}
+	}
+
+	bool IsSelected(object? item) => Owner switch
+	{
+		SelectableItemsView { SelectionMode: SelectionMode.Single } single => Equals(single.SelectedItem, item),
+		SelectableItemsView { SelectionMode: SelectionMode.Multiple } multiple => multiple.SelectedItems.Contains(item),
+		_ => false,
+	};
+
+	void ApplySelection(Realized realized)
+	{
+		if (!realized.IsItem)
+			return;
+		var selected = IsSelected(realized.Item);
+		realized.Container.IsSelected = selected;
+		if (realized.View is VisualElement element)
+			VisualStateManager.GoToState(element, selected ? VisualStateManager.CommonStates.Selected : VisualStateManager.CommonStates.Normal);
+	}
+
+	// ── ScrollTo ────────────────────────────────────────────────────────────
+
+	public void ScrollTo(ScrollToRequestEventArgs request)
+	{
+		if (_resetPending)
+			Rebuild();
+		var index = request.Mode == ScrollToMode.Position ? FlatIndex(request.GroupIndex, request.Index) : _flatItems.IndexOf(request.Item);
+		ScrollToItemIndex(index, request.ScrollToPosition, request.IsAnimated);
+	}
+
+	int FlatIndex(int groupIndex, int index)
+	{
+		if (groupIndex < 0 || Owner is not GroupableItemsView { IsGrouped: true })
+			return index;
+		var groups = Rows.Where(r => r.Kind == RowKind.Items).GroupBy(r => r.Group).ToList();
+		if (groupIndex >= groups.Count)
+			return -1;
+		return groups[groupIndex].First().FirstItemIndex + index;
+	}
+
+	protected void ScrollToItemIndex(int index, ScrollToPosition position, bool animated)
+	{
+		var rowIndex = Rows.FindIndex(r => r.Kind == RowKind.Items && index >= r.FirstItemIndex && index < r.FirstItemIndex + r.Items.Count);
+		if (rowIndex < 0)
+			return;
+		// Measure up to the target so its offset is exact.
+		for (var i = 0; i <= rowIndex; i++)
+		{
+			if (double.IsNaN(Rows[i].Size))
+				MeasureRow(i, keepRealized: false);
+		}
+		UpdateOffsets(0);
+		var row = Rows[rowIndex];
+		var size = SizeOf(rowIndex);
+		var current = Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y;
+		var target = position switch
+		{
+			ScrollToPosition.Start => row.Offset,
+			ScrollToPosition.Center => row.Offset - (MainLength - size) / 2,
+			ScrollToPosition.End => row.Offset - MainLength + size,
+			_ => row.Offset < current ? row.Offset : row.Offset + size > current + MainLength ? row.Offset - MainLength + size : current,
+		};
+		if (Horizontal)
+			Node.ScrollTo(target, 0, animated);
+		else
+			Node.ScrollTo(0, target, animated);
+	}
+
+	protected IReadOnlyList<object?> FlatItems => _flatItems;
+}
+
+/// <summary>
+/// CarouselView: one item per page (the viewport less PeekAreaInsets), snapping to pages on swipe, mouse drag and
+/// wheel, with Position and CurrentItem kept in step both ways.
+/// </summary>
+public class CarouselViewHandler : ItemsViewHandler<CarouselView>
+{
+	public static IPropertyMapper<CarouselView, CarouselViewHandler> Mapper =
+		new PropertyMapper<CarouselView, CarouselViewHandler>(ItemsMapper)
+		{
+			[nameof(CarouselView.ItemsLayout)] = (h, _) => h.Engine.UpdateLayoutSettings(),
+			[nameof(CarouselView.PeekAreaInsets)] = (h, _) => h.Engine.Reset(),
+			[nameof(CarouselView.Position)] = (h, v) => ((CarouselEngine)h.Engine).ScrollToPosition(v.Position, v.IsScrollAnimated),
+			[nameof(CarouselView.CurrentItem)] = (h, v) => ((CarouselEngine)h.Engine).ScrollToItem(v.CurrentItem, v.IsScrollAnimated),
+			[nameof(CarouselView.IsSwipeEnabled)] = (h, v) => h.PlatformView.InputTransparent = !v.IsSwipeEnabled,
+			// Pages snap into view: a carousel shows no scroll bars unless one is asked for explicitly.
+			[nameof(ItemsView.HorizontalScrollBarVisibility)] = MapCarouselScrollBars,
+			[nameof(ItemsView.VerticalScrollBarVisibility)] = MapCarouselScrollBars,
+		};
+
+	static void MapCarouselScrollBars(CarouselViewHandler handler, CarouselView view)
+	{
+		handler.PlatformView.HorizontalScrollBarVisibility = view.HorizontalScrollBarVisibility == ScrollBarVisibility.Always ? ScrollBarVisibility.Always : ScrollBarVisibility.Never;
+		handler.PlatformView.VerticalScrollBarVisibility = view.VerticalScrollBarVisibility == ScrollBarVisibility.Always ? ScrollBarVisibility.Always : ScrollBarVisibility.Never;
+	}
+
+	public CarouselViewHandler() : base(Mapper)
+	{
+	}
+
+	private protected override ItemsEngine CreateEngine() => new CarouselEngine(this);
+
+	protected override SkiaItemsView CreatePlatformView()
+		=> new() { AllowsMouseDrag = true, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, VerticalScrollBarVisibility = ScrollBarVisibility.Never };
+
+	protected override void ConnectHandler(SkiaItemsView platformView)
+	{
+		base.ConnectHandler(platformView);
+		platformView.DragReleased = velocity => ((CarouselEngine)Engine).OnDragReleased(velocity);
+	}
+}
+
+internal sealed class CarouselEngine(object handler) : ItemsEngine(handler)
+{
+	CarouselView Carousel => (CarouselView)Owner;
+
+	bool _settingPosition;
+	int _position = -1;
+	IDispatcherTimer? _snapTimer;
+
+	protected override IItemsLayout? ItemsLayout => Carousel.ItemsLayout;
+
+	Thickness Peek => Carousel.PeekAreaInsets;
+
+	protected override (double Leading, double Trailing) Insets => Horizontal ? (Peek.Left, Peek.Right) : (Peek.Top, Peek.Bottom);
+
+	double PageSize => Math.Max(1, MainLength - Insets.Leading - Insets.Trailing);
+
+	protected override double ItemMainSize(Row row) => row.Kind == RowKind.Items ? PageSize : double.NaN;
+
+	protected override double Buffer => PageSize;
+
+	double PageStride => PageSize + ItemSpacing;
+
+	int CurrentPage => FlatItems.Count == 0 ? -1 : (int)Math.Clamp(Math.Round((Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y) / PageStride), 0, FlatItems.Count - 1);
+
+	public void ScrollToPosition(int position, bool animated)
+	{
+		if (_settingPosition || position < 0 || position >= FlatItems.Count || position == _position)
+			return;
+		_position = position;
+		ScrollToItemIndex(position, Microsoft.Maui.Controls.ScrollToPosition.Start, animated && Node.Root is not null);
+	}
+
+	public void ScrollToItem(object? item, bool animated)
+	{
+		var index = FlatItems.ToList().IndexOf(item);
+		if (index >= 0)
+			ScrollToPosition(index, animated);
+	}
+
+	protected override void OnScrolledCore(Point offset)
+	{
+		// A wheel or trackpad scroll settles on a page once it stops; drags snap on release.
+		if (Node.IsPointerOver && !Node.IsPressed)
+			ScheduleSnap();
+		UpdatePosition();
+	}
+
+	void UpdatePosition()
+	{
+		var page = CurrentPage;
+		if (page < 0 || page == _position)
+			return;
+		_position = page;
+		_settingPosition = true;
+		try
+		{
+			Carousel.Position = page;
+			Carousel.CurrentItem = FlatItems[page];
+		}
+		finally
+		{
+			_settingPosition = false;
+		}
+	}
+
+	/// <summary>After the wheel stops, settle on the nearest page.</summary>
+	void ScheduleSnap()
+	{
+		_snapTimer ??= CreateSnapTimer();
+		_snapTimer?.Stop();
+		_snapTimer?.Start();
+	}
+
+	IDispatcherTimer? CreateSnapTimer()
+	{
+		var timer = Microsoft.Maui.Dispatching.Dispatcher.GetForCurrentThread()?.CreateTimer();
+		if (timer is null)
+			return null;
+		timer.Interval = TimeSpan.FromMilliseconds(160);
+		timer.IsRepeating = false;
+		timer.Tick += (_, _) => SnapTo(CurrentPage);
+		return timer;
+	}
+
+	void SnapTo(int page)
+	{
+		if (page < 0)
+			return;
+		var target = page * PageStride;
+		if (Horizontal)
+			Node.ScrollTo(target, 0, true);
+		else
+			Node.ScrollTo(0, target, true);
+	}
+
+	public bool OnDragReleased(Vector2 velocity)
+	{
+		var speed = Horizontal ? velocity.X : velocity.Y;
+		var offset = Horizontal ? Node.ScrollOffset.X : Node.ScrollOffset.Y;
+		var exact = offset / PageStride;
+		var page = Math.Abs(speed) > 300 ? (speed > 0 ? Math.Ceiling(exact) : Math.Floor(exact)) : Math.Round(exact);
+		SnapTo((int)Math.Clamp(page, 0, Math.Max(0, FlatItems.Count - 1)));
+		return true;
+	}
+
+}

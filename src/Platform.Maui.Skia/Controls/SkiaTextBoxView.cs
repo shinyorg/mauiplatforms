@@ -1,0 +1,809 @@
+using System.Globalization;
+using Microsoft.Maui.Dispatching;
+using Microsoft.Maui.Graphics;
+using Microsoft.Maui.Platform.Skia.Text;
+using SkiaSharp;
+
+namespace Microsoft.Maui.Platform.Skia.Controls;
+
+/// <summary>
+/// An editable text field (Entry, Editor, SearchBar, the prompt dialog): caret and selection, mouse and keyboard
+/// editing, word and line navigation, clipboard, undo, input method composition, password masking, and scrolling
+/// to keep the caret in view. Typed characters arrive from the host as text input; this class handles the keys.
+/// </summary>
+public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient
+{
+	string _text = "";
+	string _placeholder = "";
+	Color? _textColor;
+	Color? _placeholderColor;
+	Font _font = Font.Default;
+	double _characterSpacing;
+	bool _isPassword;
+	bool _isMultiline;
+	bool _isReadOnly;
+	int _maxLength = int.MaxValue;
+	TextAlignment _horizontalAlignment = TextAlignment.Start;
+	TextAlignment _verticalAlignment = TextAlignment.Center;
+	Thickness _padding = new(12, 8);
+	bool _showFrame = true;
+	int _caret;
+	int _anchor;
+	string _composition = "";
+	int _compositionCursor;
+	double _scrollX;
+	double _scrollY;
+	bool _caretVisible = true;
+	IDispatcherTimer? _blink;
+	TextLayout? _layout;
+	double _layoutWidth = double.NaN;
+	readonly List<(string Text, int Caret)> _undo = new();
+	readonly List<(string Text, int Caret)> _redo = new();
+	bool _coalesceTyping;
+	bool _selectingWords;
+
+	public SkiaTextBoxView()
+	{
+		HandlesInput = true;
+		IsFocusable = true;
+		Cursor = SkiaCursor.IBeam;
+		Semantics.Role = SkiaSemanticRole.TextField;
+	}
+
+	/// <summary>The user changed the text (not raised when <see cref="Text"/> is set).</summary>
+	public event EventHandler<string>? TextEdited;
+
+	/// <summary>Return was pressed in a single-line field.</summary>
+	public event EventHandler? Completed;
+
+	public event EventHandler? SelectionChanged;
+
+	// ── Properties ──────────────────────────────────────────────────────────
+
+	public string Text
+	{
+		get => _text;
+		set
+		{
+			value ??= "";
+			if (_text == value)
+				return;
+			_text = value;
+			_caret = Math.Min(_caret, _text.Length);
+			_anchor = Math.Min(_anchor, _text.Length);
+			TextChanged();
+		}
+	}
+
+	public string Placeholder { get => _placeholder; set { _placeholder = value ?? ""; Invalidate(); } }
+	public Color? TextColor { get => _textColor; set { _textColor = value; TextChanged(); } }
+	public Color? PlaceholderColor { get => _placeholderColor; set { _placeholderColor = value; Invalidate(); } }
+	public Font Font { get => _font; set { _font = value; TextChanged(); InvalidateLayout(); } }
+	public double CharacterSpacing { get => _characterSpacing; set { _characterSpacing = value; TextChanged(); } }
+	public bool IsPassword { get => _isPassword; set { _isPassword = value; TextChanged(); } }
+
+	protected internal override string? SemanticValue => _isPassword ? null : Text;
+
+	protected internal override string? SemanticPlaceholder => Placeholder.Length > 0 ? Placeholder : null;
+	public bool IsMultiline { get => _isMultiline; set { _isMultiline = value; TextChanged(); InvalidateLayout(); } }
+	public bool IsReadOnly { get => _isReadOnly; set { _isReadOnly = value; Root?.UpdateTextInputState(); } }
+	public int MaxLength { get => _maxLength; set => _maxLength = value < 0 ? int.MaxValue : value; }
+	public TextAlignment HorizontalTextAlignment { get => _horizontalAlignment; set { _horizontalAlignment = value; TextChanged(); } }
+	public TextAlignment VerticalTextAlignment { get => _verticalAlignment; set => Set(ref _verticalAlignment, value); }
+	public Thickness Padding { get => _padding; set { _padding = value; TextChanged(); InvalidateLayout(); } }
+	public Keyboard? Keyboard { get; set; }
+
+	/// <summary>Draws the field's own background and outline. Off for a bare text area inside another control.</summary>
+	public bool ShowFrame { get => _showFrame; set => Set(ref _showFrame, value); }
+
+	public int CursorPosition
+	{
+		get => _caret;
+		set => Select(Math.Clamp(value, 0, _text.Length), Math.Clamp(value, 0, _text.Length) + SelectionLength);
+	}
+
+	public int SelectionLength
+	{
+		get => Math.Abs(_caret - _anchor);
+		set
+		{
+			var start = SelectionStart;
+			Select(start, Math.Clamp(start + Math.Max(0, value), 0, _text.Length));
+		}
+	}
+
+	public int SelectionStart => Math.Min(_caret, _anchor);
+
+	int SelectionEnd => Math.Max(_caret, _anchor);
+
+	bool HasSelection => _caret != _anchor;
+
+	public override bool AcceptsTextInput => true;
+
+	// ── Layout ──────────────────────────────────────────────────────────────
+
+	protected override void OnThemeChanged()
+	{
+		base.OnThemeChanged();
+		TextChanged();
+	}
+
+	void TextChanged()
+	{
+		_layout = null;
+		Invalidate();
+	}
+
+	SKColor ForegroundColor => _textColor?.ToSK() ?? SkiaTheme.Current.OnSurface;
+
+	TextStyle Style => TextStyle.From(_font, ForegroundColor, _characterSpacing);
+
+	/// <summary>The text as drawn: masked for passwords, with the input method's composition at the caret.</summary>
+	string DisplayText
+	{
+		get
+		{
+			var text = _composition.Length > 0 ? _text[..SelectionStart] + _composition + _text[SelectionEnd..] : _text;
+			return _isPassword ? new string('•', text.Length) : text;
+		}
+	}
+
+	Rect ContentRect => new(_padding.Left, _padding.Top, Math.Max(0, Width - _padding.HorizontalThickness), Math.Max(0, Height - _padding.VerticalThickness));
+
+	TextLayout LayoutFor(double width)
+	{
+		if (_layout is not null && _layoutWidth.Equals(width))
+			return _layout;
+		_layoutWidth = width;
+		return _layout = new TextLayout(DisplayText, Style, new TextLayoutOptions
+		{
+			MaxWidth = _isMultiline ? (float)width : float.PositiveInfinity,
+			LineBreakMode = _isMultiline ? LineBreakMode.WordWrap : LineBreakMode.NoWrap,
+			Alignment = _horizontalAlignment,
+		});
+	}
+
+	TextLayout CurrentLayout => LayoutFor(ContentRect.Width);
+
+	public override Size Measure(double widthConstraint, double heightConstraint)
+	{
+		var contentWidth = widthConstraint - _padding.HorizontalThickness;
+		var text = new TextLayout(DisplayText, Style, new TextLayoutOptions
+		{
+			MaxWidth = _isMultiline ? (float)contentWidth : float.PositiveInfinity,
+			LineBreakMode = _isMultiline ? LineBreakMode.WordWrap : LineBreakMode.NoWrap,
+		});
+		var placeholder = new TextLayout(_placeholder, Style, new TextLayoutOptions { MaxWidth = _isMultiline ? (float)contentWidth : float.PositiveInfinity });
+		var oneLine = new TextLayout("Xg", Style, new TextLayoutOptions()).Size.Height;
+		var width = Math.Max(Math.Max(text.Size.Width, placeholder.Size.Width), 100) + _padding.HorizontalThickness + 2;
+		var height = Math.Max(_isMultiline ? Math.Max(text.Size.Height, placeholder.Size.Height) : oneLine, oneLine) + _padding.VerticalThickness;
+		return new Size(width, Math.Max(height, SkiaTheme.Current.ControlHeight));
+	}
+
+	protected override void OnSizeChanged()
+	{
+		base.OnSizeChanged();
+		_layout = null;
+		EnsureCaretVisible();
+	}
+
+	// ── Drawing ─────────────────────────────────────────────────────────────
+
+	double TextTop(TextLayout layout)
+	{
+		var content = ContentRect;
+		if (_isMultiline)
+			return content.Top - _scrollY;
+		return _verticalAlignment switch
+		{
+			TextAlignment.Start => content.Top,
+			TextAlignment.End => content.Bottom - layout.Size.Height,
+			_ => content.Top + (content.Height - layout.Size.Height) / 2,
+		};
+	}
+
+	protected override void DrawBackground(SKCanvas canvas)
+	{
+		if (!_showFrame)
+		{
+			base.DrawBackground(canvas);
+			return;
+		}
+
+		var theme = SkiaTheme.Current;
+		var bounds = Bounds;
+		using var shape = SkiaPaints.RoundRect(bounds.Inflate(-0.5, -0.5), theme.CornerRadius);
+		using var fill = new SKPaint { IsAntialias = true, Color = theme.Surface };
+		if (Background is not null && !Background.IsNullOrEmpty())
+			SkiaPaints.Apply(fill, Background, bounds);
+		canvas.DrawRoundRect(shape, fill);
+
+		var focused = IsFocused;
+		using var outline = new SKPaint
+		{
+			IsAntialias = true,
+			Style = SKPaintStyle.Stroke,
+			StrokeWidth = focused ? 2 : 1,
+			Color = focused ? theme.Primary : IsPointerOver ? theme.OnSurfaceMuted : theme.Outline,
+		};
+		using var ring = SkiaPaints.RoundRect(bounds.Inflate(focused ? -1 : -0.5, focused ? -1 : -0.5), theme.CornerRadius);
+		canvas.DrawRoundRect(ring, outline);
+	}
+
+	protected override void OnDraw(SKCanvas canvas)
+	{
+		var theme = SkiaTheme.Current;
+		var content = ContentRect;
+		var layout = CurrentLayout;
+		var opacity = IsEffectivelyEnabled ? 1f : theme.DisabledOpacity;
+		var top = (float)TextTop(layout);
+		var left = (float)(content.Left - _scrollX);
+		var boxWidth = (float)content.Width;
+
+		var save = canvas.Save();
+		canvas.ClipRect(new SKRect((float)content.Left - 1, (float)_padding.Top / 2, (float)content.Right + 1, (float)(Height - _padding.Bottom / 2)));
+
+		if (_text.Length == 0 && _composition.Length == 0 && _placeholder.Length > 0)
+		{
+			var color = _placeholderColor?.ToSK() ?? theme.OnSurfaceMuted;
+			var placeholder = new TextLayout(_placeholder, Style with { Color = color }, new TextLayoutOptions
+			{
+				MaxWidth = _isMultiline ? boxWidth : float.PositiveInfinity,
+				LineBreakMode = _isMultiline ? LineBreakMode.WordWrap : LineBreakMode.TailTruncation,
+				Alignment = _horizontalAlignment,
+			});
+			placeholder.Draw(canvas, (float)content.Left, (float)TextTop(placeholder), boxWidth, opacity);
+		}
+
+		if (IsFocused && HasSelection && _composition.Length == 0)
+		{
+			using var selection = new SKPaint { Color = theme.Primary.WithOpacity(0.3) };
+			foreach (var rect in SelectionRects(layout, SelectionStart, SelectionEnd, boxWidth))
+				canvas.DrawRect(new SKRect(left + (float)rect.Left, top + (float)rect.Top, left + (float)rect.Right, top + (float)rect.Bottom), selection);
+		}
+
+		layout.Draw(canvas, left, top, boxWidth, opacity);
+
+		if (_composition.Length > 0)
+		{
+			using var underline = new SKPaint { IsAntialias = true, Color = ForegroundColor, StrokeWidth = 1 };
+			foreach (var rect in SelectionRects(layout, SelectionStart, SelectionStart + _composition.Length, boxWidth))
+			{
+				var y = top + (float)rect.Bottom - 2;
+				canvas.DrawLine(left + (float)rect.Left, y, left + (float)rect.Right, y, underline);
+			}
+		}
+
+		if (IsFocused && _caretVisible && !_isReadOnly)
+		{
+			var caretIndex = _composition.Length > 0 ? SelectionStart + _compositionCursor : _caret;
+			var caret = layout.CaretBounds(caretIndex, boxWidth);
+			using var paint = new SKPaint { IsAntialias = true, Color = theme.Primary };
+			canvas.DrawRect(new SKRect(left + (float)caret.X - 0.75f, top + (float)caret.Y + 1, left + (float)caret.X + 0.75f, top + (float)caret.Bottom - 1), paint);
+		}
+
+		canvas.RestoreToCount(save);
+	}
+
+	static IEnumerable<Rect> SelectionRects(TextLayout layout, int start, int end, float boxWidth)
+	{
+		for (var n = 0; n < layout.Lines.Count; n++)
+		{
+			var line = layout.Lines[n];
+			var from = Math.Max(start, line.Start);
+			var to = Math.Min(end, line.End);
+			if (from < to || (from == to && start < line.Start && end > line.End))
+			{
+				var offset = layout.LineOffset(line, boxWidth);
+				var x1 = offset + layout.CaretXInLine(from, n);
+				var x2 = offset + layout.CaretXInLine(to, n);
+				// A selected line break shows as a little extra width.
+				if (end > line.End && n < layout.Lines.Count - 1)
+					x2 = Math.Max(x2, offset + line.Width + 4);
+				yield return new Rect(x1, line.Top, Math.Max(1, x2 - x1), line.Height);
+			}
+		}
+	}
+
+	// ── Caret, selection and scrolling ──────────────────────────────────────
+
+	void Select(int anchor, int caret)
+	{
+		anchor = Math.Clamp(anchor, 0, _text.Length);
+		caret = Math.Clamp(caret, 0, _text.Length);
+		if (_anchor == anchor && _caret == caret)
+			return;
+		_anchor = anchor;
+		_caret = caret;
+		ResetBlink();
+		EnsureCaretVisible();
+		SelectionChanged?.Invoke(this, EventArgs.Empty);
+		Root?.UpdateTextInputState();
+		Invalidate();
+	}
+
+	void MoveCaret(int index, bool extend) => Select(extend ? _anchor : index, index);
+
+	void EnsureCaretVisible()
+	{
+		if (Width <= 0)
+			return;
+		var content = ContentRect;
+		var layout = CurrentLayout;
+		var caret = layout.CaretBounds(_caret, (float)content.Width);
+		if (_isMultiline)
+		{
+			_scrollX = 0;
+			var maxScroll = Math.Max(0, layout.Size.Height - content.Height);
+			if (caret.Top < _scrollY)
+				_scrollY = caret.Top;
+			else if (caret.Bottom > _scrollY + content.Height)
+				_scrollY = caret.Bottom - content.Height;
+			_scrollY = Math.Clamp(_scrollY, 0, maxScroll);
+		}
+		else
+		{
+			var overflow = layout.Size.Width - content.Width;
+			if (overflow <= 0)
+			{
+				_scrollX = 0;
+				return;
+			}
+			if (caret.X < _scrollX)
+				_scrollX = caret.X;
+			else if (caret.X > _scrollX + content.Width - 1)
+				_scrollX = caret.X - content.Width + 1;
+			_scrollX = Math.Clamp(_scrollX, 0, overflow + 1);
+		}
+		Invalidate();
+	}
+
+	public override Rect? TextInputCaretBounds
+	{
+		get
+		{
+			var content = ContentRect;
+			var layout = CurrentLayout;
+			var caret = layout.CaretBounds(_caret, (float)content.Width);
+			return new Rect(content.Left - _scrollX + caret.X, TextTop(layout) + caret.Y, 1, caret.Height);
+		}
+	}
+
+	public SkiaTextInputState GetTextInputState(Rect caretInWindow)
+		=> new(caretInWindow, Keyboard, _isMultiline, _isPassword, _isPassword ? "" : _text, SelectionStart, SelectionLength);
+
+	int IndexAt(Point point)
+	{
+		var content = ContentRect;
+		var layout = CurrentLayout;
+		var local = new Point(point.X - content.Left + _scrollX, point.Y - TextTop(layout));
+		return Math.Clamp(layout.IndexAt(local, (float)content.Width), 0, _text.Length);
+	}
+
+	// ── Focus and caret blink ───────────────────────────────────────────────
+
+	protected override void OnFocusChanged(bool focused)
+	{
+		if (focused)
+		{
+			_caretVisible = true;
+			StartBlink();
+		}
+		else
+		{
+			StopBlink();
+			if (_composition.Length > 0)
+			{
+				_composition = "";
+				TextChanged();
+			}
+			_selectingWords = false;
+		}
+		_coalesceTyping = false;
+		Invalidate();
+	}
+
+	void StartBlink()
+	{
+		StopBlink();
+		var dispatcher = Dispatcher.GetForCurrentThread();
+		if (dispatcher is null)
+			return;
+		_blink = dispatcher.CreateTimer();
+		_blink.Interval = TimeSpan.FromMilliseconds(530);
+		_blink.Tick += (_, _) =>
+		{
+			_caretVisible = !_caretVisible;
+			Invalidate();
+		};
+		_blink.Start();
+	}
+
+	void StopBlink()
+	{
+		_blink?.Stop();
+		_blink = null;
+	}
+
+	void ResetBlink()
+	{
+		_caretVisible = true;
+		if (_blink is not null)
+		{
+			_blink.Stop();
+			_blink.Start();
+		}
+	}
+
+	protected override void OnDetached()
+	{
+		StopBlink();
+		base.OnDetached();
+	}
+
+	// ── Pointer ─────────────────────────────────────────────────────────────
+
+	protected override void OnPointerPressed(SkiaPointerEventArgs e)
+	{
+		e.Handled = true;
+		if (e.Buttons == SkiaPointerButtons.Secondary)
+			return;
+		var index = IndexAt(e.Position);
+		_selectingWords = false;
+		switch (e.ClickCount)
+		{
+			case 2:
+				var (start, end) = WordAt(index);
+				Select(start, end);
+				_selectingWords = true;
+				break;
+			case >= 3:
+				var (lineStart, lineEnd) = _isMultiline ? LineAt(index) : (0, _text.Length);
+				Select(lineStart, lineEnd);
+				break;
+			default:
+				MoveCaret(index, e.Modifiers.HasFlag(SkiaKeyModifiers.Shift));
+				break;
+		}
+		_coalesceTyping = false;
+	}
+
+	protected override void OnPointerMoved(SkiaPointerEventArgs e)
+	{
+		if (!IsPressed && e.Buttons == SkiaPointerButtons.None)
+			return;
+		var index = IndexAt(e.Position);
+		if (_selectingWords)
+		{
+			var (start, end) = WordAt(index);
+			var (anchorStart, anchorEnd) = WordAt(_anchor);
+			Select(index < _anchor ? anchorEnd : anchorStart, index < _anchor ? start : end);
+		}
+		else
+		{
+			MoveCaret(index, extend: true);
+		}
+	}
+
+	protected override void OnPointerWheel(SkiaPointerEventArgs e)
+	{
+		if (!_isMultiline)
+			return;
+		var layout = CurrentLayout;
+		var maxScroll = Math.Max(0, layout.Size.Height - ContentRect.Height);
+		if (maxScroll <= 0)
+			return;
+		var scroll = Math.Clamp(_scrollY + e.WheelDelta.Y, 0, maxScroll);
+		if (scroll != _scrollY)
+		{
+			_scrollY = scroll;
+			e.Handled = true;
+			Invalidate();
+		}
+	}
+
+	// ── Keyboard ────────────────────────────────────────────────────────────
+
+	protected override void OnKeyDown(SkiaKeyEventArgs e)
+	{
+		var shift = e.Shift;
+		var command = e.Command;
+		var word = e.WordModifier;
+		var apple = OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() || SkiaPlatform.IsApple;
+
+		if (command && !e.Modifiers.HasFlag(SkiaKeyModifiers.Alt))
+		{
+			switch (e.Key.ToLowerInvariant())
+			{
+				case "a":
+					Select(0, _text.Length);
+					e.Handled = true;
+					return;
+				case "c":
+					Copy();
+					e.Handled = true;
+					return;
+				case "x":
+					Cut();
+					e.Handled = true;
+					return;
+				case "v":
+					if (Root?.Host.Clipboard is IBrowserClipboard)
+						return; // The browser pastes into its text input; the text arrives as text input.
+					_ = PasteAsync();
+					e.Handled = true;
+					return;
+				case "z":
+					if (shift)
+						Redo();
+					else
+						Undo();
+					e.Handled = true;
+					return;
+				case "y" when !apple:
+					Redo();
+					e.Handled = true;
+					return;
+			}
+		}
+
+		switch (e.Key)
+		{
+			case "ArrowLeft":
+				if (HasSelection && !shift)
+					MoveCaret(SelectionStart, false);
+				else
+					MoveCaret(apple && command ? LineAt(_caret).Start : word ? PreviousWord(_caret) : PreviousCharacter(_caret), shift);
+				break;
+			case "ArrowRight":
+				if (HasSelection && !shift)
+					MoveCaret(SelectionEnd, false);
+				else
+					MoveCaret(apple && command ? LineAt(_caret).End : word ? NextWord(_caret) : NextCharacter(_caret), shift);
+				break;
+			case "ArrowUp":
+				if (!_isMultiline || (apple && command))
+					MoveCaret(0, shift);
+				else
+					MoveCaret(VerticalMove(-1), shift);
+				break;
+			case "ArrowDown":
+				if (!_isMultiline || (apple && command))
+					MoveCaret(_text.Length, shift);
+				else
+					MoveCaret(VerticalMove(1), shift);
+				break;
+			case "Home":
+				MoveCaret(command || !_isMultiline ? 0 : LineAt(_caret).Start, shift);
+				break;
+			case "End":
+				MoveCaret(command || !_isMultiline ? _text.Length : LineAt(_caret).End, shift);
+				break;
+			case "Backspace":
+				if (_isReadOnly)
+					return;
+				if (HasSelection)
+					Replace(SelectionStart, SelectionEnd, "", coalesce: false);
+				else if (_caret > 0)
+					Replace(word ? PreviousWord(_caret) : apple && command ? LineAt(_caret).Start : PreviousCharacter(_caret), _caret, "", coalesce: false);
+				break;
+			case "Delete":
+				if (_isReadOnly)
+					return;
+				if (HasSelection)
+					Replace(SelectionStart, SelectionEnd, "", coalesce: false);
+				else if (_caret < _text.Length)
+					Replace(_caret, word ? NextWord(_caret) : NextCharacter(_caret), "", coalesce: false);
+				break;
+			case "Enter":
+				if (_isMultiline && !_isReadOnly)
+					InsertText("\n");
+				else if (!_isMultiline)
+					Completed?.Invoke(this, EventArgs.Empty);
+				break;
+			default:
+				return;
+		}
+		e.Handled = true;
+	}
+
+	protected internal override void OnTextInput(string text)
+	{
+		if (_isReadOnly)
+			return;
+		if (_composition.Length > 0)
+		{
+			_composition = "";
+			_layout = null;
+		}
+		if (!_isMultiline)
+			text = text.Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' ');
+		InsertText(text);
+	}
+
+	protected internal override void OnCompositionChanged(string text, int cursor)
+	{
+		if (_isReadOnly)
+			return;
+		_composition = text;
+		_compositionCursor = Math.Clamp(cursor, 0, text.Length);
+		TextChanged();
+		Root?.UpdateTextInputState();
+	}
+
+	// ── Editing ─────────────────────────────────────────────────────────────
+
+	void InsertText(string text)
+	{
+		var room = _maxLength - (_text.Length - SelectionLength);
+		if (room <= 0)
+			return;
+		if (text.Length > room)
+			text = text[..room];
+		Replace(SelectionStart, SelectionEnd, text, coalesce: text.Length == 1 && !char.IsWhiteSpace(text[0]));
+	}
+
+	void Replace(int start, int end, string text, bool coalesce)
+	{
+		if (!coalesce || !_coalesceTyping)
+		{
+			_undo.Add((_text, _caret));
+			if (_undo.Count > 100)
+				_undo.RemoveAt(0);
+		}
+		_redo.Clear();
+		_coalesceTyping = coalesce;
+		SetTextFromEdit(_text[..start] + text + _text[end..], start + text.Length);
+	}
+
+	void SetTextFromEdit(string text, int caret)
+	{
+		_text = text;
+		_anchor = _caret = Math.Clamp(caret, 0, _text.Length);
+		TextChanged();
+		ResetBlink();
+		EnsureCaretVisible();
+		TextEdited?.Invoke(this, _text);
+		SelectionChanged?.Invoke(this, EventArgs.Empty);
+		Root?.UpdateTextInputState();
+		if (_isMultiline)
+			InvalidateLayout();
+	}
+
+	void Undo()
+	{
+		if (_undo.Count == 0 || _isReadOnly)
+			return;
+		_redo.Add((_text, _caret));
+		var (text, caret) = _undo[^1];
+		_undo.RemoveAt(_undo.Count - 1);
+		_coalesceTyping = false;
+		SetTextFromEdit(text, caret);
+	}
+
+	void Redo()
+	{
+		if (_redo.Count == 0 || _isReadOnly)
+			return;
+		_undo.Add((_text, _caret));
+		var (text, caret) = _redo[^1];
+		_redo.RemoveAt(_redo.Count - 1);
+		_coalesceTyping = false;
+		SetTextFromEdit(text, caret);
+	}
+
+	void Copy()
+	{
+		if (!HasSelection || _isPassword)
+			return;
+		_ = Root?.Host.Clipboard.SetTextAsync(_text[SelectionStart..SelectionEnd]);
+	}
+
+	void Cut()
+	{
+		if (!HasSelection || _isPassword || _isReadOnly)
+			return;
+		Copy();
+		Replace(SelectionStart, SelectionEnd, "", coalesce: false);
+	}
+
+	async Task PasteAsync()
+	{
+		if (_isReadOnly || Root?.Host.Clipboard is not { } clipboard)
+			return;
+		var text = await clipboard.GetTextAsync();
+		if (!string.IsNullOrEmpty(text))
+			OnTextInput(text);
+	}
+
+	// ── Text navigation ─────────────────────────────────────────────────────
+
+	int PreviousCharacter(int index)
+	{
+		if (index <= 0)
+			return 0;
+		var starts = StringInfo.ParseCombiningCharacters(_text);
+		return starts.LastOrDefault(s => s < index);
+	}
+
+	int NextCharacter(int index)
+	{
+		if (index >= _text.Length)
+			return _text.Length;
+		var starts = StringInfo.ParseCombiningCharacters(_text);
+		var next = starts.FirstOrDefault(s => s > index);
+		return next > index ? next : _text.Length;
+	}
+
+	static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c == '_' || c == '\'';
+
+	int PreviousWord(int index)
+	{
+		var i = Math.Min(index, _text.Length);
+		while (i > 0 && !IsWordChar(_text[i - 1]))
+			i--;
+		while (i > 0 && IsWordChar(_text[i - 1]))
+			i--;
+		return i;
+	}
+
+	int NextWord(int index)
+	{
+		var i = Math.Max(index, 0);
+		while (i < _text.Length && !IsWordChar(_text[i]))
+			i++;
+		while (i < _text.Length && IsWordChar(_text[i]))
+			i++;
+		return i;
+	}
+
+	(int Start, int End) WordAt(int index)
+	{
+		if (_text.Length == 0 || _isPassword)
+			return (0, _text.Length);
+		index = Math.Clamp(index, 0, _text.Length);
+		var probe = index < _text.Length ? index : index - 1;
+		var wordy = IsWordChar(_text[probe]);
+		var start = probe;
+		while (start > 0 && IsWordChar(_text[start - 1]) == wordy && !char.IsWhiteSpace(_text[start - 1]) == !char.IsWhiteSpace(_text[probe]))
+			start--;
+		var end = probe + 1;
+		while (end < _text.Length && IsWordChar(_text[end]) == wordy && !char.IsWhiteSpace(_text[end]) == !char.IsWhiteSpace(_text[probe]))
+			end++;
+		return (start, end);
+	}
+
+	/// <summary>The visual line around <paramref name="index"/>, without its trailing line break.</summary>
+	(int Start, int End) LineAt(int index)
+	{
+		var layout = CurrentLayout;
+		var line = layout.Lines[layout.LineIndexOf(index)];
+		var end = line.End;
+		while (end > line.Start && end <= _text.Length && (_text[end - 1] == '\n' || _text[end - 1] == '\r'))
+			end--;
+		return (line.Start, Math.Min(end, _text.Length));
+	}
+
+	int VerticalMove(int direction)
+	{
+		var layout = CurrentLayout;
+		var content = ContentRect;
+		var lineIndex = layout.LineIndexOf(_caret);
+		var target = lineIndex + direction;
+		if (target < 0)
+			return 0;
+		if (target >= layout.Lines.Count)
+			return _text.Length;
+		var caret = layout.CaretBounds(_caret, (float)content.Width);
+		var line = layout.Lines[target];
+		return Math.Clamp(layout.IndexAt(new Point(caret.X, line.Top + line.Height / 2), (float)content.Width), 0, _text.Length);
+	}
+}
+
+/// <summary>
+/// A clipboard where the platform's own paste delivers the text (the browser pastes into the host's hidden text input),
+/// so text fields leave Ctrl/⌘+V to it instead of reading the clipboard themselves.
+/// </summary>
+public interface IBrowserClipboard : ISkiaClipboard
+{
+}

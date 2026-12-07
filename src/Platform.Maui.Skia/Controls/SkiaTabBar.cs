@@ -1,0 +1,297 @@
+using Microsoft.Maui.Graphics;
+using Microsoft.Maui.Platform.Skia.Text;
+using SkiaSharp;
+
+namespace Microsoft.Maui.Platform.Skia.Controls;
+
+/// <summary>One tab of a <see cref="SkiaTabBar"/>.</summary>
+public sealed class SkiaTab
+{
+	public string Title { get; set; } = "";
+	public SKImage? Icon { get; set; }
+	public string? AutomationId { get; set; }
+	public bool IsEnabled { get; set; } = true;
+	/// <summary>A badge on the tab: null hides it, an empty string shows a dot, anything else is the text.</summary>
+	public string? Badge { get; set; }
+	public Color? BadgeColor { get; set; }
+	public Color? BadgeTextColor { get; set; }
+}
+
+public enum SkiaTabBarPlacement
+{
+	/// <summary>Text tabs along the top, with an underline under the selected one (desktop, top tabs).</summary>
+	Top,
+	/// <summary>Icon-and-label tabs along the bottom, the selected one in a pill (phones, Shell's TabBar).</summary>
+	Bottom,
+}
+
+/// <summary>A row of tabs: TabbedPage's and Shell's tab bars. Click, or ←/→ with the bar focused, to select.</summary>
+public class SkiaTabBar : SkiaView
+{
+	readonly List<(SkiaTab Tab, TextLayout Title)> _tabs = new();
+	int _selected;
+	int _hover = -1;
+
+	public SkiaTabBar()
+	{
+		HandlesInput = true;
+		IsFocusable = true;
+		Cursor = SkiaCursor.Hand;
+	}
+
+	// The bar itself isn't an item: each tab is.
+	protected internal override void AddVirtualSemantics(List<SkiaVirtualSemantic> items)
+	{
+		var origin = ToRoot(Point.Zero);
+		items.AddRange(_tabs.Select((t, i) =>
+		{
+			var rect = TabRect(i);
+			var label = string.IsNullOrEmpty(t.Tab.Badge) ? t.Tab.Title : $"{t.Tab.Title}, {t.Tab.Badge}";
+			return new SkiaVirtualSemantic(SkiaSemanticRole.Tab, label, new Rect(origin.X + rect.X, origin.Y + rect.Y, rect.Width, rect.Height), i == _selected);
+		}));
+	}
+
+	public event EventHandler<int>? TabSelected;
+
+	public SkiaTabBarPlacement Placement { get; set; }
+
+	public Color? BarBackgroundColor { get; set; }
+	public Paint? BarBackground { get; set; }
+	public Color? SelectedColor { get; set; }
+	public Color? UnselectedColor { get; set; }
+
+	/// <summary>Tabs share the width equally (bottom bars) rather than sizing to their titles (scrolling top tabs).</summary>
+	public bool FillWidth { get; set; } = true;
+
+	public double PreferredHeight => Placement == SkiaTabBarPlacement.Bottom ? 64 : 48;
+
+	public int SelectedIndex
+	{
+		get => _selected;
+		set
+		{
+			_selected = value;
+			Invalidate();
+		}
+	}
+
+	public int Count => _tabs.Count;
+
+	public void SetTabs(IEnumerable<SkiaTab> tabs)
+	{
+		_tabs.Clear();
+		foreach (var tab in tabs)
+			_tabs.Add((tab, Layout(tab)));
+		Invalidate();
+		InvalidateLayout();
+	}
+
+	public void SetBadge(int index, string? badge, Color? color = null, Color? textColor = null)
+	{
+		if (index >= 0 && index < _tabs.Count)
+		{
+			_tabs[index].Tab.Badge = badge;
+			_tabs[index].Tab.BadgeColor = color;
+			_tabs[index].Tab.BadgeTextColor = textColor;
+			Invalidate();
+		}
+	}
+
+	public void SetIcon(int index, SKImage? icon)
+	{
+		if (index >= 0 && index < _tabs.Count)
+		{
+			_tabs[index].Tab.Icon = icon;
+			Invalidate();
+		}
+	}
+
+	TextLayout Layout(SkiaTab tab)
+		=> new(tab.Title, new TextStyle { FontSize = Placement == SkiaTabBarPlacement.Bottom ? 12 : 14, FontWeight = 600, Color = SKColors.Black },
+			new TextLayoutOptions { LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 1 });
+
+	protected override void OnThemeChanged()
+	{
+		for (var i = 0; i < _tabs.Count; i++)
+			_tabs[i] = (_tabs[i].Tab, Layout(_tabs[i].Tab));
+		base.OnThemeChanged();
+	}
+
+	public override Size Measure(double widthConstraint, double heightConstraint) => new(double.IsFinite(widthConstraint) ? widthConstraint : 400, PreferredHeight);
+
+	Rect TabRect(int index)
+	{
+		if (_tabs.Count == 0)
+			return Rect.Zero;
+		if (FillWidth || Placement == SkiaTabBarPlacement.Bottom)
+		{
+			var width = Width / _tabs.Count;
+			var x = IsRightToLeft ? Width - (index + 1) * width : index * width;
+			return new Rect(x, 0, width, Height);
+		}
+		var left = 8.0;
+		for (var i = 0; i < index; i++)
+			left += _tabs[i].Title.Size.Width + 32;
+		var w = _tabs[index].Title.Size.Width + 32;
+		return new Rect(IsRightToLeft ? Width - left - w : left, 0, w, Height);
+	}
+
+	int TabAt(Point p) => Enumerable.Range(0, _tabs.Count).FirstOrDefault(i => TabRect(i).Contains(p), -1);
+
+	protected override void DrawBackground(SKCanvas canvas)
+	{
+		var theme = SkiaTheme.Current;
+		using var paint = SkiaPaints.Fill(BarBackground, Bounds) ?? new SKPaint { Color = BarBackgroundColor?.ToSK() ?? (Placement == SkiaTabBarPlacement.Bottom ? theme.Surface : theme.Background) };
+		if (BarBackground is null && BarBackgroundColor is not null)
+			paint.Color = BarBackgroundColor.ToSK();
+		canvas.DrawRect(Bounds.ToSKRect(), paint);
+		using var line = new SKPaint { Color = theme.Outline.WithOpacity(0.6) };
+		canvas.DrawRect(0, Placement == SkiaTabBarPlacement.Bottom ? 0 : (float)Height - 1, (float)Width, 1, line);
+	}
+
+	protected override void OnDraw(SKCanvas canvas)
+	{
+		var theme = SkiaTheme.Current;
+		var selectedColor = SelectedColor?.ToSK() ?? theme.Primary;
+		var unselectedColor = UnselectedColor?.ToSK() ?? theme.OnSurfaceMuted;
+		using var paint = new SKPaint { IsAntialias = true };
+		for (var i = 0; i < _tabs.Count; i++)
+		{
+			var (tab, title) = _tabs[i];
+			var rect = TabRect(i);
+			var selected = i == _selected;
+			var color = (selected ? selectedColor : unselectedColor).WithOpacity(tab.IsEnabled ? 1 : 0.4);
+
+			if (i == _hover && !selected && tab.IsEnabled)
+			{
+				paint.Color = theme.OnSurface.WithOpacity(0.05);
+				canvas.DrawRect(rect.ToSKRect(), paint);
+			}
+
+			if (Placement == SkiaTabBarPlacement.Bottom && tab.Icon is null)
+			{
+				// No icon: the label sits centred, inside the pill when selected.
+				var labelWidth = Math.Min(title.Size.Width, rect.Width - 24);
+				if (selected)
+				{
+					paint.Color = theme.PrimaryContainer;
+					using var shape = SkiaPaints.RoundRect(new Rect(rect.Center.X - labelWidth / 2 - 14, rect.Center.Y - 16, labelWidth + 28, 32), 16);
+					canvas.DrawRoundRect(shape, paint);
+				}
+				DrawTitle(canvas, title, rect.Center.X - labelWidth / 2, rect.Center.Y - title.Size.Height / 2, labelWidth, color);
+				DrawBadge(canvas, tab, new Point(rect.Center.X + labelWidth / 2 + 6, rect.Center.Y - 12));
+			}
+			else if (Placement == SkiaTabBarPlacement.Bottom)
+			{
+
+				var iconY = rect.Y + 10;
+				var pill = new Rect(rect.Center.X - 28, iconY - 2, 56, 30);
+				if (selected)
+				{
+					paint.Color = theme.PrimaryContainer;
+					using var shape = SkiaPaints.RoundRect(pill, 15);
+					canvas.DrawRoundRect(shape, paint);
+				}
+				DrawIcon(canvas, tab, new Rect(rect.Center.X - 12, iconY + 1, 24, 24), color);
+				var tx = rect.X + (rect.Width - Math.Min(title.Size.Width, rect.Width - 8)) / 2;
+				DrawTitle(canvas, title, tx, rect.Bottom - 8 - title.Size.Height, rect.Width - 8, color);
+				DrawBadge(canvas, tab, new Point(rect.Center.X + 14, iconY + 2));
+			}
+			else
+			{
+				var hasIcon = tab.Icon is not null;
+				var contentWidth = title.Size.Width + (hasIcon ? 26 : 0);
+				var x = rect.X + (rect.Width - Math.Min(contentWidth, rect.Width - 16)) / 2;
+				if (hasIcon)
+				{
+					DrawIcon(canvas, tab, new Rect(x, rect.Center.Y - 10, 20, 20), color);
+					x += 26;
+				}
+				DrawTitle(canvas, title, x, rect.Center.Y - title.Size.Height / 2, rect.Width - 16 - (hasIcon ? 26 : 0), color);
+				DrawBadge(canvas, tab, new Point(x + title.Size.Width + 4, rect.Center.Y - 10));
+				if (selected)
+				{
+					paint.Color = selectedColor;
+					using var underline = SkiaPaints.RoundRect(new Rect(rect.X + 12, rect.Bottom - 3, rect.Width - 24, 3), 1.5);
+					canvas.DrawRoundRect(underline, paint);
+				}
+			}
+		}
+		if (IsFocused && Root?.ShowFocusRings == true && _selected >= 0 && _selected < _tabs.Count)
+			SkiaControlChrome.DrawFocusRing(canvas, TabRect(_selected).Inflate(-4, -4), 6);
+	}
+
+	static void DrawTitle(SKCanvas canvas, TextLayout title, double x, double y, double maxWidth, SKColor color)
+	{
+		// The layout was made in black: tint it with the state color through a color filter.
+		using var layer = new SKPaint { ColorFilter = SKColorFilter.CreateBlendMode(color, SKBlendMode.SrcIn) };
+		var bounds = new SKRect((float)x - 2, (float)y - 2, (float)(x + Math.Min(title.Size.Width, maxWidth) + 2), (float)(y + title.Size.Height + 2));
+		canvas.SaveLayer(bounds, layer);
+		canvas.ClipRect(bounds);
+		title.Draw(canvas, (float)x, (float)y, (float)Math.Min(title.Size.Width, maxWidth));
+		canvas.Restore();
+	}
+
+	static void DrawIcon(SKCanvas canvas, SkiaTab tab, Rect rect, SKColor color)
+	{
+		if (tab.Icon is not { } icon)
+			return;
+		using var paint = new SKPaint { IsAntialias = true, ColorFilter = SKColorFilter.CreateBlendMode(color, SKBlendMode.SrcIn) };
+		var dest = Controls.SkiaImages.AspectRect(Aspect.AspectFit, new Size(icon.Width, icon.Height), rect);
+		canvas.DrawImage(icon, dest.ToSKRect(), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
+	}
+
+	static void DrawBadge(SKCanvas canvas, SkiaTab tab, Point at)
+	{
+		if (tab.Badge is null)
+			return;
+		var theme = SkiaTheme.Current;
+		using var paint = new SKPaint { IsAntialias = true, Color = tab.BadgeColor?.ToSK() ?? theme.Error };
+		if (tab.Badge.Length == 0)
+		{
+			canvas.DrawCircle((float)at.X + 4, (float)at.Y - 2, 4, paint);
+			return;
+		}
+		var text = new TextLayout(tab.Badge, new TextStyle { FontSize = 10, FontWeight = 700, Color = tab.BadgeTextColor?.ToSK() ?? SKColors.White }, new TextLayoutOptions());
+		var width = Math.Max(16, text.Size.Width + 8);
+		var rect = new Rect(at.X, at.Y - 8, width, 16);
+		using var shape = SkiaPaints.RoundRect(rect, 8);
+		canvas.DrawRoundRect(shape, paint);
+		text.Draw(canvas, (float)(rect.X + (width - text.Size.Width) / 2), (float)(rect.Y + (16 - text.Size.Height) / 2), (float)text.Size.Width);
+	}
+
+	protected override void OnPointerMoved(SkiaPointerEventArgs e)
+	{
+		var hover = TabAt(e.Position);
+		if (hover != _hover)
+		{
+			_hover = hover;
+			Invalidate();
+		}
+	}
+
+	protected override void OnPointerExited(SkiaPointerEventArgs e)
+	{
+		_hover = -1;
+		Invalidate();
+	}
+
+	protected override void OnPointerPressed(SkiaPointerEventArgs e) => e.Handled = true;
+
+	protected override void OnPointerReleased(SkiaPointerEventArgs e)
+	{
+		var index = TabAt(e.Position);
+		if (index >= 0 && _tabs[index].Tab.IsEnabled)
+			TabSelected?.Invoke(this, index);
+	}
+
+	protected override void OnKeyDown(SkiaKeyEventArgs e)
+	{
+		var direction = e.Key switch { "ArrowRight" => 1, "ArrowLeft" => -1, _ => 0 } * (IsRightToLeft ? -1 : 1);
+		if (direction == 0 || _tabs.Count == 0)
+			return;
+		e.Handled = true;
+		var next = (_selected + direction + _tabs.Count) % _tabs.Count;
+		TabSelected?.Invoke(this, next);
+	}
+}

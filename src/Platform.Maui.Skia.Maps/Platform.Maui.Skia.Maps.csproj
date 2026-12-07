@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Platform.Skia.Maps</RootNamespace>
+        <PackageId>Platform.Maui.Skia.Maps</PackageId>
+        <PackageVersion>$(PlatformsPackageVersion)</PackageVersion>
+        <Description>.NET MAUI's Map control on the Skia-drawn backend: raster tiles (OpenStreetMap, Esri imagery), pins, info windows, shapes and clustering, all drawn by Skia. No API key.</Description>
+        <PackageTags>$(PackageTags) skia maps openstreetmap</PackageTags>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls.Maps" Version="$(MauiVersion)" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

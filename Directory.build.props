@@ -6,6 +6,8 @@
         <MauiVersion>11.0.10</MauiVersion>
         <ShinyControlsVersion>3.1.1</ShinyControlsVersion>
         <SkiaSharpVersion>4.151.1</SkiaSharpVersion>
+        <!-- The Skia-drawn backend (Platform.Maui.Skia*): Graphite (Metal/Vulkan/Dawn) and the WebGPU wasm build need 4.157+. -->
+        <SkiaBackendSkiaSharpVersion>4.159.0</SkiaBackendSkiaSharpVersion>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
 

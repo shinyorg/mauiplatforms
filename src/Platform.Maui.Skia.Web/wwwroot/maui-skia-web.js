@@ -1,0 +1,578 @@
+// Browser bridge for Platform.Maui.Skia.Web: one full-page <canvas> the whole MAUI UI is drawn into, its input,
+// a hidden <textarea> that brings up the on-screen keyboard and receives input method and paste text, and the
+// WebGPU / WebGL2 surface setup. Every export is bound by Interop/SkiaWebJs.cs through [JSImport]; keep them in sync.
+
+let canvas = null;
+let input = null;
+let host = null;
+let module = null;
+let callbacks = null;
+let frameRequested = false;
+let composing = false;
+
+const isApple = /Mac|iPhone|iPad|iPod/.test(navigator.platform) || (navigator.userAgent.includes('Mac') && 'ontouchend' in document);
+
+// ── Setup ────────────────────────────────────────────────────────────────
+
+/// Sets up the page. `api` is the .NET runtime (JSHost.DotnetInstance): its Emscripten Module for WebGPU/WebGL, and
+/// the [JSExport] callbacks in SkiaWebExports. Returns whether the system theme is dark.
+export async function init(hostSelector, api) {
+    module = api.Module;
+    const exports = await api.getAssemblyExports('Platform.Maui.Skia.Web.dll');
+    const E = exports.Microsoft.Maui.Platform.Skia.Web.Interop.SkiaWebExports;
+    callbacks = {
+        onFrame: E.OnFrame, onResize: E.OnResize, onPointer: E.OnPointer, onWheel: E.OnWheel, onKey: E.OnKey,
+        onText: E.OnText, onComposition: E.OnComposition, onFocus: E.OnFocus, onTheme: E.OnTheme, onVisibility: E.OnVisibility,
+        onFrameLoaded: E.OnFrameLoaded, onHybridMessage: E.OnHybridMessage, onHybridInvoke: E.OnHybridInvoke,
+        onSemanticActivate: E.OnSemanticActivate,
+    };
+    host = (hostSelector && document.querySelector(hostSelector)) || document.body;
+    if (host === document.body) {
+        document.documentElement.style.cssText += ';height:100%;overflow:hidden;';
+        document.body.style.cssText += ';margin:0;height:100%;overflow:hidden;overscroll-behavior:none;';
+    }
+
+    input = document.createElement('textarea');
+    input.setAttribute('autocomplete', 'off');
+    input.setAttribute('autocorrect', 'off');
+    input.setAttribute('autocapitalize', 'off');
+    input.setAttribute('spellcheck', 'false');
+    input.setAttribute('aria-hidden', 'true');
+    input.tabIndex = -1;
+    // Invisible but focusable, and 16px so iOS doesn't zoom into it.
+    input.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:20px;opacity:0;padding:0;border:0;margin:0;resize:none;' +
+        'font-size:16px;color:transparent;background:transparent;caret-color:transparent;pointer-events:none;z-index:-1;overflow:hidden;white-space:pre;';
+    host.appendChild(input);
+    attachTextInput();
+
+    createCanvas();
+    attachKeyboard();
+
+    const dark = matchMedia('(prefers-color-scheme: dark)');
+    dark.addEventListener('change', () => callbacks.onTheme(dark.matches));
+    document.addEventListener('visibilitychange', () => callbacks.onVisibility(document.visibilityState === 'visible'));
+    document.getElementById('maui-loading')?.remove();
+    return dark.matches;
+}
+
+export function isApplePlatform() { return isApple; }
+
+function createCanvas() {
+    canvas?.remove();
+    canvas = document.createElement('canvas');
+    canvas.tabIndex = 0;
+    canvas.setAttribute('role', 'application');
+    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;';
+    if (getComputedStyle(host).position === 'static' && host !== document.body)
+        host.style.position = 'relative';
+    host.appendChild(canvas);
+    attachPointer();
+    observeSize();
+    canvas.focus({ preventScroll: true });
+    return canvas;
+}
+
+/// A fresh canvas (a canvas keeps the first context type it was asked for): used when WebGPU set up but then failed.
+export function resetCanvas() { createCanvas(); reportSize(); }
+
+export function getCanvas() { return canvas; }
+
+let resizeObserver = null;
+let ratioQuery = null;
+
+function observeSize() {
+    resizeObserver?.disconnect();
+    resizeObserver = new ResizeObserver(() => reportSize());
+    resizeObserver.observe(canvas);
+    watchRatio();
+}
+
+// Browser zoom or a move to another monitor changes the pixel ratio without resizing the canvas.
+function watchRatio() {
+    ratioQuery?.removeEventListener('change', onRatioChange);
+    ratioQuery = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    ratioQuery.addEventListener('change', onRatioChange, { once: true });
+}
+
+function onRatioChange() { watchRatio(); reportSize(); }
+
+function reportSize() {
+    const rect = canvas.getBoundingClientRect();
+    const ratio = window.devicePixelRatio || 1;
+    const width = Math.max(1, Math.round(rect.width * ratio));
+    const height = Math.max(1, Math.round(rect.height * ratio));
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    callbacks.onResize(rect.width, rect.height, ratio);
+}
+
+export function size() {
+    const rect = canvas.getBoundingClientRect();
+    return { width: rect.width, height: rect.height, ratio: window.devicePixelRatio || 1 };
+}
+
+export function requestFrame() {
+    if (frameRequested) return;
+    frameRequested = true;
+    requestAnimationFrame(() => {
+        frameRequested = false;
+        callbacks.onFrame();
+    });
+}
+
+export function setTitle(title) { if (title) document.title = title; }
+
+export function setCursor(cursor) { canvas.style.cursor = cursor; }
+
+export function log(message) { console.log(message); }
+
+// ── Pointer ──────────────────────────────────────────────────────────────
+
+function modifiers(e) {
+    return (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0);
+}
+
+function attachPointer() {
+    const send = (kind, e) => {
+        const r = canvas.getBoundingClientRect();
+        const device = e.pointerType === 'touch' ? 1 : e.pointerType === 'pen' ? 2 : 0;
+        // Pressed/released report the button that changed; moves report the buttons held.
+        const button = kind === 0 || kind === 2
+            ? (e.button === 2 ? 2 : e.button === 1 ? 4 : 1)
+            : ((e.buttons & 1 ? 1 : 0) | (e.buttons & 2 ? 2 : 0) | (e.buttons & 4 ? 4 : 0));
+        return callbacks.onPointer(kind, e.pointerId ?? 1, e.clientX - r.left, e.clientY - r.top, device, button, modifiers(e));
+    };
+    canvas.addEventListener('pointerdown', e => {
+        // Focus the canvas first, so a text field the press focuses can move focus on to the text input.
+        if (document.activeElement !== input) canvas.focus({ preventScroll: true });
+        try { canvas.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
+        send(0, e);
+        // No compatibility mousedown: it would move focus back to the canvas from the text input a press just focused.
+        e.preventDefault();
+    });
+    canvas.addEventListener('pointermove', e => {
+        // Coalesced events would be finer, but one per frame is what the scene uses.
+        send(1, e);
+    });
+    canvas.addEventListener('pointerup', e => { send(2, e); });
+    canvas.addEventListener('pointercancel', e => { send(3, e); });
+    canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') send(4, e); });
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('wheel', e => {
+        const r = canvas.getBoundingClientRect();
+        // Lines and pages become pixels.
+        const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? r.height : 1;
+        if (callbacks.onWheel(e.clientX - r.left, e.clientY - r.top, e.deltaX * scale, e.deltaY * scale, modifiers(e)))
+            e.preventDefault();
+    }, { passive: false });
+}
+
+// ── Keyboard and text ────────────────────────────────────────────────────
+
+function attachKeyboard() {
+    const onKey = (down) => (e) => {
+        // The input method owns keys while it composes (Enter commits, Escape cancels).
+        if (e.isComposing || composing || e.keyCode === 229) return;
+        if (callbacks.onKey(down, e.key, modifiers(e), e.repeat)) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    };
+    window.addEventListener('keydown', onKey(true), true);
+    window.addEventListener('keyup', onKey(false), true);
+    window.addEventListener('blur', () => callbacks.onFocus(false));
+    window.addEventListener('focus', () => callbacks.onFocus(true));
+}
+
+function attachTextInput() {
+    input.addEventListener('compositionstart', () => { composing = true; });
+    input.addEventListener('compositionupdate', e => callbacks.onComposition(e.data || '', (e.data || '').length));
+    input.addEventListener('compositionend', e => {
+        composing = false;
+        callbacks.onComposition('', 0);
+        if (e.data) callbacks.onText(e.data);
+        input.value = '';
+    });
+    input.addEventListener('input', e => {
+        if (composing || e.isComposing) return;
+        const text = input.value;
+        input.value = '';
+        if (text) callbacks.onText(text);
+    });
+    input.addEventListener('paste', e => {
+        const text = e.clipboardData?.getData('text/plain');
+        e.preventDefault();
+        if (text) callbacks.onText(text);
+    });
+}
+
+const inputModes = { 0: 'text', 1: 'numeric', 2: 'decimal', 3: 'tel', 4: 'email', 5: 'url', 6: 'search' };
+
+/// A text field took focus or moved its caret: put the hidden textarea at the caret (so the input method's candidate
+/// window and the mobile keyboard's scroll-into-view line up) and focus it.
+export function showTextInput(x, y, height, inputMode, multiline) {
+    input.style.left = `${Math.round(x)}px`;
+    input.style.top = `${Math.round(y)}px`;
+    input.style.height = `${Math.max(16, Math.round(height))}px`;
+    input.inputMode = inputModes[inputMode] || 'text';
+    input.enterKeyHint = multiline ? 'enter' : 'done';
+    if (document.activeElement !== input) input.focus({ preventScroll: true });
+}
+
+export function hideTextInput() {
+    if (document.activeElement === input) {
+        input.blur();
+        canvas.focus({ preventScroll: true });
+    }
+    input.value = '';
+}
+
+export function writeClipboard(text) { navigator.clipboard?.writeText(text).catch(() => {}); }
+
+export async function readClipboard() {
+    try { return await navigator.clipboard.readText(); } catch { return null; }
+}
+
+// ── Assets ───────────────────────────────────────────────────────────────
+
+export async function fetchBytes(url) {
+    const response = await fetch(new URL(url, document.baseURI));
+    if (!response.ok) return null;
+    return new Uint8Array(await response.arrayBuffer());
+}
+
+// ── Glyphs the bundled fonts lack ────────────────────────────────────────
+
+let glyphCanvas = null;
+
+/// Draws a grapheme (an emoji, a script the app's fonts lack) with the browser's own fonts, at `px` device pixels,
+/// and returns its pixels (RGBA, unpremultiplied) with its metrics in the same pixels.
+export function rasterizeText(text, px, weight, italic, color) {
+    glyphCanvas ??= new OffscreenCanvas(1, 1);
+    const ctx = glyphCanvas.getContext('2d');
+    const font = `${italic ? 'italic ' : ''}${weight} ${px}px system-ui, -apple-system, "Segoe UI", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Noto Sans CJK JP", sans-serif`;
+    ctx.font = font;
+    const m = ctx.measureText(text);
+    const ascent = Math.ceil(m.fontBoundingBoxAscent ?? m.actualBoundingBoxAscent ?? px * 0.8);
+    const descent = Math.ceil(m.fontBoundingBoxDescent ?? m.actualBoundingBoxDescent ?? px * 0.25);
+    const width = Math.max(1, Math.ceil(Math.max(m.width, m.actualBoundingBoxRight ?? 0)));
+    const height = Math.max(1, ascent + descent);
+    glyphCanvas.width = width;
+    glyphCanvas.height = height;
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(text, 0, ascent);
+    const data = ctx.getImageData(0, 0, width, height).data;
+    return { width, height, ascent, advance: m.width, data: new Uint8Array(data.buffer) };
+}
+
+// ── Platform views over the canvas (WebView, HybridWebView) ─────────────
+
+let nextFrameId = 1;
+const frames = new Map();
+
+/// An iframe floating over the canvas; placeFrame moves it to its node every frame.
+export function createFrame(hybrid) {
+    const id = nextFrameId++;
+    const frame = document.createElement('iframe');
+    frame.setAttribute('allow', 'clipboard-write; fullscreen');
+    frame.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;border:0;display:none;background:transparent;z-index:1;';
+    host.appendChild(frame);
+    frames.set(id, { frame, hybrid: null });
+    frame.addEventListener('load', () => {
+        let url = null;
+        try { url = frame.contentWindow.location.href; } catch { /* cross-origin */ }
+        callbacks.onFrameLoaded?.(id, url && url !== 'about:srcdoc' ? url : (frame.dataset.url || ''));
+    });
+    return id;
+}
+
+export function placeFrame(id, x, y, width, height, visible, clipX, clipY, clipWidth, clipHeight) {
+    const entry = frames.get(id);
+    if (!entry) return;
+    const style = entry.frame.style;
+    if (!visible) { style.display = 'none'; return; }
+    style.display = 'block';
+    style.left = `${x}px`;
+    style.top = `${y}px`;
+    style.width = `${width}px`;
+    style.height = `${height}px`;
+    // Show only what the node's ancestors show (a scroll view's viewport).
+    const top = Math.max(0, clipY - y), left = Math.max(0, clipX - x);
+    const bottom = Math.max(0, (y + height) - (clipY + clipHeight)), right = Math.max(0, (x + width) - (clipX + clipWidth));
+    style.clipPath = top || left || bottom || right ? `inset(${top}px ${right}px ${bottom}px ${left}px)` : '';
+}
+
+export function removeFrame(id) {
+    frames.get(id)?.frame.remove();
+    frames.delete(id);
+}
+
+export function frameLoadUrl(id, url) {
+    const frame = frames.get(id)?.frame;
+    if (!frame) return;
+    frame.removeAttribute('srcdoc');
+    frame.dataset.url = url;
+    frame.src = url;
+}
+
+export function frameLoadHtml(id, html, baseUrl) {
+    const frame = frames.get(id)?.frame;
+    if (!frame) return;
+    const base = baseUrl ? `<base href="${baseUrl.replace(/"/g, '&quot;')}">` : '';
+    frame.dataset.url = '';
+    frame.srcdoc = base + html;
+}
+
+export function frameNavigate(id, action) {
+    const win = frames.get(id)?.frame.contentWindow;
+    try {
+        if (action === 0) win?.history.back();
+        else if (action === 1) win?.history.forward();
+        else win?.location.reload();
+    } catch { /* cross-origin pages keep their history to themselves */ }
+}
+
+export function frameEval(id, script) {
+    try {
+        const value = frames.get(id)?.frame.contentWindow.eval(script);
+        return value === undefined || value === null ? null : String(value);
+    } catch { return null; }
+}
+
+// A HybridWebView's page is the app's own content, served from this site, so it runs in a same-origin srcdoc
+// iframe. Its <script src="_framework/hybridwebview.js"> is pointed at maui-hybridwebview.js, which defines .NET
+// MAUI's window.HybridWebView API and talks to the host object below instead of a native web view's channel.
+export async function hybridLoad(id, pageUrl, bridgeUrl) {
+    const entry = frames.get(id);
+    if (!entry) return;
+    const frame = entry.frame;
+    const hostObject = {
+        onMessage: message => callbacks.onHybridMessage(id, message),
+        onInvoke: (requestId, body) => callbacks.onHybridInvoke(id, requestId, body),
+        pending: new Map(),
+        nextId: 1,
+    };
+    entry.hybrid = hostObject;
+    frame.mauiHybridHost = hostObject;
+    let html;
+    try {
+        const response = await fetch(new URL(pageUrl, document.baseURI));
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        html = await response.text();
+    } catch (e) {
+        console.error(`[maui-skia] HybridWebView couldn't load ${pageUrl}: ${e.message}`);
+        frame.srcdoc = '';
+        return;
+    }
+    const absolutePage = new URL(pageUrl, document.baseURI);
+    const absoluteBridge = new URL(bridgeUrl, document.baseURI).href;
+    const escape = v => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    const head = `<base href="${escape(new URL('.', absolutePage).href)}">`
+        + '<script>window.__mauiHybridHost = window.frameElement && window.frameElement.mauiHybridHost;<\/script>';
+    html = html.replace(/(["'])[^"']*_framework\/hybridwebview\.js\1/gi, `"${escape(absoluteBridge)}"`);
+    html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + head) : head + html;
+    await new Promise(resolve => {
+        frame.addEventListener('load', () => resolve(), { once: true });
+        frame.srcdoc = html;
+    });
+}
+
+export function hybridInvokeResult(id, requestId, json) {
+    const hostObject = frames.get(id)?.hybrid;
+    const resolve = hostObject?.pending.get(requestId);
+    if (resolve) { hostObject.pending.delete(requestId); resolve(json); }
+}
+
+export function hybridSendRaw(id, message) {
+    const win = frames.get(id)?.frame.contentWindow;
+    win?.dispatchEvent(new win.CustomEvent('HybridWebViewMessageReceived', { detail: { message } }));
+}
+
+// Matches the native platforms: the script's value as JSON, or null when it throws or has none.
+export function hybridEvaluate(id, script) {
+    try {
+        const value = frames.get(id)?.frame.contentWindow.eval(script);
+        return value === undefined ? null : JSON.stringify(value);
+    } catch { return null; }
+}
+
+export async function hybridInvoke(id, methodName, argsJson) {
+    const win = frames.get(id)?.frame.contentWindow;
+    const fn = win?.eval(methodName);
+    if (typeof fn !== 'function') throw new Error(`${methodName} is not a function in the HybridWebView page.`);
+    const result = await fn.apply(win, JSON.parse(argsJson));
+    return result === undefined ? null : JSON.stringify(result);
+}
+
+// ── Raster fallback ──────────────────────────────────────────────────────
+
+let context2d = null;
+
+/// Copies a frame Skia drew on the CPU (RGBA, premultiplied) onto the canvas. The view is only valid during the call.
+export function presentRaster(view, width, height) {
+    context2d ??= canvas.getContext('2d');
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    context2d.putImageData(new ImageData(new Uint8ClampedArray(view.slice().buffer), width, height), 0, 0);
+}
+
+// ── WebGPU (Skia Graphite over Dawn's emdawnwebgpu port) ─────────────────
+
+let gpu = null;
+
+/// Requests a device and configures the canvas for it. Returns the instance, device and queue handles for
+/// SKGraphiteDawnBackendContext, or null when the browser can't do WebGPU.
+export async function initWebGpu() {
+    try {
+        if (!navigator.gpu || !module?.WebGPU || typeof module._wgpuCreateInstance !== 'function') return null;
+        const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+        if (!adapter) return null;
+        const device = await adapter.requestDevice();
+        if (!device) return null;
+        const context = canvas.getContext('webgpu');
+        if (!context) return null;
+        const format = navigator.gpu.getPreferredCanvasFormat();
+        // RENDER_ATTACHMENT | TEXTURE_BINDING | COPY_SRC | COPY_DST: what Graphite asks of a render target.
+        context.configure({ device, format, alphaMode: 'opaque', usage: 0x10 | 0x04 | 0x01 | 0x02 });
+        // Imported objects carry the instance as their event parent, or Dawn's WaitAny asserts on the first async wait.
+        const instance = module._wgpuCreateInstance(0);
+        const queue = module.WebGPU.importJsQueue(device.queue, instance);
+        const deviceId = module.WebGPU.importJsDevice(device, instance);
+        gpu = { device, context, format };
+        device.lost.then(info => console.warn(`[maui-skia] WebGPU device lost: ${info.message}`));
+        return { instance, device: deviceId, queue, bgra: format === 'bgra8unorm' };
+    } catch (e) {
+        console.warn('[maui-skia] WebGPU is unavailable:', e);
+        return null;
+    }
+}
+
+/// The canvas texture for this frame, imported for Skia. Release it with releaseTexture after submitting.
+export function acquireTexture() {
+    return module.WebGPU.importJsTexture(gpu.context.getCurrentTexture());
+}
+
+export function releaseTexture(id) { module._wgpuTextureRelease(id); }
+
+// ── WebGL2 (Skia Ganesh) ─────────────────────────────────────────────────
+
+let gl = null;
+
+/// Creates a WebGL2 context through Emscripten's GL object and makes it current. Returns the framebuffer to draw
+/// into, or null.
+export function initWebGl() {
+    try {
+        const GL = module?.GL;
+        if (!GL) return null;
+        const handle = GL.createContext(canvas, {
+            alpha: 1, depth: 0, stencil: 8, antialias: 0, premultipliedAlpha: 1, preserveDrawingBuffer: 0,
+            majorVersion: 2, minorVersion: 0, enableExtensionsByDefault: 1,
+        });
+        if (!handle) return null;
+        GL.makeContextCurrent(handle);
+        const ctx = GL.currentContext.GLctx;
+        const fbo = ctx.getParameter(ctx.FRAMEBUFFER_BINDING);
+        gl = { GL, handle };
+        return { fbo: fbo ? fbo.id : 0, stencil: ctx.getParameter(ctx.STENCIL_BITS), samples: 0 };
+    } catch (e) {
+        console.warn('[maui-skia] WebGL2 is unavailable:', e);
+        return null;
+    }
+}
+
+export function makeGlCurrent() { gl?.GL.makeContextCurrent(gl.handle); }
+
+// ── Timers for the dispatcher ────────────────────────────────────────────
+
+export function setTimer(callback, delay) { return setTimeout(() => callback(), delay); }
+
+export function clearTimer(id) { clearTimeout(id); }
+
+// ── Accessibility ────────────────────────────────────────────────────────
+// The canvas is pixels to a screen reader, so .NET sends the scene's accessibility tree and this keeps a transparent
+// element per item over the canvas, in reading order and at the item's bounds (so VoiceOver/NVDA outline the right
+// place). Activating one (a screen reader's click) taps the drawn control at its center.
+
+let semanticsLayer = null;
+const semanticElements = new Map();
+
+function ensureSemanticsLayer() {
+    if (semanticsLayer?.isConnected)
+        return semanticsLayer;
+    semanticsLayer = document.createElement('div');
+    semanticsLayer.id = 'maui-skia-semantics';
+    semanticsLayer.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;color:transparent;';
+    host.appendChild(semanticsLayer);
+    return semanticsLayer;
+}
+
+function createSemanticElement(node) {
+    const el = document.createElement('div');
+    el.dataset.role = node.role;
+    if (node.role !== 'text')
+        el.setAttribute('role', node.role);
+    if (['button', 'checkbox', 'radio', 'switch', 'tab', 'link', 'textbox', 'slider'].includes(node.role)) {
+        el.tabIndex = -1;
+        el.addEventListener('click', e => {
+            e.preventDefault();
+            const b = el._bounds;
+            callbacks.onSemanticActivate(b.x + b.w / 2, b.y + b.h / 2);
+        });
+    }
+    return el;
+}
+
+function setAttr(el, name, value) {
+    if (value === undefined || value === null || value === false) {
+        if (el.hasAttribute(name))
+            el.removeAttribute(name);
+    } else if (el.getAttribute(name) !== String(value)) {
+        el.setAttribute(name, String(value));
+    }
+}
+
+function applySemantics(el, node) {
+    el._bounds = node;
+    el.style.cssText = `position:absolute;left:${node.x}px;top:${node.y}px;width:${node.w}px;height:${node.h}px;` +
+        'margin:0;padding:0;overflow:hidden;white-space:nowrap;font-size:1px;line-height:1px;';
+    const textual = node.role === 'text' || node.role === 'heading';
+    const text = node.role === 'textbox' ? (node.value ?? '') : textual ? node.label : '';
+    if (el.textContent !== text)
+        el.textContent = text;
+    setAttr(el, 'aria-label', textual ? null : node.label || null);
+    setAttr(el, 'aria-level', node.role === 'heading' ? node.level || 2 : null);
+    setAttr(el, 'aria-description', node.hint);
+    setAttr(el, 'aria-placeholder', node.role === 'textbox' ? node.placeholder : null);
+    setAttr(el, 'aria-checked', node.checked === undefined ? null : node.checked ? 'true' : 'false');
+    setAttr(el, 'aria-selected', node.selected === undefined ? null : node.selected ? 'true' : 'false');
+    setAttr(el, 'aria-valuetext', node.role === 'slider' || node.role === 'progressbar' ? node.value : null);
+    setAttr(el, 'aria-disabled', node.disabled ? 'true' : null);
+}
+
+/// Replaces the mirror with `json`: an array of { id, role, label, hint?, value?, placeholder?, checked?, selected?,
+/// level?, disabled?, x, y, w, h } in reading order. Elements are kept by id, so a screen reader's place survives updates.
+export function updateSemantics(json) {
+    const layer = ensureSemanticsLayer();
+    const nodes = JSON.parse(json);
+    const seen = new Set();
+    nodes.forEach((node, index) => {
+        let el = semanticElements.get(node.id);
+        if (!el || el.dataset.role !== node.role) {
+            el?.remove();
+            el = createSemanticElement(node);
+            semanticElements.set(node.id, el);
+        }
+        applySemantics(el, node);
+        if (layer.children[index] !== el)
+            layer.insertBefore(el, layer.children[index] ?? null);
+        seen.add(node.id);
+    });
+    for (const [id, el] of semanticElements) {
+        if (!seen.has(id)) {
+            el.remove();
+            semanticElements.delete(id);
+        }
+    }
+}
