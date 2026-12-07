@@ -3,6 +3,8 @@
     "path": "MAUI Platforms.slnx",
     "projects": [
       "src\\Platform.Maui.Skia.Android\\Platform.Maui.Skia.Android.csproj",
+      "src\\Platform.Maui.Skia.Linux.Essentials\\Platform.Maui.Skia.Linux.Essentials.csproj",
+      "src\\Platform.Maui.Skia.Linux\\Platform.Maui.Skia.Linux.csproj",
       "src\\Platform.Maui.Skia.MacOS.Essentials\\Platform.Maui.Skia.MacOS.Essentials.csproj",
       "src\\Platform.Maui.Skia.MacOS\\Platform.Maui.Skia.MacOS.csproj",
       "src\\Platform.Maui.Skia.Maps\\Platform.Maui.Skia.Maps.csproj",
