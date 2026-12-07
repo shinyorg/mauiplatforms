@@ -5,6 +5,8 @@ using Metal;
 using MetalKit;
 using Microsoft.Maui.Graphics;
 using ObjCRuntime;
+using Microsoft.Maui.Platform.Skia.Apple.Media;
+using Microsoft.Maui.Platform.Skia.Media;
 using SkiaSharp;
 using UIKit;
 
@@ -335,6 +337,8 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 	readonly IosSkiaWindowHost _host;
 	readonly IMTLCommandQueue _queue;
 	readonly GRContext _context;
+	// Lets video and camera frames be wrapped as textures on this view's context while it draws.
+	readonly AppleMetalFrame _gpuFrame;
 	readonly Dictionary<IntPtr, long> _touchIds = new();
 	readonly SkiaKeyInputView _keyInput;
 	long _nextTouchId = 1;
@@ -348,6 +352,7 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 		_queue = device.CreateCommandQueue() ?? throw new PlatformNotSupportedException("Metal could not create a command queue.");
 		_context = GRContext.CreateMetal(new GRMtlBackendContext { Device = device, Queue = _queue })
 			?? throw new PlatformNotSupportedException("Skia could not create a Metal context.");
+		_gpuFrame = new AppleMetalFrame(_context, device);
 
 		ColorPixelFormat = MTLPixelFormat.BGRA8Unorm;
 		DepthStencilPixelFormat = MTLPixelFormat.Invalid;
@@ -441,7 +446,8 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 			var insets = _host.ContentInsets;
 			var scale = (float)ContentScaleFactor;
 			surface.Canvas.Translate((float)insets.Left * scale, (float)insets.Top * scale);
-			root.RenderFrame(surface.Canvas);
+			using (SkiaGpuFrame.Enter(_gpuFrame))
+				root.RenderFrame(surface.Canvas);
 		}
 		catch (Exception ex)
 		{
@@ -451,6 +457,8 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 		_context.Flush();
 
 		var commands = _queue.CommandBuffer();
+		// Frames sampled this frame are released once this buffer (committed after Skia's) completes.
+		_gpuFrame.Commit(commands);
 		if (commands is not null)
 		{
 			commands.PresentDrawable(drawable);

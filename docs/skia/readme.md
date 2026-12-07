@@ -116,9 +116,14 @@ Caching across deploys: static hosts let browsers keep a script under the same U
   CarouselGallery drawn with MAUI views, the Document/Slide/Notebook editors' keyboard, the Spreadsheet grid's keyboard,
   FrostedGlassView's backdrop blur, the chat composer's frameless editor and Gantt bar dragging. What is left (touch
   drags inside scrollers, DataGrid column drag-and-drop) is in [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md).
-- **Video and camera in the scene** (web; video on Android): `SkiaVideoView` draws video frames as GPU textures inside the frame
-  (WebGPU/Graphite, WebGL2/Ganesh, CPU pixels, or an Android `SurfaceTexture` as a GL external texture), so drawn content sits on top of them; sources the page can't read
-  (cross-origin without CORS) fall back to the `<video>` placed over the canvas. The Shiny MediaElement, VideoText
+- **Video and camera in the scene** (web, macOS, iOS, Android): `SkiaVideoView` draws video frames as GPU textures
+  inside the frame (WebGPU/Graphite, WebGL2/Ganesh, zero-copy `CVMetalTextureCache` textures on Apple's Metal hosts, an
+  Android `SurfaceTexture` as a GL external texture, or CPU pixels), so drawn content sits on top of them; on the web,
+  sources the page can't read (cross-origin without CORS) fall back to the `<video>` placed over the canvas. macOS and
+  iOS share one AVFoundation implementation (`src/Platform.Maui.Skia.Apple`: AVPlayer, AVCaptureSession); Android uses
+  the platform `MediaPlayer`. MediaElement and VideoText work on all four; CameraView works on the web and macOS (iOS
+  built, untested on the simulator, which has no camera; not yet on Android). Apps need `NSCameraUsageDescription` /
+  `NSMicrophoneUsageDescription` in Info.plist for the camera on Apple. The Shiny MediaElement, VideoText
   (`Shiny.Maui.Controls.MediaElement.Skia`) and CameraView (`Shiny.Maui.Controls.Camera.Skia`) use it through the
   host's `ISkiaMediaPlatform`. Status and remaining work: [media-camera-plan.md](media-camera-plan.md).
 
@@ -139,9 +144,10 @@ and took the whole page down with it, blank and with no console error, so field 
 2. **Linux** (GTK4 or SDL window, Vulkan/GL) and **Windows** (Win32 + D3D/ANGLE, TSF for the input method).
 3. **Accessibility bridges** for the native hosts (NSAccessibility, UIAccessibility, AccessibilityNodeProvider,
    AT-SPI, UIA) over the same `SkiaAccessibility` tree the web uses; slider adjustment and focus sync on the web.
-4. **MediaElement and CameraView** on macOS, camera analysis/barcodes ([plan](media-camera-plan.md)); the rest of the
-   Shiny controls work in [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md) (a Shiny.Maui.Controls
-   patch for touch drags inside scrollers, gesture arbitration for nested recognizers); ListView and TableView (MAUI's, still
+4. **Media**: picture-in-picture and window fullscreen on the Apple hosts, iOS camera on a device, the camera on
+   Android, camera analysis/barcodes ([plan](media-camera-plan.md)); the rest of the Shiny controls work in
+   [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md) (a Shiny.Maui.Controls patch for touch drags
+   inside scrollers, gesture arbitration for nested recognizers); ListView and TableView (MAUI's, still
    unsupported); cross-origin images without CORS headers on the web (an `<img>` overlay fallback or a proxy).
 5. **Text**: HarfBuzz shaping and bidi; bundled emoji/CJK fallback fonts (the browser rasterizes glyphs Skia's fonts
    lack today).
