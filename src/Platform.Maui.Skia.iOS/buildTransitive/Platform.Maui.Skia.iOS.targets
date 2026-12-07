@@ -1,0 +1,84 @@
+<Project>
+  <!--
+    Portable package assets for the Skia iOS host.
+
+    NuGet always resolves the asset folder closest to the project's framework, so MAUI (and libraries built on it) are
+    used in their net11.0-ios form: assemblies written for MAUI's UIKit handlers. For each SkiaPortablePackage (defaults
+    and how to change them: Platform.Maui.Skia.iOS.props) this swaps the resolved compile, runtime and satellite
+    assemblies from lib/netX-ios* to the same package's portable lib/netX. A platform-only assembly with no portable
+    counterpart is dropped.
+  -->
+  <Target Name="_SkiaUsePortablePackageAssets"
+          AfterTargets="ResolvePackageAssets"
+          Condition="'$(SkiaUsePortablePackageAssets)' == 'true' And '@(SkiaPortablePackage)' != ''">
+    <PropertyGroup>
+      <_SkiaPortableIds>;@(SkiaPortablePackage->'%(Identity)'->ToLowerInvariant());</_SkiaPortableIds>
+      <_SkiaPlatformLibPattern>lib[/\\]net(\d+\.\d+)-ios[^/\\]*</_SkiaPlatformLibPattern>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_SkiaPlatformCompile Include="@(ResolvedCompileFileDefinitions)"
+                            Condition="$(_SkiaPortableIds.Contains(';$([System.String]::Copy('%(ResolvedCompileFileDefinitions.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedCompileFileDefinitions.Identity)', '$(_SkiaPlatformLibPattern)'))" />
+      <_SkiaPlatformRuntime Include="@(RuntimeCopyLocalItems)"
+                            Condition="$(_SkiaPortableIds.Contains(';$([System.String]::Copy('%(RuntimeCopyLocalItems.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimeCopyLocalItems.Identity)', '$(_SkiaPlatformLibPattern)'))" />
+      <_SkiaPlatformResource Include="@(ResourceCopyLocalItems)"
+                             Condition="$(_SkiaPortableIds.Contains(';$([System.String]::Copy('%(ResourceCopyLocalItems.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResourceCopyLocalItems.Identity)', '$(_SkiaPlatformLibPattern)'))" />
+
+      <_SkiaPlatformCompile>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_SkiaPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_SkiaPlatformCompile>
+      <_SkiaPlatformRuntime>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_SkiaPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_SkiaPlatformRuntime>
+      <_SkiaPlatformResource>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_SkiaPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_SkiaPlatformResource>
+
+      <ResolvedCompileFileDefinitions Remove="@(_SkiaPlatformCompile)" />
+      <RuntimeCopyLocalItems Remove="@(_SkiaPlatformRuntime)" />
+      <ResourceCopyLocalItems Remove="@(_SkiaPlatformResource)" />
+      <!-- A transform keeps each item's metadata (NuGetPackageId, DestinationSubPath, ...), which copying needs. -->
+      <_SkiaPortableCompile Include="@(_SkiaPlatformCompile->'%(PortablePath)')" />
+      <_SkiaPortableRuntime Include="@(_SkiaPlatformRuntime->'%(PortablePath)')" />
+      <_SkiaPortableResource Include="@(_SkiaPlatformResource->'%(PortablePath)')" />
+      <ResolvedCompileFileDefinitions Include="@(_SkiaPortableCompile)" Condition="Exists('%(_SkiaPortableCompile.Identity)')" />
+      <RuntimeCopyLocalItems Include="@(_SkiaPortableRuntime)" Condition="Exists('%(_SkiaPortableRuntime.Identity)')" />
+      <ResourceCopyLocalItems Include="@(_SkiaPortableResource)" Condition="Exists('%(_SkiaPortableResource.Identity)')" />
+    </ItemGroup>
+
+    <Message Importance="normal" Text="Skia iOS host: portable assets for @(SkiaPortablePackage)" />
+  </Target>
+
+  <!--
+    Incremental builds. The iOS SDK copies assemblies into its post-processing folder and the app bundle only when the
+    source is newer than the copy already there, and a swapped assembly is usually the older file (both come from the
+    NuGet cache). So whenever the set of swapped assemblies changes, those copies are deleted and made again, and the
+    codesign stamps are cleared so the bundle is signed again.
+  -->
+  <Target Name="_SkiaInvalidatePortablePackageCopies" AfterTargets="ResolvePackageAssets" DependsOnTargets="_SkiaUsePortablePackageAssets">
+    <PropertyGroup>
+      <_SkiaPortableMarker>$(IntermediateOutputPath)skia-portable-assets.txt</_SkiaPortableMarker>
+      <_SkiaPortablePrevious Condition="Exists('$(_SkiaPortableMarker)')">$([System.IO.File]::ReadAllText('$(_SkiaPortableMarker)').Trim())</_SkiaPortablePrevious>
+      <!-- One line ('|'-separated): WriteLinesToFile would split a ';' list into lines. -->
+      <_SkiaPortableCurrent>@(_SkiaPortableRuntime->'%(Identity)', '|')</_SkiaPortableCurrent>
+      <_SkiaPortableChanged Condition="'$(_SkiaPortablePrevious)' != '$(_SkiaPortableCurrent)'">true</_SkiaPortableChanged>
+      <_SkiaPostprocessedDir>$(DeviceSpecificIntermediateOutputPath)postprocessed-assemblies</_SkiaPostprocessedDir>
+    </PropertyGroup>
+
+    <RemoveDir Directories="$(_SkiaPostprocessedDir)" Condition="'$(_SkiaPortableChanged)' == 'true' And Exists('$(_SkiaPostprocessedDir)')" />
+    <RemoveDir Directories="$(DeviceSpecificIntermediateOutputPath)codesign" Condition="'$(_SkiaPortableChanged)' == 'true' And Exists('$(DeviceSpecificIntermediateOutputPath)codesign')" />
+    <WriteLinesToFile File="$(_SkiaPortableMarker)" Lines="$(_SkiaPortableCurrent)" Overwrite="true"
+                      Condition="'$(_SkiaPortableChanged)' == 'true'" />
+    <ItemGroup>
+      <FileWrites Include="$(_SkiaPortableMarker)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The app bundle's copies (an iOS bundle is flat: assemblies sit at its root), once the SDK knows where it is. -->
+  <Target Name="_SkiaInvalidatePortableBundleCopies" AfterTargets="_GenerateBundleName" Condition="'$(_SkiaPortableChanged)' == 'true' And '$(AppBundleDir)' != ''">
+    <ItemGroup>
+      <_SkiaStaleBundleAssembly Include="@(_SkiaPortableRuntime->'$(AppBundleDir)/%(DestinationSubPath)')" />
+    </ItemGroup>
+    <Delete Files="@(_SkiaStaleBundleAssembly)" />
+  </Target>
+</Project>

@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="../../../src/Platform.Maui.Skia.iOS/buildTransitive/Platform.Maui.Skia.iOS.props" />
+
+    <!-- No UseMaui: MAUI's packages are referenced directly (through the shared gallery and the host), so none of the
+         native UIKit backend's build steps run. The host swaps MAUI's iOS assemblies for its portable ones. -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-ios</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+        <RootNamespace>SampleSkia.iOS</RootNamespace>
+        <ApplicationId>org.shiny.skia.sample</ApplicationId>
+        <ApplicationTitle>MAUI Skia</ApplicationTitle>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <!-- The gallery's fonts, images and raw assets, shared with the web sample, at the app bundle's root. -->
+    <ItemGroup>
+        <BundleResource Include="..\..\SampleWeb\Resources\Fonts\*.ttf" Link="Resources\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleWeb\Resources\Images\*" Link="Resources\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleWeb\Resources\Raw\*.*" Link="Resources\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="Resources\hybrid\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleWeb\Resources\Raw\OfficeFonts\*.ttf" Link="Resources\OfficeFonts\%(Filename)%(Extension)" />
+        <BundleResource Include="..\SampleSkia.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="Resources\AgentRecordings\%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.iOS\Platform.Maui.Skia.iOS.csproj" />
+        <ProjectReference Include="..\SampleSkia.Shared\SampleSkia.Shared.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time (see NoReflection.props for samples). -->
+    <PropertyGroup>
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+    </PropertyGroup>
+    <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- Package consumers get these from the package's build folder; a project reference imports them. -->
+    <Import Project="../../../src/Platform.Maui.Skia.iOS/buildTransitive/Platform.Maui.Skia.iOS.targets" />
+
+</Project>

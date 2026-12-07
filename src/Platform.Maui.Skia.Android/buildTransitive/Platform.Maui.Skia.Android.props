@@ -1,0 +1,50 @@
+<Project>
+  <!--
+    Packages whose net11.0-android build is written for MAUI's native Android backend (Android View handlers, native services) rather
+    than for a host that draws everything itself. The Skia Android host uses their portable net11.0 builds instead (see
+    Platform.Maui.Skia.Android.targets). Unlike macOS, MAUI itself ships Android assemblies, so its own Core, Controls and Maps
+    are on the list.
+
+    Kept native on purpose:
+    - Microsoft.Maui.Essentials and Microsoft.Maui.Graphics: Essentials doesn't depend on MAUI's handlers, so its Android
+      build (preferences, secure storage, device info, sensors, ...) works under the drawn backend as it is.
+    - SkiaSharp and HarfBuzzSharp: their Android builds load the native libraries packaged in the APK.
+
+    These are props so an app can change the list in its project file:
+
+      <ItemGroup>
+        <SkiaPortablePackage Include="Some.Other.Package" />
+        <SkiaPortablePackage Remove="Shiny.Gamepad" />
+      </ItemGroup>
+
+    Set SkiaUsePortablePackageAssets to false to turn the swap off entirely (the app then can't use the drawn backend).
+  -->
+  <PropertyGroup>
+    <SkiaUsePortablePackageAssets Condition="'$(SkiaUsePortablePackageAssets)' == ''">true</SkiaUsePortablePackageAssets>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(SkiaUsePortablePackageAssets)' == 'true'">
+    <!-- .NET MAUI -->
+    <SkiaPortablePackage Include="Microsoft.Maui.Core" />
+    <SkiaPortablePackage Include="Microsoft.Maui.Controls.Core" />
+    <SkiaPortablePackage Include="Microsoft.Maui.Controls.Xaml" />
+    <SkiaPortablePackage Include="Microsoft.Maui.Controls.Maps" />
+    <SkiaPortablePackage Include="Microsoft.Maui.Maps" />
+    <SkiaPortablePackage Include="Microsoft.Maui.Graphics.Skia" />
+    <SkiaPortablePackage Include="SkiaSharp.Views.Maui.Core" />
+    <SkiaPortablePackage Include="SkiaSharp.Views.Maui.Controls" />
+    <!-- Shiny -->
+    <SkiaPortablePackage Include="Shiny.Maui.Shell" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Agents" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Desktop" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Diagram" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.FloorPlan" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Foldables" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Gamepad" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Keyframe" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Markdown" />
+    <SkiaPortablePackage Include="Shiny.Maui.Controls.Office" />
+    <SkiaPortablePackage Include="Shiny.Gamepad" />
+  </ItemGroup>
+</Project>

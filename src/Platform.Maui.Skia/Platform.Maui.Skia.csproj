@@ -16,6 +16,8 @@
     <ItemGroup>
         <InternalsVisibleTo Include="Platform.Maui.Skia.Web" />
         <InternalsVisibleTo Include="Platform.Maui.Skia.MacOS" />
+        <InternalsVisibleTo Include="Platform.Maui.Skia.iOS" />
+        <InternalsVisibleTo Include="Platform.Maui.Skia.Android" />
         <InternalsVisibleTo Include="Platform.Maui.Skia.Tests" />
     </ItemGroup>
 
