@@ -5,7 +5,7 @@
         <RootNamespace>Shiny.Maui.Controls.Skia</RootNamespace>
         <!-- Local to this repo: built as part of SampleSkia, never published to NuGet. -->
         <IsPackable>false</IsPackable>
-        <Description>Shiny .NET MAUI controls on the Skia-drawn backend: the keyboard shortcut key source and Shiny's borderless text fields (no custom handlers).</Description>
+        <Description>Shiny .NET MAUI controls on the Skia-drawn backend: the keyboard shortcut key source and Shiny's borderless text fields (no custom handlers: those are in Shiny.Maui.Controls.Skia.Handlers).</Description>
         <IsTrimmable>true</IsTrimmable>
         <NoWarn>$(NoWarn);CS1591</NoWarn>
     </PropertyGroup>

@@ -20,8 +20,8 @@ public static class MauiProgram
 			.UseMauiMapsSkia()
 			// The Shiny Controls tab: the core controls plus the Skia pieces from this repo.
 			.UseShinyControls()
-			// Shiny.Maui.Controls.Skia: the grids and carousel the package only has native handlers for, the keyboard
-			// shortcut key source and frameless drawing for Shiny's borderless text fields.
+			// Shiny.Maui.Controls.Skia: the keyboard shortcut key source and frameless drawing for Shiny's borderless text
+			// fields.
 			.UseShinyControlsSkia()
 			// The desktop add-on with the quick entry window, as the controls sample registers it. The tray, hot keys and
 			// notch window it also adds report themselves unsupported where the backend has nothing behind them. The
@@ -31,9 +31,13 @@ public static class MauiProgram
 			// doesn't draw here. It goes before UseShinyOfficeSkia so the Skia canvas handler wins.
 			.UseShinyFloorPlan()
 			// The Office controls draw on SKCanvasView. UseShinyOfficeSkia is UseShinyOffice + UseSkiaSharpSkia (in that
-			// order: the last registration for a view type wins) plus the editors' and the Spreadsheet's keyboard
-			// handlers. It replaces UseSkiaSharpSkia for the whole app, so SKCanvasView everywhere is drawn by it.
+			// order: the last registration for a view type wins). It replaces UseSkiaSharpSkia for the whole app, so
+			// SKCanvasView everywhere is drawn by it.
 			.UseShinyOfficeSkia()
+			// Shiny.Maui.Controls.Skia.Handlers: StaggeredGrid, VirtualizedGrid, CarouselGallery, the Office editors' and
+			// the Spreadsheet's keyboard, FrostedGlassView's blur, the chat composer's borderless editor and Gantt bar
+			// drags. After UseShinyOfficeSkia, whose SKCanvasView handler it extends.
+			.UseShinyControlsSkiaHandlers()
 			.UseShinyGamepad()
 			// MediaElement and VideoText, with the video drawn inside the scene from the host's players.
 			.UseShinyMediaElementSkia()
