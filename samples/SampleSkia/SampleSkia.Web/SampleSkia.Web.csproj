@@ -13,9 +13,9 @@
         <ApplicationId>org.shiny.skia.gallery</ApplicationId>
         <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
         <ApplicationVersion>1</ApplicationVersion>
-        <!-- Trimmed but interpreted: .NET 11's Mono AOT compiler crashes on SkiaSharp 4.159's SkiaSharp.dll (an sgen
-             assertion in mono-aot-cross). Drawing runs in native Skia either way; turn this on once that's fixed. -->
-        <RunAOTCompilation>false</RunAOTCompilation>
+        <!-- AOT-compiled on publish (needs the wasm-tools workload). The backend's targets leave SkiaSharp.dll to the
+             interpreter, which .NET 11's AOT compiler can't compile (docs/skia/web-aot.md). -->
+        <RunAOTCompilation>true</RunAOTCompilation>
         <!-- Content-hashed framework script names through index.html's import map (see the comment there). -->
         <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
     </PropertyGroup>

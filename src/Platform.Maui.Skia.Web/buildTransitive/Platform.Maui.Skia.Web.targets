@@ -14,6 +14,18 @@
         <EmccExportedRuntimeMethod Include="GL" />
     </ItemGroup>
 
+    <!--
+      AOT (RunAOTCompilation=true): .NET 11's mono-aot-cross aborts on SkiaSharp 4.159's SkiaSharp.dll (an assertion in
+      sgen-alloc.c, see docs/skia/web-aot.md), so that one assembly is left to the interpreter while everything else is
+      AOT-compiled. The WebAssembly SDK skips any assembly listed in _AOT_InternalForceInterpretAssemblies (matched by
+      file name) and bundles it as IL. A plain item, not a target, so it also exists in the SDK's nested publish build
+      (WasmNestedPublishApp, where _IsPublishing is cleared). Set MauiSkiaWebAotInterpretSkiaSharp=false to AOT it once
+      the compiler is fixed.
+    -->
+    <ItemGroup Condition="'$(MauiSkiaWebAotInterpretSkiaSharp)' != 'false' and ('$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true')">
+        <_AOT_InternalForceInterpretAssemblies Include="SkiaSharp.dll" />
+    </ItemGroup>
+
     <!-- The app's identity for IAppInfo, through runtimeconfig.json (AppContext.GetData) rather than assembly attributes. -->
     <ItemGroup Condition="'$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true'">
         <RuntimeHostConfigurationOption Include="Platform.Maui.Skia.ApplicationTitle" Value="$(ApplicationTitle)" Condition="'$(ApplicationTitle)' != ''" />

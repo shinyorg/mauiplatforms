@@ -90,6 +90,8 @@ jobs:
 
     - name: Publish Skia Web Sample
       # The gallery on the drawn backend (Platform.Maui.Skia.Web): a separate app, deployed beside the web sample.
+      # AOT-compiled like the web sample (wasm-tools above); the backend's targets leave SkiaSharp.dll to the
+      # interpreter, which .NET 11's AOT compiler can't compile (docs/skia/web-aot.md).
       run: dotnet publish samples/SampleSkia/SampleSkia.Web/SampleSkia.Web.csproj -c Release -o artifacts/SampleSkia -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
 
     - name: Web Smoke Test (headless Chrome)
