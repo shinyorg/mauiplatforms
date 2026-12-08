@@ -44,7 +44,9 @@ Rules for node authors (also in the XML docs of `SkiaView`):
 - Anything that changes what `OnDraw`/`OnDrawOverlay` draws calls `Invalidate()`. Moves and resizes need nothing.
   `InvalidateLayout()` damages nothing by itself (MAUI invalidates the measure of every ancestor up to the page).
 - A node that draws outside its bounds by more than `PaintMargin` overrides `PaintBounds` (RefreshView's pull
-  indicator does) or clips its drawing (the map now clips its tiles to its bounds).
+  indicator does; a GraphicsView assumes 16 units, since an `IDrawable` isn't clipped and icon strokes and bounce
+  animations reach past its rect) or clips its drawing (the map now clips its tiles to its bounds: it used to paint
+  whole tiles over the page around it, which partial frames turned into stale tiles).
 - An override of `ClipChildren` that clips differently overrides `ChildClipBounds` too (Border, ImageButton do).
 - A node whose drawing doesn't depend on hover/pressed returns false from `DrawsPointerState` (layouts, borders,
   pages), so a pointer moving through containers doesn't repaint them.
