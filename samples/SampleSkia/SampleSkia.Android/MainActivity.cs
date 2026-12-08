@@ -14,7 +14,7 @@ namespace SampleSkia.Android;
 	Theme = "@android:style/Theme.DeviceDefault.NoActionBar", ConfigurationChanges = HandledConfigurationChanges)]
 public class MainActivity : SkiaActivity
 {
-	static readonly string[] HookNames = ["SKIA_SNAPSHOT", "SKIA_PAGE", "SKIA_TOUR"];
+	static readonly string[] HookNames = ["SKIA_SNAPSHOT", "SKIA_PAGE", "SKIA_TOUR", "SKIA_START_PAGE", "SKIA_A11Y_DUMP"];
 
 	protected override void OnCreate(Bundle? savedInstanceState)
 	{
