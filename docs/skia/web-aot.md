@@ -85,7 +85,9 @@ Trimming doesn't matter (the untrimmed package DLL fails the same way). The diff
 1,100 of SkiaSharp's P/Invokes gained `[UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]`. They are
 `[LibraryImport]`s that need no marshalling, so the LibraryImport generator emits a plain `pinvokeimpl` method and copies
 the attribute onto it. One such method is enough to crash the compiler; `[UnmanagedCallConv]` without the `CallConvs`
-array compiles. HarfBuzzSharp (same generator, `[UnmanagedCallersOnly]` callbacks, no `UnmanagedCallConv`) compiles.
+array compiles. HarfBuzzSharp 14.2 (same generator, `[UnmanagedCallersOnly]` callbacks, no `UnmanagedCallConv`) compiles,
+but HarfBuzzSharp 15.0.0.100 (the version text shaping uses, paired with SkiaSharp 4.159) hits the same assertion, so the
+package leaves `HarfBuzzSharp.dll` to the interpreter as well (fixed after 0.1.0-beta.2, which listed only SkiaSharp.dll).
 
 The likely culprit is the code that reads `UnmanagedCallConvAttribute.CallConvs` (a `Type[]` named argument) on a
 P/Invoke while the AOT compiler builds its wrapper (`mono_marshal_set_callconv_from_unmanaged_callconv_attribute` in
