@@ -16,12 +16,14 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 	readonly LinuxSkiaApplication _application;
 	readonly Gtk.ApplicationWindow _window;
 	readonly Gtk.Widget _surface;
+	readonly Gtk.Overlay _overlay;
 	readonly Gtk.GLArea? _glArea;
 	readonly Gtk.Picture? _picture;
 	readonly Gtk.IMMulticontext _im;
 	readonly Gdk.Clipboard _clipboard;
 	readonly Dictionary<SkiaCursor, Gdk.Cursor?> _cursors = new();
 	SkiaRoot? _root;
+	Accessibility.LinuxAccessibility? _accessibility;
 	GRContext? _gr;
 	bool _glFailed;
 	int _pixelWidth;
@@ -73,7 +75,10 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 			if (args.Pspec.GetName() == "scale-factor")
 				_root?.OnHostResized();
 		};
-		_window.SetChild(_surface);
+		// The surface, with the accessibility layer (invisible proxy widgets, see LinuxAccessibility) over it.
+		_overlay = Gtk.Overlay.New();
+		_overlay.SetChild(_surface);
+		_window.SetChild(_overlay);
 		_clipboard = _surface.GetClipboard();
 		Clipboard = new LinuxClipboard(_clipboard);
 
@@ -126,7 +131,12 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 
 	internal void RemoveTickCallback(uint id) => _surface.RemoveTickCallback(id);
 
-	public void Attach(SkiaRoot root) => _root = root;
+	public void Attach(SkiaRoot root)
+	{
+		_root = root;
+		_accessibility?.Dispose();
+		_accessibility = Accessibility.LinuxAccessibility.TryCreate(_surface, _overlay, root);
+	}
 
 	public Size Size
 	{
@@ -247,6 +257,7 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 		if (_closing)
 			return;
 		_closing = true;
+		DisposeAccessibility();
 		_application.OnHostClosed(this);
 		_window.Destroy();
 	}
@@ -256,9 +267,16 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 		if (_closing)
 			return;
 		_closing = true;
+		DisposeAccessibility();
 		_application.OnHostClosed(this);
 		if (_root is { } root)
 			_application.OnWindowClosed(root);
+	}
+
+	void DisposeAccessibility()
+	{
+		_accessibility?.Dispose();
+		_accessibility = null;
 	}
 
 	void OnActiveChanged()
@@ -380,11 +398,7 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 			_fallbackPicture.SetCanShrink(true);
 			_fallbackPicture.SetContentFit(Gtk.ContentFit.Fill);
 			_fallbackPicture.SetCanTarget(false);
-			var overlay = Gtk.Overlay.New();
-			_window.SetChild(null);
-			overlay.SetChild(_surface);
-			overlay.AddOverlay(_fallbackPicture);
-			_window.SetChild(overlay);
+			_overlay.AddOverlay(_fallbackPicture);
 			_surface.GrabFocus();
 			RequestFrame();
 			return false;
@@ -502,7 +516,9 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 				return;
 			_root?.OnKeyUp(KeyName(args.Keyval), Modifiers(args.State));
 		};
-		_surface.AddController(keys);
+		// On the overlay, not the surface: when the scene's focused item has its accessibility proxy focused (see
+		// LinuxAccessibility.SyncFocus), key events bubble up to the overlay from the proxy, as they do from the surface.
+		_overlay.AddController(keys);
 
 		var focus = Gtk.EventControllerFocus.New();
 		focus.OnEnter += (_, _) =>
@@ -511,7 +527,7 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 				_im.FocusIn();
 		};
 		focus.OnLeave += (_, _) => _im.FocusOut();
-		_surface.AddController(focus);
+		_overlay.AddController(focus);
 
 		_im.OnCommit += (_, args) =>
 		{
