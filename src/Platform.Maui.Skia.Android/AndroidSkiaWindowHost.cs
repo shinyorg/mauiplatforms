@@ -1,6 +1,7 @@
 using Android.Content;
 using Android.Graphics;
 using Android.Opengl;
+using Android.OS;
 using Android.Runtime;
 using Android.Text;
 using Android.Views;
@@ -277,7 +278,24 @@ sealed class SkiaSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographe
 		Holder?.AddCallback(this);
 		Focusable = true;
 		FocusableInTouchMode = true;
+		ImportantForAccessibility = ImportantForAccessibility.Yes;
+		_accessibility = new SkiaAccessibilityProvider(this, host);
 	}
+
+	// ── Accessibility (TalkBack) ────────────────────────────────────────────
+
+	readonly SkiaAccessibilityProvider _accessibility;
+
+	public override global::Android.Views.Accessibility.AccessibilityNodeProvider? AccessibilityNodeProvider => _accessibility;
+
+	/// <summary>The host node: the view's own description, which the provider fills with the scene's nodes.</summary>
+	internal void InitializeHostNodeInfo(global::Android.Views.Accessibility.AccessibilityNodeInfo info) => base.OnInitializeAccessibilityNodeInfo(info);
+
+	internal bool PerformHostAction(global::Android.Views.Accessibility.Action action, Bundle? arguments) => base.PerformAccessibilityAction(action, arguments);
+
+	// Touch exploration arrives as hover events: TalkBack moves to the node under the finger.
+	protected override bool DispatchHoverEvent(MotionEvent? e)
+		=> e is not null && _accessibility.OnHover(e) || base.DispatchHoverEvent(e);
 
 	// ── EGL and drawing ─────────────────────────────────────────────────────
 
@@ -460,6 +478,7 @@ sealed class SkiaSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographe
 		surface.Flush();
 		_gr.Flush();
 		EGL14.EglSwapBuffers(_display, _surface);
+		_accessibility.OnFrame();
 	}
 
 	// ── Touch and mouse ─────────────────────────────────────────────────────

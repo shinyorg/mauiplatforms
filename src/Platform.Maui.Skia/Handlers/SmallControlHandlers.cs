@@ -291,12 +291,24 @@ public class SkiaStepperView : SkiaView
 	/// <summary>The stepper's value as assistive technology reads it (the handler keeps it current).</summary>
 	public string? ValueText { get; set; }
 
-	/// <summary>Where the value sits between the minimum and maximum, 0 to 1.</summary>
-	public double? ValueFraction { get; set; }
+	/// <summary>The stepper's range, value and interval as assistive technology sees them (the handler keeps it current).</summary>
+	public SkiaSemanticRange? Range { get; set; }
 
 	protected internal override string? SemanticValue => ValueText;
 
-	protected internal override double? SemanticRangeFraction => ValueFraction;
+	protected internal override SkiaSemanticRange? SemanticRange => Range;
+
+	/// <summary>A screen reader's adjustment: one step toward the asked value.</summary>
+	protected internal override bool SemanticSetValue(double value)
+	{
+		if (Range is not { } range || value.Equals(range.Current))
+			return false;
+		var direction = value > range.Current ? 1 : -1;
+		if (direction > 0 ? !CanIncrement : !CanDecrement)
+			return false;
+		Stepped?.Invoke(this, direction);
+		return true;
+	}
 
 	public bool CanDecrement { get; set; } = true;
 	public bool CanIncrement { get; set; } = true;
@@ -429,7 +441,7 @@ public class StepperHandler : SkiaViewHandler<IStepper, SkiaStepperView>
 		handler.PlatformView.CanDecrement = view.Value > view.Minimum;
 		handler.PlatformView.CanIncrement = view.Value < view.Maximum;
 		handler.PlatformView.ValueText = view.Value.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
-		handler.PlatformView.ValueFraction = view.Maximum > view.Minimum ? Math.Clamp((view.Value - view.Minimum) / (view.Maximum - view.Minimum), 0, 1) : null;
+		handler.PlatformView.Range = new SkiaSemanticRange(view.Minimum, view.Maximum, view.Value, view.Interval);
 		handler.PlatformView.Invalidate();
 	}
 }

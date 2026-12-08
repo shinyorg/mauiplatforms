@@ -120,8 +120,6 @@ sealed class IosAccessibilityElement : UIAccessibilityElement
 {
 	static ulong? s_textFieldTraits;
 	static ulong? s_secureTextFieldTraits;
-	static ulong? s_sliderTraits;
-	static ulong? s_progressTraits;
 
 	readonly IosAccessibility _bridge;
 
@@ -187,7 +185,7 @@ sealed class IosAccessibilityElement : UIAccessibilityElement
 				SkiaSemanticRole.Slider or SkiaSemanticRole.Stepper => UIAccessibilityTrait.Adjustable,
 				SkiaSemanticRole.ProgressBar => UIAccessibilityTrait.UpdatesFrequently,
 				SkiaSemanticRole.TextField => UIAccessibilityTrait.None,
-				SkiaSemanticRole.Group or SkiaSemanticRole.List or SkiaSemanticRole.MenuBar => UIAccessibilityTrait.None,
+				SkiaSemanticRole.Group or SkiaSemanticRole.List or SkiaSemanticRole.MenuBar or SkiaSemanticRole.ScrollView => UIAccessibilityTrait.None,
 				_ => UIAccessibilityTrait.StaticText,
 			};
 			if (node.Selected == true)
@@ -199,10 +197,6 @@ sealed class IosAccessibilityElement : UIAccessibilityElement
 				value |= UIAccessibilityTraits.ToggleButton.GetConstantValue() ?? 0;
 			if (node.Role == SkiaSemanticRole.TextField)
 				value |= node.IsPassword ? SecureTextFieldTraits : TextFieldTraits;
-			if (node.Role == SkiaSemanticRole.Slider)
-				value |= SliderTraits;
-			if (node.Role == SkiaSemanticRole.ProgressBar)
-				value |= ProgressTraits;
 			// Being edited (the scene's focused field, the keyboard typing into it): what a first-responder UITextField
 			// adds, and what tells VoiceOver and XCUITest the field has keyboard focus.
 			if (node.Role == SkiaSemanticRole.TextField && node.IsFocused && _bridge.Root.IsTextInputFocused)
@@ -222,11 +216,6 @@ sealed class IosAccessibilityElement : UIAccessibilityElement
 	static ulong TextFieldTraits => s_textFieldTraits ??= (ulong)new UITextField().AccessibilityTraits;
 
 	static ulong SecureTextFieldTraits => s_secureTextFieldTraits ??= (ulong)new UITextField { SecureTextEntry = true }.AccessibilityTraits;
-
-	// The same for sliders and progress bars: UI tests then see them as a slider and a progress indicator.
-	static ulong SliderTraits => s_sliderTraits ??= (ulong)new UISlider().AccessibilityTraits;
-
-	static ulong ProgressTraits => s_progressTraits ??= (ulong)new UIProgressView().AccessibilityTraits;
 
 	// ── Actions ─────────────────────────────────────────────────────────────
 
@@ -289,7 +278,7 @@ sealed class IosAccessibilityElement : UIAccessibilityElement
 			_bridge.Act(root => SkiaAccessibility.Perform(root, node.Id, SkiaSemanticAction.ShowOnScreen));
 			UIAccessibility.PostNotification(UIAccessibilityPostNotification.LayoutChanged, this);
 		}
-		if (node.Actions.HasFlag(SkiaSemanticActions.Focus) && node.Role != SkiaSemanticRole.TextField && !_bridge.Root.IsTextInputFocused)
+		if (node.Capabilities.HasFlag(SkiaSemanticCapabilities.Focus) && node.Role != SkiaSemanticRole.TextField && !_bridge.Root.IsTextInputFocused)
 			_bridge.Act(root => SkiaAccessibility.Perform(root, node.Id, SkiaSemanticAction.Focus));
 	}
 }

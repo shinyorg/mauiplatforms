@@ -96,35 +96,33 @@ public class SkiaScrollView : SkiaView
 		SetOffset(new Point(offset.X + dx, offset.Y + dy));
 	}
 
-	/// <summary>Whether an accessibility scroll (<see cref="ScrollPage"/>) would move this view.</summary>
-	public bool CanScrollFor(SkiaSemanticAction action) => PageTarget(action) is { } target && target != ChildrenOffset;
-
-	/// <summary>Scrolls a page for assistive technology (VoiceOver's three-finger swipe, TalkBack's scroll actions).</summary>
-	public bool ScrollPage(SkiaSemanticAction action)
+	protected internal override SkiaSemanticScroll SemanticScroll
 	{
-		if (PageTarget(action) is not { } target || target == ChildrenOffset)
-			return false;
-		ScrollTo(target.X, target.Y, animated: false);
-		return true;
-	}
-
-	Point? PageTarget(SkiaSemanticAction action)
-	{
-		var offset = ChildrenOffset;
-		// A page, less a line of overlap so the reader keeps their place.
-		var pageX = Math.Max(1, Width - 40);
-		var pageY = Math.Max(1, Height - 40);
-		var vertical = MaxY > 0;
-		Point? target = action switch
+		get
 		{
-			SkiaSemanticAction.ScrollForward when vertical => new Point(offset.X, offset.Y + pageY),
-			SkiaSemanticAction.ScrollBackward when vertical => new Point(offset.X, offset.Y - pageY),
-			SkiaSemanticAction.ScrollForward or SkiaSemanticAction.ScrollRight => new Point(offset.X + pageX, offset.Y),
-			SkiaSemanticAction.ScrollBackward or SkiaSemanticAction.ScrollLeft => new Point(offset.X - pageX, offset.Y),
-			_ => null,
-		};
-		return target is { } t ? new Point(Math.Clamp(t.X, 0, MaxX), Math.Clamp(t.Y, 0, MaxY)) : null;
+			var offset = ChildrenOffset;
+			var horizontal = !ScrollsVertically && ScrollsHorizontally;
+			var position = horizontal ? offset.X : offset.Y;
+			var max = horizontal ? MaxX : MaxY;
+			var scroll = SkiaSemanticScroll.Container | (horizontal ? SkiaSemanticScroll.Horizontal : SkiaSemanticScroll.None);
+			if (position < max - 0.5)
+				scroll |= SkiaSemanticScroll.Forward;
+			if (position > 0.5)
+				scroll |= SkiaSemanticScroll.Backward;
+			return scroll;
+		}
 	}
+
+	/// <summary>A screen reader's page scroll: most of a viewport, so the last visible line stays in view.</summary>
+	protected internal override bool SemanticScrollPage(bool forward)
+	{
+		var horizontal = !ScrollsVertically && ScrollsHorizontally;
+		var page = (horizontal ? Width : Height) * 0.8 * (forward ? 1 : -1);
+		var before = ChildrenOffset;
+		ScrollTo(before.X + (horizontal ? page : 0), before.Y + (horizontal ? 0 : page), animated: false);
+		return ChildrenOffset != before;
+	}
+
 
 	/// <summary>"Page 2 of 5" style position for assistive technology after a page scroll (1-based page, page count).</summary>
 	public (int Page, int Pages) PagePosition

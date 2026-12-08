@@ -16,25 +16,44 @@ public sealed record SkiaSemanticNode(
 	string? Placeholder,
 	Rect Bounds)
 {
-	/// <summary>What a bridge can ask of the item (<see cref="SkiaAccessibility.Perform"/>, <see cref="SkiaAccessibility.SetText"/>).</summary>
-	public SkiaSemanticActions Actions { get; init; }
+	// Optional extras for bridges with richer models (Android's node provider, Apple's); the web mirror reads few of them.
 
-	/// <summary>The item holds the window's keyboard focus.</summary>
+	/// <summary>The drawn view the node reads (for a virtual part, the view that owns it); actions go to it.</summary>
+	internal SkiaView? Source { get; init; }
+
+	/// <summary>Id of the nearest emitted ancestor node (a group, list or scroll container), or null at the top.</summary>
+	public string? ParentId { get; init; }
+
+	/// <summary>Position among its owner's virtual parts (see <see cref="SkiaView.AddVirtualSemantics"/>), else -1.</summary>
+	public int VirtualIndex { get; init; } = -1;
+
+	/// <summary>A slider's, stepper's or progress bar's range and value.</summary>
+	public SkiaSemanticRange? Range { get; init; }
+
+	/// <summary>Where <see cref="Range"/>'s value sits between its bounds, 0 to 1 (null without a range).</summary>
+	public double? RangeFraction => Range is { } r && r.Maximum > r.Minimum ? Math.Clamp((r.Current - r.Minimum) / (r.Maximum - r.Minimum), 0, 1) : null;
+
+	/// <summary>An editable field's selection or caret.</summary>
+	public SkiaTextSelection? TextSelection { get; init; }
+
+	/// <summary>For a scroll container: which way it can scroll now.</summary>
+	public SkiaSemanticScroll Scroll { get; init; }
+
+	public bool IsEditable { get; init; }
+	public bool IsPassword { get; init; }
+	public bool IsFocusable { get; init; }
+
+	/// <summary>The node has the scene's keyboard focus.</summary>
 	public bool IsFocused { get; init; }
+
+	/// <summary>What a bridge can ask of the item (<see cref="SkiaAccessibility.Perform"/>, <see cref="SkiaAccessibility.SetText"/>).</summary>
+	public SkiaSemanticCapabilities Capabilities { get; init; }
 
 	/// <summary>The view's AutomationId (UI tests find items by it).</summary>
 	public string? AutomationId { get; init; }
 
-	/// <summary>Text fields: the selection (the caret when its length is 0); -1 when the item has no text selection.</summary>
-	public int SelectionStart { get; init; } = -1;
-
-	public int SelectionLength { get; init; }
-
 	/// <summary>Text fields: an editor (several lines) rather than an entry.</summary>
 	public bool IsMultiline { get; init; }
-
-	/// <summary>Text fields: a password entry (its <see cref="Value"/> is null).</summary>
-	public bool IsPassword { get; init; }
 
 	public bool IsReadOnly { get; init; }
 
@@ -46,9 +65,6 @@ public sealed record SkiaSemanticNode(
 	/// whole bounds, outside the viewport; <see cref="SkiaSemanticAction.ShowOnScreen"/> scrolls it in.
 	/// </summary>
 	public bool IsOffscreen { get; init; }
-
-	/// <summary>Sliders, steppers and progress bars: where the value sits in its range, 0 to 1 (null when unknown).</summary>
-	public double? RangeFraction { get; init; }
 }
 
 /// <summary>A part of a drawn view that reads as an item of its own (see <see cref="SkiaView.AddVirtualSemantics"/>).</summary>
@@ -60,7 +76,7 @@ public readonly record struct SkiaVirtualSemantic(SkiaSemanticRole Role, string 
 
 /// <summary>What an item of the accessibility tree supports; host bridges expose the matching platform actions.</summary>
 [Flags]
-public enum SkiaSemanticActions
+public enum SkiaSemanticCapabilities
 {
 	None = 0,
 	/// <summary>Click / double tap: a tap at the item's center.</summary>
@@ -77,7 +93,7 @@ public enum SkiaSemanticActions
 	ShowMenu = 64,
 }
 
-/// <summary>An action a host bridge asks of an item (VoiceOver's press, increment, scroll, ...).</summary>
+/// <summary>An action a host bridge asks of an item by id (VoiceOver's press, increment, scroll, ...); see <see cref="SkiaAccessibility.Perform"/>.</summary>
 public enum SkiaSemanticAction
 {
 	Activate,
@@ -94,15 +110,9 @@ public enum SkiaSemanticAction
 	ShowOnScreen,
 }
 
-/// <summary>Implemented by drawn text editors so bridges can read and edit them like native fields (VoiceOver, TalkBack).</summary>
+/// <summary>Implemented by drawn text editors so bridges can map text ranges to the screen (VoiceOver's cursor, reading by line).</summary>
 public interface ISkiaSemanticText
 {
-	/// <summary>Replaces the whole text, as typing would (undo, MaxLength and change events apply). False when read-only.</summary>
-	bool SetSemanticText(string text);
-
-	/// <summary>Selects <paramref name="length"/> characters from <paramref name="start"/> (a caret when 0).</summary>
-	void SetSemanticSelection(int start, int length);
-
 	/// <summary>The bounding box of a range of the text, in window coordinates (null when it isn't laid out).</summary>
 	Rect? GetSemanticRangeBounds(int start, int length);
 
@@ -113,39 +123,62 @@ public interface ISkiaSemanticText
 	(int Start, int Length) GetSemanticLineRange(int line);
 }
 
+/// <summary>A range control's bounds, value and step (0 when the control has no fixed step).</summary>
+public readonly record struct SkiaSemanticRange(double Minimum, double Maximum, double Current, double Step = 0);
+
+/// <summary>A text selection; a caret when <see cref="Length"/> is 0.</summary>
+public readonly record struct SkiaTextSelection(int Start, int Length);
+
+/// <summary>What a scroll container can do now.</summary>
+[Flags]
+public enum SkiaSemanticScroll
+{
+	None = 0,
+	/// <summary>The view is a scroll container (even when its content fits right now).</summary>
+	Container = 1,
+	/// <summary>It can scroll down / right.</summary>
+	Forward = 2,
+	/// <summary>It can scroll up / left.</summary>
+	Backward = 4,
+	/// <summary>It scrolls sideways rather than vertically.</summary>
+	Horizontal = 8,
+}
+
 /// <summary>
-/// Reads a window's scene as an accessibility tree for a host bridge (ARIA in the browser, NSAccessibility,
+/// Reads a window's scene as an accessibility tree for a host bridge (ARIA in the browser, TalkBack, NSAccessibility,
 /// UIAccessibility): what assistive technology can reach right now (the top modal or overlay when one is up), in
-/// drawing order, skipping what's hidden, clipped away, excluded or decorative. Bridges act on items by id
-/// (<see cref="Perform"/>, <see cref="SetText"/>, <see cref="SetSelection"/>) and follow changes with
-/// <see cref="SkiaSemanticsMonitor"/>.
+/// drawing order, skipping what's hidden, clipped away, excluded or decorative. <see cref="SkiaSemanticActions"/>
+/// acts on its nodes; bridges that keep ids act with <see cref="Perform"/>, <see cref="SetText"/> and
+/// <see cref="SetSelection"/>, and follow changes with <see cref="SkiaSemanticsMonitor"/>.
 /// </summary>
 public static class SkiaAccessibility
 {
-	public static IReadOnlyList<SkiaSemanticNode> Collect(SkiaRoot root) => Collect(root, includeOffscreen: false);
+	public static IReadOnlyList<SkiaSemanticNode> Collect(SkiaRoot root) => Collect(root, includeScrollContainers: false);
 
 	/// <summary>
-	/// Reads the tree. With <paramref name="includeOffscreen"/>, the content of scroll views that is scrolled out of
-	/// view is read too, marked <see cref="SkiaSemanticNode.IsOffscreen"/> with its full bounds, so a screen reader can
-	/// move to it and bring it into view (<see cref="SkiaSemanticAction.ShowOnScreen"/>), as native lists allow.
+	/// Reads the tree. With <paramref name="includeScrollContainers"/>, scroll views are nodes too (role
+	/// <see cref="SkiaSemanticRole.ScrollView"/>, usually unlabeled) and parent what they contain, for bridges that
+	/// scroll a container (TalkBack's scroll actions). With <paramref name="includeOffscreen"/>, the content of scroll
+	/// views that is scrolled out of view is read too, marked <see cref="SkiaSemanticNode.IsOffscreen"/> with its full
+	/// bounds, so a screen reader can move to it and bring it into view (<see cref="SkiaSemanticAction.ShowOnScreen"/>).
 	/// </summary>
-	public static IReadOnlyList<SkiaSemanticNode> Collect(SkiaRoot root, bool includeOffscreen)
+	public static IReadOnlyList<SkiaSemanticNode> Collect(SkiaRoot root, bool includeScrollContainers, bool includeOffscreen = false)
 	{
 		var nodes = new List<SkiaSemanticNode>();
 		foreach (var layer in root.SemanticLayers())
-			Visit(layer, new VisitArea(root.Bounds, root.Bounds, false, includeOffscreen), nodes);
+			Visit(layer, new VisitArea(root.Bounds, root.Bounds, false, includeOffscreen, includeScrollContainers), nodes, null);
 		return nodes;
 	}
 
 	/// <param name="Clip">What an item must reach into to be read at all.</param>
 	/// <param name="Visible">What is on screen (smaller than <paramref name="Clip"/> inside scroll views when offscreen items are read).</param>
-	readonly record struct VisitArea(Rect Clip, Rect Visible, bool InScroll, bool IncludeOffscreen);
+	readonly record struct VisitArea(Rect Clip, Rect Visible, bool InScroll, bool IncludeOffscreen, bool ScrollContainers);
 
 	static readonly Rect Unbounded = new(-1e7, -1e7, 2e7, 2e7);
 
 	static bool HasArea(Rect r) => r.Width > 0 && r.Height > 0;
 
-	static void Visit(SkiaView view, VisitArea area, List<SkiaSemanticNode> nodes)
+	static void Visit(SkiaView view, VisitArea area, List<SkiaSemanticNode> nodes, string? parentId)
 	{
 		if (!view.IsVisible || view.Opacity <= 0 || view.Semantics.IsExcluded)
 			return;
@@ -155,27 +188,46 @@ public static class SkiaAccessibility
 			return;
 
 		var role = EffectiveRole(view);
-		if (role is { } r && Place(bounds, area) is { } placed && Node(view, r, placed.Bounds, area.InScroll) is { } node)
-			nodes.Add(placed.Offscreen ? node with { IsOffscreen = true } : node);
+		var scroll = area.ScrollContainers ? view.SemanticScroll : SkiaSemanticScroll.None;
+		if (role is null && scroll.HasFlag(SkiaSemanticScroll.Container))
+			role = SkiaSemanticRole.ScrollView;
+		var placed = role is not null ? Place(bounds, area) : null;
+		var node = role is { } r && placed is { } p ? Node(view, r, p.Bounds, area.InScroll) : null;
+		if (node is not null)
+		{
+			node = node with { ParentId = parentId, Scroll = scroll, IsOffscreen = placed!.Value.Offscreen };
+			nodes.Add(node);
+		}
+		var ownerId = node?.Id ?? parentId;
 
 		var virtuals = new List<SkiaVirtualSemantic>();
 		view.AddVirtualSemantics(virtuals);
-		var scrollAction = area.InScroll ? SkiaSemanticActions.Scroll : SkiaSemanticActions.None;
+		var scrollCapability = area.InScroll ? SkiaSemanticCapabilities.Scroll : SkiaSemanticCapabilities.None;
 		nodes.AddRange(virtuals
 			.Select((v, i) => (v, i, placed: Place(v.Bounds, area)))
 			.Where(x => x.placed is not null && x.v.Label.Length > 0)
 			.Select(x => new SkiaSemanticNode($"{view.SemanticId}.{x.i}", x.v.Role, x.v.Label, null, null, null, x.v.Selected, 0, view.IsEffectivelyEnabled && x.v.Enabled, null, x.placed!.Value.Bounds)
 			{
-				Actions = (VirtualActivates(x.v.Role) ? SkiaSemanticActions.Activate : SkiaSemanticActions.None) | scrollAction,
+				Source = view,
+				ParentId = ownerId,
+				VirtualIndex = x.i,
+				Capabilities = (VirtualActivates(x.v.Role) ? SkiaSemanticCapabilities.Activate : SkiaSemanticCapabilities.None) | scrollCapability,
 				IsOffscreen = x.placed!.Value.Offscreen,
 			}));
 
 		// Controls read as one item: their insides (a button's label, a field's text) aren't separate.
-		if (role is { } leaf && leaf is not (SkiaSemanticRole.Group or SkiaSemanticRole.List or SkiaSemanticRole.MenuBar))
+		if (role is { } leaf && !IsContainer(leaf))
 			return;
-		foreach (var child in view.Children.ToList())
-			Visit(child, ChildArea(view, bounds, reachable, area), nodes);
+		var childParent = node is not null && IsContainer(node.Role) ? node.Id : parentId;
+		var childArea = ChildArea(view, bounds, reachable, area);
+		// A child that blocks what's beneath it (an open flyout's scrim) hides the siblings drawn before it.
+		var children = view.Children.ToList();
+		var firstReachable = children.FindLastIndex(c => c.IsVisible && c.SemanticBlocksBelow);
+		foreach (var child in children.Skip(Math.Max(0, firstReachable)))
+			Visit(child, childArea, nodes, childParent);
 	}
+
+	static bool IsContainer(SkiaSemanticRole role) => role is SkiaSemanticRole.Group or SkiaSemanticRole.List or SkiaSemanticRole.ScrollView or SkiaSemanticRole.MenuBar;
 
 	/// <summary>Where an item reads: on screen (its visible part), offscreen in a scroll view (its whole bounds), or not at all.</summary>
 	static (Rect Bounds, bool Offscreen)? Place(Rect bounds, VisitArea area)
@@ -196,11 +248,11 @@ public static class SkiaAccessibility
 		var visible = bounds.Intersect(area.Visible);
 		// A scroll view's content reaches beyond its viewport when offscreen items are read.
 		var clip = scroll && area.IncludeOffscreen ? Unbounded : reachable;
-		return new VisitArea(clip, visible, inScroll, area.IncludeOffscreen);
+		return area with { Clip = clip, Visible = visible, InScroll = inScroll };
 	}
 
 	static bool VirtualActivates(SkiaSemanticRole role)
-		=> role is not (SkiaSemanticRole.Text or SkiaSemanticRole.Header or SkiaSemanticRole.Image or SkiaSemanticRole.Group or SkiaSemanticRole.List or SkiaSemanticRole.MenuBar);
+		=> role is not (SkiaSemanticRole.Text or SkiaSemanticRole.Header or SkiaSemanticRole.Image or SkiaSemanticRole.Group or SkiaSemanticRole.List or SkiaSemanticRole.MenuBar or SkiaSemanticRole.ScrollView);
 
 	static SkiaSemanticRole? EffectiveRole(SkiaView view)
 	{
@@ -227,8 +279,9 @@ public static class SkiaAccessibility
 		var label = FirstText(semantics.Description, labeledBy?.SemanticText, view.SemanticText, role == SkiaSemanticRole.TextField ? view.SemanticPlaceholder : null);
 		if (label.Length == 0 && role is SkiaSemanticRole.Text or SkiaSemanticRole.Header or SkiaSemanticRole.Group or SkiaSemanticRole.MenuBar)
 			return null;
+		var root = view.Root;
 		var textBox = view as Controls.SkiaTextBoxView;
-		var node = new SkiaSemanticNode(
+		return new SkiaSemanticNode(
 			view.SemanticId.ToString(System.Globalization.CultureInfo.InvariantCulture),
 			role,
 			label,
@@ -241,42 +294,39 @@ public static class SkiaAccessibility
 			view.SemanticPlaceholder,
 			shown)
 		{
-			Actions = ActionsFor(view, role, inScroll),
-			IsFocused = view.IsFocused,
+			Source = view,
+			Range = view.SemanticRange,
+			TextSelection = view.SemanticTextSelection,
+			IsEditable = view.AcceptsTextInput && view.SemanticTextSelection is not null,
+			IsPassword = view.SemanticIsPassword,
+			IsFocusable = view.IsFocusable && view.IsEffectivelyEnabled,
+			IsFocused = root is not null && root.FocusedView == view,
+			Capabilities = CapabilitiesFor(view, role, inScroll),
 			AutomationId = view.AutomationId,
-			RangeFraction = view.SemanticRangeFraction,
-		};
-		if (textBox is null)
-			return node;
-		return node with
-		{
-			SelectionStart = textBox.SelectionStart,
-			SelectionLength = textBox.SelectionLength,
-			IsMultiline = textBox.IsMultiline,
-			IsPassword = textBox.IsPassword,
-			IsReadOnly = textBox.IsReadOnly,
-			TextLength = textBox.Text.Length,
+			IsMultiline = textBox?.IsMultiline ?? false,
+			IsReadOnly = textBox?.IsReadOnly ?? false,
+			TextLength = textBox?.Text.Length ?? 0,
 		};
 	}
 
-	static SkiaSemanticActions ActionsFor(SkiaView view, SkiaSemanticRole role, bool inScroll)
+	static SkiaSemanticCapabilities CapabilitiesFor(SkiaView view, SkiaSemanticRole role, bool inScroll)
 	{
-		var actions = role switch
+		var capabilities = role switch
 		{
 			SkiaSemanticRole.Button or SkiaSemanticRole.CheckBox or SkiaSemanticRole.Switch or SkiaSemanticRole.RadioButton
-				or SkiaSemanticRole.Tab or SkiaSemanticRole.Link or SkiaSemanticRole.MenuItem or SkiaSemanticRole.TextField => SkiaSemanticActions.Activate,
-			SkiaSemanticRole.Slider or SkiaSemanticRole.Stepper => SkiaSemanticActions.Increment | SkiaSemanticActions.Decrement,
-			_ => SkiaSemanticActions.None,
+				or SkiaSemanticRole.Tab or SkiaSemanticRole.Link or SkiaSemanticRole.MenuItem or SkiaSemanticRole.TextField => SkiaSemanticCapabilities.Activate,
+			SkiaSemanticRole.Slider or SkiaSemanticRole.Stepper => SkiaSemanticCapabilities.Increment | SkiaSemanticCapabilities.Decrement,
+			_ => SkiaSemanticCapabilities.None,
 		};
 		if (view.IsFocusable && view.IsEffectivelyEnabled)
-			actions |= SkiaSemanticActions.Focus;
-		if (view is ISkiaSemanticText && view is not Controls.SkiaTextBoxView { IsReadOnly: true })
-			actions |= SkiaSemanticActions.SetText;
+			capabilities |= SkiaSemanticCapabilities.Focus;
+		if (view.AcceptsTextInput && view.SemanticTextSelection is not null && view is not Controls.SkiaTextBoxView { IsReadOnly: true })
+			capabilities |= SkiaSemanticCapabilities.SetText;
 		if (inScroll)
-			actions |= SkiaSemanticActions.Scroll;
+			capabilities |= SkiaSemanticCapabilities.Scroll;
 		if (view.HasContextMenu)
-			actions |= SkiaSemanticActions.ShowMenu;
-		return actions;
+			capabilities |= SkiaSemanticCapabilities.ShowMenu;
+		return capabilities;
 	}
 
 	static string FirstText(params string?[] candidates)
@@ -314,8 +364,8 @@ public static class SkiaAccessibility
 		{
 			SkiaSemanticAction.Activate => Tap(root, Center(root, view)),
 			SkiaSemanticAction.Focus => FocusView(root, view),
-			SkiaSemanticAction.Increment => Key(view, "ArrowUp"),
-			SkiaSemanticAction.Decrement => Key(view, "ArrowDown"),
+			SkiaSemanticAction.Increment => Adjust(view, 1),
+			SkiaSemanticAction.Decrement => Adjust(view, -1),
 			SkiaSemanticAction.ShowMenu => SecondaryClick(root, Center(root, view)),
 			SkiaSemanticAction.ShowOnScreen => ShowOnScreen(view),
 			_ => Scroll(view, action),
@@ -324,16 +374,11 @@ public static class SkiaAccessibility
 
 	/// <summary>Replaces a text field's text (VoiceOver editing, UI tests typing into the element).</summary>
 	public static bool SetText(SkiaRoot root, string id, string text)
-		=> Find(root, id) is ({ IsEffectivelyEnabled: true } and ISkiaSemanticText editable, < 0) && editable.SetSemanticText(text);
+		=> Find(root, id) is ({ IsEffectivelyEnabled: true } view, < 0) && view.SemanticSetText(text);
 
 	/// <summary>Moves a text field's selection (a caret when <paramref name="length"/> is 0).</summary>
 	public static bool SetSelection(SkiaRoot root, string id, int start, int length)
-	{
-		if (Find(root, id) is not (ISkiaSemanticText editable, < 0))
-			return false;
-		editable.SetSemanticSelection(start, length);
-		return true;
-	}
+		=> Find(root, id) is ({ } view, < 0) && view.SemanticSetTextSelection(start, length);
 
 	/// <summary>The page position of the nearest scroll view around the item (for "page 2 of 5" after a scroll), or null.</summary>
 	public static (int Page, int Pages)? ScrollPosition(SkiaRoot root, string id)
@@ -400,7 +445,7 @@ public static class SkiaAccessibility
 
 	static bool SecondaryClick(SkiaRoot root, Point position)
 	{
-		const long pointer = -0x5E4B;
+		const long pointer = -0x5E4C;
 		root.OnPointerPressed(pointer, position, SkiaPointerDevice.Mouse, SkiaPointerButtons.Secondary, SkiaKeyModifiers.None);
 		root.OnPointerReleased(pointer, position, SkiaPointerDevice.Mouse, SkiaPointerButtons.Secondary, SkiaKeyModifiers.None);
 		return true;
@@ -414,18 +459,30 @@ public static class SkiaAccessibility
 		return root.FocusedView == view;
 	}
 
-	static bool Key(SkiaView view, string key)
+	/// <summary>A step of a ranged view (its range's step, else a twentieth), else the arrow keys it answers to.</summary>
+	static bool Adjust(SkiaView view, int steps)
 	{
+		if (view.SemanticRange is { } range)
+		{
+			var step = range.Step > 0 ? range.Step : (range.Maximum - range.Minimum) / 20;
+			var target = Math.Clamp(range.Current + steps * step, Math.Min(range.Minimum, range.Maximum), Math.Max(range.Minimum, range.Maximum));
+			return !target.Equals(range.Current) && view.SemanticSetValue(target);
+		}
+		var key = steps > 0 ? "ArrowUp" : "ArrowDown";
 		var e = new SkiaKeyEventArgs(key, SkiaKeyModifiers.None);
 		view.RaiseKeyDown(e);
 		view.RaiseKeyUp(new SkiaKeyEventArgs(key, SkiaKeyModifiers.None));
 		return e.Handled;
 	}
 
+	/// <summary>A page of the nearest scroll view around the item that can move that way (vertical first; Left/Right only sideways ones).</summary>
 	static bool Scroll(SkiaView view, SkiaSemanticAction action)
 	{
-		var scroll = Ancestors(view).OfType<Controls.SkiaScrollView>().FirstOrDefault(s => s.CanScrollFor(action));
-		return scroll is not null && scroll.ScrollPage(action);
+		var sideways = action is SkiaSemanticAction.ScrollLeft or SkiaSemanticAction.ScrollRight;
+		var forward = action is SkiaSemanticAction.ScrollForward or SkiaSemanticAction.ScrollRight;
+		return Ancestors(view)
+			.Where(a => a.SemanticScroll.HasFlag(SkiaSemanticScroll.Container) && (!sideways || a.SemanticScroll.HasFlag(SkiaSemanticScroll.Horizontal)))
+			.Any(a => a.SemanticScrollPage(forward));
 	}
 
 	static bool ShowOnScreen(SkiaView view)
@@ -489,7 +546,7 @@ public sealed class SkiaSemanticsMonitor : IDisposable
 	object? _layer;
 	IReadOnlyList<SkiaSemanticNode> _reported = [];
 
-	/// <param name="includeOffscreen">Also read scroll view content scrolled out of view (see <see cref="SkiaAccessibility.Collect(SkiaRoot, bool)"/>).</param>
+	/// <param name="includeOffscreen">Also read scroll view content scrolled out of view (see <see cref="SkiaAccessibility.Collect(SkiaRoot, bool, bool)"/>).</param>
 	public SkiaSemanticsMonitor(SkiaRoot root, TimeSpan? delay = null, bool includeOffscreen = false)
 	{
 		_root = root;
@@ -535,7 +592,7 @@ public sealed class SkiaSemanticsMonitor : IDisposable
 		if (!_dirty)
 			return;
 		_dirty = false;
-		_nodes = SkiaAccessibility.Collect(_root, _includeOffscreen);
+		_nodes = SkiaAccessibility.Collect(_root, includeScrollContainers: false, _includeOffscreen);
 		var byId = new Dictionary<string, SkiaSemanticNode>(_nodes.Count);
 		foreach (var node in _nodes)
 			byId[node.Id] = node;
@@ -589,7 +646,7 @@ public sealed class SkiaSemanticsMonitor : IDisposable
 			.Select(p => p.New)
 			.ToList();
 		var selections = matched
-			.Where(p => p.New.SelectionStart >= 0 && (p.Old.SelectionStart != p.New.SelectionStart || p.Old.SelectionLength != p.New.SelectionLength))
+			.Where(p => p.New.TextSelection is not null && p.Old.TextSelection != p.New.TextSelection)
 			.Select(p => p.New)
 			.ToList();
 		var oldFocus = previous.FirstOrDefault(n => n.IsFocused)?.Id;

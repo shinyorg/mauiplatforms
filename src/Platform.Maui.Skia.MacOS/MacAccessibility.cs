@@ -56,7 +56,7 @@ sealed class MacAccessibility : IDisposable
 		_monitor.IsActive = true;
 		Sync();
 		var point = FromScreen(screenPoint);
-		var hit = _monitor.Nodes.LastOrDefault(n => !n.IsOffscreen && n.Bounds.Contains(point));
+		var hit = SkiaSemanticActions.HitTest(_monitor.Nodes.Where(n => !n.IsOffscreen).ToList(), point);
 		return hit is null ? null : _elements.GetValueOrDefault(hit.Id);
 	}
 
@@ -195,7 +195,7 @@ sealed class MacAccessibilityElement : NSAccessibilityElement
 			SkiaSemanticRole.Header => NSAccessibilityRoles.HeadingRole,
 			SkiaSemanticRole.Link => NSAccessibilityRoles.LinkRole,
 			SkiaSemanticRole.List => NSAccessibilityRoles.ListRole,
-			SkiaSemanticRole.Group => NSAccessibilityRoles.GroupRole,
+			SkiaSemanticRole.Group or SkiaSemanticRole.ScrollView => NSAccessibilityRoles.GroupRole,
 			SkiaSemanticRole.MenuBar => "AXMenuBar",
 			SkiaSemanticRole.MenuItem => NSAccessibilityRoles.MenuItemRole,
 			_ => NSAccessibilityRoles.StaticTextRole,
@@ -346,16 +346,16 @@ sealed class MacAccessibilityElement : NSAccessibilityElement
 
 	public override bool IsAccessibilitySelectorAllowed(Selector selector)
 	{
-		var actions = Node.Actions;
+		var actions = Node.Capabilities;
 		return selector.Name switch
 		{
-			"accessibilityPerformPress" => actions.HasFlag(SkiaSemanticActions.Activate),
-			"accessibilityPerformIncrement" => actions.HasFlag(SkiaSemanticActions.Increment),
-			"accessibilityPerformDecrement" => actions.HasFlag(SkiaSemanticActions.Decrement),
-			"accessibilityPerformShowMenu" => actions.HasFlag(SkiaSemanticActions.ShowMenu),
-			"setAccessibilityValue:" => actions.HasFlag(SkiaSemanticActions.SetText),
+			"accessibilityPerformPress" => actions.HasFlag(SkiaSemanticCapabilities.Activate),
+			"accessibilityPerformIncrement" => actions.HasFlag(SkiaSemanticCapabilities.Increment),
+			"accessibilityPerformDecrement" => actions.HasFlag(SkiaSemanticCapabilities.Decrement),
+			"accessibilityPerformShowMenu" => actions.HasFlag(SkiaSemanticCapabilities.ShowMenu),
+			"setAccessibilityValue:" => actions.HasFlag(SkiaSemanticCapabilities.SetText),
 			"setAccessibilitySelectedTextRange:" => IsText,
-			"setAccessibilityFocused:" => actions.HasFlag(SkiaSemanticActions.Focus),
+			"setAccessibilityFocused:" => actions.HasFlag(SkiaSemanticCapabilities.Focus),
 			_ => base.IsAccessibilitySelectorAllowed(selector),
 		};
 	}
@@ -366,7 +366,7 @@ sealed class MacAccessibilityElement : NSAccessibilityElement
 
 	public override NSRange AccessibilitySelectedTextRange
 	{
-		get => IsText && Fresh is { SelectionStart: >= 0 } node ? new NSRange(node.SelectionStart, node.SelectionLength) : new NSRange(0, 0);
+		get => IsText && Fresh.TextSelection is { } selection ? new NSRange(selection.Start, selection.Length) : new NSRange(0, 0);
 		set
 		{
 			if (IsText)
@@ -378,10 +378,10 @@ sealed class MacAccessibilityElement : NSAccessibilityElement
 	{
 		get
 		{
-			if (!IsText || Fresh is not { SelectionStart: >= 0, IsPassword: false, Value: { } text } node)
+			if (!IsText || Fresh is not { TextSelection: { } selection, IsPassword: false, Value: { } text })
 				return null;
-			var start = Math.Clamp(node.SelectionStart, 0, text.Length);
-			return text.Substring(start, Math.Clamp(node.SelectionLength, 0, text.Length - start));
+			var start = Math.Clamp(selection.Start, 0, text.Length);
+			return text.Substring(start, Math.Clamp(selection.Length, 0, text.Length - start));
 		}
 		set { }
 	}
@@ -390,7 +390,7 @@ sealed class MacAccessibilityElement : NSAccessibilityElement
 
 	public override nint AccessibilityInsertionPointLineNumber
 	{
-		get => IsText && Fresh is { SelectionStart: >= 0 } node ? (SkiaAccessibility.Text(_bridge.Root, Node.Id)?.GetSemanticLine(node.SelectionStart + node.SelectionLength) ?? 0) : 0;
+		get => IsText && Fresh.TextSelection is { } selection ? (SkiaAccessibility.Text(_bridge.Root, Node.Id)?.GetSemanticLine(selection.Start + selection.Length) ?? 0) : 0;
 		set { }
 	}
 

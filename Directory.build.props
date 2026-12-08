@@ -8,6 +8,10 @@
         <SkiaSharpVersion>4.151.1</SkiaSharpVersion>
         <!-- The Skia-drawn backend (Platform.Maui.Skia*): Graphite (Metal/Vulkan/Dawn) and the WebGPU wasm build need 4.157+. -->
         <SkiaBackendSkiaSharpVersion>4.159.0</SkiaBackendSkiaSharpVersion>
+        <!-- The HarfBuzzSharp build SkiaSharp 4.159's graph resolves (the Linux host ships its native library). -->
+        <SkiaBackendHarfBuzzSharpVersion>14.2.1.401</SkiaBackendHarfBuzzSharpVersion>
+        <!-- GTK 4 bindings for the Skia Linux host (Platform.Maui.Skia.Linux). -->
+        <GirCoreVersion>0.8.1</GirCoreVersion>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
 

@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- There is no Linux target framework: a plain net11.0 library, with GTK 4 reached through GirCore's bindings and
+             MAUI's platform-agnostic net11.0 assemblies, which is exactly what a drawn backend needs. -->
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Platform.Skia.Linux</RootNamespace>
+        <PackageId>Platform.Maui.Skia.Linux</PackageId>
+        <PackageVersion>$(SkiaPackageVersion)</PackageVersion>
+        <Description>The Linux host for Platform.Maui.Skia: each MAUI window is one GTK 4 window with an OpenGL surface (GtkGLArea) that Skia draws the whole UI into.</Description>
+        <PackageTags>$(PackageTags) skia linux gtk gtk4 opengl</PackageTags>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="GirCore.Gtk-4.0" Version="$(GirCoreVersion)" />
+        <PackageReference Include="SkiaSharp" Version="$(SkiaBackendSkiaSharpVersion)" />
+        <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="$(SkiaBackendSkiaSharpVersion)" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!-- The app's identity (runtimeconfig) and its MauiImage / MauiFont / MauiAsset items next to the executable. -->
+    <ItemGroup>
+        <None Include="buildTransitive\Platform.Maui.Skia.Linux.targets" Pack="true" PackagePath="build;buildTransitive" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

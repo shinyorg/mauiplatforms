@@ -162,6 +162,9 @@ public class SkiaFlyoutScrim : SkiaView
 		}
 	}
 
+	// An open flyout's scrim hides the page behind it from screen readers.
+	protected internal override bool SemanticBlocksBelow => _amount > 0;
+
 	protected override void OnDraw(SKCanvas canvas)
 	{
 		using var paint = new SKPaint { Color = SkiaTheme.Current.Scrim.WithOpacity(_amount) };

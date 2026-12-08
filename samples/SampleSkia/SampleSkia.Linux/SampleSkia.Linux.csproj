@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- Plain net11.0: there is no Linux target framework. Publish for a machine with a runtime identifier
+             (linux-x64 or linux-arm64), self-contained or not; see docs/skia/linux.md. -->
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>SampleSkia.Linux</RootNamespace>
+        <ApplicationId>org.shiny.skia.sample</ApplicationId>
+        <ApplicationTitle>MAUI Skia</ApplicationTitle>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <!-- The gallery's fonts, images and raw assets, shared with the web sample, next to the executable (where the
+         backend and FileSystem.OpenAppPackageFileAsync look for them). -->
+    <ItemGroup>
+        <Content Include="..\..\SampleWeb\Resources\Fonts\*.ttf" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleWeb\Resources\Images\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleWeb\Resources\Raw\*.*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="hybrid\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <!-- The Shiny Office pages' fonts and the agent page's AG-UI recordings, opened as app package files. -->
+        <Content Include="..\..\SampleWeb\Resources\Raw\OfficeFonts\*.ttf" Link="OfficeFonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\SampleSkia.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="AgentRecordings\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.Linux\Platform.Maui.Skia.Linux.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.Linux.Essentials\Platform.Maui.Skia.Linux.Essentials.csproj" />
+        <ProjectReference Include="..\SampleSkia.Shared\SampleSkia.Shared.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time (see NoReflection.props for samples). -->
+    <PropertyGroup>
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+    </PropertyGroup>
+    <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- Package consumers get this from the package's build folder; a project reference imports it. -->
+    <Import Project="../../../src/Platform.Maui.Skia.Linux/buildTransitive/Platform.Maui.Skia.Linux.targets" />
+
+</Project>
