@@ -369,6 +369,8 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 	readonly GRContext _context;
 	// Lets video and camera frames be wrapped as textures on this view's context while it draws.
 	readonly AppleMetalFrame _gpuFrame;
+	// The last frame, kept for partial repaints.
+	readonly SkiaRetainedSurface _retained = new() { ColorType = SKColorType.Bgra8888 };
 	readonly Dictionary<IntPtr, long> _touchIds = new();
 	readonly SkiaKeyInputView _keyInput;
 	long _nextTouchId = 1;
@@ -478,31 +480,29 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 		var size = DrawableSize;
 		if (size.Width <= 0 || size.Height <= 0)
 			return;
-		var drawable = CurrentDrawable;
-		if (drawable is null)
-			return;
+		var started = System.Diagnostics.Stopwatch.GetTimestamp();
+		var width = (int)size.Width;
+		var height = (int)size.Height;
 
-		using var target = new GRBackendRenderTarget((int)size.Width, (int)size.Height, new GRMtlTextureInfo(drawable.Texture));
-		using var surface = SKSurface.Create(_context, target, GRSurfaceOrigin.TopLeft, SKColorType.Bgra8888);
-		if (surface is null)
-			return;
-		try
+		// The scene repaints its damage into a texture that keeps the last frame (a drawable's contents are undefined),
+		// then the whole texture is copied to the drawable. Nothing damaged: nothing is presented.
+		var offscreen = _retained.Acquire(width, height, info => SKSurface.Create(_context, true, info, 0, GRSurfaceOrigin.TopLeft), out var preserved);
+		var damage = default(SkiaFrameDamage);
+		if (offscreen is not null)
+			damage = DrawScene(root, offscreen.Canvas, size, preserved);
+		offscreen?.Flush();
+
+		var drawable = offscreen is null || !damage.IsEmpty ? CurrentDrawable : null;
+		if (drawable is not null)
 		{
-			// The scene starts at the safe area's corner; RenderFrame clears the whole surface first, so the strips
-			// around it show the theme's background.
-			var insets = _host.ContentInsets;
-			var scale = (float)ContentScaleFactor;
-			surface.Canvas.Translate((float)insets.Left * scale, (float)insets.Top * scale);
-			using (SkiaGpuFrame.Enter(_gpuFrame))
-				root.RenderFrame(surface.Canvas);
-			if (_host.IsFullScreen)
-				PaintStrips(surface.Canvas, insets, scale, size);
+			using var target = new GRBackendRenderTarget(width, height, new GRMtlTextureInfo(drawable.Texture));
+			using var surface = SKSurface.Create(_context, target, GRSurfaceOrigin.TopLeft, SKColorType.Bgra8888);
+			if (surface is not null && offscreen is not null)
+				_retained.Present(surface.Canvas);
+			else if (surface is not null)
+				DrawScene(root, surface.Canvas, size, false);
+			surface?.Flush();
 		}
-		catch (Exception ex)
-		{
-			SkiaDiagnostics.ReportUnhandled("frame", ex);
-		}
-		surface.Flush();
 		_context.Flush();
 
 		var commands = _queue.CommandBuffer();
@@ -510,8 +510,36 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 		_gpuFrame.Commit(commands);
 		if (commands is not null)
 		{
-			commands.PresentDrawable(drawable);
+			if (drawable is not null)
+				commands.PresentDrawable(drawable);
 			commands.Commit();
+		}
+		SkiaFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+	}
+
+	SkiaFrameDamage DrawScene(SkiaRoot root, SKCanvas canvas, CGSize size, bool preserved)
+	{
+		try
+		{
+			// The scene starts at the safe area's corner; a whole frame clears the surface first, so the strips around
+			// it show the theme's background.
+			var insets = _host.ContentInsets;
+			var scale = (float)ContentScaleFactor;
+			var save = canvas.Save();
+			canvas.Translate((float)insets.Left * scale, (float)insets.Top * scale);
+			SkiaFrameDamage damage;
+			using (SkiaGpuFrame.Enter(_gpuFrame))
+				damage = root.RenderFrameRetained(canvas, preserved);
+			canvas.RestoreToCount(save);
+			if (_host.IsFullScreen && damage.IsFull)
+				PaintStrips(canvas, insets, scale, size);
+			return damage;
+		}
+		catch (Exception ex)
+		{
+			_retained.Invalidate();
+			SkiaDiagnostics.ReportUnhandled("frame", ex);
+			return default;
 		}
 	}
 

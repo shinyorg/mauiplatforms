@@ -17,14 +17,24 @@ public enum WebRenderBackend
 	Raster,
 }
 
+/// <summary>
+/// Draws a frame onto a canvas whose pixels may still be the last frame's: the bool says whether they are (false: draw
+/// everything). Returns what was repainted.
+/// </summary>
+internal delegate SkiaFrameDamage WebFrameDraw(SKCanvas canvas, bool contentPreserved);
+
 /// <summary>Draws a window's scene into the page's canvas, one frame at a time.</summary>
 [SupportedOSPlatform("browser")]
 internal interface IWebRenderer : IDisposable
 {
 	WebRenderBackend Backend { get; }
 
-	/// <summary>Draws a frame <paramref name="width"/> by <paramref name="height"/> device pixels with <paramref name="draw"/>. False when the backend failed.</summary>
-	bool Render(Action<SKCanvas> draw, int width, int height);
+	/// <summary>
+	/// Draws a frame <paramref name="width"/> by <paramref name="height"/> device pixels with <paramref name="draw"/>,
+	/// into a surface that keeps the last frame (the GPU paths copy it to the canvas afterwards). False when the
+	/// backend failed.
+	/// </summary>
+	bool Render(WebFrameDraw draw, int width, int height);
 }
 
 /// <summary>
@@ -40,11 +50,14 @@ internal sealed class WebGpuRenderer : IWebRenderer, ISkiaGpuFrame
 	readonly SKGraphiteImageCache _images = new();
 	readonly SKColorType _colorType;
 	readonly List<Action> _completed = new();
+	// The last frame: a canvas texture's contents don't survive the frame.
+	readonly SkiaRetainedSurface _retained = new();
 
 	WebGpuRenderer(SKGraphiteContext context, SKColorType colorType)
 	{
 		_context = context;
 		_colorType = colorType;
+		_retained.ColorType = colorType;
 		// Raster images (decoded bitmaps, glyph images) upload to GPU textures the first time they're drawn.
 		_recorder = context.CreateRecorder(-1, (recorder, image, mipmapped) => _images.FindOrCreate(recorder, image, mipmapped), null)
 			?? throw new InvalidOperationException("SKGraphiteContext.CreateRecorder returned null.");
@@ -69,8 +82,32 @@ internal sealed class WebGpuRenderer : IWebRenderer, ISkiaGpuFrame
 		return new WebGpuRenderer(context, handles.GetPropertyAsBoolean("bgra") ? SKColorType.Bgra8888 : SKColorType.Rgba8888);
 	}
 
-	public bool Render(Action<SKCanvas> draw, int width, int height)
+	public bool Render(WebFrameDraw draw, int width, int height)
 	{
+		var offscreen = _retained.Acquire(width, height, info => SKSurface.Create(_recorder, info), out var preserved);
+		if (offscreen is null)
+			return false;
+		SkiaFrameDamage damage;
+		try
+		{
+			using (SkiaGpuFrame.Enter(this))
+				damage = draw(offscreen.Canvas, preserved);
+		}
+		catch
+		{
+			_retained.Invalidate();
+			throw;
+		}
+		if (damage.IsEmpty)
+		{
+			// Nothing changed: the canvas keeps showing the last presented texture.
+			using var nothing = _recorder.Snap();
+			if (nothing is not null)
+				_context.InsertRecording(nothing);
+			RunCompleted(_completed);
+			return true;
+		}
+
 		var texture = SkiaWebJs.AcquireTexture();
 		try
 		{
@@ -80,8 +117,7 @@ internal sealed class WebGpuRenderer : IWebRenderer, ISkiaGpuFrame
 			using var surface = SKSurface.Create(_recorder, backendTexture, _colorType);
 			if (surface is null)
 				return false;
-			using (SkiaGpuFrame.Enter(this))
-				draw(surface.Canvas);
+			_retained.Present(surface.Canvas);
 			using var recording = _recorder.Snap();
 			if (recording is null || _context.InsertRecording(recording) != SKGraphiteInsertStatus.Success)
 				return false;
@@ -145,6 +181,8 @@ internal sealed class WebGlRenderer : IWebRenderer, ISkiaGpuFrame
 	readonly int _framebuffer;
 	readonly int _stencil;
 	readonly List<Action> _completed = new();
+	// The last frame: the drawing buffer isn't preserved (preserveDrawingBuffer: false).
+	readonly SkiaRetainedSurface _retained = new();
 
 	WebGlRenderer(GRContext context, int framebuffer, int stencil)
 	{
@@ -167,19 +205,36 @@ internal sealed class WebGlRenderer : IWebRenderer, ISkiaGpuFrame
 		return context is null ? null : new WebGlRenderer(context, info.GetPropertyAsInt32("fbo"), info.GetPropertyAsInt32("stencil"));
 	}
 
-	public bool Render(Action<SKCanvas> draw, int width, int height)
+	public bool Render(WebFrameDraw draw, int width, int height)
 	{
 		SkiaWebJs.MakeGlCurrent();
 		_context.ResetContext();
-		using var target = new GRBackendRenderTarget(width, height, 0, _stencil, new GRGlFramebufferInfo((uint)_framebuffer, SKColorType.Rgba8888.ToGlSizedFormat()));
-		using var surface = SKSurface.Create(_context, target, GRSurfaceOrigin.BottomLeft, SKColorType.Rgba8888);
-		if (surface is null)
+		var offscreen = _retained.Acquire(width, height, info => SKSurface.Create(_context, true, info, 0, GRSurfaceOrigin.BottomLeft), out var preserved);
+		if (offscreen is null)
 			return false;
 		try
 		{
-			using (SkiaGpuFrame.Enter(this))
-				draw(surface.Canvas);
-			surface.Flush();
+			SkiaFrameDamage damage;
+			try
+			{
+				using (SkiaGpuFrame.Enter(this))
+					damage = draw(offscreen.Canvas, preserved);
+			}
+			catch
+			{
+				_retained.Invalidate();
+				throw;
+			}
+			// The canvas shows the last frame until something draws into the drawing buffer again.
+			if (!damage.IsEmpty)
+			{
+				using var target = new GRBackendRenderTarget(width, height, 0, _stencil, new GRGlFramebufferInfo((uint)_framebuffer, SKColorType.Rgba8888.ToGlSizedFormat()));
+				using var surface = SKSurface.Create(_context, target, GRSurfaceOrigin.BottomLeft, SKColorType.Rgba8888);
+				if (surface is null)
+					return false;
+				_retained.Present(surface.Canvas);
+				surface.Flush();
+			}
 			_context.Flush();
 		}
 		finally
@@ -205,7 +260,11 @@ internal sealed class WebGlRenderer : IWebRenderer, ISkiaGpuFrame
 	// WebGL runs commands in order: the texture can be reused for the next frame's upload.
 	public void OnCompleted(Action release) => _completed.Add(release);
 
-	public void Dispose() => _context.Dispose();
+	public void Dispose()
+	{
+		_retained.Dispose();
+		_context.Dispose();
+	}
 }
 
 /// <summary>The CPU: always works, slowest at high resolutions.</summary>
@@ -217,22 +276,37 @@ internal sealed class RasterRenderer : IWebRenderer
 
 	public WebRenderBackend Backend => WebRenderBackend.Raster;
 
-	public bool Render(Action<SKCanvas> draw, int width, int height)
+	bool _valid;
+
+	public bool Render(WebFrameDraw draw, int width, int height)
 	{
 		if (_surface is null || _info.Width != width || _info.Height != height)
 		{
 			_surface?.Dispose();
 			_info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
 			_surface = SKSurface.Create(_info);
+			_valid = false;
 		}
 		if (_surface is null)
 			return false;
-		draw(_surface.Canvas);
+		// The bitmap keeps its pixels between frames, and so does the 2D canvas: only the damage is drawn and copied.
+		SkiaFrameDamage damage;
+		var preserved = _valid;
+		_valid = false;
+		damage = draw(_surface.Canvas, preserved);
+		_valid = true;
+		if (damage.IsEmpty)
+			return true;
 		using var pixmap = _surface.PeekPixels();
+		var rows = damage.IsFull ? new SKRectI(0, 0, width, height) : SKRectI.Intersect(damage.Bounds, new SKRectI(0, 0, width, height));
+		if (rows.IsEmpty)
+			return true;
 		unsafe
 		{
-			var span = new Span<byte>((void*)pixmap.GetPixels(), pixmap.BytesSize);
-			SkiaWebJs.PresentRaster(span, width, height);
+			// Whole rows from the damage's top to its bottom; the canvas copies only the damaged columns of them.
+			var start = (byte*)pixmap.GetPixels() + rows.Top * pixmap.RowBytes;
+			var span = new Span<byte>(start, rows.Height * pixmap.RowBytes);
+			SkiaWebJs.PresentRaster(span, width, height, rows.Left, rows.Top, rows.Width, rows.Height);
 		}
 		return true;
 	}

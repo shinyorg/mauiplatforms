@@ -278,6 +278,9 @@ public class SkiaMapView : SkiaView
 
 	protected override void OnDraw(SKCanvas canvas)
 	{
+		// Tiles cover whole 256-unit squares around the view: keep them (and pins near the edge) inside it.
+		var save = canvas.Save();
+		canvas.ClipRect(Bounds.ToSKRect());
 		using var paint = new SKPaint { IsAntialias = true, Color = new SKColor(0xE5, 0xE3, 0xDF) };
 		canvas.DrawRect(Bounds.ToSKRect(), paint);
 		DrawLayer(canvas, BaseLayer);
@@ -288,6 +291,7 @@ public class SkiaMapView : SkiaView
 		DrawPins(canvas);
 		DrawInfoWindow(canvas);
 		DrawAttribution(canvas);
+		canvas.RestoreToCount(save);
 	}
 
 	void DrawElement(SKCanvas canvas, IMapElement element)

@@ -10,6 +10,9 @@ namespace Microsoft.Maui.Platform.Skia.Controls;
 /// </summary>
 public class SkiaBorderView : SkiaView
 {
+	/// <summary>Borders, content views and pages draw the same with the pointer over them.</summary>
+	protected internal override bool DrawsPointerState => false;
+
 	IShape? _strokeShape;
 	Paint? _stroke;
 	double _strokeThickness;
@@ -57,6 +60,8 @@ public class SkiaBorderView : SkiaView
 		if (paint is not null)
 			canvas.DrawPath(path, paint);
 	}
+
+	protected override Rect? ChildClipBounds => _clipContent || ClipsToBounds ? Bounds : null;
 
 	protected override void ClipChildren(SKCanvas canvas)
 	{
@@ -117,6 +122,15 @@ public class SkiaDrawableView : SkiaView
 	readonly SkiaGraphicsCanvas _canvas = new();
 
 	public IDrawable? Drawable { get => _drawable; set => SetRef(ref _drawable, value); }
+
+	/// <summary>
+	/// An IDrawable isn't clipped to the rect it gets, and icons' strokes and animations (a bounce, a pulse) reach past
+	/// it: a wider margin, so partial frames repaint all of it.
+	/// </summary>
+	protected override Rect PaintBounds => Bounds.Inflate(DrawableOverflow, DrawableOverflow);
+
+	/// <summary>How far past its bounds a GraphicsView's drawing is assumed to reach, in device-independent units.</summary>
+	public const double DrawableOverflow = 16;
 
 	protected override void OnDraw(SKCanvas canvas)
 	{

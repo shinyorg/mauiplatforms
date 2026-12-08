@@ -476,6 +476,8 @@ public class SkiaImageButtonView : SkiaImageView
 	{
 	}
 
+	protected override Rect? ChildClipBounds => null;
+
 	protected override void OnDraw(SKCanvas canvas)
 	{
 		var save = canvas.Save();

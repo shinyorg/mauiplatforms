@@ -438,12 +438,15 @@ export async function hybridInvoke(id, methodName, argsJson) {
 
 let context2d = null;
 
-/// Copies a frame Skia drew on the CPU (RGBA, premultiplied) onto the canvas. The view is only valid during the call.
-export function presentRaster(view, width, height) {
+/// Copies the damaged part of a frame Skia drew on the CPU (RGBA, premultiplied) onto the canvas: the view holds whole
+/// rows y..y+dirtyHeight, and only columns x..x+dirtyWidth of them are copied. The canvas keeps the rest of the last
+/// frame (a resize clears it, but a resize also makes the frame whole). The view is only valid during the call.
+export function presentRaster(view, width, height, x, y, dirtyWidth, dirtyHeight) {
     context2d ??= canvas.getContext('2d');
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    context2d.putImageData(new ImageData(new Uint8ClampedArray(view.slice().buffer), width, height), 0, 0);
+    const rows = new ImageData(new Uint8ClampedArray(view.slice().buffer), width, dirtyHeight);
+    context2d.putImageData(rows, 0, y, x, 0, dirtyWidth, dirtyHeight);
 }
 
 // ── WebGPU (Skia Graphite over Dawn's emdawnwebgpu port) ─────────────────

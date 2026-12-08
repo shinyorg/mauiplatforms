@@ -22,6 +22,8 @@ public class SampleApp : MacSkiaApplication
 			if (index >= titles.Count || MainShell.Current is not { } shell)
 			{
 				Console.Error.WriteLine($"[tour] done: {titles.Count} pages");
+				if (Microsoft.Maui.Platform.Skia.SkiaRenderDebug.VerifyDamage)
+					Console.Error.WriteLine($"[tour] damage verify: {Microsoft.Maui.Platform.Skia.SkiaRenderDebug.VerifyFailures} of {Microsoft.Maui.Platform.Skia.SkiaRenderDebug.VerifyFrames} partial frames differed");
 				AppKit.NSApplication.SharedApplication.Terminate(AppKit.NSApplication.SharedApplication);
 				return;
 			}
@@ -44,6 +46,12 @@ public class SampleApp : MacSkiaApplication
 					using var image = root.Snapshot();
 					using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 80);
 					File.WriteAllBytes(file, data.ToArray());
+					// SKIA_TOUR_SWEEP=<step>: hover a grid over the page and scroll it (with SKIA_DEBUG_DAMAGE=verify, a damage check).
+					if (double.TryParse(Environment.GetEnvironmentVariable("SKIA_TOUR_SWEEP"), out var step) && step > 0)
+					{
+						SkiaDamageBench.Sweep(root, dispatcher, step, Next);
+						return;
+					}
 				}
 				Next();
 			});
@@ -61,6 +69,16 @@ public class SampleApp : MacSkiaApplication
 		// SKIA_PAGE="Page title": opens that gallery page once the window is up.
 		if (Environment.GetEnvironmentVariable("SKIA_PAGE") is { Length: > 0 } page)
 			Microsoft.Maui.Dispatching.Dispatcher.GetForCurrentThread()!.DispatchDelayed(TimeSpan.FromSeconds(1), () => MainShell.Current?.Navigate(page));
+		// SKIA_BENCH=idle|caret|hover: measures dirty-region repaint on the page (see SkiaDamageBench), then quits.
+		if (Environment.GetEnvironmentVariable("SKIA_BENCH") is { Length: > 0 } bench)
+		{
+			var dispatcher = Microsoft.Maui.Dispatching.Dispatcher.GetForCurrentThread()!;
+			dispatcher.DispatchDelayed(TimeSpan.FromSeconds(3), () =>
+			{
+				if (Windows.FirstOrDefault()?.Handler?.PlatformView is Microsoft.Maui.Platform.Skia.SkiaRoot root)
+					SkiaDamageBench.Run(root, dispatcher, bench, TimeSpan.FromSeconds(6), () => AppKit.NSApplication.SharedApplication.Terminate(AppKit.NSApplication.SharedApplication));
+			});
+		}
 		// SKIA_WINDOW_SHOT=/path/to.png: captures the app's own window, native views (web views) included, a few seconds in.
 		// Only this window is captured, never the rest of the screen.
 		if (Environment.GetEnvironmentVariable("SKIA_WINDOW_SHOT") is { Length: > 0 } windowShot)

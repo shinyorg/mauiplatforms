@@ -269,6 +269,8 @@ sealed class SkiaSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographe
 	EGLContext? _context;
 	EGLSurface? _surface;
 	GRContext? _gr;
+	// The last frame, kept for partial repaints (an EGL window surface's back buffer has undefined contents).
+	readonly SkiaRetainedSurface _retained = new();
 	bool _frameScheduled;
 	int _stencilBits;
 
@@ -362,6 +364,8 @@ sealed class SkiaSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographe
 			EGL14.EglDestroySurface(_display, _surface);
 		}
 		_surface = null;
+		// A new window surface starts undrawn: the next frame is whole.
+		_retained.Invalidate();
 	}
 
 	// ── Video frames (ISkiaGpuFrame) ────────────────────────────────────────
@@ -418,6 +422,8 @@ sealed class SkiaSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographe
 	internal void ReleaseGl()
 	{
 		ContextGeneration++;
+		// The offscreen frame lives on the context going away.
+		_retained.Dispose();
 		_gr?.AbandonContext(true);
 		_gr?.Dispose();
 		_gr = null;
@@ -457,28 +463,59 @@ sealed class SkiaSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographe
 			return;
 		DeletePendingTextures();
 
+		var started = System.Diagnostics.Stopwatch.GetTimestamp();
+		var gr = _gr;
+		// The scene repaints its damage into a texture that keeps the last frame, then the whole texture is drawn into
+		// the window surface. Nothing damaged: no swap.
+		var offscreen = _retained.Acquire(Width, Height, info => SKSurface.Create(gr, true, info, 0, GRSurfaceOrigin.BottomLeft), out var preserved);
+		var damage = default(SkiaFrameDamage);
+		if (offscreen is not null)
+			damage = DrawScene(root, offscreen.Canvas, preserved);
+		if (offscreen is not null && damage.IsEmpty)
+		{
+			offscreen.Flush();
+			_gr.Flush();
+			_accessibility.OnFrame();
+			return;
+		}
+
 		using var target = new GRBackendRenderTarget(Width, Height, 0, _stencilBits, new GRGlFramebufferInfo(0, GlRgba8));
 		using var surface = SKSurface.Create(_gr, target, GRSurfaceOrigin.BottomLeft, SKColorType.Rgba8888);
 		if (surface is null)
 			return;
-		try
-		{
-			// The scene starts inside the system bars; RenderFrame clears the whole surface first, so the strips around
-			// it show the theme's background.
-			var (left, top) = _host.Origin;
-			surface.Canvas.Translate(left, top);
-			// Video and camera nodes wrap their textures on this frame (ISkiaGpuFrame).
-			using (SkiaGpuFrame.Enter(this))
-				root.RenderFrame(surface.Canvas);
-		}
-		catch (Exception ex)
-		{
-			SkiaDiagnostics.ReportUnhandled("frame", ex);
-		}
+		if (offscreen is not null)
+			_retained.Present(surface.Canvas);
+		else
+			DrawScene(root, surface.Canvas, false);
 		surface.Flush();
 		_gr.Flush();
 		EGL14.EglSwapBuffers(_display, _surface);
+		SkiaFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
 		_accessibility.OnFrame();
+	}
+
+	SkiaFrameDamage DrawScene(SkiaRoot root, SKCanvas canvas, bool preserved)
+	{
+		try
+		{
+			// The scene starts inside the system bars; a whole frame clears the surface first, so the strips around it
+			// show the theme's background.
+			var (left, top) = _host.Origin;
+			var save = canvas.Save();
+			canvas.Translate(left, top);
+			// Video and camera nodes wrap their textures on this frame (ISkiaGpuFrame).
+			SkiaFrameDamage damage;
+			using (SkiaGpuFrame.Enter(this))
+				damage = root.RenderFrameRetained(canvas, preserved);
+			canvas.RestoreToCount(save);
+			return damage;
+		}
+		catch (Exception ex)
+		{
+			_retained.Invalidate();
+			SkiaDiagnostics.ReportUnhandled("frame", ex);
+			return default;
+		}
 	}
 
 	// ── Touch and mouse ─────────────────────────────────────────────────────
