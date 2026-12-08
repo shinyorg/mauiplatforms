@@ -44,7 +44,7 @@ The project is a plain `net11.0` `Exe` that references `Platform.Maui.Skia.Linux
 `MauiAsset` items are copied next to the executable, where the backend and `FileSystem.OpenAppPackageFileAsync` find
 them. A project reference must import `buildTransitive/Platform.Maui.Skia.Linux.targets` itself (the sample does).
 
-The machine needs GTK 4.12+ and an OpenGL (ES) driver; Mesa's llvmpipe works when there is no GPU. On Ubuntu 24.04:
+The machine needs GTK 4.14+ (the Linux Essentials need it) and an OpenGL (ES) driver; Mesa's llvmpipe works when there is no GPU. On Ubuntu 24.04:
 `libgtk-4-1 libgl1-mesa-dri libegl1`.
 
 ## Running the sample
