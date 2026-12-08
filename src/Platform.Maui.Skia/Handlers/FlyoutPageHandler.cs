@@ -379,7 +379,7 @@ public class FlyoutPageHandler : SkiaViewHandler<IFlyoutView, SkiaFlyoutView>
 
 	void AnimateTo(double target)
 	{
-		if (PlatformView.Root is null || _split)
+		if (PlatformView.Root is null || _split || SkiaAccessibilitySettings.ReduceMotion)
 		{
 			_open = target;
 			ApplyOpen();

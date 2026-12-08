@@ -1,8 +1,14 @@
+using System.Globalization;
 using Microsoft.Maui.Graphics;
 
 namespace Microsoft.Maui.Platform.Skia;
 
-/// <summary>One entry of a window's accessibility tree, in reading order, with its bounds in window units.</summary>
+/// <summary>
+/// One entry of a window's accessibility tree, in reading order, with its bounds in window units. Nodes are immutable
+/// snapshots: <see cref="SkiaSemanticsMonitor"/> reads the tree again after the scene changed and reports, node by node
+/// and property by property, what changed (<see cref="SkiaSemanticChanges"/>). The <see cref="Id"/> of a view's node
+/// stays the same for the view's lifetime, so a bridge keeps its platform element per id.
+/// </summary>
 public sealed record SkiaSemanticNode(
 	string Id,
 	SkiaSemanticRole Role,
@@ -16,12 +22,10 @@ public sealed record SkiaSemanticNode(
 	string? Placeholder,
 	Rect Bounds)
 {
-	// Optional extras for bridges with richer models (Android's node provider, Apple's); the web mirror reads few of them.
-
 	/// <summary>The drawn view the node reads (for a virtual part, the view that owns it); actions go to it.</summary>
 	internal SkiaView? Source { get; init; }
 
-	/// <summary>Id of the nearest emitted ancestor node (a group, list or scroll container), or null at the top.</summary>
+	/// <summary>Id of the nearest emitted ancestor node (a group, list, dialog or scroll container), or null at the top.</summary>
 	public string? ParentId { get; init; }
 
 	/// <summary>Position among its owner's virtual parts (see <see cref="SkiaView.AddVirtualSemantics"/>), else -1.</summary>
@@ -61,10 +65,51 @@ public sealed record SkiaSemanticNode(
 	public int TextLength { get; init; }
 
 	/// <summary>
-	/// Scrolled out of view inside a scroll view (only read with <c>includeOffscreen</c>): <see cref="Bounds"/> are its
-	/// whole bounds, outside the viewport; <see cref="SkiaSemanticAction.ShowOnScreen"/> scrolls it in.
+	/// Scrolled out of view inside a scroll view (only read with <see cref="SkiaSemanticsOptions.IncludeOffscreen"/>):
+	/// <see cref="Bounds"/> are its whole bounds, outside the viewport; <see cref="SkiaSemanticAction.ShowOnScreen"/>
+	/// scrolls it in.
 	/// </summary>
 	public bool IsOffscreen { get; init; }
+
+	/// <summary>For a <see cref="SkiaSemanticRole.List"/> or <see cref="SkiaSemanticRole.Grid"/>: the size of the whole data set (not just what is realized).</summary>
+	public SkiaSemanticCollection? Collection { get; init; }
+
+	/// <summary>Position in a set: a list item's index among all items, a radio button's or tab's place in its group.</summary>
+	public SkiaSemanticCollectionItem? CollectionItem { get; init; }
+
+	/// <summary>Expanded (true) or collapsed (false) for an item that opens something; null when it doesn't.</summary>
+	public bool? Expanded { get; init; }
+
+	/// <summary>Work in progress (a running activity indicator).</summary>
+	public bool IsBusy { get; init; }
+
+	public bool IsRequired { get; init; }
+
+	/// <summary>The error text of an invalid value; null when valid.</summary>
+	public string? ErrorText { get; init; }
+
+	public bool IsInvalid => ErrorText is not null;
+
+	/// <summary>A dialog that confines assistive technology while it is up (only its layer is in the tree).</summary>
+	public bool IsModal { get; init; }
+
+	/// <summary>Updates to the node's label or value are spoken (a live region).</summary>
+	public SkiaLiveSetting LiveSetting { get; init; }
+
+	/// <summary>Extra named actions (SwipeView items, context menu entries): <see cref="SkiaAccessibility.PerformCustomAction"/>.</summary>
+	public IReadOnlyList<SkiaSemanticCustomAction> CustomActions { get; init; } = [];
+
+	/// <summary>The landmark the node marks, for landmark navigation.</summary>
+	public SkiaLandmark Landmark { get; init; }
+
+	/// <summary>BCP-47 language of the node's text when it differs from the app's (null: the app's culture).</summary>
+	public string? Language { get; init; }
+
+	/// <summary>The node's text runs right to left (FlowDirection, resolved up the tree).</summary>
+	public bool IsRightToLeft { get; init; }
+
+	/// <summary>Id of the node whose text names this one (AutomationProperties.LabeledBy), when it is in the tree.</summary>
+	public string? LabeledById { get; init; }
 }
 
 /// <summary>A part of a drawn view that reads as an item of its own (see <see cref="SkiaView.AddVirtualSemantics"/>).</summary>
@@ -72,6 +117,18 @@ public readonly record struct SkiaVirtualSemantic(SkiaSemanticRole Role, string 
 {
 	/// <summary>False for a disabled part (a greyed-out menu item).</summary>
 	public bool Enabled { get; init; } = true;
+
+	public bool? Checked { get; init; }
+
+	/// <summary>Expanded / collapsed for a part that opens something (a menu bar title).</summary>
+	public bool? Expanded { get; init; }
+
+	/// <summary>Position in its set (a calendar day's row and column).</summary>
+	public SkiaSemanticCollectionItem? CollectionItem { get; init; }
+
+	public string? Value { get; init; }
+
+	public string? Hint { get; init; }
 }
 
 /// <summary>What an item of the accessibility tree supports; host bridges expose the matching platform actions.</summary>
@@ -79,7 +136,7 @@ public readonly record struct SkiaVirtualSemantic(SkiaSemanticRole Role, string 
 public enum SkiaSemanticCapabilities
 {
 	None = 0,
-	/// <summary>Click / double tap: a tap at the item's center.</summary>
+	/// <summary>Click / double tap: a tap at the item's center (or its tap gesture).</summary>
 	Activate = 1,
 	/// <summary>The item can take keyboard focus.</summary>
 	Focus = 2,
@@ -91,6 +148,12 @@ public enum SkiaSemanticCapabilities
 	Scroll = 32,
 	/// <summary>Its context menu (a secondary click at its center).</summary>
 	ShowMenu = 64,
+	/// <summary>It expands and collapses (<see cref="SkiaSemanticAction.Expand"/> / <see cref="SkiaSemanticAction.Collapse"/>).</summary>
+	ExpandCollapse = 128,
+	/// <summary>A dialog that can be dismissed (Escape, VoiceOver's scrub).</summary>
+	Dismiss = 256,
+	/// <summary>A list that can bring any item into view by index (<see cref="SkiaAccessibility.ScrollToIndex"/>).</summary>
+	ScrollToIndex = 512,
 }
 
 /// <summary>An action a host bridge asks of an item by id (VoiceOver's press, increment, scroll, ...); see <see cref="SkiaAccessibility.Perform"/>.</summary>
@@ -108,9 +171,43 @@ public enum SkiaSemanticAction
 	ScrollRight,
 	/// <summary>Scrolls the scroll views around the item so it is in view (a screen reader moved to an offscreen item).</summary>
 	ShowOnScreen,
+	/// <summary>Opens what the item opens (activates it when collapsed).</summary>
+	Expand,
+	/// <summary>Closes what the item opened (activates it when expanded, else Escape).</summary>
+	Collapse,
+	/// <summary>Closes the dialog, popup or modal page the item is in (Escape).</summary>
+	Dismiss,
 }
 
-/// <summary>Implemented by drawn text editors so bridges can map text ranges to the screen (VoiceOver's cursor, reading by line).</summary>
+/// <summary>A list's or grid's size, counted from its data (virtualized items included).</summary>
+public readonly record struct SkiaSemanticCollection(int ItemCount, int RowCount, int ColumnCount, SkiaSemanticSelectionMode SelectionMode = SkiaSemanticSelectionMode.None)
+{
+	/// <summary>Items nest (a tree, a grouped list).</summary>
+	public bool IsHierarchical { get; init; }
+}
+
+/// <summary>How many items of a collection can be selected.</summary>
+public enum SkiaSemanticSelectionMode
+{
+	None,
+	Single,
+	Multiple,
+}
+
+/// <summary>An item's place in its set: 0-based <see cref="Index"/> of <see cref="SetSize"/>; row and column in a grid (-1 when not in one).</summary>
+public readonly record struct SkiaSemanticCollectionItem(int Index, int SetSize, int Row = -1, int Column = -1)
+{
+	public int RowSpan { get; init; } = 1;
+	public int ColumnSpan { get; init; } = 1;
+
+	/// <summary>1-based position, as aria-posinset and AT-SPI POS_IN_SET count.</summary>
+	public int PositionInSet => Index + 1;
+}
+
+/// <summary>A named extra action of a node (a SwipeView item, a context menu entry).</summary>
+public readonly record struct SkiaSemanticCustomAction(int Id, string Label);
+
+/// <summary>Implemented by drawn text views so bridges can read and navigate their text (VoiceOver's cursor, UIA text ranges, TalkBack granularity).</summary>
 public interface ISkiaSemanticText
 {
 	/// <summary>The bounding box of a range of the text, in window coordinates (null when it isn't laid out).</summary>
@@ -121,6 +218,39 @@ public interface ISkiaSemanticText
 
 	/// <summary>The characters of line <paramref name="line"/>.</summary>
 	(int Start, int Length) GetSemanticLineRange(int line);
+
+	/// <summary>The text navigated (a password's bullets for a password field).</summary>
+	string SemanticTextValue => "";
+
+	/// <summary>How many lines the text is laid out in.</summary>
+	int SemanticLineCount => 1;
+
+	/// <summary>
+	/// The unit of text around <paramref name="offset"/>: a grapheme cluster (what the caret steps over), a word with
+	/// the spaces after it, a sentence, a laid-out line, a paragraph or the whole text. Start inclusive, end exclusive.
+	/// </summary>
+	(int Start, int End) GetBoundary(int offset, SkiaTextGranularity unit) => SkiaTextNavigation.Boundary(this, offset, unit);
+
+	/// <summary>One rectangle per line a range covers, in window coordinates (UIA GetBoundingRectangles, AT-SPI range extents).</summary>
+	Rect[] GetRangeRects(int start, int length) => GetSemanticRangeBounds(start, length) is { } r ? [r] : [];
+
+	/// <summary>The character offset nearest a point in window coordinates; -1 when the view isn't laid out.</summary>
+	int GetOffsetAtPoint(Point windowPoint) => -1;
+
+	/// <summary>The part of the text in view (a single-line field scrolled sideways shows only part of it).</summary>
+	(int Start, int Length) VisibleRange => (0, SemanticTextValue.Length);
+}
+
+/// <summary>A unit of text for reading and caret movement.</summary>
+public enum SkiaTextGranularity
+{
+	/// <summary>A grapheme cluster: an emoji ZWJ sequence, a flag or a letter with its marks is one character.</summary>
+	Character,
+	Word,
+	Sentence,
+	Line,
+	Paragraph,
+	Document,
 }
 
 /// <summary>A range control's bounds, value and step (0 when the control has no fixed step).</summary>
@@ -144,12 +274,22 @@ public enum SkiaSemanticScroll
 	Horizontal = 8,
 }
 
+/// <summary>How a window's tree is read (see <see cref="SkiaAccessibility.Collect(SkiaRoot, SkiaSemanticsOptions)"/>).</summary>
+/// <param name="IncludeScrollContainers">Scroll views are nodes too (role ScrollView, usually unlabeled) and parent what they hold.</param>
+/// <param name="IncludeOffscreen">Content of scroll views scrolled out of view is read too (<see cref="SkiaSemanticNode.IsOffscreen"/>).</param>
+/// <param name="Delay">How long after frames settle the monitor diffs the tree (default 150 ms).</param>
+public sealed record SkiaSemanticsOptions(bool IncludeScrollContainers = true, bool IncludeOffscreen = true, TimeSpan? Delay = null)
+{
+	/// <summary>What the Apple bridges use: offscreen items, no scroll containers.</summary>
+	public static SkiaSemanticsOptions Flat { get; } = new(IncludeScrollContainers: false, IncludeOffscreen: true);
+}
+
 /// <summary>
 /// Reads a window's scene as an accessibility tree for a host bridge (ARIA in the browser, TalkBack, NSAccessibility,
-/// UIAccessibility): what assistive technology can reach right now (the top modal or overlay when one is up), in
-/// drawing order, skipping what's hidden, clipped away, excluded or decorative. <see cref="SkiaSemanticActions"/>
-/// acts on its nodes; bridges that keep ids act with <see cref="Perform"/>, <see cref="SetText"/> and
-/// <see cref="SetSelection"/>, and follow changes with <see cref="SkiaSemanticsMonitor"/>.
+/// UIAccessibility, UIA, AT-SPI): what assistive technology can reach right now (the top modal or overlay when one is up),
+/// in drawing order, skipping what's hidden, clipped away, excluded or decorative. <see cref="SkiaSemanticActions"/> acts
+/// on its nodes; bridges that keep ids act with <see cref="Perform"/>, <see cref="SetText"/> and <see cref="SetSelection"/>,
+/// and follow changes with <see cref="SkiaSemanticsMonitor"/>.
 /// </summary>
 public static class SkiaAccessibility
 {
@@ -163,36 +303,52 @@ public static class SkiaAccessibility
 	/// bounds, so a screen reader can move to it and bring it into view (<see cref="SkiaSemanticAction.ShowOnScreen"/>).
 	/// </summary>
 	public static IReadOnlyList<SkiaSemanticNode> Collect(SkiaRoot root, bool includeScrollContainers, bool includeOffscreen = false)
+		=> Collect(root, new SkiaSemanticsOptions(includeScrollContainers, includeOffscreen));
+
+	/// <summary>Reads the tree as <paramref name="options"/> say.</summary>
+	public static IReadOnlyList<SkiaSemanticNode> Collect(SkiaRoot root, SkiaSemanticsOptions options)
 	{
+		root.UpdateLayout();
 		var nodes = new List<SkiaSemanticNode>();
+		var area = new VisitArea(root.Bounds, root.Bounds, false, options.IncludeOffscreen, options.IncludeScrollContainers, root.Bounds);
 		foreach (var layer in root.SemanticLayers())
-			Visit(layer, new VisitArea(root.Bounds, root.Bounds, false, includeOffscreen, includeScrollContainers), nodes, null);
+			Visit(layer, area, nodes, null);
+		AssignSetPositions(nodes);
 		return nodes;
 	}
 
 	/// <param name="Clip">What an item must reach into to be read at all.</param>
 	/// <param name="Visible">What is on screen (smaller than <paramref name="Clip"/> inside scroll views when offscreen items are read).</param>
-	readonly record struct VisitArea(Rect Clip, Rect Visible, bool InScroll, bool IncludeOffscreen, bool ScrollContainers);
+	/// <param name="Window">The window's bounds (a view covering it is never a tap-only button).</param>
+	readonly record struct VisitArea(Rect Clip, Rect Visible, bool InScroll, bool IncludeOffscreen, bool ScrollContainers, Rect Window);
 
 	static readonly Rect Unbounded = new(-1e7, -1e7, 2e7, 2e7);
 
 	static bool HasArea(Rect r) => r.Width > 0 && r.Height > 0;
 
+	static bool Readable(SkiaView view) => view.IsVisible && view.Opacity > 0 && !view.Semantics.IsExcluded;
+
 	static void Visit(SkiaView view, VisitArea area, List<SkiaSemanticNode> nodes, string? parentId)
 	{
-		if (!view.IsVisible || view.Opacity <= 0 || view.Semantics.IsExcluded)
+		if (!Readable(view))
 			return;
 		var bounds = view.BoundsInRoot();
 		var reachable = bounds.Intersect(area.Clip);
 		if (view.ClipsToBounds && !HasArea(reachable))
 			return;
 
-		var role = EffectiveRole(view);
+		var role = EffectiveRole(view, area.Window);
+		// A list item, a tap-only card or a swipe row reads as one item with its texts, unless it holds controls.
+		var merges = role is not null && MergesDescendants(view);
+		var interactive = merges && HasInteractiveDescendant(view);
+		if (merges && interactive && role == SkiaSemanticRole.Button)
+			role = SkiaSemanticRole.Group;
 		var scroll = area.ScrollContainers ? view.SemanticScroll : SkiaSemanticScroll.None;
 		if (role is null && scroll.HasFlag(SkiaSemanticScroll.Container))
 			role = SkiaSemanticRole.ScrollView;
 		var placed = role is not null ? Place(bounds, area) : null;
-		var node = role is { } r && placed is { } p ? Node(view, r, p.Bounds, area.InScroll) : null;
+		var merged = merges && !interactive ? MergedText(view) : null;
+		var node = role is { } r && placed is { } p ? Node(view, r, p.Bounds, area.InScroll, merged, merges && !interactive) : null;
 		if (node is not null)
 		{
 			node = node with { ParentId = parentId, Scroll = scroll, IsOffscreen = placed!.Value.Offscreen };
@@ -206,19 +362,26 @@ public static class SkiaAccessibility
 		nodes.AddRange(virtuals
 			.Select((v, i) => (v, i, placed: Place(v.Bounds, area)))
 			.Where(x => x.placed is not null && x.v.Label.Length > 0)
-			.Select(x => new SkiaSemanticNode($"{view.SemanticId}.{x.i}", x.v.Role, x.v.Label, null, null, null, x.v.Selected, 0, view.IsEffectivelyEnabled && x.v.Enabled, null, x.placed!.Value.Bounds)
+			.Select(x => new SkiaSemanticNode($"{view.SemanticId}.{x.i}", x.v.Role, x.v.Label, x.v.Hint, x.v.Value, x.v.Checked, x.v.Selected, 0, view.IsEffectivelyEnabled && x.v.Enabled, null, x.placed!.Value.Bounds)
 			{
 				Source = view,
 				ParentId = ownerId,
 				VirtualIndex = x.i,
-				Capabilities = (VirtualActivates(x.v.Role) ? SkiaSemanticCapabilities.Activate : SkiaSemanticCapabilities.None) | scrollCapability,
+				Capabilities = (VirtualActivates(x.v.Role) ? SkiaSemanticCapabilities.Activate : SkiaSemanticCapabilities.None)
+					| (x.v.Expanded is not null ? SkiaSemanticCapabilities.ExpandCollapse : SkiaSemanticCapabilities.None)
+					| scrollCapability,
 				IsOffscreen = x.placed!.Value.Offscreen,
+				Expanded = x.v.Expanded,
+				CollectionItem = x.v.CollectionItem,
+				IsRightToLeft = view.IsRightToLeft,
 			}));
 
 		// Controls read as one item: their insides (a button's label, a field's text) aren't separate.
-		if (role is { } leaf && !IsContainer(leaf))
+		// A merged item (its texts are its label) is a leaf even with a container role.
+		var container = role is null || (merges ? interactive : IsContainer(role.Value));
+		if (!container)
 			return;
-		var childParent = node is not null && IsContainer(node.Role) ? node.Id : parentId;
+		var childParent = node is not null ? node.Id : parentId;
 		var childArea = ChildArea(view, bounds, reachable, area);
 		// A child that blocks what's beneath it (an open flyout's scrim) hides the siblings drawn before it.
 		var children = view.Children.ToList();
@@ -227,7 +390,14 @@ public static class SkiaAccessibility
 			Visit(child, childArea, nodes, childParent);
 	}
 
-	static bool IsContainer(SkiaSemanticRole role) => role is SkiaSemanticRole.Group or SkiaSemanticRole.List or SkiaSemanticRole.ScrollView or SkiaSemanticRole.MenuBar;
+	/// <summary>Roles whose node holds other nodes (everything else reads as one item).</summary>
+	public static bool IsContainer(SkiaSemanticRole role) => role is SkiaSemanticRole.Group or SkiaSemanticRole.List or SkiaSemanticRole.ScrollView
+		or SkiaSemanticRole.MenuBar or SkiaSemanticRole.Grid or SkiaSemanticRole.Dialog or SkiaSemanticRole.Alert or SkiaSemanticRole.Menu
+		or SkiaSemanticRole.TabList or SkiaSemanticRole.Toolbar or SkiaSemanticRole.RadioGroup;
+
+	/// <summary>Containers that only structure the tree (no text of their own); flat bridges can leave them out.</summary>
+	public static bool IsStructural(SkiaSemanticNode node) => node.Label.Length == 0 && node.CustomActions.Count == 0
+		&& !node.Capabilities.HasFlag(SkiaSemanticCapabilities.Activate) && IsContainer(node.Role) && node.Role != SkiaSemanticRole.MenuBar;
 
 	/// <summary>Where an item reads: on screen (its visible part), offscreen in a scroll view (its whole bounds), or not at all.</summary>
 	static (Rect Bounds, bool Offscreen)? Place(Rect bounds, VisitArea area)
@@ -252,9 +422,10 @@ public static class SkiaAccessibility
 	}
 
 	static bool VirtualActivates(SkiaSemanticRole role)
-		=> role is not (SkiaSemanticRole.Text or SkiaSemanticRole.Header or SkiaSemanticRole.Image or SkiaSemanticRole.Group or SkiaSemanticRole.List or SkiaSemanticRole.MenuBar or SkiaSemanticRole.ScrollView);
+		=> role is not (SkiaSemanticRole.Text or SkiaSemanticRole.Header or SkiaSemanticRole.Image) && !IsContainer(role);
 
-	static SkiaSemanticRole? EffectiveRole(SkiaView view)
+	/// <summary>The role the view reads as, or null when it isn't a node of its own (its children may still be).</summary>
+	static SkiaSemanticRole? EffectiveRole(SkiaView view, Rect window)
 	{
 		var semantics = view.Semantics;
 		if (semantics.IsHidden)
@@ -262,33 +433,107 @@ public static class SkiaAccessibility
 		var described = !string.IsNullOrEmpty(semantics.Description);
 		if (semantics.HeadingLevel > 0)
 			return SkiaSemanticRole.Header;
+		if (semantics.RoleOverride is { } forced)
+			return forced == SkiaSemanticRole.None ? null : forced;
 		return semantics.Role switch
 		{
 			// Images without a description are decorative.
 			SkiaSemanticRole.Image => described ? SkiaSemanticRole.Image : null,
+			// A view whose only meaning is a tap gesture reads as a button (as Android does for a clickable ViewGroup),
+			// unless it covers the window (a tap that dismisses the keyboard on a whole page).
+			SkiaSemanticRole.None when IsTapOnly(view, window) => SkiaSemanticRole.Button,
+			SkiaSemanticRole.None when view.SemanticMergesDescendants => SkiaSemanticRole.Group,
 			SkiaSemanticRole.None when described => view.Children.Count > 0 ? SkiaSemanticRole.Group : SkiaSemanticRole.Image,
+			SkiaSemanticRole.None when semantics.Landmark != SkiaLandmark.None => SkiaSemanticRole.Group,
 			SkiaSemanticRole.None => null,
 			var role => role,
 		};
 	}
 
-	static SkiaSemanticNode? Node(SkiaView view, SkiaSemanticRole role, Rect shown, bool inScroll)
+	static bool IsTapOnly(SkiaView view, Rect window)
+	{
+		if (!view.Semantics.ActivatesOnTap)
+			return false;
+		var bounds = view.BoundsInRoot();
+		return bounds.Width * bounds.Height < window.Width * window.Height * 0.8;
+	}
+
+	static bool MergesDescendants(SkiaView view)
+		=> view.SemanticMergesDescendants || (view.Semantics.ActivatesOnTap && view.Semantics.Role == SkiaSemanticRole.None && view.Semantics.RoleOverride is null);
+
+	/// <summary>Whether something inside the view is a control of its own (a button, a field, a tappable card).</summary>
+	static bool HasInteractiveDescendant(SkiaView view)
+		=> view.Children.Where(Readable).Any(c => IsInteractive(c) || HasInteractiveDescendant(c));
+
+	static bool IsInteractive(SkiaView view)
+	{
+		if (view.Semantics.IsHidden)
+			return false;
+		if (view.IsFocusable || view.Semantics.ActivatesOnTap || view.Semantics.HasContextMenu)
+			return true;
+		var role = view.Semantics.RoleOverride ?? view.Semantics.Role;
+		if (role is SkiaSemanticRole.Button or SkiaSemanticRole.TextField or SkiaSemanticRole.CheckBox or SkiaSemanticRole.Switch
+			or SkiaSemanticRole.Slider or SkiaSemanticRole.Stepper or SkiaSemanticRole.RadioButton or SkiaSemanticRole.Link
+			or SkiaSemanticRole.Tab or SkiaSemanticRole.ComboBox or SkiaSemanticRole.MenuItem)
+			return true;
+		var parts = new List<SkiaVirtualSemantic>();
+		view.AddVirtualSemantics(parts);
+		return parts.Any(p => VirtualActivates(p.Role));
+	}
+
+	/// <summary>The texts inside a merging view, in reading order, joined by ", ".</summary>
+	static string MergedText(SkiaView view)
+	{
+		var texts = new List<string>();
+		CollectTexts(view, texts);
+		return string.Join(", ", texts);
+	}
+
+	static void CollectTexts(SkiaView view, List<string> texts)
+	{
+		foreach (var child in view.Children.Where(Readable))
+		{
+			var semantics = child.Semantics;
+			var description = semantics.IsHidden ? null : semantics.Description;
+			if (!string.IsNullOrWhiteSpace(description))
+			{
+				texts.Add(description.Trim());
+			}
+			else
+			{
+				var role = semantics.RoleOverride ?? semantics.Role;
+				var own = !semantics.IsHidden && role is SkiaSemanticRole.Text or SkiaSemanticRole.Header ? child.SemanticText : null;
+				if (!string.IsNullOrWhiteSpace(own))
+					texts.Add(own.Trim());
+				CollectTexts(child, texts);
+			}
+		}
+	}
+
+	static SkiaSemanticNode? Node(SkiaView view, SkiaSemanticRole role, Rect shown, bool inScroll, string? merged, bool mergedLeaf)
 	{
 		var semantics = view.Semantics;
 		var labeledBy = semantics.LabeledBy?.Invoke();
-		var label = FirstText(semantics.Description, labeledBy?.SemanticText, view.SemanticText, role == SkiaSemanticRole.TextField ? view.SemanticPlaceholder : null);
-		if (label.Length == 0 && role is SkiaSemanticRole.Text or SkiaSemanticRole.Header or SkiaSemanticRole.Group or SkiaSemanticRole.MenuBar)
+		var label = FirstText(semantics.Description, labeledBy?.SemanticText, view.SemanticText, merged, role is SkiaSemanticRole.TextField or SkiaSemanticRole.ComboBox ? view.SemanticPlaceholder : null);
+		var actions = CustomActions(view, mergedLeaf);
+		var capabilities = CapabilitiesFor(view, role, inScroll);
+		var droppable = role is SkiaSemanticRole.Text or SkiaSemanticRole.Header or SkiaSemanticRole.MenuBar
+			|| (role == SkiaSemanticRole.Group && semantics.Landmark == SkiaLandmark.None);
+		if (label.Length == 0 && droppable && actions.Count == 0 && !capabilities.HasFlag(SkiaSemanticCapabilities.Activate))
 			return null;
+		if (label.Length == 0 && role == SkiaSemanticRole.Button && SkiaAccessibilityDebug.Enabled)
+			SkiaAccessibilityDebug.Log($"unlabeled button: {view} (give it SemanticProperties.Description)");
 		var root = view.Root;
 		var textBox = view as Controls.SkiaTextBoxView;
+		var expanded = semantics.Expanded ?? view.SemanticExpanded;
 		return new SkiaSemanticNode(
-			view.SemanticId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+			view.SemanticId.ToString(CultureInfo.InvariantCulture),
 			role,
 			label,
 			string.IsNullOrEmpty(semantics.Hint) ? null : semantics.Hint,
 			view.SemanticValue,
 			view.SemanticChecked,
-			null,
+			view.SemanticSelected,
 			semantics.HeadingLevel,
 			view.IsEffectivelyEnabled,
 			view.SemanticPlaceholder,
@@ -301,11 +546,23 @@ public static class SkiaAccessibility
 			IsPassword = view.SemanticIsPassword,
 			IsFocusable = view.IsFocusable && view.IsEffectivelyEnabled,
 			IsFocused = root is not null && root.FocusedView == view,
-			Capabilities = CapabilitiesFor(view, role, inScroll),
+			Capabilities = capabilities | (expanded is not null ? SkiaSemanticCapabilities.ExpandCollapse : SkiaSemanticCapabilities.None),
 			AutomationId = view.AutomationId,
 			IsMultiline = textBox?.IsMultiline ?? false,
 			IsReadOnly = textBox?.IsReadOnly ?? false,
 			TextLength = textBox?.Text.Length ?? 0,
+			Collection = view.SemanticCollection,
+			CollectionItem = view.SemanticCollectionItem,
+			Expanded = expanded,
+			IsBusy = view.SemanticIsBusy,
+			IsRequired = semantics.IsRequired,
+			ErrorText = string.IsNullOrEmpty(semantics.ErrorText) ? null : semantics.ErrorText,
+			IsModal = role is SkiaSemanticRole.Dialog or SkiaSemanticRole.Alert || view is SkiaOverlay { IsModal: true },
+			LiveSetting = semantics.LiveSetting,
+			CustomActions = actions.Select((a, i) => new SkiaSemanticCustomAction(i, a.Label)).ToArray(),
+			Landmark = semantics.Landmark,
+			IsRightToLeft = view.IsRightToLeft,
+			LabeledById = labeledBy is { Root: not null } ? labeledBy.SemanticId.ToString(CultureInfo.InvariantCulture) : null,
 		};
 	}
 
@@ -314,10 +571,14 @@ public static class SkiaAccessibility
 		var capabilities = role switch
 		{
 			SkiaSemanticRole.Button or SkiaSemanticRole.CheckBox or SkiaSemanticRole.Switch or SkiaSemanticRole.RadioButton
-				or SkiaSemanticRole.Tab or SkiaSemanticRole.Link or SkiaSemanticRole.MenuItem or SkiaSemanticRole.TextField => SkiaSemanticCapabilities.Activate,
+				or SkiaSemanticRole.Tab or SkiaSemanticRole.Link or SkiaSemanticRole.MenuItem or SkiaSemanticRole.TextField
+				or SkiaSemanticRole.ComboBox => SkiaSemanticCapabilities.Activate,
 			SkiaSemanticRole.Slider or SkiaSemanticRole.Stepper => SkiaSemanticCapabilities.Increment | SkiaSemanticCapabilities.Decrement,
+			SkiaSemanticRole.Dialog or SkiaSemanticRole.Alert => SkiaSemanticCapabilities.Dismiss,
 			_ => SkiaSemanticCapabilities.None,
 		};
+		if (view.Semantics.ActivatesOnTap || view.SemanticSelected is not null)
+			capabilities |= SkiaSemanticCapabilities.Activate;
 		if (view.IsFocusable && view.IsEffectivelyEnabled)
 			capabilities |= SkiaSemanticCapabilities.Focus;
 		if (view.AcceptsTextInput && view.SemanticTextSelection is not null && view is not Controls.SkiaTextBoxView { IsReadOnly: true })
@@ -326,40 +587,117 @@ public static class SkiaAccessibility
 			capabilities |= SkiaSemanticCapabilities.Scroll;
 		if (view.HasContextMenu)
 			capabilities |= SkiaSemanticCapabilities.ShowMenu;
+		if (view.SemanticCollection is not null && view is Controls.SkiaScrollView)
+			capabilities |= SkiaSemanticCapabilities.ScrollToIndex;
 		return capabilities;
+	}
+
+	/// <summary>
+	/// The node's custom actions, in a stable order: the view's own (swipe items), its context menu's entries, then (for
+	/// an item that merges what's inside it) those of its descendants. Their index is the action id.
+	/// </summary>
+	static List<(string Label, Func<bool> Invoke)> CustomActions(SkiaView view, bool includeDescendants)
+	{
+		var actions = new List<(string Label, Func<bool> Invoke)>();
+		AddActionsOf(view, actions);
+		if (includeDescendants)
+		{
+			foreach (var descendant in Descendants(view).Where(Readable))
+				AddActionsOf(descendant, actions);
+		}
+		return actions;
+	}
+
+	static void AddActionsOf(SkiaView view, List<(string Label, Func<bool> Invoke)> actions)
+	{
+		var own = new List<SkiaSemanticCustomAction>();
+		view.AddSemanticCustomActions(own);
+		actions.AddRange(own.Where(a => a.Label.Length > 0).Select(a => (a.Label, (Func<bool>)(() => view.OnSemanticCustomAction(a.Id)))));
+		actions.AddRange(view.Semantics.ContextActions.Where(a => a.Label.Length > 0).Select(a => (a.Label, (Func<bool>)(() =>
+		{
+			a.Invoke();
+			return true;
+		}))));
+	}
+
+	static IEnumerable<SkiaView> Descendants(SkiaView view)
+	{
+		foreach (var child in view.Children)
+		{
+			yield return child;
+			foreach (var descendant in Descendants(child))
+				yield return descendant;
+		}
+	}
+
+	/// <summary>Radio buttons, tabs and menu entries without a set position get their place among their siblings.</summary>
+	static void AssignSetPositions(List<SkiaSemanticNode> nodes)
+	{
+		var groups = nodes
+			.Select((n, i) => (Node: n, Index: i))
+			.Where(x => x.Node.CollectionItem is null && x.Node.Role is SkiaSemanticRole.RadioButton or SkiaSemanticRole.Tab or SkiaSemanticRole.MenuItem)
+			.GroupBy(x => (x.Node.ParentId, x.Node.Role, Owner: x.Node.VirtualIndex >= 0 ? x.Node.Source : null))
+			.ToList();
+		foreach (var group in groups)
+		{
+			var members = group.ToList();
+			for (var i = 0; i < members.Count; i++)
+				nodes[members[i].Index] = members[i].Node with { CollectionItem = new SkiaSemanticCollectionItem(i, members.Count) };
+		}
 	}
 
 	static string FirstText(params string?[] candidates)
 		=> candidates.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c))?.Trim() ?? "";
 
+	/// <summary>The window's tree as normalized JSON (see <see cref="SkiaAccessibilityDump"/>): what tests compare with the golden file.</summary>
+	public static string DumpTree(SkiaRoot root, SkiaSemanticsOptions? options = null) => SkiaAccessibilityDump.DumpTree(root, options);
+
 	// ── Acting on items (host bridges) ──────────────────────────────────────
 
 	/// <summary>The id of the item holding keyboard focus, or null.</summary>
 	public static string? FocusedId(SkiaRoot root)
-		=> root.FocusedView is { } focused ? focused.SemanticId.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+		=> root.FocusedView is { } focused ? IdOf(focused) : null;
+
+	/// <summary>The id a view's node has (or would have) in the tree.</summary>
+	public static string IdOf(SkiaView view) => view.SemanticId.ToString(CultureInfo.InvariantCulture);
 
 	/// <summary>
-	/// Does <paramref name="action"/> on the item <paramref name="id"/> (from <see cref="Collect"/>). Activation taps
-	/// the item's center, as a finger would, so every control reacts as it does to touch. False when the item is gone
+	/// Does <paramref name="action"/> on the item <paramref name="id"/> (from <see cref="Collect(SkiaRoot)"/>). Activation
+	/// taps the item's center, as a finger would, so every control reacts as it does to touch. False when the item is gone
 	/// or doesn't support it.
 	/// </summary>
 	public static bool Perform(SkiaRoot root, string id, SkiaSemanticAction action)
 	{
 		var (view, part) = Find(root, id);
-		if (view is null || !view.IsEffectivelyEnabled)
+		if (view is null)
+			return false;
+		if (action == SkiaSemanticAction.Dismiss)
+			return root.DismissTopLayer();
+		if (!view.IsEffectivelyEnabled)
 			return false;
 		if (part >= 0)
 			return action switch
 			{
 				SkiaSemanticAction.Activate => ActivatePart(root, view, part),
+				SkiaSemanticAction.Expand => PartExpanded(view, part) != true && ActivatePart(root, view, part),
+				SkiaSemanticAction.Collapse => PartExpanded(view, part) == true && ActivatePart(root, view, part),
 				SkiaSemanticAction.ShowOnScreen => ShowOnScreen(view),
 				_ => false,
 			};
 		// Acting on an item scrolled out of view brings it into view first, as a native list would.
 		if (action is not (SkiaSemanticAction.ShowOnScreen or >= SkiaSemanticAction.ScrollForward and <= SkiaSemanticAction.ScrollRight) && !HasArea(Visible(root, view, view.BoundsInRoot())))
 			ShowOnScreen(view);
+		if (action is SkiaSemanticAction.Expand or SkiaSemanticAction.Collapse)
+		{
+			var expanded = view.Semantics.Expanded ?? view.SemanticExpanded;
+			if (expanded is null || expanded == (action == SkiaSemanticAction.Expand))
+				return false;
+			action = SkiaSemanticAction.Activate;
+		}
 		if (view.OnSemanticAction(action))
 			return true;
+		if (action == SkiaSemanticAction.Activate && view.Semantics.Tap is { } tap)
+			return tap();
 		return action switch
 		{
 			SkiaSemanticAction.Activate => Tap(root, Center(root, view)),
@@ -371,6 +709,20 @@ public static class SkiaAccessibility
 			_ => Scroll(view, action),
 		};
 	}
+
+	/// <summary>Runs the custom action <paramref name="actionId"/> (from <see cref="SkiaSemanticNode.CustomActions"/>) of item <paramref name="id"/>.</summary>
+	public static bool PerformCustomAction(SkiaRoot root, string id, int actionId)
+	{
+		var (view, part) = Find(root, id);
+		if (view is null || part >= 0 || !view.IsEffectivelyEnabled)
+			return false;
+		var actions = CustomActions(view, MergesDescendants(view) && !HasInteractiveDescendant(view));
+		return actionId >= 0 && actionId < actions.Count && actions[actionId].Invoke();
+	}
+
+	/// <summary>Brings the item at data index <paramref name="index"/> of list <paramref name="id"/> into view (realizing it).</summary>
+	public static bool ScrollToIndex(SkiaRoot root, string id, int index)
+		=> Find(root, id) is ({ } view, < 0) && view.SemanticScrollToIndex(index);
 
 	/// <summary>Replaces a text field's text (VoiceOver editing, UI tests typing into the element).</summary>
 	public static bool SetText(SkiaRoot root, string id, string text)
@@ -384,9 +736,9 @@ public static class SkiaAccessibility
 	public static (int Page, int Pages)? ScrollPosition(SkiaRoot root, string id)
 		=> Find(root, id).View is { } view && Ancestors(view).OfType<Controls.SkiaScrollView>().FirstOrDefault() is { } scroll ? scroll.PagePosition : null;
 
-	/// <summary>A text field's editing services (range bounds, lines), or null for any other item.</summary>
+	/// <summary>A text view's text services (boundaries, range bounds, lines) for a field or a label, or null for any other item.</summary>
 	public static ISkiaSemanticText? Text(SkiaRoot root, string id)
-		=> Find(root, id).View as ISkiaSemanticText;
+		=> Find(root, id) is ({ } view, < 0) ? view.SemanticTextContent : null;
 
 	/// <summary>The view behind an item, for bridges that need more than the tree says (null when it's gone).</summary>
 	public static SkiaView? ViewOf(SkiaRoot root, string id) => Find(root, id).View;
@@ -396,9 +748,9 @@ public static class SkiaAccessibility
 		var dot = id.IndexOf('.');
 		var viewPart = dot < 0 ? id : id[..dot];
 		var part = -1;
-		if (dot >= 0 && !int.TryParse(id.AsSpan(dot + 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out part))
+		if (dot >= 0 && !int.TryParse(id.AsSpan(dot + 1), NumberStyles.None, CultureInfo.InvariantCulture, out part))
 			return (null, -1);
-		if (!int.TryParse(viewPart, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var semanticId))
+		if (!int.TryParse(viewPart, NumberStyles.None, CultureInfo.InvariantCulture, out var semanticId))
 			return (null, -1);
 		return (FindView(root, semanticId), part);
 	}
@@ -408,6 +760,13 @@ public static class SkiaAccessibility
 		if (view.HasSemanticId(semanticId))
 			return view;
 		return view.Children.Select(c => FindView(c, semanticId)).FirstOrDefault(v => v is not null);
+	}
+
+	static bool? PartExpanded(SkiaView view, int part)
+	{
+		var parts = new List<SkiaVirtualSemantic>();
+		view.AddVirtualSemantics(parts);
+		return part < parts.Count ? parts[part].Expanded : null;
 	}
 
 	static bool ActivatePart(SkiaRoot root, SkiaView view, int part)
@@ -485,7 +844,7 @@ public static class SkiaAccessibility
 			.Any(a => a.SemanticScrollPage(forward));
 	}
 
-	static bool ShowOnScreen(SkiaView view)
+	internal static bool ShowOnScreen(SkiaView view)
 	{
 		var scrolls = Ancestors(view).OfType<Controls.SkiaScrollView>().ToList();
 		foreach (var scroll in scrolls)
@@ -500,182 +859,10 @@ public static class SkiaAccessibility
 	}
 }
 
-/// <summary>A change of a window's accessibility tree, as <see cref="SkiaSemanticsMonitor"/> reports it.</summary>
-public sealed class SkiaSemanticChanges
+/// <summary>SKIA_A11Y_DEBUG=1: logs the tree's heuristic decisions (unlabeled buttons, tap-only views) to stderr.</summary>
+internal static class SkiaAccessibilityDebug
 {
-	/// <summary>Items came, went, were reordered or changed role: bridges post their "layout changed".</summary>
-	public bool StructureChanged { get; init; }
+	public static readonly bool Enabled = Environment.GetEnvironmentVariable("SKIA_A11Y_DEBUG") is { Length: > 0 } v && v != "0";
 
-	/// <summary>Only the items' bounds changed (a scroll, an animation): bridges that read frames live need not announce it.</summary>
-	public bool BoundsChanged { get; init; }
-
-	/// <summary>Items whose value, label, checked or selected state changed.</summary>
-	public IReadOnlyList<SkiaSemanticNode> ValueChanged { get; init; } = [];
-
-	/// <summary>Text fields whose selection or caret moved.</summary>
-	public IReadOnlyList<SkiaSemanticNode> SelectionChanged { get; init; } = [];
-
-	/// <summary>The item holding keyboard focus changed (<see cref="Focused"/>, null when nothing has it).</summary>
-	public bool FocusChanged { get; init; }
-
-	public SkiaSemanticNode? Focused { get; init; }
-
-	/// <summary>Ids that are no longer in the tree.</summary>
-	public IReadOnlyList<string> Removed { get; init; } = [];
-
-	/// <summary>The modal or overlay layer assistive technology is confined to changed (a dialog opened or closed): a new screen.</summary>
-	public bool ScreenChanged { get; init; }
-}
-
-/// <summary>
-/// Keeps a window's accessibility tree for a host bridge: <see cref="Nodes"/> is read again lazily after the scene
-/// changed, and while <see cref="IsActive"/> (assistive technology is listening) the tree is diffed a moment after
-/// frames settle and <see cref="Changed"/> reports what to announce. Shared by the native bridges (macOS, iOS,
-/// Android, ...); call it on the UI thread.
-/// </summary>
-public sealed class SkiaSemanticsMonitor : IDisposable
-{
-	readonly SkiaRoot _root;
-	readonly TimeSpan _delay;
-	readonly bool _includeOffscreen;
-	IReadOnlyList<SkiaSemanticNode> _nodes = [];
-	Dictionary<string, SkiaSemanticNode> _byId = new();
-	bool _dirty = true;
-	bool _scheduled;
-	bool _disposed;
-	object? _layer;
-	IReadOnlyList<SkiaSemanticNode> _reported = [];
-
-	/// <param name="includeOffscreen">Also read scroll view content scrolled out of view (see <see cref="SkiaAccessibility.Collect(SkiaRoot, bool, bool)"/>).</param>
-	public SkiaSemanticsMonitor(SkiaRoot root, TimeSpan? delay = null, bool includeOffscreen = false)
-	{
-		_root = root;
-		_includeOffscreen = includeOffscreen;
-		_delay = delay ?? TimeSpan.FromMilliseconds(150);
-		root.FrameRendered += OnSceneChanged;
-		root.LayoutUpdated += OnSceneChanged;
-	}
-
-	public SkiaRoot Root => _root;
-
-	/// <summary>Report changes (assistive technology has asked for the tree). Reading <see cref="Nodes"/> doesn't need it.</summary>
-	public bool IsActive { get; set; }
-
-	/// <summary>Raised on the UI thread a moment after the tree changed, while <see cref="IsActive"/>.</summary>
-	public event EventHandler<SkiaSemanticChanges>? Changed;
-
-	/// <summary>The tree as it is now (read again when the scene changed since).</summary>
-	public IReadOnlyList<SkiaSemanticNode> Nodes
-	{
-		get
-		{
-			Refresh();
-			return _nodes;
-		}
-	}
-
-	/// <summary>The item with this id in <see cref="Nodes"/>, or null.</summary>
-	public SkiaSemanticNode? this[string id]
-	{
-		get
-		{
-			Refresh();
-			return _byId.GetValueOrDefault(id);
-		}
-	}
-
-	/// <summary>Marks the tree stale (a bridge did something the scene may not draw at once).</summary>
-	public void Invalidate() => OnSceneChanged(null, EventArgs.Empty);
-
-	void Refresh()
-	{
-		if (!_dirty)
-			return;
-		_dirty = false;
-		_nodes = SkiaAccessibility.Collect(_root, includeScrollContainers: false, _includeOffscreen);
-		var byId = new Dictionary<string, SkiaSemanticNode>(_nodes.Count);
-		foreach (var node in _nodes)
-			byId[node.Id] = node;
-		_byId = byId;
-	}
-
-	void OnSceneChanged(object? sender, EventArgs e)
-	{
-		_dirty = true;
-		if (!IsActive || _scheduled || _disposed)
-			return;
-		var dispatcher = Microsoft.Maui.Dispatching.Dispatcher.GetForCurrentThread();
-		if (dispatcher is null)
-			return;
-		_scheduled = true;
-		dispatcher.DispatchDelayed(_delay, Report);
-	}
-
-	void Report()
-	{
-		_scheduled = false;
-		if (_disposed)
-			return;
-		try
-		{
-			var previous = _reported;
-			var current = Nodes;
-			var layer = _root.SemanticLayerKey;
-			var screenChanged = _layer is not null && !ReferenceEquals(layer, _layer);
-			_layer = layer;
-			_reported = current;
-			var changes = Diff(previous, current, screenChanged);
-			if (changes is not null)
-				Changed?.Invoke(this, changes);
-		}
-		catch (Exception ex)
-		{
-			SkiaDiagnostics.ReportUnhandled("accessibility update", ex);
-		}
-	}
-
-	static SkiaSemanticChanges? Diff(IReadOnlyList<SkiaSemanticNode> previous, IReadOnlyList<SkiaSemanticNode> current, bool screenChanged)
-	{
-		var old = previous.ToDictionary(n => n.Id);
-		var structure = previous.Count != current.Count
-			|| previous.Zip(current).Any(p => p.First.Id != p.Second.Id || p.First.Role != p.Second.Role);
-		var moved = !structure && previous.Zip(current).Any(p => !SameBounds(p.First.Bounds, p.Second.Bounds));
-		var matched = current.Where(n => old.ContainsKey(n.Id)).Select(n => (Old: old[n.Id], New: n)).ToList();
-		var values = matched
-			.Where(p => p.Old.Value != p.New.Value || p.Old.Label != p.New.Label || p.Old.Checked != p.New.Checked || p.Old.Selected != p.New.Selected || p.Old.Enabled != p.New.Enabled)
-			.Select(p => p.New)
-			.ToList();
-		var selections = matched
-			.Where(p => p.New.TextSelection is not null && p.Old.TextSelection != p.New.TextSelection)
-			.Select(p => p.New)
-			.ToList();
-		var oldFocus = previous.FirstOrDefault(n => n.IsFocused)?.Id;
-		var focused = current.FirstOrDefault(n => n.IsFocused);
-		var focusChanged = oldFocus != focused?.Id;
-		var ids = current.Select(n => n.Id).ToHashSet();
-		var removed = previous.Where(n => !ids.Contains(n.Id)).Select(n => n.Id).ToList();
-		if (!structure && !moved && values.Count == 0 && selections.Count == 0 && !focusChanged && !screenChanged)
-			return null;
-		return new SkiaSemanticChanges
-		{
-			StructureChanged = structure,
-			BoundsChanged = moved,
-			ValueChanged = values,
-			SelectionChanged = selections,
-			FocusChanged = focusChanged,
-			Focused = focused,
-			Removed = removed,
-			ScreenChanged = screenChanged,
-		};
-	}
-
-	static bool SameBounds(Rect a, Rect b)
-		=> Math.Abs(a.X - b.X) < 0.5 && Math.Abs(a.Y - b.Y) < 0.5 && Math.Abs(a.Width - b.Width) < 0.5 && Math.Abs(a.Height - b.Height) < 0.5;
-
-	public void Dispose()
-	{
-		_disposed = true;
-		_root.FrameRendered -= OnSceneChanged;
-		_root.LayoutUpdated -= OnSceneChanged;
-	}
+	public static void Log(string message) => Console.Error.WriteLine($"[skia-a11y] {message}");
 }

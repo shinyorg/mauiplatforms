@@ -214,11 +214,61 @@ public class SkiaView
 	/// </summary>
 	protected internal virtual bool SemanticBlocksBelow => false;
 
+	/// <summary>For a list or grid: its size and selection mode, counted from the data (virtualized items included).</summary>
+	protected internal virtual SkiaSemanticCollection? SemanticCollection => null;
+
+	/// <summary>For an item of a list or grid: its position (index, row, column) among all the items, realized or not.</summary>
+	protected internal virtual SkiaSemanticCollectionItem? SemanticCollectionItem => null;
+
+	/// <summary>Expanded (true) or collapsed (false) for a control that opens something (a picker's popup, a flyout); null otherwise.</summary>
+	protected internal virtual bool? SemanticExpanded => null;
+
+	/// <summary>Selected state of the view itself (a list item); null when it isn't selectable.</summary>
+	protected internal virtual bool? SemanticSelected => null;
+
+	/// <summary>True while the view shows work in progress (a running activity indicator).</summary>
+	protected internal virtual bool SemanticIsBusy => false;
+
+	/// <summary>
+	/// The view reads as one item with the texts of everything inside it (a list item, a swipe row), unless something
+	/// inside it is interactive: then it stays a container of those items.
+	/// </summary>
+	protected internal virtual bool SemanticMergesDescendants => false;
+
+	/// <summary>Extra actions a screen reader offers on the item (SwipeView items); the ids are the view's own.</summary>
+	protected internal virtual void AddSemanticCustomActions(List<SkiaSemanticCustomAction> actions)
+	{
+	}
+
+	/// <summary>Runs one of the actions from <see cref="AddSemanticCustomActions"/>; false when it's gone.</summary>
+	protected internal virtual bool OnSemanticCustomAction(int id) => false;
+
+	/// <summary>For a text view (a field, a label): its text for reading by character, word or line; null for others.</summary>
+	protected internal virtual ISkiaSemanticText? SemanticTextContent => this as ISkiaSemanticText;
+
+	/// <summary>For a list: brings the item at a data index into view (realizing it); false when it can't.</summary>
+	protected internal virtual bool SemanticScrollToIndex(int index) => false;
+
 	/// <summary>The pointer cursor while the pointer is over this node (the nearest ancestor that sets one wins).</summary>
 	public SkiaCursor Cursor { get; set; }
 
 	/// <summary>Takes keyboard focus when clicked or tabbed to.</summary>
 	public bool IsFocusable { get; set; }
+
+	/// <summary>Whether Tab stops here (VisualElement.IsTabStop); the view can still take focus by click or from code.</summary>
+	public bool IsTabStop { get; set; } = true;
+
+	/// <summary>Tab order (VisualElement.TabIndex): lower first, ties in reading order.</summary>
+	public int TabIndex { get; set; }
+
+	/// <summary>
+	/// Whether the window draws the standard focus ring around this view while it has keyboard focus after keyboard use.
+	/// Controls that draw a ring of their own (a switch's thumb) or show focus otherwise (a text field's caret) say no.
+	/// </summary>
+	protected internal virtual bool DrawsDefaultFocusRing => true;
+
+	/// <summary>The corner radius of the standard focus ring.</summary>
+	protected internal virtual double FocusRingRadius => SkiaTheme.Current.CornerRadius;
 
 	public bool IsFocused => _root?.FocusedView == this;
 
@@ -551,6 +601,8 @@ public class SkiaView
 		}
 
 		OnDrawOverlay(canvas);
+		if (_root is { ShowFocusRings: true } root && root.FocusedView == this && DrawsDefaultFocusRing)
+			Controls.SkiaControlChrome.DrawFocusRing(canvas, Bounds, FocusRingRadius);
 		canvas.RestoreToCount(save);
 	}
 
@@ -577,8 +629,8 @@ public class SkiaView
 	/// </summary>
 	protected virtual Rect PaintBounds => Bounds.Inflate(PaintMargin, PaintMargin);
 
-	/// <summary>The margin around the bounds every node is assumed to paint into (focus rings reach 3.5 units out).</summary>
-	public const double PaintMargin = 4;
+	/// <summary>The margin around the bounds every node is assumed to paint into (focus rings reach 4.5 units out in high contrast).</summary>
+	public const double PaintMargin = 5;
 
 	/// <summary>
 	/// True for a node that samples what was drawn under it (a backdrop blur): when damage touches it, its whole area
@@ -805,6 +857,27 @@ public sealed class SkiaSemantics
 	public Func<SkiaView?>? LabeledBy { get; set; }
 	/// <summary>The view has a context menu (FlyoutBase.ContextFlyout): bridges offer "show menu".</summary>
 	public bool HasContextMenu { get; set; }
+	/// <summary>The context menu's entries, offered as custom actions too (each runs its menu item).</summary>
+	public IReadOnlyList<(string Label, Action Invoke)> ContextActions { get; set; } = [];
+	/// <summary>A role the app asked for (<see cref="SkiaSemanticProperties.RoleProperty"/>), winning over the control's own.</summary>
+	public SkiaSemanticRole? RoleOverride { get; set; }
+	/// <summary>Updates are spoken (a live region): polite waits for the screen reader to finish, assertive interrupts.</summary>
+	public SkiaLiveSetting LiveSetting { get; set; }
+	/// <summary>A landmark the view marks (navigation, main content, search), for landmark navigation.</summary>
+	public SkiaLandmark Landmark { get; set; }
+	/// <summary>Expanded / collapsed as the app reports it (<see cref="SkiaSemanticProperties.IsExpandedProperty"/>), winning over the control's own.</summary>
+	public bool? Expanded { get; set; }
+	/// <summary>A required field (<see cref="SkiaSemanticProperties.IsRequiredProperty"/>).</summary>
+	public bool IsRequired { get; set; }
+	/// <summary>An invalid value's error text (<see cref="SkiaSemanticProperties.ErrorTextProperty"/>); null while valid.</summary>
+	public string? ErrorText { get; set; }
+	/// <summary>
+	/// The view has a primary single-tap gesture (TapGestureRecognizer): with no role of its own it reads as a button,
+	/// merging the texts inside it, and takes keyboard focus (Enter and Space tap it). Set by the gesture manager.
+	/// </summary>
+	public bool ActivatesOnTap { get; set; }
+	/// <summary>Runs the view's tap gesture (keyboard activation, a screen reader's press); set with <see cref="ActivatesOnTap"/>.</summary>
+	public Func<bool>? Tap { get; set; }
 }
 
 public enum SkiaSemanticRole
@@ -833,6 +906,56 @@ public enum SkiaSemanticRole
 	MenuBar,
 	/// <summary>A menu bar title or an entry of a drawn menu.</summary>
 	MenuItem,
+	/// <summary>A dialog (an alert, an action sheet, a prompt): modal while it is up.</summary>
+	Dialog,
+	/// <summary>A dialog that needs a response (reserved: dialogs read as <see cref="Dialog"/>).</summary>
+	Alert,
+	/// <summary>An item of a <see cref="List"/> (CollectionView, CarouselView).</summary>
+	ListItem,
+	/// <summary>Items in rows and columns (a CollectionView grid layout, a calendar month).</summary>
+	Grid,
+	/// <summary>An item of a <see cref="Grid"/>.</summary>
+	Cell,
+	/// <summary>A field that opens a list or a popup to choose from (Picker, DatePicker, TimePicker).</summary>
+	ComboBox,
+	/// <summary>A drawn menu (a context menu, a menu bar menu); its entries are <see cref="MenuItem"/> items.</summary>
+	Menu,
+	/// <summary>A row of tabs; its items are <see cref="Tab"/> items.</summary>
+	TabList,
+	/// <summary>A bar of commands (the navigation bar).</summary>
+	Toolbar,
+	/// <summary>A set of radio buttons (a layout with RadioButtonGroup.GroupName).</summary>
+	RadioGroup,
+}
+
+/// <summary>How a live region's updates are spoken.</summary>
+public enum SkiaLiveSetting
+{
+	Off,
+	/// <summary>After the screen reader finishes what it is saying.</summary>
+	Polite,
+	/// <summary>At once, interrupting.</summary>
+	Assertive,
+}
+
+/// <summary>A region of the window screen readers can jump between.</summary>
+public enum SkiaLandmark
+{
+	None,
+	/// <summary>Navigation (a tab bar, a flyout, a side menu).</summary>
+	Navigation,
+	/// <summary>The page's main content.</summary>
+	Main,
+	/// <summary>A search field or area.</summary>
+	Search,
+	/// <summary>The top bar of the window or page.</summary>
+	Banner,
+	/// <summary>Supporting content beside the main content.</summary>
+	Complementary,
+	/// <summary>Information at the end of the page (a footer).</summary>
+	ContentInfo,
+	/// <summary>A named region of its own.</summary>
+	Region,
 }
 
 public enum SkiaCursor

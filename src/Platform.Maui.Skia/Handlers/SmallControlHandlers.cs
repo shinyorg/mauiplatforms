@@ -276,6 +276,9 @@ public class RadioButtonHandler : SkiaViewHandler<IRadioButton, SkiaRadioButtonV
 /// <summary>A stepper: a pill with − and + halves.</summary>
 public class SkiaStepperView : SkiaView
 {
+	// It draws its own focus indicator.
+	protected internal override bool DrawsDefaultFocusRing => false;
+
 	int _pressedHalf;
 
 	public SkiaStepperView()
@@ -449,6 +452,9 @@ public class StepperHandler : SkiaViewHandler<IStepper, SkiaStepperView>
 /// <summary>ImageButton: an image with the button's press feedback, stroke, corner radius and padding.</summary>
 public class SkiaImageButtonView : SkiaImageView
 {
+	// It draws its own focus indicator.
+	protected internal override bool DrawsDefaultFocusRing => false;
+
 	public SkiaImageButtonView()
 	{
 		HandlesInput = true;

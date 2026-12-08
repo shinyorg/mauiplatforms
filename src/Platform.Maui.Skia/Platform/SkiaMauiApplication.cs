@@ -87,6 +87,7 @@ public abstract class SkiaMauiApplication : IPlatformApplication
 		windowHandler.SetVirtualView(virtualWindow);
 
 		_windows[virtualWindow] = (root, host);
+		SkiaAccessibilityDump.AttachIfRequested(root, _windows.Count - 1);
 		root.OnHostResized();
 		virtualWindow.Created();
 		OnWindowActivated(root);

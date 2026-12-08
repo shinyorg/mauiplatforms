@@ -43,6 +43,16 @@ public static class SkiaViewHandler
 		["LabeledBy"] = MapSemantics,
 		["IsInAccessibleTree"] = MapSemantics,
 		["ExcludedWithChildren"] = MapSemantics,
+		// The backend's own accessibility attached properties (SkiaSemanticProperties).
+		["SkiaLiveSetting"] = MapSemantics,
+		["SkiaLandmark"] = MapSemantics,
+		["SkiaSemanticRole"] = MapSemantics,
+		["SkiaIsExpanded"] = MapSemantics,
+		["SkiaIsRequired"] = MapSemantics,
+		["SkiaErrorText"] = MapSemantics,
+		// Keyboard Tab order (SkiaSemanticProperties.TabIndex / IsTabStop: MAUI 11 has no TabIndex of its own).
+		["SkiaTabIndex"] = MapTabOrder,
+		["SkiaIsTabStop"] = MapTabOrder,
 		[nameof(IView.AutomationId)] = MapAutomationId,
 		[nameof(IView.Shadow)] = MapShadow,
 		[nameof(IView.InputTransparent)] = MapInputTransparent,
@@ -75,7 +85,23 @@ public static class SkiaViewHandler
 		[nameof(IView.InvalidateMeasure)] = MapInvalidateMeasure,
 		[nameof(IView.Focus)] = MapFocus,
 		[nameof(IView.Unfocus)] = MapUnfocus,
+		// Not raised by MAUI today (its SetSemanticFocus wants a native view); here for a handler-based path.
+		["SetSemanticFocus"] = MapSetSemanticFocus,
 	};
+
+	public static void MapSetSemanticFocus(IViewHandler handler, IView view, object? args)
+	{
+		if (Node(handler) is { Root: { } root } node)
+			root.RequestSemanticFocus(node);
+	}
+
+	public static void MapTabOrder(IViewHandler handler, IView view)
+	{
+		if (Node(handler) is not { } node || view is not BindableObject bindable)
+			return;
+		node.TabIndex = SkiaSemanticProperties.GetTabIndex(bindable);
+		node.IsTabStop = SkiaSemanticProperties.GetIsTabStop(bindable);
+	}
 
 	static SkiaView? Node(IViewHandler handler) => (handler as ISkiaViewHandler)?.Node;
 
@@ -125,6 +151,12 @@ public static class SkiaViewHandler
 			semantics.LabeledBy = () => labeledBy.Handler?.PlatformView as SkiaView;
 		semantics.IsHidden = Microsoft.Maui.Controls.AutomationProperties.GetIsInAccessibleTree(bindable) == false;
 		semantics.IsExcluded = Microsoft.Maui.Controls.AutomationProperties.GetExcludedWithChildren(bindable) == true;
+		semantics.LiveSetting = SkiaSemanticProperties.GetLiveSetting(bindable);
+		semantics.Landmark = SkiaSemanticProperties.GetLandmark(bindable) is var landmark && landmark != SkiaLandmark.None ? landmark : semantics.Landmark;
+		semantics.RoleOverride = SkiaSemanticProperties.GetRole(bindable);
+		semantics.Expanded = SkiaSemanticProperties.GetIsExpanded(bindable);
+		semantics.IsRequired = SkiaSemanticProperties.GetIsRequired(bindable);
+		semantics.ErrorText = SkiaSemanticProperties.GetErrorText(bindable);
 	}
 
 	public static void MapAutomationId(IViewHandler handler, IView view)
@@ -186,6 +218,11 @@ public static class SkiaViewHandler
 		var menu = (view as IContextFlyoutElement)?.ContextFlyout as IMenuFlyout;
 		var tip = (view as IToolTipElement)?.ToolTip?.Content?.ToString();
 		node.Semantics.HasContextMenu = menu is not null;
+		// The menu's entries are custom actions too (VoiceOver's Actions rotor, TalkBack's actions menu, UIA).
+		node.Semantics.ContextActions = menu is null ? [] : menu.OfType<IMenuFlyoutItem>()
+			.Where(i => i.IsEnabled && i is not IMenuFlyoutSubItem && !string.IsNullOrEmpty(i.Text))
+			.Select(i => (i.Text, (Action)i.Clicked))
+			.ToArray();
 		if (menu is null && string.IsNullOrEmpty(tip))
 		{
 			if (Extras.TryGetValue(node, out var existing))

@@ -25,7 +25,7 @@ public class SkiaPickerFieldView : SkiaView
 		HandlesInput = true;
 		IsFocusable = true;
 		Cursor = SkiaCursor.Hand;
-		Semantics.Role = SkiaSemanticRole.Button;
+		Semantics.Role = SkiaSemanticRole.ComboBox;
 	}
 
 	public event EventHandler? OpenRequested;
@@ -33,12 +33,24 @@ public class SkiaPickerFieldView : SkiaView
 	/// <summary>A popup belonging to this field is open (draws the field as focused).</summary>
 	public bool IsOpen { get; set; }
 
+	protected internal override bool? SemanticExpanded => IsOpen;
+
+	protected internal override string? SemanticValue => _text.Length == 0 ? null : _text;
+
+	protected internal override string? SemanticPlaceholder => Title.Length == 0 ? null : Title;
+
+	protected internal override bool DrawsDefaultFocusRing => false;
+
 	public string Text { get => _text; set { _text = value ?? ""; Changed(); } }
 	public string Placeholder { get => _placeholder; set { _placeholder = value ?? ""; Changed(); } }
 
-	// "Plan: Pro", or the title alone before anything is picked.
-	protected internal override string? SemanticText
-		=> _text.Length == 0 ? _placeholder : _placeholder.Length == 0 ? _text : $"{_placeholder}: {_text}";
+	/// <summary>The placeholder is the field's title (Picker.Title), not just a sample value (a date picker's today).</summary>
+	public bool PlaceholderIsTitle { get; set; } = true;
+
+	string Title => PlaceholderIsTitle ? _placeholder : "";
+
+	// The title names the combo box ("Plan"), the choice is its value ("Pro"); without a title the choice names it.
+	protected internal override string? SemanticText => Title.Length == 0 ? _text : Title;
 	public Color? TextColor { get => _textColor; set { _textColor = value; Changed(); } }
 	public Color? PlaceholderColor { get => _placeholderColor; set { _placeholderColor = value; Changed(); } }
 	public Font Font { get => _font; set { _font = value; Changed(); InvalidateLayout(); } }
@@ -156,6 +168,8 @@ public abstract class SkiaAnchoredPopup : SkiaOverlay
 		IsFocusable = true;
 		HandlesInput = true;
 	}
+
+	protected internal override bool DrawsDefaultFocusRing => false;
 
 	public event EventHandler? Closed;
 
@@ -321,6 +335,25 @@ public sealed class SkiaListPopupRows : SkiaScrollView
 		var style = new TextStyle { FontSize = 14, Color = SkiaTheme.Current.OnSurface };
 		_layouts = items.Select(i => new TextLayout(i, style, new TextLayoutOptions { LineBreakMode = LineBreakMode.TailTruncation })).ToList();
 		HandlesInput = true;
+		Semantics.Role = SkiaSemanticRole.List;
+	}
+
+	protected internal override SkiaSemanticCollection? SemanticCollection => new(_items.Count, _items.Count, 1, SkiaSemanticSelectionMode.Single);
+
+	/// <summary>The rows in view as list items (selected: the checked one); activating one taps it, which picks it.</summary>
+	protected internal override void AddVirtualSemantics(List<SkiaVirtualSemantic> items)
+	{
+		var viewport = BoundsInRoot();
+		var origin = ToRoot(Point.Zero);
+		var first = Math.Max(0, (int)(ScrollOffset.Y / _rowHeight));
+		var last = Math.Min(_items.Count - 1, (int)((ScrollOffset.Y + Height) / _rowHeight));
+		items.AddRange(Enumerable.Range(first, Math.Max(0, last - first + 1))
+			.Select(i => (Index: i, Rect: new Rect(origin.X, origin.Y + i * _rowHeight - ScrollOffset.Y, Width, _rowHeight).Intersect(viewport)))
+			.Where(x => x.Rect.Height > 1)
+			.Select(x => new SkiaVirtualSemantic(SkiaSemanticRole.ListItem, _items[x.Index], x.Rect, x.Index == _selected)
+			{
+				CollectionItem = new SkiaSemanticCollectionItem(x.Index, _items.Count),
+			}));
 	}
 
 	public event EventHandler<int>? Picked;
@@ -449,7 +482,15 @@ public sealed class SkiaCalendarPopup : SkiaAnchoredPopup
 		_grid.Maximum = maximum?.Date;
 		_grid.ShowMonth(day);
 		_picked = picked;
+		Semantics.Role = SkiaSemanticRole.Grid;
 	}
+
+	protected internal override string? SemanticText => _grid.Month.ToString("MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
+
+	protected internal override SkiaSemanticCollection? SemanticCollection => _grid.Collection;
+
+	protected internal override void AddVirtualSemantics(List<SkiaVirtualSemantic> items)
+		=> _grid.AddSemantics(items, Card, IsRightToLeft, ToRoot(Point.Zero));
 
 	protected override bool MatchAnchorWidth => false;
 

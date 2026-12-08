@@ -12,6 +12,9 @@ namespace Microsoft.Maui.Platform.Skia.Controls;
 /// </summary>
 public class SkiaCalendarView : SkiaView
 {
+	// It draws its own focus indicator.
+	protected internal override bool DrawsDefaultFocusRing => false;
+
 	readonly SkiaMonthGrid _grid = new();
 
 	public SkiaCalendarView()
@@ -19,7 +22,14 @@ public class SkiaCalendarView : SkiaView
 		IsFocusable = true;
 		HandlesInput = true;
 		Cursor = SkiaCursor.Hand;
+		// A grid of day cells (virtual parts) with the month as its name, as native calendars read.
+		Semantics.Role = SkiaSemanticRole.Grid;
 	}
+
+	protected internal override SkiaSemanticCollection? SemanticCollection => _grid.Collection;
+
+	protected internal override void AddVirtualSemantics(List<SkiaVirtualSemantic> items)
+		=> _grid.AddSemantics(items, Area, IsRightToLeft, ToRoot(Point.Zero));
 
 	/// <summary>Raised when the user picks a day (not when <see cref="SelectedDate"/> is set in code).</summary>
 	public event EventHandler<DateTime>? DateSelected;
@@ -155,6 +165,32 @@ internal sealed class SkiaMonthGrid
 		var column = rtl ? 6 - index % 7 : index % 7;
 		var row = index / 7;
 		return new Rect(area.X + 12 + column * Cell, area.Y + HeaderHeight + WeekdayHeight + row * Cell, Cell, Cell);
+	}
+
+	/// <summary>Six weeks of seven days (the grid's rows and columns); the items are the month's days.</summary>
+	public SkiaSemanticCollection Collection => new(DateTime.DaysInMonth(Month.Year, Month.Month), 6, 7, SkiaSemanticSelectionMode.Single);
+
+	/// <summary>
+	/// The chevrons as buttons and the month's days as grid cells (full date as the name, selected, disabled outside the
+	/// range, row and column), in window coordinates. Activating a part taps it.
+	/// </summary>
+	public void AddSemantics(List<SkiaVirtualSemantic> items, Rect area, bool rtl, Point origin)
+	{
+		Rect ToWindow(Rect r) => new(r.X + origin.X, r.Y + origin.Y, r.Width, r.Height);
+		var culture = CultureInfo.CurrentCulture;
+		items.Add(new SkiaVirtualSemantic(SkiaSemanticRole.Button, "Previous month", ToWindow(rtl ? EndChevron(area) : StartChevron(area)), null));
+		items.Add(new SkiaVirtualSemantic(SkiaSemanticRole.Button, "Next month", ToWindow(rtl ? StartChevron(area) : EndChevron(area)), null));
+		var start = GridStart;
+		var days = DateTime.DaysInMonth(Month.Year, Month.Month);
+		items.AddRange(Enumerable.Range(0, 42)
+			.Select(i => (Index: i, Day: start.AddDays(i)))
+			.Where(x => x.Day.Month == Month.Month)
+			.Select(x => new SkiaVirtualSemantic(SkiaSemanticRole.Cell, x.Day.ToString("D", culture), ToWindow(DayRect(area, x.Index, rtl)), x.Day == Selected)
+			{
+				Enabled = InRange(x.Day),
+				CollectionItem = new SkiaSemanticCollectionItem(x.Day.Day - 1, days, x.Index / 7, x.Index % 7),
+				Hint = x.Day == DateTime.Today ? "Today" : null,
+			}));
 	}
 
 	static Rect StartChevron(Rect area) => new(area.X + 8, area.Y + 6, 32, 32);

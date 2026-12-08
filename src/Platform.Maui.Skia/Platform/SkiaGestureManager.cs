@@ -94,6 +94,7 @@ internal sealed class SkiaGestureManager : IDisposable
 			&& !drags
 			&& !Recognizers.Any(r => r is PinchGestureRecognizer or DragGestureRecognizer);
 		var tappable = Recognizers.OfType<TapGestureRecognizer>().Any();
+		UpdateAccessibleTap();
 		if (tappable && _node.Cursor == SkiaCursor.Default)
 		{
 			_node.Cursor = SkiaCursor.Hand;
@@ -104,6 +105,42 @@ internal sealed class SkiaGestureManager : IDisposable
 			_node.Cursor = SkiaCursor.Default;
 			_setCursor = false;
 		}
+	}
+
+	bool _setFocusable;
+
+	/// <summary>
+	/// A primary single tap (as MAUI's native backends define an accessible tap): the view reads as a button when it has
+	/// no role of its own (see SkiaAccessibility), takes keyboard focus, and Enter / Space or a screen reader's press run
+	/// the tap.
+	/// </summary>
+	void UpdateAccessibleTap()
+	{
+		var accessible = Recognizers.OfType<TapGestureRecognizer>().Any(t => t.NumberOfTapsRequired == 1 && t.Buttons.HasFlag(ButtonsMask.Primary));
+		var semantics = _node.Semantics;
+		semantics.ActivatesOnTap = accessible;
+		semantics.Tap = accessible ? AccessibleTap : null;
+		if (accessible && !_node.IsFocusable)
+		{
+			_node.IsFocusable = true;
+			_setFocusable = true;
+		}
+		else if (!accessible && _setFocusable)
+		{
+			_node.IsFocusable = false;
+			_setFocusable = false;
+		}
+	}
+
+	bool AccessibleTap()
+	{
+		if (!_view.IsEnabled)
+			return false;
+		var taps = Recognizers.OfType<TapGestureRecognizer>().Where(t => t.NumberOfTapsRequired == 1 && t.Buttons.HasFlag(ButtonsMask.Primary)).ToList();
+		var center = _node.ToRoot(new Point(_node.Width / 2, _node.Height / 2));
+		foreach (var tap in taps)
+			tap.SendTapped(_view, SkiaGesturePositions.From(center));
+		return taps.Count > 0;
 	}
 
 	void OnPressed(object? sender, SkiaPointerEventArgs e)
@@ -488,6 +525,10 @@ internal sealed class SkiaGestureManager : IDisposable
 		_node.InterceptPointerMoved -= OnInterceptMoved;
 		_node.TakesOverDescendantDrags = false;
 		_node.YieldsDragToAncestors = false;
+		_node.Semantics.ActivatesOnTap = false;
+		_node.Semantics.Tap = null;
+		if (_setFocusable)
+			_node.IsFocusable = false;
 		_drag?.Cancel();
 		_drag = null;
 	}

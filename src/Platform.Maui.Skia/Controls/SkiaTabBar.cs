@@ -28,6 +28,9 @@ public enum SkiaTabBarPlacement
 /// <summary>A row of tabs: TabbedPage's and Shell's tab bars. Click, or ←/→ with the bar focused, to select.</summary>
 public class SkiaTabBar : SkiaView
 {
+	// It draws its own focus indicator.
+	protected internal override bool DrawsDefaultFocusRing => false;
+
 	readonly List<(SkiaTab Tab, TextLayout Title)> _tabs = new();
 	int _selected;
 	int _hover = -1;
@@ -37,9 +40,12 @@ public class SkiaTabBar : SkiaView
 		HandlesInput = true;
 		IsFocusable = true;
 		Cursor = SkiaCursor.Hand;
+		// A tab list (and a navigation landmark) holding the tabs.
+		Semantics.Role = SkiaSemanticRole.TabList;
+		Semantics.Landmark = SkiaLandmark.Navigation;
 	}
 
-	// The bar itself isn't an item: each tab is.
+	// The bar is a tab list; each tab is an item of it.
 	protected internal override void AddVirtualSemantics(List<SkiaVirtualSemantic> items)
 	{
 		var origin = ToRoot(Point.Zero);

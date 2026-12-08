@@ -27,6 +27,9 @@ public sealed class SkiaMenuEntry
 /// </summary>
 public sealed class SkiaMenu : SkiaOverlay
 {
+	// It draws its own focus indicator.
+	protected internal override bool DrawsDefaultFocusRing => false;
+
 	const double ItemHeight = 32;
 	const double SeparatorHeight = 9;
 	const double MinWidth = 160;
@@ -48,6 +51,7 @@ public sealed class SkiaMenu : SkiaOverlay
 		_parentMenu = parent;
 		IsFocusable = true;
 		HandlesInput = true;
+		Semantics.Role = SkiaSemanticRole.Menu;
 	}
 
 	/// <summary>Raised when the menu closes (picked, dismissed or replaced).</summary>

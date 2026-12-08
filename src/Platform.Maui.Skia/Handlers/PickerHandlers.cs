@@ -172,6 +172,7 @@ public class DatePickerHandler : PickerFieldHandler<IDatePicker>, Microsoft.Maui
 		var format = string.IsNullOrEmpty(picker.Format) ? "d" : picker.Format;
 		handler.PlatformView.Text = picker.Date is { } date ? date.ToString(format, CultureInfo.CurrentCulture) : "";
 		handler.PlatformView.Placeholder = DateTime.Today.ToString(format, CultureInfo.CurrentCulture);
+		handler.PlatformView.PlaceholderIsTitle = false;
 		handler.InvalidateNativeMeasure();
 		handler.PlatformView.InvalidateLayout();
 	}
@@ -223,6 +224,7 @@ public class TimePickerHandler : PickerFieldHandler<ITimePicker>, Microsoft.Maui
 	{
 		handler.PlatformView.Text = picker.Time is { } time ? DateTime.Today.Add(time).ToString(Format(picker), CultureInfo.CurrentCulture) : "";
 		handler.PlatformView.Placeholder = DateTime.Today.Add(new TimeSpan(9, 0, 0)).ToString(Format(picker), CultureInfo.CurrentCulture);
+		handler.PlatformView.PlaceholderIsTitle = false;
 		handler.InvalidateNativeMeasure();
 		handler.PlatformView.InvalidateLayout();
 	}

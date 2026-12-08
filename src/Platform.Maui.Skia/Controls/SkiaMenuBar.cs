@@ -112,6 +112,7 @@ public class SkiaMenuBarView : SkiaView
 			return new SkiaVirtualSemantic(SkiaSemanticRole.MenuItem, item.Text ?? "", new Rect(origin.X + rect.X, origin.Y + rect.Y, rect.Width, rect.Height), i == _open)
 			{
 				Enabled = item.IsEnabled,
+				Expanded = i == _open,
 			};
 		}));
 	}

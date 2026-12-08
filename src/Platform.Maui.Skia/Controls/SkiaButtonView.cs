@@ -10,6 +10,9 @@ namespace Microsoft.Maui.Platform.Skia.Controls;
 /// </summary>
 public class SkiaButtonView : SkiaView
 {
+	// It draws its own focus indicator.
+	protected internal override bool DrawsDefaultFocusRing => false;
+
 	string _text = "";
 	TextStyle? _style;
 	Color? _textColor;

@@ -12,6 +12,9 @@ namespace Microsoft.Maui.Platform.Skia.Controls;
 /// </summary>
 public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 {
+	// It draws its own focus indicator.
+	protected internal override bool DrawsDefaultFocusRing => false;
+
 	string _text = "";
 	string _placeholder = "";
 	Color? _textColor;
@@ -438,6 +441,42 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 		var l = lines[Math.Clamp(line, 0, lines.Count - 1)];
 		var start = Math.Clamp(l.Start, 0, _text.Length);
 		return (start, Math.Clamp(l.End, start, _text.Length) - start);
+	}
+
+	string ISkiaSemanticText.SemanticTextValue => _isPassword ? new string('•', _text.Length) : _text;
+
+	int ISkiaSemanticText.SemanticLineCount => _isMultiline ? Math.Max(1, CurrentLayout.Lines.Count) : 1;
+
+	Rect[] ISkiaSemanticText.GetRangeRects(int start, int length)
+	{
+		if (Width <= 0 || _composition.Length > 0)
+			return [];
+		var content = ContentRect;
+		var layout = CurrentLayout;
+		start = Math.Clamp(start, 0, _text.Length);
+		var end = Math.Clamp(start + Math.Max(0, length), start, _text.Length);
+		var top = TextTop(layout);
+		var rects = end > start ? layout.SelectionRects(start, end, (float)content.Width).ToList() : [layout.CaretBounds(start, (float)content.Width)];
+		return rects.Select(r =>
+		{
+			var origin = ToRoot(new Point(content.Left - _scrollX + r.Left, top + r.Top));
+			return new Rect(origin.X, origin.Y, Math.Max(1, r.Width), r.Height);
+		}).ToArray();
+	}
+
+	int ISkiaSemanticText.GetOffsetAtPoint(Point windowPoint) => Width <= 0 ? -1 : IndexAt(FromRoot(windowPoint));
+
+	(int Start, int Length) ISkiaSemanticText.VisibleRange
+	{
+		get
+		{
+			if (Width <= 0 || _text.Length == 0)
+				return (0, _text.Length);
+			var content = ContentRect;
+			var first = IndexAt(new Point(content.Left + 1, content.Top + 1));
+			var last = IndexAt(new Point(content.Right - 1, content.Bottom - 1));
+			return (Math.Min(first, last), Math.Abs(last - first) + (last >= _text.Length ? 0 : 1));
+		}
 	}
 
 	int IndexAt(Point point)

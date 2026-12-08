@@ -75,7 +75,67 @@ public sealed record SkiaTheme
 
 	public static AppTheme EffectiveTheme => UserTheme == AppTheme.Unspecified ? SystemTheme : UserTheme;
 
-	public static SkiaTheme Current => EffectiveTheme == AppTheme.Dark ? Dark : Light;
+	/// <summary>
+	/// Light tokens under the system's increased contrast setting: text and outlines near black, a darker accent, a
+	/// wider focus ring (<see cref="SkiaAccessibilitySettings.IncreaseContrast"/>).
+	/// </summary>
+	public static SkiaTheme HighContrastLight { get; set; } = new()
+	{
+		Background = SKColor.Parse("#FFFFFF"),
+		Surface = SKColor.Parse("#FFFFFF"),
+		SurfaceVariant = SKColor.Parse("#D0CAD6"),
+		OnSurface = SKColor.Parse("#000000"),
+		OnSurfaceMuted = SKColor.Parse("#2B2930"),
+		Outline = SKColor.Parse("#1C1B1F"),
+		Primary = SKColor.Parse("#3B1F8C"),
+		OnPrimary = SKColor.Parse("#FFFFFF"),
+		PrimaryContainer = SKColor.Parse("#D6C7FF"),
+		Error = SKColor.Parse("#8C0009"),
+		Scrim = new SKColor(0, 0, 0, 0xB3),
+		FocusRingWidth = 3,
+	};
+
+	/// <summary>Dark tokens under the system's increased contrast setting.</summary>
+	public static SkiaTheme HighContrastDark { get; set; } = new()
+	{
+		Background = SKColor.Parse("#000000"),
+		Surface = SKColor.Parse("#0E0D11"),
+		SurfaceVariant = SKColor.Parse("#5A5560"),
+		OnSurface = SKColor.Parse("#FFFFFF"),
+		OnSurfaceMuted = SKColor.Parse("#E6E0E9"),
+		Outline = SKColor.Parse("#E6E0E9"),
+		Primary = SKColor.Parse("#E8DDFF"),
+		OnPrimary = SKColor.Parse("#1D0A4A"),
+		PrimaryContainer = SKColor.Parse("#6A4FB3"),
+		Error = SKColor.Parse("#FFD2CC"),
+		Scrim = new SKColor(0, 0, 0, 0xCC),
+		FocusRingWidth = 3,
+	};
+
+	/// <summary>
+	/// The tokens drawing uses now: light or dark, their high-contrast variants under the system's increased contrast,
+	/// and an opaque scrim under reduced transparency.
+	/// </summary>
+	public static SkiaTheme Current
+	{
+		get
+		{
+			var dark = EffectiveTheme == AppTheme.Dark;
+			var theme = SkiaAccessibilitySettings.IncreaseContrast ? (dark ? HighContrastDark : HighContrastLight) : (dark ? Dark : Light);
+			return SkiaAccessibilitySettings.ReduceTransparency ? theme.Opaque() : theme;
+		}
+	}
+
+	static (SkiaTheme Source, SkiaTheme Opaque)? s_opaque;
+
+	SkiaTheme Opaque()
+	{
+		if (s_opaque is { } cached && ReferenceEquals(cached.Source, this))
+			return cached.Opaque;
+		var opaque = this with { Scrim = Scrim.WithAlpha(0xE6) };
+		s_opaque = (this, opaque);
+		return opaque;
+	}
 
 	/// <summary>Raised when the effective theme changes; every window redraws.</summary>
 	public static event EventHandler? Changed;

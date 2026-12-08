@@ -16,6 +16,9 @@ public enum SkiaBarButtonKind
 /// <summary>A round icon button for bars: back chevron, menu (hamburger), overflow (⋮), or an image.</summary>
 public class SkiaIconButton : SkiaView
 {
+	// It draws its own focus indicator.
+	protected internal override bool DrawsDefaultFocusRing => false;
+
 	SkiaBarButtonKind _kind;
 	SKImage? _image;
 
@@ -40,6 +43,11 @@ public class SkiaIconButton : SkiaView
 	}
 
 	public SKImage? Image { get => _image; set => SetRef(ref _image, value); }
+
+	/// <summary>For the menu button: whether the flyout it opens is open (null: the button doesn't open one).</summary>
+	public Func<bool>? FlyoutOpen { get; set; }
+
+	protected internal override bool? SemanticExpanded => _kind == SkiaBarButtonKind.Menu && FlyoutOpen is { } open ? open() : null;
 
 	protected internal override string? SemanticText => _kind switch
 	{
@@ -130,6 +138,9 @@ public class SkiaIconButton : SkiaView
 /// <summary>A text button for bars (a toolbar item without an icon).</summary>
 public class SkiaTextBarButton : SkiaView
 {
+	// It draws its own focus indicator.
+	protected internal override bool DrawsDefaultFocusRing => false;
+
 	string _text = "";
 	TextLayout? _layout;
 
@@ -224,6 +235,8 @@ public class SkiaNavigationBar : SkiaView
 		Add(_more);
 		_title.Semantics.Role = SkiaSemanticRole.Header;
 		_more.Clicked += (_, _) => ShowOverflow();
+		// A toolbar holding the back / menu button, the title and the toolbar items.
+		Semantics.Role = SkiaSemanticRole.Toolbar;
 	}
 
 	public SkiaIconButton Leading { get; } = new() { IsVisible = false };
