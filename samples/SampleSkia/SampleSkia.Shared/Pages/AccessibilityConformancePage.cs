@@ -199,7 +199,7 @@ public class AccessibilityConformancePage : ContentPage
 			ItemTemplate = new DataTemplate(() =>
 			{
 				var label = new Label { HeightRequest = 40, Padding = new Thickness(12, 0), VerticalTextAlignment = TextAlignment.Center };
-				label.SetBinding(Label.TextProperty, ".");
+				label.SetBinding(Label.TextProperty, static (string s) => s);
 				return label;
 			}),
 		};
@@ -214,7 +214,7 @@ public class AccessibilityConformancePage : ContentPage
 			ItemTemplate = new DataTemplate(() =>
 			{
 				var label = new Label { HeightRequest = 56, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center };
-				label.SetBinding(Label.TextProperty, ".");
+				label.SetBinding(Label.TextProperty, static (string s) => s);
 				return label;
 			}),
 		};

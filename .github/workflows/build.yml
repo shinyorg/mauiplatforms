@@ -3,7 +3,8 @@
 # Builds and tests the tvOS and web backends on every push and pull request (and the Skia Windows host, on Windows).
 # - Only a tag publishes to nuget.org. Branch builds are <NextVersion>-preview.<run number>, kept as build artifacts.
 # - Pushing a tag vX.Y.Z (or vX.Y.Z-beta.1 and so on) publishes exactly that version to nuget.org
-#   and creates a GitHub Release with the packages and the web sample attached.
+#   and creates a GitHub Release with the packages attached. A tag build only builds, packs and publishes: no tests
+#   and no samples (the same commit was already tested on main), so a release takes minutes, not ~20.
 # - Pushes to main also deploy the web samples to GitHub Pages: the MAUI web gallery (HTML elements) at
 #   https://shinyorg.github.io/mauiplatforms/ and the same gallery drawn by Skia at .../mauiplatforms/skia/,
 #   two separate apps with a DOM | Skia switch in each.
@@ -77,18 +78,22 @@ jobs:
       run: dotnet build build.slnf -m -c Release ${{ steps.version.outputs.args }}
 
     - name: Test
+      if: steps.version.outputs.release != 'true'
       run: dotnet test build.slnf --no-build -c Release ${{ steps.version.outputs.args }} --logger "console;verbosity=normal"
 
     - name: Build Single Project Sample
+      if: steps.version.outputs.release != 'true'
       # One MAUI project for Mac Catalyst and net11.0-browser (Platform.Maui.Web.Sdk), using a multi-targeted library
       # that ships web assets (TypeScript, CSS, a library initializer and an image).
       run: dotnet build samples/SampleSingle/SampleSingle.csproj -c Release -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
 
     - name: Publish Web Sample
+      if: steps.version.outputs.release != 'true'
       # No packing here: the packages were built above, and a rebuild would add -dev copies to artifacts/nuget.
       run: dotnet publish samples/SampleWeb/SampleWeb.csproj -c Release -o artifacts/SampleWeb -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
 
     - name: Publish Skia Web Sample
+      if: steps.version.outputs.release != 'true'
       # The gallery on the drawn backend (Platform.Maui.Skia.Web): a separate app, deployed beside the web sample.
       # AOT-compiled like the web sample (wasm-tools above); the backend's targets leave SkiaSharp.dll to the
       # interpreter, which .NET 11's AOT compiler can't compile (docs/skia/web-aot.md).
@@ -132,12 +137,14 @@ jobs:
           artifacts/nuget/*.snupkg
 
     - name: Post Web Sample
+      if: steps.version.outputs.release != 'true'
       uses: actions/upload-artifact@v7
       with:
         name: SampleWeb
         path: 'artifacts/SampleWeb/wwwroot'
 
     - name: Post Skia Web Sample
+      if: steps.version.outputs.release != 'true'
       uses: actions/upload-artifact@v7
       with:
         name: SampleSkia
@@ -179,11 +186,10 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        (cd artifacts/SampleWeb && zip -qr ../SampleWeb-wwwroot.zip wwwroot)
         flags=(--title "$GITHUB_REF_NAME" --generate-notes)
         if [[ "${{ steps.version.outputs.prerelease }}" == "true" ]]; then flags+=(--prerelease); fi
         gh release create "$GITHUB_REF_NAME" "${flags[@]}" \
-          artifacts/nuget/*.nupkg artifacts/nuget/*.snupkg artifacts/SampleWeb-wwwroot.zip
+          artifacts/nuget/*.nupkg artifacts/nuget/*.snupkg
 
   # The Skia Windows (Win32) host on a real Windows machine: builds the host, its Essentials and the gallery head, and
   # runs the host's platform-neutral unit tests. (The packages themselves are packed by the macOS jobs, which cross-build
