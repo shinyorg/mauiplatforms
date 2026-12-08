@@ -21,8 +21,7 @@
 		<integer>1</integer>
 		<integer>2</integer>
 	</array>
-	<key>UILaunchScreen</key>
-	<dict/>
+	<!-- No UILaunchScreen: the MauiSplashScreen (SampleSkia.iOS.csproj) is the launch screen. -->
 	<!-- The Skia iOS host connects each window from its scene delegate (UIKit requires the scene life cycle). -->
 	<key>UIApplicationSceneManifest</key>
 	<dict>

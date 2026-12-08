@@ -176,6 +176,23 @@ export function setCursor(cursor) { canvas.style.cursor = cursor; }
 
 export function log(message) { console.log(message); }
 
+// ── Splash screen ────────────────────────────────────────────────────────
+
+// Fades out the #maui-splash element (shown by Platform.Maui.Skia.Web.lib.module.js or the page itself) once the frame
+// just drawn is on screen, then removes it.
+export function hideSplashScreen() {
+    const splash = document.getElementById('maui-splash');
+    if (!splash || splash.classList.contains('maui-splash-hidden'))
+        return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        splash.classList.add('maui-splash-hidden');
+        const remove = () => splash.remove();
+        splash.addEventListener('transitionend', remove, { once: true });
+        // No transition (reduced motion, or an app style without one): remove it anyway.
+        setTimeout(remove, 1000);
+    }));
+}
+
 // ── Pointer ──────────────────────────────────────────────────────────────
 
 function modifiers(e) {

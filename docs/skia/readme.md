@@ -144,6 +144,12 @@ Caching across deploys: static hosts let browsers keep a script under the same U
 - **The .NET MAUI Gallery** (jfversluis/maui-gallery) runs unchanged on a browser head and a macOS head: setup, the
   local-feed recipe, a page-by-page status and open issues are in [maui-gallery.md](maui-gallery.md). Apps list their
   `MauiImage`, `MauiFont` and `MauiAsset` items as in a MAUI single project; both hosts' build targets serve or bundle them.
+- **Splash screen**: an app's `MauiSplashScreen` (`Color`, `DarkColor`, `BaseSize`) shows while it starts, as in MAUI.
+  On the web it's Platform.Maui.Web's: shown from the runtime config before .NET downloads, faded out after the first
+  frame, `WebSplashScreen.KeepVisibleUntil(task)` / `AutoHide` / `Hide()` (namespace `Microsoft.Maui.Platform.Skia.Web`),
+  restyled with `#maui-splash` CSS, `<MauiWebSplashScreen>false</MauiWebSplashScreen>` to leave it out. On iOS it's the
+  launch screen and on Android `Maui.SplashTheme` ([ios-android.md](ios-android.md)). The desktop hosts show none, as
+  MAUI shows none on Mac Catalyst and unpackaged Windows.
 
 Package internals the backend needs (Shiny's keyboard and borderless hooks, its collection controls' item and event
 members, the chat composer's grid, MAUI's position-carrying drag event args) are reached with `UnsafeAccessor`, which

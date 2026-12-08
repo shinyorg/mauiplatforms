@@ -39,7 +39,7 @@
       MAUI resources: an app's MauiImage, MauiFont and MauiAsset items, as a MAUI single project lists them, are served
       from the site root, where the backend loads them by name: fonts by file name (ConfigureFonts), images by name
       ("logo.png" finds logo.svg: SVGs are drawn as SVG, not rasterized), raw assets by their LogicalName
-      (FileSystem.OpenAppPackageFileAsync). The MauiIcon is the favicon. A project that lists none gets nothing, so apps
+      (FileSystem.OpenAppPackageFileAsync). The MauiIcon is the favicon and the MauiSplashScreen is maui-splash.{ext}. A project that lists none gets nothing, so apps
       that link their files as wwwroot Content (SampleSkia.Web) are unaffected.
       They are staged under obj/ at their final paths and registered with that folder as their content root, so both the
       dev server and publish find the real files.
@@ -49,7 +49,31 @@
         <AvailableItemName Include="MauiImage" />
         <AvailableItemName Include="MauiIcon" />
         <AvailableItemName Include="MauiFont" />
+        <AvailableItemName Include="MauiSplashScreen" />
     </ItemGroup>
+
+    <!--
+      The splash screen, as in Platform.Maui.Web: the app's MauiSplashScreen (its image centred on its Color, DarkColor
+      when the browser prefers a dark color scheme, at its BaseSize) is served as maui-splash.{ext} and described in the
+      runtime config, which the WebAssembly runtime loads first. Platform.Maui.Skia.Web.lib.module.js shows it from there,
+      before .NET downloads, and WebSplashScreen fades it out once the first frame is drawn. Set MauiWebSplashScreen to
+      false to leave it out.
+    -->
+    <Target Name="_MauiSkiaWebSplashScreenOptions" BeforeTargets="_GenerateRuntimeConfigurationFilesInputCache;GenerateBuildRuntimeConfigurationFiles"
+            Condition="'$(OutputType)' == 'Exe' and '$(UseMaui)' != 'true' and '$(MauiWebSplashScreen)' != 'false' and '@(MauiSplashScreen)' != ''">
+        <PropertyGroup>
+            <_MauiSkiaWebSplashExtension>@(MauiSplashScreen->'%(Extension)'->Distinct())</_MauiSkiaWebSplashExtension>
+            <_MauiSkiaWebSplashColor>@(MauiSplashScreen->'%(Color)'->Distinct())</_MauiSkiaWebSplashColor>
+            <_MauiSkiaWebSplashDarkColor>@(MauiSplashScreen->'%(DarkColor)'->Distinct())</_MauiSkiaWebSplashDarkColor>
+            <_MauiSkiaWebSplashBaseSize>@(MauiSplashScreen->'%(BaseSize)'->Distinct())</_MauiSkiaWebSplashBaseSize>
+        </PropertyGroup>
+        <ItemGroup>
+            <RuntimeHostConfigurationOption Include="Platform.Maui.Skia.SplashScreen.Image" Value="maui-splash$(_MauiSkiaWebSplashExtension)" />
+            <RuntimeHostConfigurationOption Include="Platform.Maui.Skia.SplashScreen.Color" Value="$(_MauiSkiaWebSplashColor)" Condition="'$(_MauiSkiaWebSplashColor)' != ''" />
+            <RuntimeHostConfigurationOption Include="Platform.Maui.Skia.SplashScreen.DarkColor" Value="$(_MauiSkiaWebSplashDarkColor)" Condition="'$(_MauiSkiaWebSplashDarkColor)' != ''" />
+            <RuntimeHostConfigurationOption Include="Platform.Maui.Skia.SplashScreen.BaseSize" Value="$(_MauiSkiaWebSplashBaseSize)" Condition="'$(_MauiSkiaWebSplashBaseSize)' != ''" />
+        </ItemGroup>
+    </Target>
 
     <!-- The SVG MauiImages, by name, so the host asks for name.svg when the app says "name.png" (SkiaImages.VectorImages). -->
     <Target Name="_MauiSkiaVectorImages" BeforeTargets="_GenerateRuntimeConfigurationFilesInputCache;GenerateBuildRuntimeConfigurationFiles"
@@ -83,6 +107,9 @@
             </_MauiSkiaWebResource>
             <_MauiSkiaWebResource Include="@(MauiIcon)">
                 <MauiSkiaPath>favicon%(Extension)</MauiSkiaPath>
+            </_MauiSkiaWebResource>
+            <_MauiSkiaWebResource Include="@(MauiSplashScreen)" Condition="'$(MauiWebSplashScreen)' != 'false'">
+                <MauiSkiaPath>maui-splash%(Extension)</MauiSkiaPath>
             </_MauiSkiaWebResource>
         </ItemGroup>
 

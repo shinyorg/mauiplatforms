@@ -28,6 +28,12 @@
         <AndroidAsset Include="..\SampleSkia.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="Assets\AgentRecordings\%(Filename)%(Extension)" />
     </ItemGroup>
 
+    <!-- The splash screen, as in a MAUI app: MainActivity's theme is Maui.SplashTheme, and MAUI's Resizetizer turns this
+         into its image and color. It shows until the gallery's first frame. -->
+    <ItemGroup>
+        <MauiSplashScreen Include="..\..\SampleWeb\Resources\Splash\splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+    </ItemGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.Android\Platform.Maui.Skia.Android.csproj" />
         <ProjectReference Include="..\SampleSkia.Shared\SampleSkia.Shared.csproj" />

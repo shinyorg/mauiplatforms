@@ -42,6 +42,7 @@ public abstract class WebSkiaApplication : SkiaMauiApplication
 		var baseUri = JSHost.GlobalThis.GetPropertyAsJSObject("document")?.GetPropertyAsString("baseURI") ?? "/";
 		await JSHost.ImportAsync(SkiaWebJs.Module, new Uri(new Uri(baseUri), SkiaWebJs.ModulePath).ToString());
 		_darkAtStart = await SkiaWebJs.Init(HostElementSelector, JSHost.DotnetInstance);
+		WebSplashScreen.OnModuleLoaded();
 		SkiaPlatform.IsApple = SkiaWebJs.IsApplePlatform();
 
 		await LoadDefaultFontsAsync();
@@ -285,6 +286,7 @@ public sealed class WebSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews, ISkia
 		if (_renderer.Render((canvas, preserved) => Compose(root, canvas, preserved), width, height))
 		{
 			SkiaFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+			WebSplashScreen.OnFrameDrawn();
 			return;
 		}
 

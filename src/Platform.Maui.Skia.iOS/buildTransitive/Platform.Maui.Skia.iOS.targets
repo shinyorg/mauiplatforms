@@ -86,8 +86,12 @@
     The scene manifest UIKit requires (and a default launch screen), merged into an app's Info.plist so apps don't write
     them. An app that writes its own UIApplicationSceneManifest keeps working; set SkiaIosSceneManifest=false to leave
     the Info.plist entirely to the app.
+    The launch screen: an app's MauiSplashScreen becomes its launch screen as in a MAUI app (MAUI's Resizetizer, which
+    comes with MAUI's packages, makes the storyboard or asset catalog and its Info.plist keys). Without one, a blank
+    UILaunchScreen.
   -->
   <ItemGroup Condition="'$(OutputType)' == 'Exe' And '$(SkiaIosSceneManifest)' != 'false'">
     <PartialAppManifest Include="$(MSBuildThisFileDirectory)Platform.Maui.Skia.iOS.SceneManifest.plist" />
+    <PartialAppManifest Include="$(MSBuildThisFileDirectory)Platform.Maui.Skia.iOS.LaunchScreen.plist" Condition="'@(MauiSplashScreen)' == ''" />
   </ItemGroup>
 </Project>

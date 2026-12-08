@@ -11,7 +11,7 @@ namespace SampleSkia.Android;
 /// relative paths are in the app's files folder (<c>adb exec-out run-as org.shiny.skia.sample cat files/shot.png</c>).
 /// </summary>
 [Activity(Label = "MAUI Skia", MainLauncher = true, Exported = true, Name = "sampleskia.MainActivity",
-	Theme = "@android:style/Theme.DeviceDefault.NoActionBar", ConfigurationChanges = HandledConfigurationChanges)]
+	Theme = "@style/Maui.SplashTheme", ConfigurationChanges = HandledConfigurationChanges)]
 public class MainActivity : SkiaActivity
 {
 	static readonly string[] HookNames = ["SKIA_SNAPSHOT", "SKIA_PAGE", "SKIA_TOUR", "SKIA_START_PAGE", "SKIA_A11Y_DUMP"];

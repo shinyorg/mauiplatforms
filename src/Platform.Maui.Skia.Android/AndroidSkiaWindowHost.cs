@@ -74,6 +74,18 @@ public sealed class AndroidSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews
 
 	internal SkiaRoot? Root => _root;
 
+	Action? _frameSwapped;
+
+	/// <summary>Runs <paramref name="action"/> once, after the next frame reaches the window surface.</summary>
+	internal void AfterNextFrame(Action action) => _frameSwapped += action;
+
+	internal void OnFrameSwapped()
+	{
+		var actions = _frameSwapped;
+		_frameSwapped = null;
+		actions?.Invoke();
+	}
+
 	internal SkiaActivity Activity => _activity;
 
 	public void Attach(SkiaRoot root) => _root = root;
@@ -188,7 +200,26 @@ public sealed class AndroidSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews
 		controller.SetSystemBarsAppearance(light ? lightBars : 0, lightBars);
 	}
 
-	internal void OnThemeApplied() => UpdateSystemBarAppearance();
+	internal void OnThemeApplied()
+	{
+		UpdateSystemBarAppearance();
+		if (_themeWindowBackground)
+			UseThemeWindowBackground();
+	}
+
+	bool _themeWindowBackground;
+
+	/// <summary>
+	/// The window's background follows the app theme from now on (after a splash screen, whose drawable is the splash
+	/// theme's window background).
+	/// </summary>
+	internal void UseThemeWindowBackground()
+	{
+		_themeWindowBackground = true;
+		var background = SkiaTheme.Current.Background;
+		var color = global::Android.Graphics.Color.Argb(background.Alpha, background.Red, background.Green, background.Blue);
+		_activity.Window?.SetBackgroundDrawable(new global::Android.Graphics.Drawables.ColorDrawable(color));
+	}
 
 	internal void OnActivityResumed()
 	{
@@ -492,6 +523,7 @@ sealed class SkiaSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographe
 		EGL14.EglSwapBuffers(_display, _surface);
 		SkiaFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
 		_accessibility.OnFrame();
+		_host.OnFrameSwapped();
 	}
 
 	SkiaFrameDamage DrawScene(SkiaRoot root, SKCanvas canvas, bool preserved)

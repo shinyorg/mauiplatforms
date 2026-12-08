@@ -51,6 +51,11 @@
         <Content Include="..\SampleSkia.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="wwwroot\AgentRecordings\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
+    <!-- The splash screen, as on the other platforms: shown while .NET loads, until the gallery's first frame. -->
+    <ItemGroup>
+        <MauiSplashScreen Include="..\..\SampleWeb\Resources\Splash\splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+    </ItemGroup>
+
     <!-- Package consumers get this from the package's build/ folder; a project reference must import it. -->
     <Import Project="..\..\..\src\Platform.Maui.Skia.Web\buildTransitive\Platform.Maui.Skia.Web.targets" />
 

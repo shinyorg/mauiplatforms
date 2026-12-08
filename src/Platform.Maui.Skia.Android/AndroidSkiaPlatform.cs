@@ -63,12 +63,21 @@ public abstract class SkiaActivity : Activity
 			{
 				s_application.AdoptActivity(this);
 			}
+			if (Host is { } host && UsesSplashTheme())
+				SplashScreenHold.Start(this, host);
 		}
 		catch (Exception ex)
 		{
 			SkiaDiagnostics.ReportUnhandled("Starting the app", ex);
 			throw;
 		}
+	}
+
+	/// <summary>Whether the activity's theme is <c>Maui.SplashTheme</c> (or one derived from it).</summary>
+	bool UsesSplashTheme()
+	{
+		using var value = new global::Android.Util.TypedValue();
+		return Theme?.ResolveAttribute(Resource.Attribute.maui_splash, value, true) == true && value.Data != 0;
 	}
 
 	protected override void OnResume()

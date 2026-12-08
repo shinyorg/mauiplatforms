@@ -28,6 +28,11 @@
         <BundleResource Include="..\SampleSkia.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="Resources\AgentRecordings\%(Filename)%(Extension)" />
     </ItemGroup>
 
+    <!-- The splash screen, as in a MAUI app: MAUI's Resizetizer makes the launch screen from it. -->
+    <ItemGroup>
+        <MauiSplashScreen Include="..\..\SampleWeb\Resources\Splash\splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+    </ItemGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.iOS\Platform.Maui.Skia.iOS.csproj" />
         <ProjectReference Include="..\SampleSkia.Shared\SampleSkia.Shared.csproj" />
