@@ -50,4 +50,8 @@
     <Project Path="src/Platform.Maui.Skia.Android/Platform.Maui.Skia.Android.csproj"/>
     <Project Path="samples/SampleSkia/SampleSkia.iOS/SampleSkia.iOS.csproj"/>
     <Project Path="samples/SampleSkia/SampleSkia.Android/SampleSkia.Android.csproj"/>
+    <Project Path="src/Platform.Maui.Skia.Windows/Platform.Maui.Skia.Windows.csproj"/>
+    <Project Path="src/Platform.Maui.Skia.Windows.Essentials/Platform.Maui.Skia.Windows.Essentials.csproj"/>
+    <Project Path="samples/SampleSkia/SampleSkia.Windows/SampleSkia.Windows.csproj"/>
+    <Project Path="tests/Platform.Maui.Skia.Windows.Tests/Platform.Maui.Skia.Windows.Tests.csproj"/>
 </Solution>

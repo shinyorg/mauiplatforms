@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- No UseMaui: MAUI's packages are referenced directly (through the shared gallery and the host), and net11.0-windows
+         (no OS version) resolves their portable net11.0 assemblies, not the WinUI ones. -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-windows</TargetFramework>
+        <!-- A console in Debug, so the backend's log ("[maui-skia] Drawing with Direct3D12.") and errors show. -->
+        <OutputType Condition="'$(Configuration)' == 'Debug'">Exe</OutputType>
+        <OutputType Condition="'$(Configuration)' != 'Debug'">WinExe</OutputType>
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+        <RootNamespace>SampleSkia.Windows</RootNamespace>
+        <AssemblyName>MauiSkia</AssemblyName>
+        <ApplicationId>org.shiny.skia.sample</ApplicationId>
+        <ApplicationTitle>MAUI Skia</ApplicationTitle>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <!-- The gallery's fonts, images and raw assets, shared with the web sample, next to the executable. -->
+    <ItemGroup>
+        <Content Include="..\..\SampleWeb\Resources\Fonts\*.ttf" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleWeb\Resources\Images\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleWeb\Resources\Raw\*.*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="hybrid\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleWeb\Resources\Raw\OfficeFonts\*.ttf" Link="OfficeFonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\SampleSkia.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="AgentRecordings\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.Windows\Platform.Maui.Skia.Windows.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.Windows.Essentials\Platform.Maui.Skia.Windows.Essentials.csproj" />
+        <ProjectReference Include="..\SampleSkia.Shared\SampleSkia.Shared.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time (see NoReflection.props for samples). -->
+    <PropertyGroup>
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+    </PropertyGroup>
+    <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- Package consumers get this from the package's build folder; a project reference imports it. -->
+    <Import Project="../../../src/Platform.Maui.Skia.Windows/buildTransitive/Platform.Maui.Skia.Windows.targets" />
+
+</Project>
