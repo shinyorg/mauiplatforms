@@ -607,7 +607,7 @@ function setAttr(el, name, value) {
 function applySemantics(el, node) {
     el._bounds = node;
     el.style.cssText = `position:absolute;left:${node.x}px;top:${node.y}px;width:${node.w}px;height:${node.h}px;` +
-        'margin:0;padding:0;overflow:hidden;white-space:nowrap;font-size:1px;line-height:1px;';
+        'margin:0;padding:0;overflow:hidden;white-space:nowrap;font-size:1px;line-height:1px;outline:none;';
     const textual = node.role === 'text' || node.role === 'heading';
     const text = node.role === 'textbox' ? (node.value ?? '') : textual ? node.label : '';
     if (el.textContent !== text)
