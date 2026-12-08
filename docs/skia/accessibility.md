@@ -47,6 +47,121 @@ web host already used.
 - Fixed on the way: `SkiaTextBoxView.CursorPosition` returns the selection's start (it returned the moving end, so a
   selection set from outside cascaded through the handler's echo to the end of the text).
 
+## Core contract (for the bridge waves)
+
+Phases 0 and 1 of [accessibility-plan.md](accessibility-plan.md) put everything a bridge needs into the core. A bridge
+(web, Android, macOS, iOS today; Linux AT-SPI and Windows UIA next) only maps; it never walks views or compares trees.
+
+### One monitor per window
+
+```csharp
+var monitor = new SkiaSemanticsMonitor(root, new SkiaSemanticsOptions(
+    IncludeScrollContainers: true,   // scroll views are nodes (TalkBack, UIA, AT-SPI scroll them)
+    IncludeOffscreen: true,          // content scrolled out of view is read (IsOffscreen, real bounds)
+    Delay: TimeSpan.FromMilliseconds(150)));   // SkiaSemanticsOptions.Flat = what the Apple bridges use
+monitor.IsActive = true;             // assistive technology is listening: Changed is raised
+monitor.Changed += (_, changes) => ...;
+monitor.Requested += (_, request) => ...;
+```
+
+- `Nodes` is an immutable snapshot in reading order (read again lazily after frames or layout). `this[id]`,
+  `ChildrenOf(parentId)` (null: the top level), `HitTest(windowPoint)`, `Focused`, `Invalidate()` (after a bridge
+  acted), `Flush()` (diff now; tests and bridges that need the result at once).
+- **Ids** are stable for a view's lifetime (`SkiaAccessibility.IdOf(view)`); a virtual part is `"<view id>.<index>"`.
+- `SkiaSemanticsMonitor.Diff(previous, current)` and `TextChange(before, after)` are public, for bridges with their own
+  snapshots (an off-thread UIA cache).
+
+### Change records (`SkiaSemanticChanges`)
+
+| Member | Map to |
+|---|---|
+| `Added`, `Removed` | element created / destroyed (AXUIElementDestroyed, UIA StructureChanged, AT-SPI children-changed) |
+| `ChildrenChanged` (parent ids, null = top) | per-parent structure events (aria-owns patch, UIA ChildrenInvalidated, AT-SPI children-changed) |
+| `Nodes`: `SkiaSemanticNodeChange(Node, Kind, Text)` with `Kind` flags `Name`, `Value`, `State`, `Range`, `TextSelection`, `Bounds`, `LiveRegion`, `Role`, `Collection`, `Actions`, `Offscreen` | one platform event per flag (AXTitleChanged for Name, AXValueChanged for Value/State/Range, UIA property changed, AT-SPI property/state-changed) |
+| `Nodes[i].Text`: `SkiaTextChange(Start, Removed, Added, Before)` | text-changed events (Android TYPE_VIEW_TEXT_CHANGED, UIA TextChanged, AT-SPI text-changed:insert/delete) |
+| `FocusMoved`, `FocusMovedTo` | focus events |
+| `Screen`: `SkiaScreenChange(Opened, RootId, Title)` | a dialog or modal page opened / closed (iOS ScreenChanged, Android window state + pane title, UIA Window_WindowOpened, AT-SPI window events) |
+| `BoundsOnly` | nothing for bridges that compute frames live |
+| `StructureChanged`, `BoundsChanged`, `ValueChanged`, `SelectionChanged`, `FocusChanged`, `Focused`, `ScreenChanged` | the first bridges' summary, derived from the above |
+
+`LiveRegion` is set when a node with `LiveSetting` Polite/Assertive changes its name or value: platforms with live
+regions (Android `setLiveRegion`, ARIA `aria-live`, UIA LiveRegionChanged, AT-SPI live) use them; VoiceOver has none, so
+the Apple bridges announce the node's text.
+
+### Requests (`Requested`)
+
+| `SkiaSemanticRequest.Kind` | From | Bridges |
+|---|---|---|
+| `Announce` (`Text`, `Politeness`) | `SemanticScreenReader.Announce` (every host's Essentials registers `SkiaSemanticScreenReader`, which tries the active window's bridge first), `SkiaRoot.Announce`, `view.Announce(...)` | macOS AXAnnouncementRequested (priority by politeness), iOS UIAccessibility Announcement, Android announceForAccessibility (to become a live-region event), web aria-live regions; Linux/Windows: set `Handled` once they speak it (UIA NotificationEvent, `gtk_accessible_announce`) |
+| `MoveAccessibilityFocus` (`NodeId`, `Node`: the view's node or its nearest ancestor in the tree) | `view.SetSkiaSemanticFocus()` (MAUI's own `SetSemanticFocus` throws for drawn views on iOS/Android and does nothing elsewhere), `SkiaRoot.RequestSemanticFocus`, the `SetSemanticFocus` handler command | iOS LayoutChanged(element), macOS AXLayoutChanged with AXUIElementsKey, Android ACTION_ACCESSIBILITY_FOCUS, web DOM focus on the mirror element |
+
+Set `Handled = true` when done; an unhandled announcement falls back to the host's Essentials implementation.
+
+### The node (`SkiaSemanticNode`)
+
+Besides role, label, hint, value, checked, selected, heading level, enabled, placeholder, bounds, `ParentId`, `Range`,
+`TextSelection`, `Scroll`, `IsEditable`/`IsPassword`/`IsMultiline`/`IsReadOnly`/`TextLength`, `IsFocusable`/`IsFocused`,
+`AutomationId`, `IsOffscreen` and `Capabilities`:
+
+| Member | Meaning |
+|---|---|
+| Roles `Dialog`, `Alert`, `ListItem`, `Grid`, `Cell`, `ComboBox`, `Menu`, `TabList`, `Toolbar`, `RadioGroup` | `SkiaAccessibility.IsContainer(role)` says which hold children; `IsStructural(node)` marks unnamed containers a flat bridge can skip |
+| `Collection` (`ItemCount`, `RowCount`, `ColumnCount`, `SelectionMode`, `IsHierarchical`) | on List/Grid, counted from the items source (virtualized items included) |
+| `CollectionItem` (`Index`, `SetSize`, `Row`, `Column`, spans, `PositionInSet`) | list items, grid cells, calendar days, and radio buttons/tabs/menu items (place among their siblings) |
+| `Expanded` | pickers (popup open), the flyout menu button, menu bar titles, `SkiaSemanticProperties.IsExpanded` |
+| `IsBusy`, `IsRequired`, `ErrorText`/`IsInvalid`, `IsModal` | running activity indicator; required/invalid fields; dialogs |
+| `LiveSetting`, `Landmark` | live regions; landmarks (tab bar and Shell flyout: Navigation; app-set Search/Main/...) |
+| `CustomActions` (`Id`, `Label`) | SwipeView items, context menu entries (and those of merged descendants); run with `SkiaAccessibility.PerformCustomAction(root, id, actionId)` |
+| `LabeledById`, `IsRightToLeft`, `Language` | relations (aria-labelledby, AXTitleUIElement, LABELLED_BY, UIA LabeledBy); text direction; language (null: the app's) |
+| `Capabilities` adds `ExpandCollapse`, `Dismiss`, `ScrollToIndex` | `Perform(Expand/Collapse/Dismiss)`; `SkiaAccessibility.ScrollToIndex(root, listId, index)` realizes an unrealized item |
+
+**Merging.** A view that merges (a list item, a SwipeView row, a view whose only meaning is a primary single tap) is one
+node whose label is its descendants' texts joined by ", " (Description wins), unless something inside it is
+interactive: then it stays a container (a tap view becomes a `Group` that activates). Tap-only views read as `Button`,
+take keyboard focus and tap on Enter/Space or a screen reader's press (`SkiaSemantics.Tap`); a view covering most of the
+window doesn't qualify. Opt out with `AutomationProperties.IsInAccessibleTree=false`, or pick a role with
+`SkiaSemanticProperties.Role`.
+
+### Text
+
+`SkiaAccessibility.Text(root, id)` returns `ISkiaSemanticText` for fields **and labels**: `SemanticTextValue`,
+`GetBoundary(offset, Character | Word | Sentence | Line | Paragraph | Document)` (graphemes from the shaper's cluster
+data, lines from the laid-out text), `GetRangeRects(start, length)` (one per line, window coordinates),
+`GetOffsetAtPoint(windowPoint)`, `VisibleRange`, `SemanticLineCount`, plus the older `GetSemanticRangeBounds`,
+`GetSemanticLine`, `GetSemanticLineRange`. `SkiaTextNavigation.Next/Previous(text, offset, unit)` step by unit (UIA
+`Move`, Android `ACTION_NEXT_AT_MOVEMENT_GRANULARITY`, AT-SPI `get_string_at_offset`).
+
+### Keyboard (in the core, every host gets it)
+
+Tab / Shift+Tab walk the active layer's focusable views by `SkiaSemanticProperties.TabIndex` then reading order,
+skipping `IsTabStop=false` (.NET MAUI 11 has no TabIndex/IsTabStop of its own); a radio group or a list's items are one
+stop (the checked/selected one), and the arrow keys, Home and End move inside it (radio buttons are checked as focus
+moves, lists realize the next item). Enter/Space tap a tap-only view or select a list item. Escape closes the top
+overlay, else the top modal page (as Android's back does). Focus goes back to where it was when a dialog, menu or modal
+page closes; Tab stays inside a modal layer. Every focusable view gets the standard focus ring after keyboard use
+unless it draws its own (`SkiaView.DrawsDefaultFocusRing`).
+
+### System preferences
+
+`SkiaAccessibilitySettings` (`ReduceMotion`, `IncreaseContrast`, `ReduceTransparency`, `BoldText`, `TextScale`,
+`IsScreenReaderRunning`, `Update(...)`, `Changed`), filled by the hosts: macOS NSWorkspace display options, iOS
+UIAccessibility and Dynamic Type, Android animator scale / font scale / font weight adjustment / contrast / TalkBack,
+the web's media queries. **Linux and Windows have TODO hooks** (LinuxSkiaPlatform, WindowsSkiaApplication). The core
+honors them: hosts' tickers derive from `SkiaTicker` (MAUI animations finish at once under reduce motion), page pushes,
+flyouts, SwipeView and animated scrolls jump, `SkiaTheme.Current` returns `HighContrastLight/Dark` (wider focus ring)
+and an opaque scrim, and text with `TextStyle.AutoScale` (MAUI's `FontAutoScalingEnabled`, on by default) is scaled by
+`TextScale` and made heavier under bold text.
+
+### Testing hooks
+
+- `SkiaAccessibility.DumpTree(root)`: the normalized tree as JSON (role, name, automationId, value, states, actions,
+  collection, position, range, live, landmark, customActions, children). `SKIA_A11Y_DUMP=path` writes it on every
+  change on any head.
+- The conformance page (`SampleSkia.Shared/Pages/AccessibilityConformancePage.cs`, `conf-*` ids): open it alone with
+  `SKIA_START_PAGE=conformance` (Android: an intent extra; web: `?maui-skia-start-page=conformance`), or from the
+  gallery. `tests/a11y/conformance.expected.json` is its golden tree; `tests/Platform.Maui.Skia.Tests` hosts MAUI
+  headless and compares (`UPDATE_A11Y_GOLDEN=1` rewrites it).
+
 ## macOS (VoiceOver)
 
 `MacAccessibility` per window, created in `MacSkiaWindowHost.Attach`. The Metal view stays an ignored container, so

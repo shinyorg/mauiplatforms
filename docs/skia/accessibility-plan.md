@@ -1,11 +1,75 @@
 # Accessibility plan: complete support on all six hosts
 
-Status: plan, not implemented. Written 2026-12-07 against `skia-backend` at `2203957`. It builds on
-[accessibility.md](accessibility.md) (core, macOS, iOS, web) and [accessibility-android.md](accessibility-android.md),
-and on the code they describe. Every "done / partial / missing" below comes from reading the source; file:line
-references are to that commit. Anything not checked in code or on a device is marked **(assumption)**.
+Status: **phases 0 and 1 done** (2026-12-07, see "Progress" below); phases 2 to 5 (the host bridges, the new Linux and
+Windows bridges, CI) are open. Written 2026-12-07 against `skia-backend` at `2203957`. It builds on
+[accessibility.md](accessibility.md) (core, macOS, iOS, web, and the **core contract** the bridge waves build on) and
+[accessibility-android.md](accessibility-android.md), and on the code they describe. The gap audit below (sections 1
+and 2) describes the code *before* phases 0 and 1; file:line references are to `2203957`. Anything not checked in code
+or on a device is marked **(assumption)**.
 
-Short version:
+## Progress
+
+### Phase 0 (harness and quick fixes): done
+
+| Item | State |
+|---|---|
+| 0.1 Conformance page, golden, dump, core snapshot test | Done. `AccessibilityConformancePage` (`conf-*` ids; `SKIA_START_PAGE=conformance`, Android intent extra, web `?maui-skia-start-page=conformance`, and in the gallery). `SkiaAccessibility.DumpTree` / `SKIA_A11Y_DUMP`. `tests/a11y/conformance.expected.json`, compared by `tests/Platform.Maui.Skia.Tests` (MAUI hosted headless, `UPDATE_A11Y_GOLDEN=1`). The macOS and Android heads' `SKIA_A11Y_DUMP` of the page is byte-identical to the golden. |
+| 0.2 / 0.3 GTK and UIA spikes | Not part of this wave (Linux / Windows waves). |
+| 0.4 `SetSemanticFocus` per TFM | Checked in MAUI 11.0.10: `Microsoft.Maui.SemanticExtensions.SetSemanticFocus` casts the handler's `PlatformView` to `UIView` on iOS (throws `NullReferenceException` for a drawn view), and does nothing on `net11.0` (web, Linux, Windows, and macOS, which uses the `net11.0` Core). Backend API: `view.SetSkiaSemanticFocus()`, plus a `SetSemanticFocus` handler command for an upstream handler path. GTK minimum 4.14 was settled in linux.md before this wave. |
+| 0.5 Quick fixes | Android: steppers get adjust actions, menu items (and anything with Activate) are clickable. Web: `data-automation-id`. ImageButton without a name: logged under `SKIA_A11Y_DEBUG=1`, never guessed. Calendar: a Grid of day cells. Web `canvas role="application"` **left for the web wave**: removing it puts NVDA/JAWS in browse mode while the canvas has focus, so typed keys stop reaching the app; the fix needs the mirror to take keyboard focus (2.W). |
+
+### Phase 1 (the shared core): done
+
+| Item | State |
+|---|---|
+| 1.1 Monitor contract | Done as in 4.1: `SkiaSemanticsOptions`, per-node `SkiaSemanticNodeChange` kinds, `SkiaTextChange`, `Added`/`Removed`/`ChildrenChanged`, `SkiaScreenChange` with title, `Requested` (announce, move AT focus), `ChildrenOf`, `HitTest`, `Flush`. Android's signature diff and the web's JSON comparison are gone: both read the monitor (web: one per window). macOS and iOS use per-kind notifications. Unit tests: `MonitorTests`. |
+| 1.2 Node model | Done: roles Dialog, Alert, ListItem, Grid, Cell, ComboBox, Menu, TabList, Toolbar, RadioGroup; Collection, CollectionItem, Expanded, IsBusy, IsRequired, ErrorText, IsModal, LiveSetting, CustomActions, Landmark, Language, IsRightToLeft, LabeledById. MAUI has no API for live regions, landmarks, roles, expanded, required, errors or (in MAUI 11) tab order: `SkiaSemanticProperties` attached properties. |
+| 1.3 Text granularity | Done: `ISkiaSemanticText.GetBoundary` (grapheme, word, sentence, line from the layout, paragraph, document), `GetRangeRects`, `GetOffsetAtPoint`, `VisibleRange`, on fields and labels; `SkiaTextNavigation.Next/Previous`. Not done: `GetAttributes` (font runs) for UIA/AT-SPI text attributes. |
+| 1.4 Control semantics | Done: CollectionView/CarouselView as List/Grid with counts from the items source and `ScrollToIndex`, items merged as ListItem/Cell with positions and selection; SwipeView items and ContextFlyout entries as custom actions; pickers as ComboBox with Expanded and their popup lists as lists; the date popup and `SkiaCalendarView` as day grids; tap-only views as buttons (4.2); dialogs; tab bar as a TabList landmark; Shell flyout items (they had no semantics at all) as a navigation list; navigation bar as a Toolbar; menu bar titles expanded; busy activity indicator. Not done: Label span links (`FormattedText` spans with taps as Link parts). |
+| 1.5 Keyboard | Done: TabIndex/IsTabStop order, one Tab stop per radio group or list with arrow/Home/End roving, Enter/Space on tap views and list items, Escape closes the top overlay or modal page, focus restored on dismissal, Tab trapped in modals, the standard focus ring on every focusable drawn view (pickers, calendar, tap views, list items included), `SetSemanticFocus` and `Announce` through the monitor. Unit tests: `KeyboardTests`; damage: `DamageTests` (retained frames equal whole frames through focus rings and high contrast). |
+| 4 (pulled forward) Preferences | Core and four hosts done: `SkiaAccessibilitySettings`, `SkiaTicker`, high-contrast theme tokens, opaque scrim, text scale and bold text on `AutoScale` text, transitions that jump; readers on macOS, iOS, Android and the web. Linux and Windows: TODO hooks. |
+
+### Verified (2026-12-07)
+
+- Core: 61 tests in `tests/Platform.Maui.Skia.Tests` pass (golden tree, monitor records, Tab order, roving, Escape and
+  focus restore, list positions, text boundaries, preferences, retained-frame damage).
+- iOS (iPhone 18 Pro simulator, iOS 27.2): the 7 existing XCUITests still pass, plus 4 conformance tests (roles,
+  names and states; the tap-only card as one button that taps; merged list items that select; the alert as its own
+  screen).
+- Android (emulator): `uiautomator dump` of the conformance page shows the expected classes, names, resource ids
+  (Spinner "Pro" / "Plan, Pro" for the picker, NumberPicker for the stepper, clickable buttons and toggles), and the
+  head's `SKIA_A11Y_DUMP` equals the golden.
+- Web (headed Chrome for Testing, WebGPU): Playwright's ARIA snapshot of `#maui-skia-semantics` lists the page's
+  headings, controls and states; 28 elements carry `data-automation-id`; clicking the tap card's mirror element taps
+  it; Announce reaches the polite live region; SetSemanticFocus moves DOM focus to the target; `prefers-contrast:
+  more` and `prefers-reduced-motion` reach the app.
+- macOS: the head builds and runs the page; its `SKIA_A11Y_DUMP` equals the golden and a session with
+  `SKIA_DEBUG_DAMAGE=verify` reported nothing. The AX tree couldn't be walked in this pass: the screen was locked, and
+  AppKit then answers AXWindows with the application element (axtool sees no window). Re-run axtool on an unlocked
+  session.
+- All six heads build (Windows with `-p:EnableWindowsTargeting=true`).
+
+### What the next waves start from
+
+- **Web (2.W)**: nest the mirror from `ParentId` / `ChildrenOf` (list/listitem with `aria-setsize`/`posinset` from
+  `CollectionItem`, grid/row/gridcell, dialog with `aria-modal`, landmarks), switch to `IncludeOffscreen` and
+  `IncludeScrollContainers`, send patches from `Added`/`Removed`/`Nodes` instead of the whole list, map
+  `Expanded`/`IsReadOnly`/`IsRequired`/`ErrorText`/`IsMultiline`, real range values, live regions from `LiveSetting`,
+  custom actions (aria-haspopup menu of them), the editable field as the IME textarea, scene-to-DOM focus, and the
+  canvas role.
+- **Android (2.A)**: `CollectionInfo`/`CollectionItemInfo`, custom actions from `CustomActions`, `StateDescription`
+  for expanded, pane titles from `Screen.Title`, text granularity actions from `ISkiaSemanticText`, offscreen items +
+  `ACTION_SHOW_ON_SCREEN` and `ScrollToIndex`, announcements without the deprecated API.
+- **macOS (2.M)** and **iOS (2.I)**: hierarchy from `ChildrenOf` (both still skip `IsStructural` containers),
+  AXCustomActions / `UIAccessibilityCustomAction`, AXExpanded, container types and landmarks, text ranges on labels
+  through `ISkiaSemanticText`, grapheme-aware ranges, AXTitleUIElement from `LabeledById`, iOS UITextInput.
+- **Linux (3.L)** and **Windows (3.W)**: consume the same monitor (`SkiaSemanticsOptions()` defaults), handle
+  `Requested` (Announce today falls back to GTK's announce / a debug stub), and fill `SkiaAccessibilitySettings` at the
+  TODO hooks.
+
+## The plan
+
+Short version (as written before phases 0 and 1):
 
 - The core semantics tree (`SkiaAccessibility`) is sound and already shared. Four bridges exist. **macOS is the most
   complete**, followed by iOS and Android. **The web mirror is the weakest**: it is flat, it never includes content
