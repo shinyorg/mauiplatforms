@@ -53,7 +53,9 @@ public static class SkiaWindowsEssentialsHostBuilderExtensions
 		services.TryAddSingleton<ISms>(static _ => new SmsImplementation());
 
 		// Accessibility
-		services.TryAddSingleton<ISemanticScreenReader>(static _ => new SemanticScreenReaderImplementation());
+		// A window's accessibility bridge takes announcements first (none on Windows yet: the UIA wave raises a
+		// NotificationEvent), then this stub.
+		services.TryAddSingleton<ISemanticScreenReader>(static _ => new Microsoft.Maui.Platform.Skia.SkiaSemanticScreenReader(new SemanticScreenReaderImplementation()));
 
 		builder.ConfigureContainer(new WindowsEssentialsServiceProviderFactory());
 		return builder;

@@ -25,6 +25,7 @@ export async function init(hostSelector, api) {
         onText: E.OnText, onComposition: E.OnComposition, onFocus: E.OnFocus, onTheme: E.OnTheme, onVisibility: E.OnVisibility,
         onFrameLoaded: E.OnFrameLoaded, onHybridMessage: E.OnHybridMessage, onHybridInvoke: E.OnHybridInvoke,
         onSemanticActivate: E.OnSemanticActivate, onSemanticAction: E.OnSemanticAction, onFullScreen: E.OnFullScreen,
+        onAccessibilityPreferences: E.OnAccessibilityPreferences,
     };
     host = (hostSelector && document.querySelector(hostSelector)) || document.body;
     if (host === document.body) {
@@ -50,6 +51,7 @@ export async function init(hostSelector, api) {
 
     const dark = matchMedia('(prefers-color-scheme: dark)');
     dark.addEventListener('change', () => callbacks.onTheme(dark.matches));
+    watchAccessibilityPreferences();
     document.addEventListener('visibilitychange', () => callbacks.onVisibility(document.visibilityState === 'visible'));
     const fullScreenChanged = () => callbacks.onFullScreen(isFullScreen());
     document.addEventListener('fullscreenchange', fullScreenChanged);
@@ -59,6 +61,26 @@ export async function init(hostSelector, api) {
 }
 
 export function isApplePlatform() { return isApple; }
+
+// The user's accessibility preferences, as media queries report them: reduced motion, more contrast (or forced
+// colors, Windows' contrast themes), reduced transparency, and the root font size against the 16px default (a
+// browser's own text size setting, where it exposes one).
+function watchAccessibilityPreferences() {
+    const queries = {
+        motion: matchMedia('(prefers-reduced-motion: reduce)'),
+        contrast: matchMedia('(prefers-contrast: more)'),
+        forced: matchMedia('(forced-colors: active)'),
+        transparency: matchMedia('(prefers-reduced-transparency: reduce)'),
+    };
+    const report = () => {
+        const rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        callbacks.onAccessibilityPreferences(queries.motion.matches, queries.contrast.matches || queries.forced.matches,
+            queries.transparency.matches, rootSize / 16);
+    };
+    for (const query of Object.values(queries))
+        query.addEventListener('change', report);
+    report();
+}
 
 function createCanvas() {
     canvas?.remove();
@@ -603,6 +625,42 @@ function applySemantics(el, node) {
     setAttr(el, 'aria-valuemax', ranged && node.fraction !== undefined ? 100 : null);
     setAttr(el, 'aria-haspopup', node.menu ? 'menu' : null);
     setAttr(el, 'aria-disabled', node.disabled ? 'true' : null);
+    // UI tests find items by the view's AutomationId (Playwright: page.locator('[data-automation-id=...]')).
+    setAttr(el, 'data-automation-id', node.automationId);
+}
+
+let liveRegions = null;
+
+/// Speaks `text` through a visually hidden aria-live region in the mirror (polite, or assertive to interrupt). The
+/// regions are appended after the items, and updateSemantics keeps the items in front of them.
+export function announceSemantics(text, assertive) {
+    const layer = ensureSemanticsLayer();
+    if (!liveRegions?.polite?.isConnected) {
+        const region = politeness => {
+            const el = document.createElement('div');
+            el.setAttribute('aria-live', politeness);
+            el.setAttribute('aria-atomic', 'true');
+            el.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;';
+            layer.appendChild(el);
+            return el;
+        };
+        liveRegions = { polite: region('polite'), assertive: region('assertive'), toggle: false };
+    }
+    // Screen readers ignore an unchanged region: vary it so a repeated message is spoken again.
+    liveRegions.toggle = !liveRegions.toggle;
+    const region = assertive ? liveRegions.assertive : liveRegions.polite;
+    region.textContent = liveRegions.toggle ? text : text + ' ';
+}
+
+/// Moves DOM focus to the mirror element of item `id` (SetSemanticFocus): the screen reader's cursor follows.
+export function focusSemantics(id) {
+    const el = semanticElements.get(id);
+    if (!el)
+        return false;
+    if (!el.hasAttribute('tabindex'))
+        el.tabIndex = -1;
+    el.focus({ preventScroll: true });
+    return document.activeElement === el;
 }
 
 /// Replaces the mirror with `json`: an array of { id, role, label, hint?, value?, placeholder?, checked?, selected?,

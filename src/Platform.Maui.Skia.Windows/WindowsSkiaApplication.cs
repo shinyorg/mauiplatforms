@@ -41,6 +41,9 @@ public abstract class WindowsSkiaApplication : SkiaMauiApplication
 		SkiaImages.SyncAssetLoader = OpenAppFile;
 		SkiaFonts.AssetLoader = name => Task.FromResult(OpenAppFile(name));
 		WindowsPlatform.SettingChanged += OnSettingChanged;
+		// TODO(accessibility, Windows wave): feed SkiaAccessibilitySettings.Update(...) from SystemParametersInfo
+		// (SPI_GETCLIENTAREAANIMATION for reduce motion, SPI_GETHIGHCONTRAST) and HKCU\Software\Microsoft\Accessibility
+		// TextScaleFactor, and again on WM_SETTINGCHANGE (OnSettingChanged).
 		StartMaui();
 	}
 
@@ -401,7 +404,7 @@ sealed class WindowsDispatcherTimer : IDispatcherTimer
 /// a remote session) it sleeps a frame instead. It keeps running while the user drags a window edge or holds a menu
 /// open, because those modal loops still dispatch posted messages.
 /// </summary>
-sealed class WindowsTicker : Ticker
+sealed class WindowsTicker : SkiaTicker
 {
 	static Thread? s_thread;
 	static volatile bool s_running;

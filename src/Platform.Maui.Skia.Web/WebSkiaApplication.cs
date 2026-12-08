@@ -607,7 +607,7 @@ sealed class WebSkiaDispatcherTimer : IDispatcherTimer
 
 /// <summary>MAUI animations, stepped by a 16ms timer (requestAnimationFrame drives drawing).</summary>
 [SupportedOSPlatform("browser")]
-sealed class WebSkiaTicker : Ticker
+sealed class WebSkiaTicker : SkiaTicker
 {
 	readonly WebSkiaDispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
 

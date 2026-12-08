@@ -101,6 +101,14 @@ internal static partial class SkiaWebJs
 	[JSImport("updateSemantics", Module)]
 	public static partial void UpdateSemantics(string json);
 
+	/// <summary>Speaks <paramref name="text"/> through the mirror's aria-live region (assertive interrupts).</summary>
+	[JSImport("announceSemantics", Module)]
+	public static partial void AnnounceSemantics(string text, bool assertive);
+
+	/// <summary>Moves DOM focus (so the screen reader's cursor) to the mirror element of item <paramref name="id"/>.</summary>
+	[JSImport("focusSemantics", Module)]
+	public static partial bool FocusSemantics(string id);
+
 	[JSImport("presentRaster", Module)]
 	public static partial void PresentRaster([JSMarshalAs<JSType.MemoryView>] Span<byte> pixels, int width, int height, int x, int y, int dirtyWidth, int dirtyHeight);
 
@@ -174,6 +182,14 @@ public static partial class SkiaWebExports
 
 	[JSExport]
 	public static void OnFullScreen(bool fullScreen) => Guard("fullscreen", () => Host?.OnFullScreen(fullScreen));
+
+	/// <summary>
+	/// The browser's accessibility preferences (prefers-reduced-motion, prefers-contrast: more or forced-colors,
+	/// prefers-reduced-transparency, and the root font size over 16px as the text scale), at start and on each change.
+	/// </summary>
+	[JSExport]
+	public static void OnAccessibilityPreferences(bool reduceMotion, bool increaseContrast, bool reduceTransparency, double textScale)
+		=> Guard("accessibility preferences", () => SkiaAccessibilitySettings.Update(reduceMotion: reduceMotion, increaseContrast: increaseContrast, reduceTransparency: reduceTransparency, textScale: textScale));
 
 	[JSExport]
 	public static void OnVisibility(bool visible) => Guard("visibility", () => WebSkiaApplication.Current?.OnVisibility(visible));

@@ -37,6 +37,7 @@ public abstract class MacSkiaApplication : SkiaMauiApplication
 		SkiaImages.SyncAssetLoader = OpenBundleResource;
 		// MauiFont files sit in the bundle's Resources, not next to the executable.
 		SkiaFonts.AssetLoader = name => Task.FromResult(OpenBundleResource(name));
+		MacAccessibilitySettings.Start();
 		StartMaui();
 		ObserveTheme();
 		BuildMainMenu();
@@ -225,7 +226,7 @@ sealed class MacDispatcherTimer : IDispatcherTimer
 }
 
 /// <summary>Drives MAUI animations on the main run loop (also while a menu or window resize tracks the mouse).</summary>
-sealed class MacTicker : Ticker
+sealed class MacTicker : SkiaTicker
 {
 	NSTimer? _timer;
 

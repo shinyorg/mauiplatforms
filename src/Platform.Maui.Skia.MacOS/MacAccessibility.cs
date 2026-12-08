@@ -31,8 +31,9 @@ sealed class MacAccessibility : IDisposable
 	public MacAccessibility(NSView view, SkiaRoot root)
 	{
 		_view = view;
-		_monitor = new SkiaSemanticsMonitor(root, includeOffscreen: true);
+		_monitor = new SkiaSemanticsMonitor(root, SkiaSemanticsOptions.Flat);
 		_monitor.Changed += OnChanged;
+		_monitor.Requested += OnRequested;
 	}
 
 	internal NSView View => _view;
@@ -89,7 +90,9 @@ sealed class MacAccessibility : IDisposable
 		_synced = nodes;
 		var ids = new HashSet<string>(nodes.Count);
 		var children = new List<NSObject>(nodes.Count + 1);
-		foreach (var node in nodes)
+		// The items are flat here (hierarchy is the macOS bridge's next step): containers that only structure the
+		// tree (an unnamed list, tab list or toolbar) stay out, as they did before the core emitted them.
+		foreach (var node in nodes.Where(n => !SkiaAccessibility.IsStructural(n)))
 		{
 			ids.Add(node.Id);
 			if (!_elements.TryGetValue(node.Id, out var element))
@@ -114,19 +117,63 @@ sealed class MacAccessibility : IDisposable
 		Sync();
 		if (changes.StructureChanged || changes.ScreenChanged)
 			NSAccessibility.PostNotification(_view, LayoutChanged);
-		foreach (var element in changes.ValueChanged.Select(n => _elements.GetValueOrDefault(n.Id)).OfType<MacAccessibilityElement>())
+		const SkiaSemanticChangeKind valueKinds = SkiaSemanticChangeKind.Value | SkiaSemanticChangeKind.State | SkiaSemanticChangeKind.Range;
+		foreach (var change in changes.Nodes.Where(c => _elements.ContainsKey(c.Node.Id)))
 		{
-			NSAccessibility.PostNotification(element, ValueChanged);
-			NSAccessibility.PostNotification(element, TitleChanged);
+			var element = _elements[change.Node.Id];
+			// One notification per kind of change: the value (and state) for value changes, the title for name changes.
+			if ((change.Kind & valueKinds) != 0)
+				NSAccessibility.PostNotification(element, ValueChanged);
+			if (change.Kind.HasFlag(SkiaSemanticChangeKind.Name))
+				NSAccessibility.PostNotification(element, TitleChanged);
+			if (change.Kind.HasFlag(SkiaSemanticChangeKind.TextSelection) && change.Node.TextSelection is not null)
+				NSAccessibility.PostNotification(element, SelectedTextChanged);
+			// VoiceOver only speaks value changes of the item it is on: a live region's update is announced.
+			if (change.Kind.HasFlag(SkiaSemanticChangeKind.LiveRegion))
+				Announce(LiveText(change.Node), change.Node.LiveSetting);
 		}
-		foreach (var element in changes.SelectionChanged.Select(n => _elements.GetValueOrDefault(n.Id)).OfType<MacAccessibilityElement>())
-			NSAccessibility.PostNotification(element, SelectedTextChanged);
 		if (changes.FocusChanged)
 		{
 			var focused = changes.Focused is { } f ? _elements.GetValueOrDefault(f.Id) : null;
 			// Nothing focused in the scene: the window has it, as with native views.
 			NSAccessibility.PostNotification((NSObject?)focused ?? (NSObject?)_view.Window ?? _view, FocusedChanged);
 		}
+	}
+
+	static string LiveText(SkiaSemanticNode node)
+		=> node.Value is { Length: > 0 } value && value != node.Label ? $"{node.Label}, {value}" : node.Label;
+
+	/// <summary>The app's requests: announcements (SemanticScreenReader.Announce) and moving VoiceOver's cursor (SetSemanticFocus).</summary>
+	void OnRequested(object? sender, SkiaSemanticRequest request)
+	{
+		switch (request.Kind)
+		{
+			case SkiaSemanticRequestKind.Announce when request.Text is { Length: > 0 } text:
+				Announce(text, request.Politeness);
+				request.Handled = true;
+				break;
+			case SkiaSemanticRequestKind.MoveAccessibilityFocus when request.NodeId is { } id:
+				Sync();
+				if (_elements.GetValueOrDefault(id) is { } element)
+				{
+					// A layout change naming the element moves VoiceOver's cursor to it.
+					var info = new NSDictionary(new NSString("AXUIElementsKey"), NSArray.FromObjects(element));
+					NSAccessibility.PostNotification(_view, LayoutChanged, info);
+					request.Handled = true;
+				}
+				break;
+		}
+	}
+
+	static void Announce(string text, SkiaLiveSetting politeness)
+	{
+		if (string.IsNullOrEmpty(text))
+			return;
+		// NSAccessibilityPriorityHigh (90) interrupts; medium (50) waits its turn.
+		var info = NSDictionary.FromObjectsAndKeys(
+			[new NSString(text), NSNumber.FromInt32(politeness == SkiaLiveSetting.Assertive ? 90 : 50)],
+			[new NSString("AXAnnouncementKey"), new NSString("AXPriorityKey")]);
+		NSAccessibility.PostNotification(NSApplication.SharedApplication, new NSString("AXAnnouncementRequested"), info);
 	}
 
 	/// <summary>A rectangle in the scene (window units) in screen coordinates (bottom-left origin), as NSAccessibility wants frames.</summary>
@@ -150,6 +197,7 @@ sealed class MacAccessibility : IDisposable
 	public void Dispose()
 	{
 		_monitor.Changed -= OnChanged;
+		_monitor.Requested -= OnRequested;
 		_monitor.Dispose();
 		_elements.Clear();
 		_children = [];
@@ -195,7 +243,12 @@ sealed class MacAccessibilityElement : NSAccessibilityElement
 			SkiaSemanticRole.Header => NSAccessibilityRoles.HeadingRole,
 			SkiaSemanticRole.Link => NSAccessibilityRoles.LinkRole,
 			SkiaSemanticRole.List => NSAccessibilityRoles.ListRole,
-			SkiaSemanticRole.Group or SkiaSemanticRole.ScrollView => NSAccessibilityRoles.GroupRole,
+			SkiaSemanticRole.Grid => NSAccessibilityRoles.GridRole,
+			SkiaSemanticRole.ComboBox => NSAccessibilityRoles.PopUpButtonRole,
+			SkiaSemanticRole.Group or SkiaSemanticRole.ScrollView or SkiaSemanticRole.Dialog or SkiaSemanticRole.Alert or SkiaSemanticRole.Toolbar
+				or SkiaSemanticRole.TabList or SkiaSemanticRole.RadioGroup or SkiaSemanticRole.Menu => NSAccessibilityRoles.GroupRole,
+			// A list item or cell reads its merged texts; it presses when it selects.
+			SkiaSemanticRole.ListItem or SkiaSemanticRole.Cell when Node.Capabilities.HasFlag(SkiaSemanticCapabilities.Activate) => NSAccessibilityRoles.ButtonRole,
 			SkiaSemanticRole.MenuBar => "AXMenuBar",
 			SkiaSemanticRole.MenuItem => NSAccessibilityRoles.MenuItemRole,
 			_ => NSAccessibilityRoles.StaticTextRole,
@@ -210,6 +263,7 @@ sealed class MacAccessibilityElement : NSAccessibilityElement
 			SkiaSemanticRole.Switch => "AXSwitch",
 			SkiaSemanticRole.Tab => "AXTabButton",
 			SkiaSemanticRole.TextField when Node.IsPassword => "AXSecureTextField",
+			SkiaSemanticRole.Dialog or SkiaSemanticRole.Alert => "AXDialog",
 			_ => null,
 		};
 		set { }
@@ -236,7 +290,8 @@ sealed class MacAccessibilityElement : NSAccessibilityElement
 
 	public override string? AccessibilityTitle
 	{
-		get => Node.Role is SkiaSemanticRole.Button or SkiaSemanticRole.MenuItem or SkiaSemanticRole.CheckBox or SkiaSemanticRole.RadioButton or SkiaSemanticRole.Tab or SkiaSemanticRole.Link ? Fresh.Label : null;
+		get => Node.Role is SkiaSemanticRole.Button or SkiaSemanticRole.MenuItem or SkiaSemanticRole.CheckBox or SkiaSemanticRole.RadioButton or SkiaSemanticRole.Tab or SkiaSemanticRole.Link
+			or SkiaSemanticRole.ComboBox ? Fresh.Label : null;
 		set { }
 	}
 

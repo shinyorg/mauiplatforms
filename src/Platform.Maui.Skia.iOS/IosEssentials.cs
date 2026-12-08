@@ -62,6 +62,7 @@ static class IosEssentials
 		services.TryAddSingleton<ITextToSpeech>(static _ => TextToSpeech.Default);
 		services.TryAddSingleton<IMediaPicker>(static _ => MediaPicker.Default);
 		services.TryAddSingleton<IScreenshot>(static _ => Screenshot.Default);
-		services.TryAddSingleton<ISemanticScreenReader>(static _ => SemanticScreenReader.Default);
+		// Announcements go through the window's accessibility bridge (VoiceOver), MAUI's own implementation otherwise.
+		services.TryAddSingleton<ISemanticScreenReader>(static _ => new SkiaSemanticScreenReader(SemanticScreenReader.Default));
 	}
 }

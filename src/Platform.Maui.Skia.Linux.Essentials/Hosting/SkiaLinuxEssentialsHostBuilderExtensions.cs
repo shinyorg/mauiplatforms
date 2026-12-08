@@ -86,7 +86,8 @@ public static class SkiaLinuxEssentialsHostBuilderExtensions
 		services.TryAddSingleton<ITextToSpeech>(static _ => new LinuxTextToSpeech());
 		services.TryAddSingleton<IMediaPicker>(static _ => new LinuxMediaPicker());
 		services.TryAddSingleton<IScreenshot>(static _ => new LinuxScreenshot());
-		services.TryAddSingleton<ISemanticScreenReader>(static _ => new LinuxSemanticScreenReader());
+		// A window's accessibility bridge takes announcements first (none on Linux yet: the AT-SPI wave), then GTK's.
+		services.TryAddSingleton<ISemanticScreenReader>(static _ => new Microsoft.Maui.Platform.Skia.SkiaSemanticScreenReader(new LinuxSemanticScreenReader()));
 
 		builder.ConfigureContainer(new Hosting.LinuxEssentialsServiceProviderFactory());
 		return builder;
