@@ -38,9 +38,10 @@ files rather than assembly resources, and app identity comes from the bundle (ma
 - **Hosts** implement `ISkiaWindowHost`: surface size and scale, `RequestFrame`, cursor, title, clipboard, and
   `UpdateTextInput` (where the platform's keyboard and input method attach). A host subclasses `SkiaMauiApplication`
   and provides a dispatcher, ticker and `IAppInfo`.
-- **Text** (`Text/TextLayout.cs`): per-character font fallback, word/character wrapping, MaxLines, head/middle/tail
-  truncation, alignment, line height, caret and hit testing. No shaping yet (HarfBuzz is the next step for ligatures
-  and complex scripts; bidi text draws in logical order).
+- **Text** (`Text/`): per-grapheme font fallback, HarfBuzz shaping (ligatures, kerning, Arabic joining, Indic and Thai
+  clusters, emoji sequences), the Unicode bidirectional algorithm, word/character wrapping, MaxLines, head/middle/tail
+  truncation, alignment, line height, and caret, selection and hit testing on grapheme clusters in mixed-direction
+  text. Design and status: [text.md](text.md).
 - `OperatingSystem.IsSkia()` tells shared code it runs on this backend (true once a host's `UseMauiAppSkia...` has
   run); combine it with `IsBrowser()`, `IsMacOS()` and so on for a particular host.
 - `SkiaRoot.Snapshot()` renders any window to a CPU bitmap: the scene doesn't depend on its host's GPU surface.

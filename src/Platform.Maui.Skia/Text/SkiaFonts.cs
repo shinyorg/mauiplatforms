@@ -145,6 +145,9 @@ public static class SkiaFonts
 		return result;
 	}
 
+	/// <summary>The color emoji typeface, if one is loaded or on the system (null in the browser, where the host draws emoji).</summary>
+	public static SKTypeface? ResolveEmoji(int weight, bool italic) => ResolveCharacter(0x1F600, weight, italic);
+
 	/// <summary>"File.ttf#Family" (the Forms form) names the family after the '#'.</summary>
 	static string? Normalize(string? family)
 	{

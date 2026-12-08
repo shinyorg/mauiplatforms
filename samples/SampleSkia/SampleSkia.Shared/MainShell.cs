@@ -48,6 +48,7 @@ public class MainShell : FlyoutPage
 		new("Text & Images",
 		[
 			new("🔤", "FormattedText", () => new FormattedTextPage()),
+			new("🌐", "Text shaping", () => new TextShapingPage()),
 			new("🖼️", "Image / Font / Icon", () => new ResourceAssetsPage()),
 			new("🌅", "Image Showcase", () => new ImagePage()),
 		]),
