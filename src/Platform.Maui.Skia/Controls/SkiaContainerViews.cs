@@ -10,6 +10,9 @@ namespace Microsoft.Maui.Platform.Skia.Controls;
 /// </summary>
 public class SkiaBorderView : SkiaView
 {
+	/// <summary>Borders, content views and pages draw the same with the pointer over them.</summary>
+	protected internal override bool DrawsPointerState => false;
+
 	IShape? _strokeShape;
 	Paint? _stroke;
 	double _strokeThickness;
@@ -57,6 +60,8 @@ public class SkiaBorderView : SkiaView
 		if (paint is not null)
 			canvas.DrawPath(path, paint);
 	}
+
+	protected override Rect? ChildClipBounds => _clipContent || ClipsToBounds ? Bounds : null;
 
 	protected override void ClipChildren(SKCanvas canvas)
 	{

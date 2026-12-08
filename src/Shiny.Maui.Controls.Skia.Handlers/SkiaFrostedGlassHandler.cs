@@ -47,6 +47,9 @@ public class SkiaFrostedGlassNode : SkiaBorderView
 	/// <summary>The corner radius of the blurred area, matching the control's rounded clip.</summary>
 	public double CornerRadius { get => _cornerRadius; set => Set(ref _cornerRadius, Math.Max(0, value)); }
 
+	// The blur samples what is drawn under it: a partial frame repaints the whole glass once anything under it changes.
+	protected override bool ReadsBackdrop => _blurRadius > 0;
+
 	protected override void DrawBackground(SKCanvas canvas)
 	{
 		DrawBackdrop(canvas);

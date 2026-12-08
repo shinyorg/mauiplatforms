@@ -95,7 +95,8 @@ public class SkiaView
 			if (_zIndex == value)
 				return;
 			_zIndex = value;
-			Parent?.Invalidate();
+			// The new order only shows where this node overlaps its siblings: inside its own painted area.
+			Invalidate();
 		}
 	}
 
@@ -179,6 +180,12 @@ public class SkiaView
 	/// <summary>True while the pointer is over this node or one of its children.</summary>
 	public bool IsPointerOver { get; internal set; }
 
+	/// <summary>
+	/// Whether the node's drawing depends on <see cref="IsPointerOver"/> or <see cref="IsPressed"/>: the window repaints
+	/// it when they change. Plain containers (layouts, borders, pages), which every hover enters and leaves, say no.
+	/// </summary>
+	protected internal virtual bool DrawsPointerState => true;
+
 	/// <summary>True while a press that started on this node is held.</summary>
 	public bool IsPressed { get; internal set; }
 
@@ -236,7 +243,9 @@ public class SkiaView
 		child.Parent = this;
 		if (_root is not null)
 			child.Attach(_root);
-		Invalidate();
+		// No damage for this node itself: the child has no painted area yet, so the next frame's paint pass damages
+		// wherever it lands.
+		_root?.RequestFrame();
 	}
 
 	public bool Remove(SkiaView child)
@@ -244,8 +253,9 @@ public class SkiaView
 		if (!_children.Remove(child))
 			return false;
 		child.Parent = null;
+		// Detach damages the area the child and its descendants painted last frame.
 		child.Detach();
-		Invalidate();
+		_root?.RequestFrame();
 		return true;
 	}
 
@@ -293,8 +303,11 @@ public class SkiaView
 	internal void Detach()
 	{
 		var root = _root;
+		root?.AddDamage(SubtreePaintRect);
 		foreach (var child in _children)
 			child.Detach();
+		PaintRect = SubtreePaintRect = SKRect.Empty;
+		PaintDirty = false;
 		_root = null;
 		root?.OnViewDetached(this);
 		OnDetached();
@@ -326,10 +339,19 @@ public class SkiaView
 
 	// ── Invalidation ────────────────────────────────────────────────────────
 
-	/// <summary>Asks the window to draw a new frame.</summary>
-	public void Invalidate() => _root?.InvalidateVisual();
+	/// <summary>
+	/// The node's drawing changed: the next frame repaints the area it (and its descendants) painted last frame and
+	/// the area it paints now. Moves and resizes need no call (the frame's paint pass compares every node's painted
+	/// area with the last frame's), but anything that changes what <see cref="OnDraw"/> or
+	/// <see cref="OnDrawOverlay"/> draws must call it.
+	/// </summary>
+	public void Invalidate() => _root?.InvalidateView(this);
 
-	/// <summary>Asks the window to run MAUI's layout before the next frame.</summary>
+	/// <summary>
+	/// Asks the window to run MAUI's layout before the next frame. It damages nothing by itself (MAUI invalidates the
+	/// measure of every ancestor up to the page): nodes the layout moves or resizes are repainted by the paint pass, and
+	/// a change to what a node draws calls <see cref="Invalidate"/>.
+	/// </summary>
 	public void InvalidateLayout() => _root?.InvalidateLayout();
 
 	/// <summary>Calls <paramref name="callback"/> before the next frame is drawn, with the frame time.</summary>
@@ -437,10 +459,19 @@ public class SkiaView
 		return recorder.EndRecording();
 	}
 
-	internal void Render(SKCanvas canvas)
+	internal void Render(SKCanvas canvas) => Render(canvas, null);
+
+	/// <summary>
+	/// Draws the node and its children. With <paramref name="cull"/> (window units), nodes whose painted area (from
+	/// the frame's paint pass) misses it are skipped: a partial frame draws only what intersects its damage.
+	/// </summary>
+	internal void Render(SKCanvas canvas, SKRect? cull)
 	{
 		if (!_isVisible || _opacity <= 0 || _frame.Width < 0 || _frame.Height < 0)
 			return;
+		if (cull is { } c && !SkiaDamage.Intersects(SubtreePaintRect, c))
+			return;
+		SkiaFrameStats.NodesDrawn++;
 
 		var save = canvas.Save();
 		canvas.Concat(LocalTransform);
@@ -470,7 +501,7 @@ public class SkiaView
 			if (_childrenOffset != Point.Zero)
 				canvas.Translate((float)-_childrenOffset.X, (float)-_childrenOffset.Y);
 			foreach (var child in ChildrenInDrawOrder())
-				child.Render(canvas);
+				child.Render(canvas, cull);
 			canvas.RestoreToCount(childSave);
 		}
 
@@ -483,6 +514,118 @@ public class SkiaView
 	{
 		if (_clipsToBounds)
 			canvas.ClipRect(Bounds.ToSKRect());
+	}
+
+	// ── Damage (dirty-region repaint) ───────────────────────────────────────
+
+	/// <summary>
+	/// What <see cref="ClipChildren"/> clips the children to, in local coordinates (null: nothing). Damage tracking
+	/// uses it to bound where the children can paint, so an override of <see cref="ClipChildren"/> that clips
+	/// differently overrides this too.
+	/// </summary>
+	protected virtual Rect? ChildClipBounds => _clipsToBounds ? Bounds : null;
+
+	/// <summary>
+	/// Where the node's own drawing (background, <see cref="OnDraw"/>, <see cref="OnDrawOverlay"/>) can reach, in
+	/// local coordinates: the bounds plus a margin for focus rings and antialiasing. A node that draws further outside
+	/// its bounds (a badge, a pull indicator, a glow) overrides it, or a partial frame would leave its old pixels behind.
+	/// </summary>
+	protected virtual Rect PaintBounds => Bounds.Inflate(PaintMargin, PaintMargin);
+
+	/// <summary>The margin around the bounds every node is assumed to paint into (focus rings reach 3.5 units out).</summary>
+	public const double PaintMargin = 4;
+
+	/// <summary>
+	/// True for a node that samples what was drawn under it (a backdrop blur): when damage touches it, its whole area
+	/// is repainted, since it must not read back the pixels it drew over last frame.
+	/// </summary>
+	protected virtual bool ReadsBackdrop => false;
+
+	/// <summary>Window-unit area the node itself painted in the last frame (empty when hidden or not drawn yet).</summary>
+	internal SKRect PaintRect;
+
+	/// <summary>The union of <see cref="PaintRect"/> over this node and its descendants.</summary>
+	internal SKRect SubtreePaintRect;
+
+	/// <summary>Set by <see cref="Invalidate"/>: the next paint pass damages the old and new subtree areas.</summary>
+	internal bool PaintDirty;
+
+	/// <summary>
+	/// The frame's paint pass: works out where this node and its descendants paint now (window units, after
+	/// transforms, clips and shadow outsets), damages what changed, and returns the subtree's area.
+	/// </summary>
+	/// <param name="toWindow">Maps the parent's child coordinates (after its ChildrenOffset) to the window's.</param>
+	/// <param name="clip">Where the clips of the ancestors let anything show.</param>
+	/// <param name="shadowClip">With <paramref name="shadowOutset"/>: the clip outside the outermost ancestor casting a shadow.</param>
+	/// <param name="shadowOutset">How far the shadows of ancestors spread this node's pixels.</param>
+	internal SKRect UpdatePaint(SkiaDamage damage, SKMatrix toWindow, SKRect clip, SKRect shadowClip, float shadowOutset)
+	{
+		damage.NodeCount++;
+		if (!_isVisible || _opacity <= 0 || _frame.Width < 0 || _frame.Height < 0)
+		{
+			ClearPaint(damage);
+			return SKRect.Empty;
+		}
+
+		var m = toWindow.PreConcat(LocalTransform);
+		if (_shadow is not null)
+		{
+			var extent = SkiaDamage.ShadowExtent(_shadow);
+			if (extent > 0)
+			{
+				if (shadowOutset <= 0)
+					shadowClip = clip;
+				shadowOutset += extent * SkiaDamage.MaxScale(m);
+			}
+		}
+		if (_clip is not null)
+		{
+			using var path = SkiaPaints.ShapePath(_clip, Bounds);
+			if (path is not null)
+				clip = SkiaDamage.Intersect(clip, m.MapRect(path.Bounds));
+		}
+
+		var self = SkiaDamage.Clip(m.MapRect(PaintBounds.ToSKRect()), clip, shadowClip, shadowOutset);
+		// The old area first: the children's own changes inside it then add nothing.
+		if (PaintDirty)
+			damage.Add(SubtreePaintRect);
+		var subtree = self;
+		if (_children.Count > 0)
+		{
+			var childClip = ChildClipBounds is { } bounds ? SkiaDamage.Intersect(clip, m.MapRect(bounds.ToSKRect())) : clip;
+			var childMatrix = _childrenOffset == Point.Zero ? m : m.PreConcat(SKMatrix.CreateTranslation((float)-_childrenOffset.X, (float)-_childrenOffset.Y));
+			foreach (var child in _children)
+				subtree = SkiaDamage.Union(subtree, child.UpdatePaint(damage, childMatrix, childClip, shadowClip, shadowOutset));
+		}
+
+		if (PaintDirty)
+		{
+			damage.Trace?.Add($"{VirtualView?.ToString() ?? ToString()} {subtree}");
+			damage.Add(subtree);
+			PaintDirty = false;
+		}
+		else if (self != PaintRect)
+		{
+			damage.Add(PaintRect);
+			damage.Add(self);
+		}
+		PaintRect = self;
+		SubtreePaintRect = subtree;
+		if (ReadsBackdrop && !self.IsEmpty)
+			damage.AddBackdropReader(this);
+		return subtree;
+	}
+
+	/// <summary>The node (or an ancestor) is hidden: damage what it painted last and forget it.</summary>
+	void ClearPaint(SkiaDamage damage)
+	{
+		PaintDirty = false;
+		if (SubtreePaintRect.IsEmpty && PaintRect.IsEmpty)
+			return;
+		damage.Add(SubtreePaintRect);
+		PaintRect = SubtreePaintRect = SKRect.Empty;
+		foreach (var child in _children)
+			child.ClearPaint(damage);
 	}
 
 	/// <summary>Fills <see cref="Background"/> over the bounds. Controls with a shaped background override it.</summary>

@@ -51,6 +51,7 @@ public abstract class WebSkiaApplication : SkiaMauiApplication
 
 		var host = new WebSkiaWindowHost(this);
 		CurrentHost = host;
+		ApplyDebugQuery();
 		await host.InitializeRendererAsync(BackendFromQuery() ?? PreferredBackends);
 		SkiaWebJs.Log($"[maui-skia] Drawing with {host.Backend}.");
 
@@ -63,12 +64,7 @@ public abstract class WebSkiaApplication : SkiaMauiApplication
 	/// </summary>
 	static IReadOnlyList<WebRenderBackend>? BackendFromQuery()
 	{
-		var query = JSHost.GlobalThis.GetPropertyAsJSObject("location")?.GetPropertyAsString("search") ?? "";
-		var value = query.TrimStart('?').Split('&')
-			.Select(pair => pair.Split('=', 2))
-			.Where(pair => pair.Length == 2 && pair[0] == "maui-skia-backend")
-			.Select(pair => pair[1].ToLowerInvariant())
-			.FirstOrDefault();
+		var value = QueryValue("maui-skia-backend");
 		return value switch
 		{
 			"webgpu" => [WebRenderBackend.WebGpu, WebRenderBackend.Raster],
@@ -76,6 +72,39 @@ public abstract class WebSkiaApplication : SkiaMauiApplication
 			"raster" or "cpu" => [WebRenderBackend.Raster],
 			_ => null,
 		};
+	}
+
+	static string? QueryValue(string name)
+	{
+		var query = JSHost.GlobalThis.GetPropertyAsJSObject("location")?.GetPropertyAsString("search") ?? "";
+		return query.TrimStart('?').Split('&')
+			.Select(pair => pair.Split('=', 2))
+			.Where(pair => pair.Length == 2 && pair[0] == name)
+			.Select(pair => pair[1].ToLowerInvariant())
+			.FirstOrDefault();
+	}
+
+	/// <summary>
+	/// The page's URL stands in for the environment variables of the native hosts: <c>?maui-skia-damage=0</c> (redraw
+	/// whole frames), <c>?maui-skia-debug-damage=1|verify</c> (tint repainted rectangles, or check every partial frame
+	/// against a whole one) and <c>?maui-skia-stats=1</c> (frame counters in the console).
+	/// </summary>
+	static void ApplyDebugQuery()
+	{
+		if (QueryValue("maui-skia-damage") is "0" or "false")
+			SkiaRenderDebug.DamageTracking = false;
+		switch (QueryValue("maui-skia-debug-damage"))
+		{
+			case "verify":
+				SkiaRenderDebug.VerifyDamage = true;
+				SkiaRenderDebug.FlashDamage = true;
+				break;
+			case "1" or "true":
+				SkiaRenderDebug.FlashDamage = true;
+				break;
+		}
+		if (QueryValue("maui-skia-stats") is "1" or "true")
+			SkiaFrameStats.Enabled = true;
 	}
 
 	protected override AppTheme InitialSystemTheme => _darkAtStart ? AppTheme.Dark : AppTheme.Light;
@@ -230,8 +259,12 @@ public sealed class WebSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews, ISkia
 			return;
 		var width = Math.Max(1, (int)Math.Round(_size.Width * _ratio));
 		var height = Math.Max(1, (int)Math.Round(_size.Height * _ratio));
-		if (_renderer.Render(canvas => Compose(root, canvas), width, height))
+		var started = System.Diagnostics.Stopwatch.GetTimestamp();
+		if (_renderer.Render((canvas, preserved) => Compose(root, canvas, preserved), width, height))
+		{
+			SkiaFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
 			return;
+		}
 
 		// The GPU path failed mid-flight (a lost device, an unsupported format): fall back to the CPU for good.
 		SkiaWebJs.Log($"[maui-skia] {_renderer.Backend} failed to draw a frame; falling back to the CPU.");
@@ -279,11 +312,18 @@ public sealed class WebSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews, ISkia
 		RequestFrame();
 	}
 
-	void Compose(SkiaRoot root, SkiaSharp.SKCanvas canvas)
+	bool _framedDrawn;
+
+	SkiaFrameDamage Compose(SkiaRoot root, SkiaSharp.SKCanvas canvas, bool preserved)
 	{
-		root.RenderFrame(canvas);
+		// Framed windows are drawn over the page's frame in the same surface, so while any is open (and for the frame
+		// after the last one closes) every frame is whole: partial repaints would leave their old pixels behind.
+		var framedNow = _framed.Count > 0;
+		var damage = root.RenderFrameRetained(canvas, preserved && !framedNow && !_framedDrawn);
+		_framedDrawn = framedNow;
 		foreach (var framed in _framed.ToList())
 			framed.Draw(canvas, _ratio, framed == _active);
+		return damage;
 	}
 
 	WebFramedWindowHost? FramedAt(Point p) => Enumerable.Reverse(_framed).FirstOrDefault(f => f.Frame.Contains(p));

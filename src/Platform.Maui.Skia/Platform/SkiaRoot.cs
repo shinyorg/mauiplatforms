@@ -41,6 +41,14 @@ public sealed class SkiaRoot : SkiaView
 		SkiaTheme.Changed += OnThemeChanged;
 	}
 
+	readonly SkiaDamage _damage = new();
+	bool _fullDamage = true;
+	double _paintedScale;
+	Size _paintedSize;
+	int _paintedFontGeneration = -1;
+	readonly List<(SKRectI Rect, TimeSpan Time)> _flashes = new();
+	DamageVerifier? _verifier;
+
 	public ISkiaWindowHost Host { get; }
 
 	/// <summary>The window's menu bar (Page.MenuBarItems), above the content when it has items.</summary>
@@ -81,7 +89,12 @@ public sealed class SkiaRoot : SkiaView
 		InvalidateVisual();
 	}
 
-	public void Dispose() => SkiaTheme.Changed -= OnThemeChanged;
+	public void Dispose()
+	{
+		SkiaTheme.Changed -= OnThemeChanged;
+		_verifier?.Dispose();
+		_verifier = null;
+	}
 
 	// ── Content and layers ──────────────────────────────────────────────────
 
@@ -129,7 +142,6 @@ public sealed class SkiaRoot : SkiaView
 		if (overlay.IsAncestorOf(FocusedView) || FocusedView == overlay)
 			Focus(null);
 		_overlayLayer.Remove(overlay);
-		InvalidateVisual();
 	}
 
 	/// <summary>The layer input and Tab navigation are confined to: the top overlay that is modal, else the top modal page, else the content.</summary>
@@ -197,7 +209,35 @@ public sealed class SkiaRoot : SkiaView
 
 	// ── Invalidation and frames ─────────────────────────────────────────────
 
+	/// <summary>
+	/// Asks for a frame that redraws the whole window. Hosts call it when their surface's pixels can't be trusted (a
+	/// resize, a new scale, a recreated GPU context); nodes call <see cref="SkiaView.Invalidate"/> instead.
+	/// </summary>
 	public void InvalidateVisual()
+	{
+		_fullDamage = true;
+		RequestFrame();
+	}
+
+	/// <summary>A node's drawing changed: damage it in the next frame.</summary>
+	internal void InvalidateView(SkiaView view)
+	{
+		if (view == this)
+			_fullDamage = true;
+		else
+			view.PaintDirty = true;
+		RequestFrame();
+	}
+
+	/// <summary>Damage in window units that no node accounts for (a detached node's last area).</summary>
+	internal void AddDamage(SKRect rect)
+	{
+		_damage.Add(rect);
+		RequestFrame();
+	}
+
+	/// <summary>Asks the host for a frame without damaging anything (an animation step that invalidates what it moves).</summary>
+	internal void RequestFrame()
 	{
 		if (_frameRequested || _rendering)
 		{
@@ -214,13 +254,13 @@ public sealed class SkiaRoot : SkiaView
 	public new void InvalidateLayout()
 	{
 		_layoutDirty = true;
-		InvalidateVisual();
+		RequestFrame();
 	}
 
 	public new void RequestAnimationFrame(Action<TimeSpan> callback)
 	{
 		_frameCallbacks.Add(callback);
-		InvalidateVisual();
+		RequestFrame();
 	}
 
 	/// <summary>The host's window was resized or moved to a display with another scale.</summary>
@@ -230,6 +270,7 @@ public sealed class SkiaRoot : SkiaView
 		Frame = new Rect(0, 0, size.Width, size.Height);
 		_contentLayer.Frame = _modalLayer.Frame = _overlayLayer.Frame = Frame;
 		VirtualWindow?.FrameChanged(Host is ISkiaPositionedWindowHost positioned ? positioned.WindowFrame : new Rect(0, 0, size.Width, size.Height));
+		_fullDamage = true;
 		InvalidateLayout();
 	}
 
@@ -291,18 +332,45 @@ public sealed class SkiaRoot : SkiaView
 	}
 
 	/// <summary>
-	/// Draws a frame. The host calls it after <see cref="ISkiaWindowHost.RequestFrame"/>, with a canvas over the
-	/// window's surface in device pixels.
+	/// Draws a whole frame. The host calls it after <see cref="ISkiaWindowHost.RequestFrame"/>, with a canvas over the
+	/// window's surface in device pixels. For a surface whose pixels persist between frames, call
+	/// <see cref="RenderFrameRetained"/> instead: it repaints only what changed.
 	/// </summary>
-	public void RenderFrame(SKCanvas canvas)
+	public void RenderFrame(SKCanvas canvas) => RenderFrameRetained(canvas, contentPreserved: false);
+
+	/// <summary>
+	/// Draws a frame into a canvas whose pixels are still those of the last frame this window drew into it (an
+	/// offscreen surface the host keeps and copies to the screen, or a swap chain that preserves its buffers),
+	/// repainting only the damage: what nodes invalidated, and where nodes moved, appeared or disappeared.
+	/// </summary>
+	/// <param name="canvas">The window's surface in device pixels; it may be translated (safe-area insets).</param>
+	/// <param name="contentPreserved">
+	/// False when the pixels can't be trusted (a new or resized surface, a recreated GPU context, another window drawn
+	/// into it): the whole window is drawn. A host passes true only for the same surface it drew the last frame into.
+	/// </param>
+	/// <returns>What was repainted, in the scene's device pixels; empty when nothing changed.</returns>
+	public SkiaFrameDamage RenderFrameRetained(SKCanvas canvas, bool contentPreserved)
 	{
-		canvas.Clear(SkiaTheme.Current.Background);
-		RenderInto(canvas);
+		var damage = default(SkiaFrameDamage);
+		_frameRequested = false;
+		_rendering = true;
+		_frameAgain = false;
+		try
+		{
+			BeginFrame();
+			damage = Paint(canvas, contentPreserved, clearOutside: true);
+		}
+		finally
+		{
+			_rendering = false;
+		}
+		EndFrame();
+		return damage;
 	}
 
 	/// <summary>
 	/// Draws a frame into <paramref name="canvas"/> where it stands (translated and clipped by the caller), over this
-	/// window's bounds only: how a host shows a window inside another (the browser's framed windows).
+	/// window's bounds only: how a host shows a window inside another (the browser's framed windows). Always whole.
 	/// </summary>
 	public void RenderInto(SKCanvas canvas)
 	{
@@ -311,32 +379,35 @@ public sealed class SkiaRoot : SkiaView
 		_frameAgain = false;
 		try
 		{
-			if (_frameCallbacks.Count > 0)
-			{
-				var callbacks = _frameCallbacks.ToArray();
-				_frameCallbacks.Clear();
-				var now = _clock.Elapsed;
-				foreach (var callback in callbacks)
-					SafeInvoke(callback, now);
-			}
-
-			// Layout may run twice: a pass can ask for another (text that wrapped, a scroll view's content).
-			UpdateLayout();
-			UpdateLayout();
-
-			var save = canvas.Save();
-			canvas.Scale((float)Host.Scale);
-			using (var background = new SKPaint { Color = SkiaTheme.Current.Background })
-				canvas.DrawRect(Bounds.ToSKRect(), background);
-			foreach (var layer in Children)
-				layer.Render(canvas);
-			canvas.RestoreToCount(save);
+			BeginFrame();
+			Paint(canvas, contentPreserved: false, clearOutside: false);
 		}
 		finally
 		{
 			_rendering = false;
 		}
+		EndFrame();
+	}
 
+	/// <summary>Runs the frame's animation callbacks and layout.</summary>
+	void BeginFrame()
+	{
+		if (_frameCallbacks.Count > 0)
+		{
+			var callbacks = _frameCallbacks.ToArray();
+			_frameCallbacks.Clear();
+			var now = _clock.Elapsed;
+			foreach (var callback in callbacks)
+				SafeInvoke(callback, now);
+		}
+
+		// Layout may run twice: a pass can ask for another (text that wrapped, a scroll view's content).
+		UpdateLayout();
+		UpdateLayout();
+	}
+
+	void EndFrame()
+	{
 		try
 		{
 			FrameRendered?.Invoke(this, EventArgs.Empty);
@@ -355,8 +426,146 @@ public sealed class SkiaRoot : SkiaView
 	}
 
 	/// <summary>
+	/// The paint pass and the drawing: works out the damage, then draws the whole window or only the nodes that
+	/// intersect each damaged rectangle, clipped to it.
+	/// </summary>
+	SkiaFrameDamage Paint(SKCanvas canvas, bool contentPreserved, bool clearOutside)
+	{
+		var started = SkiaFrameStats.Enabled ? Stopwatch.GetTimestamp() : 0;
+		var scale = Host.Scale;
+		var width = Math.Max(1, (int)Math.Ceiling(Width * scale));
+		var height = Math.Max(1, (int)Math.Ceiling(Height * scale));
+
+		if (!contentPreserved || !SkiaRenderDebug.DamageTracking || scale != _paintedScale || Frame.Size != _paintedSize || _paintedFontGeneration != SkiaFonts.Generation)
+			_fullDamage = true;
+		_paintedScale = scale;
+		_paintedSize = Frame.Size;
+		_paintedFontGeneration = SkiaFonts.Generation;
+
+		UpdatePaintRects();
+		_damage.Full |= _fullDamage;
+		_fullDamage = false;
+		if (_damage.Trace is not null)
+			Console.Error.WriteLine($"[skia-damage-trace] {(_damage.Full ? "full" : _damage.Describe())}");
+		var nodes = _damage.NodeCount;
+		var rects = _damage.Resolve(scale, width, height);
+		_damage.Reset();
+
+		// SKIA_DEBUG_DAMAGE: the tints of earlier frames are repainted away along with this frame's damage (but only
+		// this frame's damage gets a new tint).
+		var now = _clock.Elapsed;
+		var fresh = rects;
+		_flashes.RemoveAll(f => now - f.Time > FlashDuration);
+		if (rects is not null && _flashes.Count > 0)
+			rects = SkiaDamage.Combine(rects, _flashes.Select(f => f.Rect), width, height);
+
+		var window = new SKRectI(0, 0, width, height);
+		var result = rects is null
+			? new SkiaFrameDamage(true, null, window)
+			: new SkiaFrameDamage(false, rects, rects.Length == 0 ? SKRectI.Empty : rects.Aggregate(SKRectI.Union));
+		SkiaFrameStats.NodesDrawn = 0;
+		DrawDamage(canvas, rects, scale, clearOutside);
+		var drawn = SkiaFrameStats.NodesDrawn;
+
+		if (SkiaRenderDebug.VerifyDamage)
+		{
+			_verifier ??= new DamageVerifier();
+			_verifier.Check(this, rects, scale, width, height);
+		}
+
+		if (SkiaRenderDebug.FlashDamage)
+		{
+			foreach (var rect in fresh ?? [])
+				_flashes.Add((rect, now));
+			if (_flashes.Count > 0)
+			{
+				DrawFlashes(canvas, now);
+				// Keep drawing until the tints have faded.
+				_frameAgain = true;
+			}
+		}
+
+		if (SkiaFrameStats.Enabled)
+		{
+			var coverage = rects is null ? 1 : rects.Sum(r => (double)r.Width * r.Height) / ((double)width * height);
+			SkiaFrameStats.RecordFrame(this, Stopwatch.GetElapsedTime(started).TotalMilliseconds, drawn, nodes, result, coverage);
+		}
+		return result;
+	}
+
+	/// <summary>Draws the window (<paramref name="rects"/> null) or each damaged rectangle, clipped to it.</summary>
+	internal void DrawDamage(SKCanvas canvas, SKRectI[]? rects, double scale, bool clearOutside)
+	{
+		var s = (float)scale;
+		var background = SkiaTheme.Current.Background;
+		if (rects is null)
+		{
+			// Clear ignores the matrix: strips a host leaves around the scene (safe areas) get the background too.
+			if (clearOutside)
+				canvas.Clear(background);
+			var save = canvas.Save();
+			canvas.Scale(s);
+			using (var paint = new SKPaint { Color = background })
+				canvas.DrawRect(Bounds.ToSKRect(), paint);
+			foreach (var layer in Children)
+				layer.Render(canvas, null);
+			canvas.RestoreToCount(save);
+			return;
+		}
+
+		using var fill = new SKPaint { Color = background, BlendMode = SKBlendMode.Src };
+		foreach (var rect in rects)
+		{
+			var save = canvas.Save();
+			var device = SKRect.Create(rect.Left, rect.Top, rect.Width, rect.Height);
+			canvas.ClipRect(device, SKClipOperation.Intersect, antialias: false);
+			canvas.DrawRect(device, fill);
+			canvas.Scale(s);
+			var cull = new SKRect(rect.Left / s, rect.Top / s, rect.Right / s, rect.Bottom / s);
+			foreach (var layer in Children)
+				layer.Render(canvas, cull);
+			canvas.RestoreToCount(save);
+		}
+	}
+
+	static readonly TimeSpan FlashDuration = TimeSpan.FromMilliseconds(250);
+
+	/// <summary>SKIA_DEBUG_DAMAGE: tints the rectangles repainted lately, fading out.</summary>
+	void DrawFlashes(SKCanvas canvas, TimeSpan now)
+	{
+		using var paint = new SKPaint { Style = SKPaintStyle.Fill };
+		using var outline = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 2 };
+		foreach (var (rect, time) in _flashes)
+		{
+			var fade = 1 - Math.Clamp((now - time) / FlashDuration, 0, 1);
+			paint.Color = new SKColor(255, 0, 160, (byte)(90 * fade));
+			outline.Color = new SKColor(255, 0, 160, (byte)(200 * fade));
+			var r = SKRect.Create(rect.Left, rect.Top, rect.Width, rect.Height);
+			canvas.DrawRect(r, paint);
+			r.Inflate(-1, -1);
+			canvas.DrawRect(r, outline);
+		}
+	}
+
+	/// <summary>Runs the paint pass over every layer: each node's painted area now, and the damage since last frame.</summary>
+	void UpdatePaintRects()
+	{
+		var window = Bounds.ToSKRect();
+		if (PaintDirty || window != PaintRect)
+		{
+			_damage.Full = true;
+			PaintDirty = false;
+		}
+		PaintRect = window;
+		var subtree = window;
+		foreach (var layer in Children)
+			subtree = SkiaDamage.Union(subtree, layer.UpdatePaint(_damage, SKMatrix.Identity, window, window, 0));
+		SubtreePaintRect = subtree;
+	}
+
+	/// <summary>
 	/// Draws the window into a CPU bitmap, at the host's scale unless another is given. The scene doesn't depend on
-	/// its host's GPU surface, so tests and tooling can capture any window this way.
+	/// its host's GPU surface, so tests and tooling can capture any window this way. Always the whole window.
 	/// </summary>
 	public SKImage Snapshot(double? scale = null)
 	{
@@ -368,7 +577,7 @@ public sealed class SkiaRoot : SkiaView
 		canvas.Clear(SkiaTheme.Current.Background);
 		canvas.Scale(s);
 		foreach (var layer in Children)
-			layer.Render(canvas);
+			layer.Render(canvas, null);
 		return surface.Snapshot();
 	}
 
@@ -385,6 +594,15 @@ public sealed class SkiaRoot : SkiaView
 	}
 
 	// ── Focus ───────────────────────────────────────────────────────────────
+
+	void SetShowFocusRings(bool value)
+	{
+		if (ShowFocusRings == value)
+			return;
+		ShowFocusRings = value;
+		// The focused control draws its ring only while this is set.
+		FocusedView?.Invalidate();
+	}
 
 	public void Focus(SkiaView? view)
 	{
@@ -534,7 +752,7 @@ public sealed class SkiaRoot : SkiaView
 			e.Position = ancestors[i].FromRoot(position);
 			ancestors[i].RaisePreviewPointerPressed(e);
 		}
-		ShowFocusRings = false;
+		SetShowFocusRings(false);
 
 		var state = new PointerState { Target = target };
 		_pointers[id] = state;
@@ -543,7 +761,8 @@ public sealed class SkiaRoot : SkiaView
 		if (state.Capture is { } captured && captured.IsEffectivelyEnabled)
 		{
 			captured.IsPressed = true;
-			captured.Invalidate();
+			if (captured.DrawsPointerState)
+				captured.Invalidate();
 		}
 		return handler is not null;
 	}
@@ -562,7 +781,8 @@ public sealed class SkiaRoot : SkiaView
 					capture.IsPressed = false;
 					e.Position = capture.FromRoot(position);
 					capture.RaisePointerCanceled(e);
-					capture.Invalidate();
+					if (capture.DrawsPointerState)
+						capture.Invalidate();
 					state.Capture = capture = interceptor;
 					state.Intercepted = true;
 				}
@@ -631,7 +851,8 @@ public sealed class SkiaRoot : SkiaView
 			e.Position = capture.FromRoot(position);
 			capture.IsPressed = false;
 			capture.RaisePointerReleased(e);
-			capture.Invalidate();
+			if (capture.DrawsPointerState)
+				capture.Invalidate();
 			handled = true;
 		}
 		if (state?.Watchers is { } watchers)
@@ -656,7 +877,8 @@ public sealed class SkiaRoot : SkiaView
 			var e = new SkiaPointerEventArgs(id, Point.Zero, SkiaPointerDevice.Mouse, SkiaPointerButtons.None, SkiaKeyModifiers.None);
 			capture.IsPressed = false;
 			capture.RaisePointerCanceled(e);
-			capture.Invalidate();
+			if (capture.DrawsPointerState)
+				capture.Invalidate();
 		}
 	}
 
@@ -702,14 +924,16 @@ public sealed class SkiaRoot : SkiaView
 			left.IsPointerOver = false;
 			e.Position = left.FromRoot(position);
 			left.RaisePointerExited(e);
-			left.Invalidate();
+			if (left.DrawsPointerState)
+				left.Invalidate();
 		}
 		foreach (var entered in Enumerable.Reverse(chain).Where(v => !_hoverChain.Contains(v)).ToList())
 		{
 			entered.IsPointerOver = true;
 			e.Position = entered.FromRoot(position);
 			entered.RaisePointerEntered(e);
-			entered.Invalidate();
+			if (entered.DrawsPointerState)
+				entered.Invalidate();
 		}
 		_hoverChain.Clear();
 		_hoverChain.AddRange(chain);
@@ -727,7 +951,8 @@ public sealed class SkiaRoot : SkiaView
 		{
 			left.IsPointerOver = false;
 			left.RaisePointerExited(e);
-			left.Invalidate();
+			if (left.DrawsPointerState)
+				left.Invalidate();
 		}
 		_hoverChain.Clear();
 		Host.SetCursor(SkiaCursor.Default);
@@ -768,7 +993,7 @@ public sealed class SkiaRoot : SkiaView
 
 		if (key == "Tab" && !modifiers.HasFlag(SkiaKeyModifiers.Control) && !modifiers.HasFlag(SkiaKeyModifiers.Meta))
 		{
-			ShowFocusRings = true;
+			SetShowFocusRings(true);
 			MoveFocus(modifiers.HasFlag(SkiaKeyModifiers.Shift));
 			return true;
 		}

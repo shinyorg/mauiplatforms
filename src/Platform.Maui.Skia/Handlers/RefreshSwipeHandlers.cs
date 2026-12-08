@@ -115,6 +115,9 @@ public class SkiaRefreshView : SkiaView
 		}
 	}
 
+	// The pull indicator (a 20-unit circle with its shadow) hangs above the top edge while it slides in.
+	protected override Rect PaintBounds => _pull > 0 || _isRefreshing ? new Rect(-PaintMargin, -64, Width + PaintMargin * 2, Height + 64 + PaintMargin) : base.PaintBounds;
+
 	protected override void OnDrawOverlay(SKCanvas canvas)
 	{
 		if (_pull <= 0 && !_isRefreshing)

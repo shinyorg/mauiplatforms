@@ -8,6 +8,7 @@ namespace Microsoft.Maui.Platform.Skia.Handlers;
 /// <summary>A layout's node: MAUI's layout manager places the children; the node only draws a background and clips.</summary>
 public class SkiaLayoutView : SkiaView
 {
+	protected internal override bool DrawsPointerState => false;
 }
 
 /// <summary>

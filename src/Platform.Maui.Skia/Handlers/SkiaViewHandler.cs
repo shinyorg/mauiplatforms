@@ -234,10 +234,12 @@ public abstract class SkiaViewHandler<TVirtualView, TPlatformView> : ViewHandler
 	int _measureCacheCount;
 	int _fontGeneration = -1;
 	SkiaGestureManager? _gestures;
+	readonly IPropertyMapper _propertyMapper;
 
 	protected SkiaViewHandler(IPropertyMapper mapper, CommandMapper? commandMapper = null)
 		: base(mapper, commandMapper ?? SkiaViewHandler.ViewCommandMapper)
 	{
+		_propertyMapper = mapper;
 	}
 
 	public SkiaView? Node => ((IElementHandler)this).PlatformView as SkiaView;
@@ -255,6 +257,10 @@ public abstract class SkiaViewHandler<TVirtualView, TPlatformView> : ViewHandler
 	{
 		InvalidateNativeMeasure();
 		base.UpdateValue(property);
+		// Mapped properties often land in plain node properties that don't invalidate (colors, strokes): repaint the
+		// node so a partial frame shows the change. Properties nothing maps (IsPointerOver, IsFocused) damage nothing.
+		if (_propertyMapper.GetProperty(property) is not null)
+			(PlatformView as SkiaView)?.Invalidate();
 	}
 
 	public void InvalidateNativeMeasure() => _measureCacheCount = 0;

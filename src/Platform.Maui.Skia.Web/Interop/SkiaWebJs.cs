@@ -102,7 +102,7 @@ internal static partial class SkiaWebJs
 	public static partial void UpdateSemantics(string json);
 
 	[JSImport("presentRaster", Module)]
-	public static partial void PresentRaster([JSMarshalAs<JSType.MemoryView>] Span<byte> pixels, int width, int height);
+	public static partial void PresentRaster([JSMarshalAs<JSType.MemoryView>] Span<byte> pixels, int width, int height, int x, int y, int dirtyWidth, int dirtyHeight);
 
 	[JSImport("initWebGpu", Module)]
 	public static partial Task<JSObject?> InitWebGpu();
