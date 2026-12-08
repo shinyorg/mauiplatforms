@@ -109,7 +109,7 @@ anyway); WebGPU canvases hand out fresh textures. The copy is cheap next to draw
 ## Verification
 
 - `SkiaRoot.Snapshot()` is unchanged and full-frame: the gallery tour (`SKIA_TOUR`) on the macOS head before and after
-  is pixel-identical on every page that renders deterministically (see the numbers below).
+  is pixel-identical on every page that renders deterministically, except the intended Maps fix (numbers below).
 - `SKIA_DEBUG_DAMAGE=verify` checks every frame of a real session: a CPU copy of the retained frame gets the same
   damage, a whole frame is rendered beside it, and they are compared. Differences outside the damage (stale pixels) or
   deep inside it are reported with the nodes under them (`[skia-damage] frame N: ... suspects: ...`) and both images
@@ -123,4 +123,49 @@ anyway); WebGPU canvases hand out fresh textures. The copy is cheap next to draw
 
 ## Numbers
 
-NUMBERS_PLACEHOLDER
+Measured with `SKIA_FRAME_STATS=1` (CPU time; GPU time isn't measured, so the GPU's saving shows only as the share of
+the window repainted). "Before" is the same build with damage tracking off (`SKIA_DAMAGE=0` /
+`?maui-skia-damage=0`), which draws whole frames exactly as the backend did before; each pair was run back to back.
+"render" is `RenderFrameRetained` (callbacks, layout, paint pass, drawing); "host" is the host's whole frame (render,
+the copy to the screen, flush, present).
+
+**macOS head** (Apple silicon, 1024×720 window at 2×: 2048×1440 px, Ganesh Metal; `SKIA_PAGE=… SKIA_BENCH=…`):
+
+| Scenario | Whole frames (before) | Damage only (after) |
+|---|---|---|
+| Caret blink in an Entry (Controls page, 2 frames/s) | render 1.96–2.02 ms, host 3.1–3.7 ms, 190 of 194 nodes, 100% repainted | render 0.27–0.28 ms, host 0.68–0.70 ms, 11 nodes, 4.2% repainted |
+| Hover on/off a Button, 20×/s (Controls page) | render 1.56–1.86 ms, host 2.4–2.8 ms, 190 nodes, 100% | render 0.30–0.34 ms, host 0.83–0.94 ms, 11 nodes, 4.5% |
+| Home page's animated GraphicsView wave, 60 frames/s | render 1.77 ms, host 2.30 ms, 200 of 204 nodes, 100% | render 1.54 ms, host 2.03 ms, 14 nodes, 17.3% |
+
+(An earlier, quieter run of the hover pair gave 0.67–0.75 → 0.17–0.19 ms render, 1.05–1.16 → 0.49–0.54 ms host.) The
+wave's own `IDrawable` dominates its frame, so the CPU saving there is small; the GPU fills 17% of the window
+instead of all of it.
+
+**Web head** (Chrome for Testing, headed, 1280×800 at 1×, Controls page, real Playwright input):
+
+| Scenario | Backend | Whole frames (before) | Damage only (after) |
+|---|---|---|---|
+| Caret blink | WebGPU (Graphite) | render 3.40–3.53 ms, host 4.0–4.2 ms, 202 of 206 nodes | render 0.53–0.60 ms, host 0.98–1.03 ms, 11 nodes, 4.2% |
+| Hover 20×/s | WebGPU (Graphite) | render 3.13–3.27 ms, host 3.5–3.7 ms | render 0.35–0.38 ms, host 0.68–0.85 ms, 4.5% |
+| Hover 20×/s | WebGL2 (Ganesh) | render 2.88–2.97 ms, host 3.2–3.3 ms | render 0.32–0.33 ms, host 0.56 ms |
+| Hover 20×/s | CPU (partial `putImageData`) | render 3.96–4.01 ms, host 4.5 ms | render 0.36–0.38 ms, host 0.45–0.47 ms |
+
+The home page's wave repaints 14% of the web window per frame (it used to be 100%).
+
+**Correctness**
+
+- Snapshots (`SKIA_TOUR`, full-frame `Snapshot()`), base commit vs this branch, all 156 gallery pages, exact pixel
+  compare: 132 identical. Of the 24 that differ, 22 also differ between two runs of the base commit (animations,
+  video, camera, clocks, the image cache's "Disk/Memory" label, the agenda's current time), one is the Images page's
+  cache label, and one is the intended Maps fix (tiles no longer paint over the page around the map).
+- `SKIA_DEBUG_DAMAGE=verify` + `SKIA_TOUR_SWEEP=110` on the macOS head (every page hovered on a grid and scrolled
+  down and up, each frame checked against a whole CPU render): 90 of 3623 partial frames reported differences, all
+  small (most under 45 levels, a few dozen pixels) and all on pages whose drawables sample a clock while drawing
+  (Motion Icons, Gauge, Skeleton, Marquee, keyframe/border/background animations, the Mermaid and editor carets, the
+  home wave): the check's whole render runs a moment after the partial one, so these pages draw a different instant.
+  No stale-content failures remained after the fixes this run found (the map overpainting, GraphicsView drawing past
+  its bounds, the scroll bar's time-based opacity).
+- Web (`?maui-skia-debug-damage=verify`, WebGPU, plus WebGL2 and CPU runs), no differences reported for: scrolling a
+  CollectionView, opening and closing the Picker list and the DatePicker popup (screenshots show no ghost pixels),
+  caret blink and typing, a running ActivityIndicator (StateView's loading state: only its 40-unit square repaints),
+  dragging a Slider, opening, dragging and closing a framed window, toggling the dark theme, resizing the viewport.
