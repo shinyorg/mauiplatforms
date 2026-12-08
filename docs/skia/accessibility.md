@@ -9,6 +9,7 @@ bridges the same semantics tree to its platform's accessibility API:
 | macOS | NSAccessibility: virtual `NSAccessibilityElement` children of the Metal view (`MacAccessibility.cs`) | this page |
 | iOS | UIAccessibility: the Metal view is an accessibility container of `UIAccessibilityElement`s (`IosAccessibility.cs`) | this page |
 | Android | `AccessibilityNodeProvider` (TalkBack) | [accessibility-android.md](accessibility-android.md) |
+| Linux | GTK 4 accessibility: an invisible proxy widget per item over the GL area, exported by GTK's AT-SPI backend (Orca) | [accessibility-linux.md](accessibility-linux.md) |
 
 ## The core (shared by every bridge)
 

@@ -108,6 +108,10 @@ Works:
 - Dispatcher on the GLib main loop (`g_idle_add` / `g_timeout_add`, GirCore's synchronization context for `await`),
   MAUI's animation ticker on a window's GDK frame clock (`gtk_widget_add_tick_callback`), a GLib timeout before a
   window is mapped.
+- Accessibility (Orca, AT-SPI): the scene's semantics tree as invisible GTK proxy widgets over the surface (roles,
+  names, states, values, text, actions, focus events), through GTK's own AT-SPI backend; see
+  [accessibility-linux.md](accessibility-linux.md). The key and focus controllers sit on a GtkOverlay above the
+  surface for it.
 - Menu bar: the page's MenuBarItems are drawn by the backend along the top of the window with their accelerators (as
   on the web): GTK 4 has no global menu bar, and a `GtkPopoverMenuBar` would sit outside the drawn scene.
 - Essentials (`UseSkiaLinuxEssentials`): AppInfo (host), DeviceInfo, DeviceDisplay, Preferences (JSON under
