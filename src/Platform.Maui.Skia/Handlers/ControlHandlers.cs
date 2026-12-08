@@ -59,9 +59,11 @@ public class LabelHandler : SkiaViewHandler<ILabel, SkiaLabelView>, Microsoft.Ma
 	{
 		var color = label.TextColor?.ToSK() ?? SkiaTheme.Current.OnSurface;
 		var style = TextStyle.From(label.Font, color, label.CharacterSpacing, label.TextDecorations);
+		// TextTransform, as MAUI's platform handlers apply it: a span's own, else the label's.
+		var transform = label is MauiControls.Label { TextTransform: var t } ? t : TextTransform.Default;
 		if (label is MauiControls.Label { FormattedText: { Spans.Count: > 0 } formatted })
 		{
-			var spans = formatted.Spans.Select(span => new TextSpan(span.Text ?? "", style with
+			var spans = formatted.Spans.Select(span => new TextSpan(MauiControls.Internals.TextTransformUtilities.GetTransformedText(span.Text ?? "", span.TextTransform != TextTransform.Default ? span.TextTransform : transform), style with
 			{
 				FontFamily = span.FontFamily ?? style.FontFamily,
 				FontSize = span.FontSize > 0 ? (float)span.FontSize : style.FontSize,
@@ -79,6 +81,7 @@ public class LabelHandler : SkiaViewHandler<ILabel, SkiaLabelView>, Microsoft.Ma
 			var text = label.Text ?? "";
 			if (label is MauiControls.Label { TextType: TextType.Html })
 				text = StripHtml(text);
+			text = MauiControls.Internals.TextTransformUtilities.GetTransformedText(text, transform);
 			handler.PlatformView.SetText(text, style);
 		}
 	}
@@ -117,6 +120,7 @@ public class ButtonHandler : SkiaViewHandler<IButton, SkiaButtonView>
 		new PropertyMapper<IButton, ButtonHandler>(SkiaViewHandler.ViewMapper)
 		{
 			[nameof(ITextButton.Text)] = MapText,
+			[nameof(MauiControls.Button.TextTransform)] = MapText,
 			[nameof(ITextStyle.TextColor)] = MapTextColor,
 			[nameof(ITextStyle.Font)] = MapFont,
 			[nameof(ITextStyle.CharacterSpacing)] = MapCharacterSpacing,
@@ -157,8 +161,10 @@ public class ButtonHandler : SkiaViewHandler<IButton, SkiaButtonView>
 
 	public static void MapText(ButtonHandler handler, IButton button)
 	{
-		if (button is ITextButton text)
-			handler.PlatformView.Text = text.Text ?? "";
+		if (button is not ITextButton text)
+			return;
+		var value = text.Text ?? "";
+		handler.PlatformView.Text = button is MauiControls.Button b ? MauiControls.Internals.TextTransformUtilities.GetTransformedText(value, b.TextTransform) : value;
 	}
 
 	public static void MapTextColor(ButtonHandler handler, IButton button)
@@ -217,9 +223,10 @@ public class ButtonHandler : SkiaViewHandler<IButton, SkiaButtonView>
 
 		async Task LoadAsync()
 		{
-			var (image, _) = await SkiaImages.LoadAsync(source, handler.FontManager, cts.Token);
+			var (image, scale) = await SkiaImages.LoadAsync(source, handler.FontManager, cts.Token);
 			if (!cts.IsCancellationRequested)
 			{
+				handler.PlatformView.ImageScale = scale;
 				handler.PlatformView.Image = image;
 				handler.InvalidateNativeMeasure();
 			}

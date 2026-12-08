@@ -55,4 +55,31 @@
          backend's camera adapter reads back. -->
     <SkiaPortablePackage Include="Shiny.Maui.Controls.Analysis.Barcode" />
   </ItemGroup>
+
+  <!--
+    Assemblies ReadyToRun compiles in full in a CoreCLR Release build (Platform.Maui.Skia.Android.targets): MAUI's partial
+    ReadyToRun only precompiles what its native-backend profiles name, which leaves the drawn backend to the JIT at
+    startup. An app can add its own (or a library's) by assembly name, or set SkiaReadyToRunBackend to false:
+
+      <ItemGroup>
+        <SkiaReadyToRunAssembly Include="MyApp.Shared" />
+      </ItemGroup>
+  -->
+  <PropertyGroup>
+    <SkiaReadyToRunBackend Condition="'$(SkiaReadyToRunBackend)' == ''">true</SkiaReadyToRunBackend>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(SkiaReadyToRunBackend)' == 'true'">
+    <SkiaReadyToRunAssembly Include="Platform.Maui.Skia" />
+    <SkiaReadyToRunAssembly Include="Platform.Maui.Skia.Android" />
+    <SkiaReadyToRunAssembly Include="SkiaSharp" />
+    <SkiaReadyToRunAssembly Include="HarfBuzzSharp" />
+    <SkiaReadyToRunAssembly Include="SkiaSharp.HarfBuzz" />
+    <SkiaReadyToRunAssembly Include="Microsoft.Maui.Graphics.Skia" />
+    <!-- MAUI's portable builds: the code paths the drawn backend takes through them aren't in MAUI's profiles either. -->
+    <SkiaReadyToRunAssembly Include="Microsoft.Maui" />
+    <SkiaReadyToRunAssembly Include="Microsoft.Maui.Controls" />
+    <!-- MAUI resolves every Essentials service the host registers at startup (to bridge DI and the static facades). -->
+    <SkiaReadyToRunAssembly Include="Microsoft.Maui.Essentials" />
+  </ItemGroup>
 </Project>

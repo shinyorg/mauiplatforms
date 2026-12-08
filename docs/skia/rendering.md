@@ -82,8 +82,9 @@ repaint only damage, a host:
 4. calls `SkiaRoot.InvalidateVisual()` (or passes `contentPreserved: false`) after a device loss, and
    `OnHostResized()` on resize and scale changes as before.
 
-A host that translates the canvas (safe-area insets) does so before the call; the damage it gets back is in the
-scene's own pixels.
+A host that translates the canvas does so before the call; the damage it gets back is in the scene's own pixels.
+(The phone hosts no longer translate for the safe area: the scene covers the surface and applies `SafeAreaEdges`
+itself, see [ios-android.md](ios-android.md#safe-area-safeareaedges).)
 
 ## Per-host strategy
 
@@ -95,7 +96,7 @@ nothing.
 | Host | Retained surface | Present | Full redraw on |
 |---|---|---|---|
 | macOS (`MTKView`, Ganesh Metal) | `SKSurface.Create(GRContext, budgeted, info)` texture, BGRA | `DrawSurface` into the drawable's surface, `presentDrawable`; nothing presented when empty | resize, backing scale change (`DrawableSizeWillChange` → `InvalidateVisual`), each window has its own surface |
-| iOS (`MTKView`, Ganesh Metal) | same, drawable-sized (insets inside it) | same; the fullscreen black strips are painted on whole frames | layout/safe area/keyboard changes (`OnLayoutChanged`), fullscreen toggles |
+| iOS (`MTKView`, Ganesh Metal) | same, drawable-sized | same; the fullscreen black strips are painted on whole frames | layout/safe area/keyboard changes (`OnLayoutChanged`), fullscreen toggles |
 | Android (`SurfaceView`, EGL + Ganesh GL) | GL texture render target on the context | drawn into framebuffer 0, `eglSwapBuffers`; no swap when empty | surface changed/destroyed (`Invalidate`), context released (`ReleaseGl` disposes it), layout changes |
 | Web, WebGPU (Graphite/Dawn) | `SKSurface.Create(SKGraphiteRecorder, info)` | drawn into the canvas's current texture; nothing acquired when empty | resize; a failed frame falls back to the CPU renderer, whose fresh surface starts whole |
 | Web, WebGL2 (Ganesh) | GL texture render target | drawn into the canvas framebuffer (`preserveDrawingBuffer` stays off) | resize, context recreation |

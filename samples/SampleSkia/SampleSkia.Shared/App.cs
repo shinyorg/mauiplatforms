@@ -19,6 +19,9 @@ public class App : Application
 		// SKIA_START_PAGE=conformance: the accessibility conformance fixture alone (the host accessibility tests read it).
 		if (Environment.GetEnvironmentVariable("SKIA_START_PAGE") == "conformance")
 			return new Window(new Pages.AccessibilityConformancePage()) { Title = Pages.AccessibilityConformancePage.PageTitle };
+		// SKIA_START_PAGE=shell: the Shell demo (flyout open) alone, for checking the flyout where input can't be scripted.
+		if (Environment.GetEnvironmentVariable("SKIA_START_PAGE") == "shell")
+			return new Window(new Pages.DemoShell()) { Title = "Shell Demo" };
 		var window = new Window(new MainShell()) { Title = "MAUI Skia Gallery" };
 		// The animated app background picked on the Animated Backgrounds page, behind every page.
 		AppBackground.Attach(window);

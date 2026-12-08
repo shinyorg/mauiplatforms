@@ -84,7 +84,7 @@ permission for Battery, iOS `LSApplicationQueriesSchemes` for `CanOpen`).
 | Start | `IosSkiaApplication.Run<TApp>(args)`; `TApp : IosSkiaApplication` overrides `CreateMauiApp` with `UseMauiAppSkiaIos(_ => new App())`. UIKit's scene life cycle: the package merges a scene manifest declaring `SkiaSceneDelegate` into the app's Info.plist (`PartialAppManifest`; `SkiaIosSceneManifest=false` opts out), so apps don't write one; each connected `UIWindowScene` is one MAUI window (the first starts MAUI). |
 | Splash screen | As in MAUI: a `MauiSplashScreen` becomes the launch screen (MAUI's Resizetizer makes the `MauiSplash` storyboard, or an asset catalog and `UILaunchScreen` with a `DarkColor` on iOS 14+, and its Info.plist keys). Without one, the package adds a blank `UILaunchScreen`; don't put `UILaunchScreen` in the app's own Info.plist if it has a `MauiSplashScreen`. |
 | Surface | `MTKView` with Skia Ganesh on Metal (the macOS host's drawing code). A frame the scene asks for is drawn at the next display refresh by a paused `CADisplayLink`, not with `setNeedsDisplay`: a page that asks for frames while drawing (an animation) otherwise kept Core Animation's commit busy and starved the main queue (the first tour hung on the Scheduler page). UIKit's own redraws (resizes) still come through `setNeedsDisplay`. |
-| Safe area, keyboard | The scene is laid out inside the safe area and above the docked keyboard (`UIKeyboardWillChangeFrame`); the strips outside it show the theme's background. Rotation and resizes relayout. |
+| Safe area, keyboard | The scene covers the whole view above the docked keyboard (`UIKeyboardWillChangeFrame`); the view's `SafeAreaInsets` (status bar, notch or Dynamic Island, home indicator, landscape side rails) are reported as `ISkiaWindowHost.SafeAreaInsets` and applied per element as .NET MAUI's `SafeAreaEdges` ask (see [Safe area](#safe-area-safeareaedges)); the home indicator's inset is dropped while the keyboard covers it. Rotation and resizes relayout. |
 | Touch | `touchesBegan/Moved/Ended/Cancelled`, one pointer id per `UITouch` (multi-touch on, so pinch works); Apple Pencil is `Pen`. An exception from a gesture handler is reported (`SkiaDiagnostics`) instead of being thrown back into UIKit, which ended the app. |
 | Text | A hidden responder implementing `UIKeyInput` plus the `UITextInputTraits` (keyboard type from `Entry.Keyboard`, secure entry, return key, sentence capitalization for the default/chat/text keyboards as in MAUI) takes the on-screen keyboard: text goes to the focused field, backspace and return as keys. Done on a single-line field fires Completed and ends editing (the keyboard goes away) unless Completed moved focus; the number and phone pads get MAUI's Done bar. When the keyboard comes up, or a field gains focus under it, the field is scrolled into view (`SkiaRoot.RevealTextInput`). The edit menu (`UIEditMenuInteraction`, iOS 16+: Cut, Copy, Paste, Select All, run as the field's own shortcuts) opens on a long press in the focused field and when a touch leaves text selected (double tap, drag). Hardware keyboards: `pressesBegan` offers every key to the scene first (shortcuts, arrows, backspace), and UIKit types it only when nothing handled it, as on the Mac; keys the field didn't take aren't offered a second time by the view controller. |
 | Other | `CADisplayLink` ticker, main-queue dispatcher, `UIPasteboard` clipboard, light/dark from the trait collection (status bar style follows the theme), scene foreground/background as MAUI's Resumed/Stopped, `WKWebView` WebView and HybridWebView over the canvas (the macOS implementation, ported). |
@@ -96,13 +96,116 @@ permission for Battery, iOS `LSApplicationQueriesSchemes` for `CanOpen`).
 | Start | The app's main activity derives from `SkiaActivity` and overrides `CreateMauiApp` with `UseMauiAppSkiaAndroid(_ => new App())`; declare `ConfigurationChanges = SkiaActivity.HandledConfigurationChanges` so rotation and theme changes resize instead of recreating the activity. The MAUI app lives as long as the process: a recreated activity adopts the window, and after the activity finished, the next one opens a new window (as MAUI does). |
 | Splash screen | As in MAUI: give the main activity `Theme = "@style/Maui.SplashTheme"` and list a `MauiSplashScreen`. MAUI's Resizetizer (it comes with MAUI's packages, even without `UseMaui`) makes the splash image and color, and MAUI's theme resources are in the APK. `SkiaActivity` holds the window's first draw until Skia has drawn its first frame (5 s at most), so the system splash screen (Android 12+) or the theme's window background stays up instead of an empty surface; the window background then follows the app theme. |
 | Surface | A `SurfaceView` with an EGL window surface and Skia Ganesh GL (ES 3, else 2), drawn on the UI thread (where MAUI and the scene live) at the next `Choreographer` frame after the scene asks. |
-| Insets | Edge to edge (Android 15+ enforces it): the scene is laid out inside the system bars, display cutout and IME insets; status and navigation bar icons follow the theme. |
+| Insets | Edge to edge (Android 15+ enforces it): the scene covers the surface above the IME; the system bars and display cutout are `ISkiaWindowHost.SafeAreaInsets`, applied per element as `SafeAreaEdges` ask (see [Safe area](#safe-area-safeareaedges)); the bottom one is dropped while the IME covers it. Status and navigation bar icons follow the theme, also when the app forces one (`UserAppTheme`) after launch. On Android 11–14 the bars are made transparent (a vendor theme such as Samsung's DeviceDefault gives them a solid color and re-applies its light-bar flag when the window attaches, so the appearance is set again after attach). Status bar color as in a native MAUI app: when the activity's theme is a MAUI theme (`Maui.MainTheme`, `Maui.SplashTheme` or one derived from them), the strip under the status bar is drawn in the theme's `colorPrimaryDark` (the app sets it in `Platforms/Android/Resources/values/colors.xml`, MAUI's default is `#1B3147`) and the status bar icons follow that color; other themes show the scene under the bar. |
 | Touch | `MotionEvent` pointers, each its own id (pinch works); mouse hover, wheel and pointer icons for desktop-mode and ChromeOS. Exceptions from gesture handlers are reported, not thrown into Android. |
 | Text | `OnCreateInputConnection` returns an `InputConnection`: committed and composing (Gboard's preedit) text go to the field, `deleteSurroundingText`/key events become Backspace/Delete, the action key Enter; `EditorInfo` input type from `Entry.Keyboard`, password and multi-line, `IME_FLAG_NO_EXTRACT_UI`. Hardware keys go to the scene first, then type. When the IME inset grows, the focused field is scrolled into view. |
 | Media | `AndroidMediaPlatform`: Shiny MediaElement and VideoText play through `MediaPlayer` into a `SurfaceTexture` on the window's GL context, drawn as a `GL_TEXTURE_EXTERNAL_OES` texture in the scene (the surface view is the `ISkiaGpuFrame`). Details: [media-camera-plan.md](media-camera-plan.md#android-host-2026-12-07-mediaelement-and-videotext). Rotated videos are shown upright (the SurfaceTexture transform's turn is applied). |
 | Camera | `AndroidCamera` (Camera2, no CameraX): the Shiny CameraView previews through the same SurfaceTexture path (the sensor's turn comes from the transform, the display's rotation is undone on top), JPEG stills turned upright, `MediaRecorder` H.264/AAC `.mp4` recordings with an orientation hint, zoom (`CONTROL_ZOOM_RATIO` or a crop region), torch, and a YUV_420_888 `ImageReader` for frame analysis (barcodes). The app's manifest needs `CAMERA` (and `RECORD_AUDIO`). Details: [media-camera-plan.md](media-camera-plan.md#android-camera-and-frame-analysis-2026-12-07). |
 | Other | `Choreographer` ticker, main-`Handler` dispatcher and timers, `ClipboardManager`, light/dark from the configuration, back (also Android 13+'s `OnBackInvokedCallback`, the only path with predictive back) to the scene (Escape: dialogs, popups) then `Window.BackButtonClicked` (navigation, closing the flyout), else the task goes to the background. |
 | Web views | Android `WebView`s over the canvas, placed and clipped like the Apple hosts' WKWebViews. HybridWebView serves the page from the app's Android assets at `https://0.0.0.1/` (MAUI's own Android origin) through `WebViewClient.ShouldInterceptRequest`, which puts .NET MAUI's `window.HybridWebView` bridge at the top of every HTML page's head and answers `_framework/hybridwebview.js`; the page's messages come back as `fetch` requests to `https://0.0.0.1/__mauihybrid?...` that the client takes itself (no `addJavascriptInterface`, whose `[Export]` binding the no-reflection rule rules out), and .NET calls into the page with `evaluateJavascript` (an awaited `InvokeJavaScriptAsync` reports back through the same channel). |
+
+## Startup (Android, CoreCLR Release)
+
+A device benchmark (telepathy app: Skia ctor-to-first-frame 476–559 ms on Android against 119 ms on iOS, and "MauiApp
+built" 60–90 ms behind native Android) led to a measured pass over the Android host's startup, on 2026-12-08. Setup:
+`SampleSkia.Android` in Release with `UseMonoRuntime=false` (composite ReadyToRun), an arm64 API 37 emulator, temporary
+compile-time timing marks (ms since `Process.StartElapsedRealtime`, plus `JitInfo` method counts) and `am start -W`,
+medians of 15 cold starts with the variants installed side by side under different application ids and launched in
+turn. The emulator is a fast arm64 host, so absolute times are well below a phone's; the shares are what count.
+
+**Where the time went (before):** ~60 ms before managed code, ~30 ms host setup in `OnCreate`, ~130 ms `CreateMauiApp`
+(mostly the gallery's own XAML resources), ~80 ms building the window and page, then the first frame: EGL and the
+GRContext ~5–10 ms, first layout ~55 ms, drawing ~15 ms, flush and swap ~30 ms. Across all of it **3,575 methods were
+JIT compiled before the first frame (~210–260 ms of JIT time)**: CoreCLR Release builds are composite ReadyToRun, but
+MAUI's targets make it *partial* (`crossgen2 --partial` with MAUI's own `.mibc` profiles, unless
+`MauiEnableFullReadyToRun=true`), and those profiles were recorded from MAUI's native Android backend. The drawn
+backend, SkiaSharp and the portable MAUI code paths it takes are in none of them, so they ran on the JIT.
+
+**Fix: the backend is ReadyToRun compiled in full.** `buildTransitive/Platform.Maui.Skia.Android.targets` writes a
+profile naming every method of each `SkiaReadyToRunAssembly` (the Android SDK's own `GenerateMibcProfile` task, the one
+it uses for the app's main assembly) and hands them to crossgen2 with `PublishReadyToRunPgoFiles`. The default list
+(`.props`): `Platform.Maui.Skia`, `Platform.Maui.Skia.Android`, `SkiaSharp`, `HarfBuzzSharp`, `SkiaSharp.HarfBuzz`,
+`Microsoft.Maui.Graphics.Skia`, `Microsoft.Maui`, `Microsoft.Maui.Controls` and `Microsoft.Maui.Essentials` (MAUI
+resolves every registered Essentials service at startup to bridge DI and the static facades). Apps add their own
+assemblies with `<SkiaReadyToRunAssembly Include="MyApp.Shared" />`, or turn it off with
+`SkiaReadyToRunBackend=false`. Only CoreCLR Release builds in partial mode are affected (not Debug, Mono, or
+`MauiEnableFullReadyToRun`).
+
+| Variant (medians, ms from process start) | JIT'd methods at first swap | First swap | `am start -W` TotalTime | APK |
+|---|---|---|---|---|
+| Before (MAUI's partial R2R only) | 3,575 | 430 | 480 | 64.4 MB |
+| + backend and SkiaSharp assemblies | 2,001 | 374 | 428 | 65.7 MB |
+| + `Microsoft.Maui`, `Microsoft.Maui.Controls` | 1,601 | 347 | 403 | 66.7 MB |
+| Full ReadyToRun (`MauiEnableFullReadyToRun=true`), 10 runs | 256 | 470 | 536 | 107 MB |
+
+A second run with Essentials added and the font change below, on a busier host: before 476 / 537 ms, after 395 /
+468 ms (first swap / TotalTime), 1,404 methods JIT'd. Full ReadyToRun is worse: it takes the JIT down to 256 methods but
+loading the 96 MB composite image (per ABI) adds ~170 ms before `OnCreate`, more than the JIT it saves.
+
+**Fix: the system font manager warms up off the UI thread.** `SKFontManager.Default` (it parses the system font
+configuration) was created synchronously in `SkiaActivity.OnCreate` to check that `sans-serif` exists; now
+`sans-serif` is the default family outright (every Android has it) and the font manager is created on a worker thread
+while MAUI starts: 13 → 4 ms on the UI thread, and `CreateMauiApp` (whose app fonts need the font manager) did not
+get slower.
+
+**Ruled out (on the emulator):** EGL setup (`eglInitialize`, config, context: ~2–4 ms) and `GRContext.CreateGl`
+(~1–5 ms, mostly JIT before the fix) are too small here to be worth a background-thread GL context; a phone's driver
+may cost more, unmeasured. The second frame right after the first is real work (the gallery animates), not a duplicate.
+Layout runs once per frame (from the code: the second `UpdateLayout` returns at once unless the first asked for more).
+
+**The "first frame" mark.** A page's first `SizeChanged` fires inside the first frame's layout pass (the host lays out
+and draws in the same `DrawFrame`), so "SizeChanged plus one dispatcher turn" lands after `eglSwapBuffers` of the first
+frame, ~20–25 ms later here (a second, animation frame may run first). The splash screen hold releases on that swap
+(`AfterNextFrame`), after which the window draws once more and Android reports it displayed: `am start -W` TotalTime
+is ~45–70 ms after the swap. A precise signal is available internally (`AndroidSkiaWindowHost.AfterNextFrame` /
+`OnFrameSwapped`); exposing it (or calling `Activity.ReportFullyDrawn()` from it) would be a few lines.
+
+**Still on the JIT** (1,400 methods, ~160 ms of JIT time on the emulator): generic instantiations over framework types
+(`Dictionary<(int, int), T>`, `List<(…)>`), `Mono.Android` binding methods, Shiny controls and the app's own assemblies.
+The next step would be a real startup profile of a Skia app (`dotnet-pgo` from a trace), shipped like MAUI's.
+
+## Safe area (SafeAreaEdges)
+
+The hosts don't shrink the scene to the safe area any more: the scene gets the whole surface (less the keyboard) and
+the thickness of the unsafe band along each edge (`ISkiaWindowHost.SafeAreaInsets`, a default interface member that
+is zero on the desktop and web hosts). The core (`SkiaSafeArea`) applies it the way MAUI 10/11's own iOS `MauiView`
+and Android `SafeAreaExtensions` do:
+
+- **Regions come from MAUI**, through the public `SafeAreaElementExtensions.GetEffectiveSafeAreaEdges` (no
+  reflection): ContentPage, ContentView and Border default to `None`, a Layout to `Container`, a ScrollView to
+  `Default`; pages without `SafeAreaEdges` (NavigationPage, TabbedPage, FlyoutPage, Shell) use the legacy
+  `ISafeAreaView.IgnoreSafeArea` (`ios:Page.UseSafeArea`, off by default, so `None`). On iOS an unset ContentPage
+  also honours `ios:Page.UseSafeArea`, as MAUI's iOS build does (the portable Controls build skips that branch).
+- **Per edge**: `None` isn't padded; `Container`, `All` and `Default` are; `SoftInput` alone pads nothing, because the
+  hosts keep the keyboard out of the scene for every page (the behaviour from before, which `RevealTextInput`
+  relies on).
+- **Geometric**: a layout, content view, page or border pads its content by how far its frame (by layout, ignoring
+  scrolling and render transforms) reaches into a band. On Android the view's margins are added to its rectangle
+  first, as MAUI's Android code does (margin and inset add up); on iOS they aren't (UIKit's view safe area).
+- **Once per edge**: an edge an ancestor already padded isn't padded again, and nothing inside a scroll view pads.
+- **ScrollView** insets its content instead (`SkiaScrollView.ContentInset`): the content starts clear of the bar
+  and the extent leaves room past the trailing band. On iOS it scrolls under the bar (UIKit's content inset); on
+  Android it's clipped to the inset (MAUI pads the NestedScrollView, which clips to its padding).
+- A padding that changed during a layout pass asks for another pass (`SkiaRoot.RequestSafeAreaLayout`; a frame
+  already runs layout twice), so sizes measured with the old padding settle.
+
+So a default page (page `None`, root layout `Container`) puts its content exactly where it was before, while the
+page's and layout's backgrounds now run under the status bar and home indicator as on native MAUI; `None` on the page
+and its layout draws edge to edge (the Telepathic MainPage case), and a nested layout left at `Container` (a floating
+button stack at the bottom) still clears the home indicator / gesture bar.
+
+Chrome the backend draws runs under the system bars with its content clear of them, as UIKit's and Material's bars
+do: the NavigationPage and Shell navigation bar and Shell's top tabs take the top band (and the side rails) into
+their height (`SkiaNavigationBar.SafeInsets`), TabbedPage and Shell bottom tabs the bottom band
+(`SkiaTabBar.SafeInsets`); the page under them is then clear of that band by geometry. Shell's drawn flyout item
+list stays inside the safe area (a header or footer, being MAUI views, pads itself). Drawn popups (dialogs' cards,
+picker and menu popups) are placed inside `SkiaRoot.SafeBounds`; a dialog's scrim covers the whole window. A drawn
+menu bar sits below the top band. iOS fullscreen (MediaElement) still paints the bands black.
+
+The gallery's **Safe Area** and **Safe Area: edge to edge** pages (Layout section) show it: a teal page with a violet
+root layout whose `SafeAreaEdges` the buttons switch, corner labels and a floating button in its own stack. Unit
+tests: `tests/Platform.Maui.Skia.Tests/Layout/SafeAreaTests.cs` (a 400x800 window with a 59/34 status bar and home
+indicator).
 
 ## Running and verifying
 
@@ -118,7 +221,12 @@ xcrun simctl install booted samples/SampleSkia/SampleSkia.iOS/bin/Debug/net11.0-
 SIMCTL_CHILD_SKIA_SNAPSHOT=/tmp/ios.png xcrun simctl launch --console booted org.shiny.skia.sample
 xcrun simctl io booted screenshot /tmp/sim.png        # the simulator's screen only
 xcrun simctl ui booted appearance dark                # live theme switch
+SIMCTL_CHILD_SKIA_START_PAGE=shell xcrun simctl launch booted org.shiny.skia.sample  # the Shell demo, flyout open
 ```
+
+`SKIA_START_PAGE=shell` (`-e SKIA_START_PAGE shell` on Android) opens the Shell demo with its flyout open, for
+comparing the flyout with native MAUI's defaults (row height, icon column, selection bar, pane width; see the
+readme's "Shell flyout items") without scripting taps.
 
 Driving iOS input: `simctl` can't send touches or keys and idb isn't installed, so input was driven with a small
 XCUITest bundle (an app target plus a UI-test target made with xcodegen, outside the repo) whose single test polls a
@@ -155,7 +263,12 @@ pushed beside the APK), so another checkout's install replaces yours: build with
 
 Verified on the iPhone 18 Pro simulator (iOS 27.2) and an arm64 Android 17 (API 37) emulator:
 
-- **Both:** the gallery opens and draws (Metal / GLES), inside the safe area / system bars; the MAUI ticker animates;
+- **SafeAreaEdges (2026-12-08):** before/after screenshots on the iPhone 18 Pro simulator and a folded Pixel 10
+  Pro Fold emulator (API 37): the default pages (gallery home, TabbedPage, Shell) keep every control where it was
+  (only the page background now fills the bands, and on iOS a ScrollView's content scrolls under the home
+  indicator); the edge-to-edge page draws under the status bar and home indicator / gesture bar with the floating
+  button stack still clear of it. Not checked on a device: landscape side rails and the keyboard with `None` pages.
+- **Both:** the gallery opens and draws (Metal / GLES), honouring the safe area / system bars; the MAUI ticker animates;
   `SKIA_TOUR` opens all 153 gallery pages and writes each to a PNG with no backend errors (the only report: the
   Android sensors page needed the `BATTERY_STATS` permission, now in the sample's manifest); live light/dark switching
   (`simctl ui appearance`, `cmd uimode night`) redraws and recolours the system bars; MAUI's native Essentials answer

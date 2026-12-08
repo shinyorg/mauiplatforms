@@ -185,7 +185,9 @@ public sealed class SkiaDialog : SkiaOverlay
 	public override void Layout(Size windowSize)
 	{
 		Frame = new Rect(0, 0, windowSize.Width, windowSize.Height);
-		var width = Math.Min(MaxWidth, windowSize.Width - 32);
+		// The scrim covers the whole window; the card is centered in the part clear of the status bar and home indicator.
+		var safe = SafeBounds(windowSize);
+		var width = Math.Min(MaxWidth, safe.Width - 32);
 		var inner = width - 2 * PaddingSize;
 		var y = PaddingSize;
 
@@ -222,7 +224,7 @@ public sealed class SkiaDialog : SkiaOverlay
 		}
 		var height = y + buttonHeight + (buttonHeight > 0 ? 16 : PaddingSize - 16);
 
-		_card = new Rect((windowSize.Width - width) / 2, Math.Max(16, (windowSize.Height - height) / 2), width, height);
+		_card = new Rect(safe.X + (safe.Width - width) / 2, safe.Y + Math.Max(16, (safe.Height - height) / 2), width, height);
 		// The children are laid out relative to the card.
 		foreach (var child in Children)
 			child.Frame = child.Frame.Offset(_card.X, _card.Y);

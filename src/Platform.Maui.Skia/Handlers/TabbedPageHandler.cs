@@ -144,8 +144,11 @@ public class TabbedPageHandler : SkiaViewHandler<IView, SkiaTabbedView>
 		var bar = PlatformView.TabBar;
 		bar.Placement = frame.Width < BottomTabsThreshold ? SkiaTabBarPlacement.Bottom : SkiaTabBarPlacement.Top;
 		bar.FillWidth = bar.Placement == SkiaTabBarPlacement.Bottom || Tabbed.Children.Count <= 5;
-		var barHeight = bar.PreferredHeight;
 		var bottom = bar.Placement == SkiaTabBarPlacement.Bottom;
+		// The bar runs under the home indicator / navigation bar (or the status bar, on top), its tabs clear of it.
+		var safe = SkiaSafeArea.BarInsets(PlatformView, new Rect(0, bottom ? frame.Height - bar.PreferredHeight : 0, frame.Width, bar.PreferredHeight));
+		bar.SafeInsets = bottom ? new Thickness(safe.Left, 0, safe.Right, safe.Bottom) : new Thickness(safe.Left, safe.Top, safe.Right, 0);
+		var barHeight = bar.PreferredHeight + (bottom ? safe.Bottom : safe.Top);
 		bar.Frame = new Rect(0, bottom ? frame.Height - barHeight : 0, frame.Width, barHeight);
 		var content = new Rect(0, bottom ? 0 : barHeight, frame.Width, Math.Max(0, frame.Height - barHeight));
 		PlatformView.PageHost.Frame = content;

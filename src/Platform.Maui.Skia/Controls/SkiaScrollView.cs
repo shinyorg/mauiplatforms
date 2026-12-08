@@ -64,9 +64,34 @@ public class SkiaScrollView : SkiaView
 				right = Math.Max(right, child.Frame.Right);
 				bottom = Math.Max(bottom, child.Frame.Bottom);
 			}
-			return new Size(right, bottom);
+			return new Size(right + ContentInset.Right, bottom + ContentInset.Bottom);
 		}
 	}
+
+	/// <summary>
+	/// Room around the content inside the scrolled area (the safe area of a ScrollView under a system bar): the content
+	/// starts clear of the bar and scrolls under it. The handler places the content past the leading insets; the
+	/// trailing ones extend <see cref="ContentSize"/>.
+	/// </summary>
+	public Thickness ContentInset { get; set; }
+
+	/// <summary>
+	/// Clips the content to the area inside <see cref="ContentInset"/>, so it doesn't scroll under the bar: an Android
+	/// ScrollView's safe-area padding (clipToPadding) rather than iOS's content inset.
+	/// </summary>
+	public bool ClipsToContentInset { get; set; }
+
+	Rect InsetBounds => SkiaSafeArea.Inner(Bounds.Size, ContentInset);
+
+	protected override void ClipChildren(SKCanvas canvas)
+	{
+		if (ClipsToContentInset && ContentInset != default)
+			canvas.ClipRect(InsetBounds.ToSKRect());
+		else
+			base.ClipChildren(canvas);
+	}
+
+	protected override Rect? ChildClipBounds => ClipsToContentInset && ContentInset != default ? InsetBounds : base.ChildClipBounds;
 
 	protected double MaxX => ScrollsHorizontally ? Math.Max(0, ContentSize.Width - Width) : 0;
 	protected double MaxY => ScrollsVertically ? Math.Max(0, ContentSize.Height - Height) : 0;

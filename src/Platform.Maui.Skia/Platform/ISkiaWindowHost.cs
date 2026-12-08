@@ -15,6 +15,14 @@ public interface ISkiaWindowHost
 	/// <summary>Size of the drawable area in device-independent units.</summary>
 	Size Size { get; }
 
+	/// <summary>
+	/// How far the system's UI reaches into the drawable area from each edge, in device-independent units: the status
+	/// bar, notch or camera cutout, home indicator, navigation bar or side rail of a phone. The scene covers the whole
+	/// area and pads pages and layouts by these as .NET MAUI's SafeAreaEdges ask (<see cref="SkiaSafeArea"/>). Zero
+	/// for windows with nothing over them (the desktop hosts, the browser).
+	/// </summary>
+	Thickness SafeAreaInsets => default;
+
 	/// <summary>Device pixels per device-independent unit.</summary>
 	double Scale { get; }
 

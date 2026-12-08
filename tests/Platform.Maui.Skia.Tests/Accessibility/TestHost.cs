@@ -22,6 +22,9 @@ sealed class TestWindowHost(double width = 400, double height = 800) : ISkiaWind
 
 	public Size Size { get; set; } = new(width, height);
 
+	/// <summary>A phone's status bar, notch and home indicator, when a test sets them.</summary>
+	public Thickness SafeAreaInsets { get; set; }
+
 	public double Scale => 1;
 
 	public int FrameRequests { get; private set; }
@@ -160,12 +163,13 @@ sealed class TestSkiaApplication : SkiaMauiApplication
 	protected override ISkiaWindowHost CreateWindowHost(IWindow window) => _lastHost = new TestWindowHost();
 
 	/// <summary>Opens a window showing <paramref name="page"/>, laid out, and returns its scene.</summary>
-	public SkiaRoot Open(Func<Page> page, double width = 400, double height = 800)
+	public SkiaRoot Open(Func<Page> page, double width = 400, double height = 800, Thickness safeArea = default)
 	{
 		TestApp.NextPage = page;
 		OpenWindow(null);
 		var host = _lastHost!;
 		host.Size = new Size(width, height);
+		host.SafeAreaInsets = safeArea;
 		var root = host.Root!;
 		root.OnHostResized();
 		Settle(root);

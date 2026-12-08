@@ -44,6 +44,8 @@ public class MainShell : FlyoutPage
 		[
 			new("📐", "Layouts", () => new LayoutsPage()),
 			new("🧱", "Flex & Absolute", () => new LayoutsAdvancedPage()),
+			new("📱", "Safe Area", () => new SafeAreaPage(SafeAreaEdges.Default)),
+			new("📲", "Safe Area: edge to edge", () => new SafeAreaPage(SafeAreaEdges.None)),
 		]),
 		new("Text & Images",
 		[

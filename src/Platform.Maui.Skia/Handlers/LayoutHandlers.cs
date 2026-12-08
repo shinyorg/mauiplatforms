@@ -61,22 +61,27 @@ public class LayoutHandler : SkiaViewHandler<ILayout, SkiaLayoutView>, ILayoutHa
 	public override Size GetDesiredSize(double widthConstraint, double heightConstraint)
 	{
 		var (wc, hc) = SkiaViewHandler.ConstrainToView(VirtualView, widthConstraint, heightConstraint);
+		// Measured inside the safe-area padding of the last arrange (SafeAreaEdges), which is added back, as MAUI's
+		// iOS MauiView does.
+		var padding = PlatformView.SafeAreaPadding;
+		(wc, hc) = SkiaSafeArea.Deflate(wc, hc, padding);
 		_measuredConstraints = new Size(wc, hc);
 		_measuredSize = VirtualView.CrossPlatformMeasure(wc, hc);
-		return _measuredSize;
+		return new Size(_measuredSize.Width + padding.HorizontalThickness, _measuredSize.Height + padding.VerticalThickness);
 	}
 
 	public override void PlatformArrange(Rect frame)
 	{
 		base.PlatformArrange(frame);
+		var inner = SkiaSafeArea.Inner(frame.Size, SkiaSafeArea.Update(VirtualView, PlatformView, frame));
 		// Layout managers arrange from their last measure: re-measure at the final size when it differs from both
 		// the constraints and the size that measure produced (as the native MAUI layout views do).
-		if (_measuredConstraints != frame.Size && _measuredSize != frame.Size)
+		if (_measuredConstraints != inner.Size && _measuredSize != inner.Size)
 		{
-			_measuredConstraints = frame.Size;
-			_measuredSize = VirtualView.CrossPlatformMeasure(frame.Width, frame.Height);
+			_measuredConstraints = inner.Size;
+			_measuredSize = VirtualView.CrossPlatformMeasure(inner.Width, inner.Height);
 		}
-		VirtualView.CrossPlatformArrange(new Rect(Point.Zero, frame.Size));
+		VirtualView.CrossPlatformArrange(inner);
 	}
 
 	public void Add(IView child)
@@ -173,10 +178,17 @@ public class ContentViewHandler : SkiaViewHandler<IContentView, SkiaBorderView>
 
 	Size _measuredConstraints = new(-1, -1);
 
+	/// <summary>
+	/// Measures the content in a frame this big: inside the safe-area padding of the last arrange (SafeAreaEdges),
+	/// which is added back to the size.
+	/// </summary>
 	protected Size MeasureContent(double widthConstraint, double heightConstraint)
 	{
-		_measuredConstraints = new Size(widthConstraint, heightConstraint);
-		return VirtualView.CrossPlatformMeasure(widthConstraint, heightConstraint);
+		var padding = PlatformView.SafeAreaPadding;
+		var (wc, hc) = SkiaSafeArea.Deflate(widthConstraint, heightConstraint, padding);
+		_measuredConstraints = new Size(wc, hc);
+		var size = VirtualView.CrossPlatformMeasure(wc, hc);
+		return new Size(size.Width + padding.HorizontalThickness, size.Height + padding.VerticalThickness);
 	}
 
 	public override Size GetDesiredSize(double widthConstraint, double heightConstraint)
@@ -191,9 +203,13 @@ public class ContentViewHandler : SkiaViewHandler<IContentView, SkiaBorderView>
 	public override void PlatformArrange(Rect frame)
 	{
 		base.PlatformArrange(frame);
-		if (_measuredConstraints != frame.Size)
-			MeasureContent(frame.Width, frame.Height);
-		VirtualView.CrossPlatformArrange(new Rect(Point.Zero, frame.Size));
+		var inner = SkiaSafeArea.Inner(frame.Size, SkiaSafeArea.Update(VirtualView, PlatformView, frame));
+		if (_measuredConstraints != inner.Size)
+		{
+			_measuredConstraints = inner.Size;
+			VirtualView.CrossPlatformMeasure(inner.Width, inner.Height);
+		}
+		VirtualView.CrossPlatformArrange(inner);
 	}
 
 	public static void MapContent(ContentViewHandler handler, IContentView view)
@@ -348,9 +364,12 @@ public class ScrollViewHandler : SkiaViewHandler<IScrollView, SkiaScrollView>
 	{
 		var view = VirtualView;
 		var orientation = view.Orientation;
+		// The safe-area inset (SafeAreaEdges) of the last arrange is part of the content's extent.
+		var inset = PlatformView.SafeAreaPadding;
 		var content = MeasureContent(view,
-			orientation is ScrollOrientation.Vertical ? widthConstraint : double.PositiveInfinity,
-			orientation is ScrollOrientation.Horizontal ? heightConstraint : double.PositiveInfinity);
+			orientation is ScrollOrientation.Vertical ? widthConstraint - inset.HorizontalThickness : double.PositiveInfinity,
+			orientation is ScrollOrientation.Horizontal ? heightConstraint - inset.VerticalThickness : double.PositiveInfinity);
+		content = new Size(content.Width + inset.HorizontalThickness, content.Height + inset.VerticalThickness);
 		return new Size(
 			LayoutManager.ResolveConstraints(widthConstraint, view.Width, Math.Min(content.Width, widthConstraint), view.MinimumWidth, view.MaximumWidth),
 			LayoutManager.ResolveConstraints(heightConstraint, view.Height, Math.Min(content.Height, heightConstraint), view.MinimumHeight, view.MaximumHeight));
@@ -362,11 +381,18 @@ public class ScrollViewHandler : SkiaViewHandler<IScrollView, SkiaScrollView>
 		var view = VirtualView;
 		var horizontal = view.Orientation is ScrollOrientation.Horizontal or ScrollOrientation.Both;
 		var vertical = view.Orientation is ScrollOrientation.Vertical or ScrollOrientation.Both;
-		var desired = MeasureContent(view, horizontal ? double.PositiveInfinity : frame.Width, vertical ? double.PositiveInfinity : frame.Height);
+		// A ScrollView reaching under a system bar insets its content (SafeAreaEdges: Default, Container, All), as
+		// UIKit's content inset adjustment does: the content starts clear of the bar and scrolls under it. On Android
+		// MAUI pads the scroll view, which clips its content to the padding: it doesn't scroll under the bar.
+		var inset = SkiaSafeArea.Update(view, PlatformView, frame);
+		PlatformView.ContentInset = inset;
+		PlatformView.ClipsToContentInset = OperatingSystem.IsAndroid();
+		var viewport = SkiaSafeArea.Inner(frame.Size, inset);
+		var desired = MeasureContent(view, horizontal ? double.PositiveInfinity : viewport.Width, vertical ? double.PositiveInfinity : viewport.Height);
 		// The content gets at least the viewport, so Fill options still stretch.
-		view.CrossPlatformArrange(new Rect(0, 0,
-			horizontal ? Math.Max(frame.Width, desired.Width) : frame.Width,
-			vertical ? Math.Max(frame.Height, desired.Height) : frame.Height));
+		view.CrossPlatformArrange(new Rect(inset.Left, inset.Top,
+			horizontal ? Math.Max(viewport.Width, desired.Width) : viewport.Width,
+			vertical ? Math.Max(viewport.Height, desired.Height) : viewport.Height));
 		PlatformView.Clamp();
 	}
 

@@ -71,4 +71,37 @@
       <FileWrites Include="$(_SkiaPortableMarker)" />
     </ItemGroup>
   </Target>
+
+  <!--
+    ReadyToRun for the drawn backend. A CoreCLR Release build is composite ReadyToRun, and MAUI makes it partial
+    (crossgen2 in partial mode): only the methods named in MAUI's own profiles are precompiled, and those were recorded from
+    MAUI's native Android backend. The drawn backend's code (and SkiaSharp's) is in none of them, so it was all JIT
+    compiled at startup. Each SkiaReadyToRunAssembly (list and opt-out: Platform.Maui.Skia.Android.props) gets a profile
+    naming every one of its methods, which compiles it in full, like the Android SDK does for the app's main assembly.
+  -->
+  <Target Name="_SkiaReadyToRunProfileInputs">
+    <ItemGroup>
+      <_SkiaReadyToRunInput Include="@(SkiaReadyToRunAssembly->'$(IntermediateLinkDir)%(Identity).dll')" />
+      <!-- An app profile turns off the SDK's own one for the main assembly (it only runs with no other profile). -->
+      <_SkiaReadyToRunInput Include="$(IntermediateLinkDir)$(TargetName)$(TargetExt)" />
+      <_SkiaReadyToRunInput Remove="@(_SkiaReadyToRunInput)" Condition="!Exists('%(Identity)')" />
+      <_SkiaReadyToRunProfile Include="@(_SkiaReadyToRunInput->'$(IntermediateOutputPath)skia-r2r/%(Filename).mibc')" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="_SkiaGenerateReadyToRunProfiles"
+          AfterTargets="ILLink"
+          BeforeTargets="_PrepareForReadyToRunCompilation"
+          DependsOnTargets="_SkiaReadyToRunProfileInputs"
+          Condition="'$(PublishReadyToRun)' == 'true' And '$(UseMonoRuntime)' != 'true' And '$(PublishTrimmed)' == 'true' And '$(RunILLink)' != 'false' And $(PublishReadyToRunCrossgen2ExtraArgs.Contains('--partial')) And '@(SkiaReadyToRunAssembly)' != ''"
+          Inputs="@(_SkiaReadyToRunInput)"
+          Outputs="@(_SkiaReadyToRunProfile)">
+    <MakeDir Directories="$(IntermediateOutputPath)skia-r2r" />
+    <GenerateMibcProfile MainAssembly="%(_SkiaReadyToRunInput.Identity)" OutputFile="$(IntermediateOutputPath)skia-r2r/%(_SkiaReadyToRunInput.Filename).mibc" />
+    <!-- Item groups of a target skipped as up to date still run, so incremental builds keep the profiles. -->
+    <ItemGroup>
+      <PublishReadyToRunPgoFiles Include="@(_SkiaReadyToRunProfile)" Condition="Exists('%(Identity)')" />
+      <FileWrites Include="@(_SkiaReadyToRunProfile)" />
+    </ItemGroup>
+  </Target>
 </Project>

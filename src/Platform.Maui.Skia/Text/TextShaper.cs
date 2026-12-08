@@ -41,16 +41,20 @@ public static class TextShaper
 	const int MaxCachedPerKey = 4096;
 	static readonly object Gate = new();
 	static readonly Dictionary<SKTypeface, (Face Face, HbFont Font, int UnitsPerEm)> Fonts = new();
-	static readonly Dictionary<(SKTypeface Typeface, bool Rtl, uint Script), Dictionary<string, ShapedText>> Cache = new();
+	static readonly Dictionary<(SKTypeface Typeface, bool Rtl, uint Script, float Tracking), Dictionary<string, ShapedText>> Cache = new();
 	static HbBuffer? _buffer;
 
-	/// <summary>Shapes <paramref name="length"/> characters of <paramref name="text"/> from <paramref name="start"/>.</summary>
-	public static ShapedText Shape(SKTypeface typeface, string text, int start, int length, bool rightToLeft, Script script)
+	/// <summary>
+	/// Shapes <paramref name="length"/> characters of <paramref name="text"/> from <paramref name="start"/>.
+	/// <paramref name="tracking"/> (in ems) is added to every glyph's advance: the font's own size-specific tracking
+	/// (<see cref="SkiaFonts.Tracking"/>), as CoreText applies it.
+	/// </summary>
+	public static ShapedText Shape(SKTypeface typeface, string text, int start, int length, bool rightToLeft, Script script, float tracking = 0)
 	{
 		var piece = text.AsSpan(start, length);
 		lock (Gate)
 		{
-			var key = (typeface, rightToLeft, (uint)script);
+			var key = (typeface, rightToLeft, (uint)script, tracking);
 			if (!Cache.TryGetValue(key, out var words))
 			{
 				words = new Dictionary<string, ShapedText>();
@@ -60,7 +64,7 @@ public static class TextShaper
 			if (lookup.TryGetValue(piece, out var cached))
 				return cached;
 
-			var shaped = ShapeUncached(typeface, piece, rightToLeft, script);
+			var shaped = ShapeUncached(typeface, piece, rightToLeft, script, tracking);
 			if (words.Count >= MaxCachedPerKey)
 				words.Clear();
 			words[piece.ToString()] = shaped;
@@ -75,7 +79,7 @@ public static class TextShaper
 			Cache.Clear();
 	}
 
-	static ShapedText ShapeUncached(SKTypeface typeface, ReadOnlySpan<char> text, bool rightToLeft, Script script)
+	static ShapedText ShapeUncached(SKTypeface typeface, ReadOnlySpan<char> text, bool rightToLeft, Script script, float tracking)
 	{
 		var (_, font, unitsPerEm) = FontFor(typeface);
 		var buffer = _buffer ??= new HbBuffer();
@@ -99,7 +103,7 @@ public static class TextShaper
 		{
 			glyphs[i] = (ushort)infos[i].Codepoint;
 			clusters[i] = (int)infos[i].Cluster;
-			advances[i] = positions[i].XAdvance * scale;
+			advances[i] = positions[i].XAdvance * scale + tracking;
 			offsetX[i] = positions[i].XOffset * scale;
 			offsetY[i] = positions[i].YOffset * scale;
 		}
@@ -118,6 +122,11 @@ public static class TextShaper
 		font.SetFunctionsOpenType();
 		// Font units: positions come back unscaled, as precise as the font is.
 		font.SetScale(unitsPerEm, unitsPerEm);
+		// A variable font shapes at the typeface's instance (its weight, its optical size: SkiaFonts.ForSize), not at
+		// the font's default one: San Francisco's default optical size is its Display cut, narrower than its Text cut.
+		var position = typeface.VariationDesignPosition;
+		if (position.Length > 0)
+			font.SetVariations(position.Select(c => new Variation { Tag = c.Axis, Value = c.Value }).ToArray());
 		var entry = (face, font, unitsPerEm);
 		Fonts[typeface] = entry;
 		return entry;

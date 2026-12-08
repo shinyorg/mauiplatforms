@@ -77,7 +77,10 @@ public class SkiaButtonView : SkiaView
 	TextLayout Layout(double width)
 		=> _cache.Get([new TextSpan(_text, Style)], Style, new TextLayoutOptions { LineBreakMode = _lineBreakMode, Alignment = TextAlignment.Center }, (float)width);
 
-	Size ImageSize => _image is null ? Size.Zero : new Size(_image.Width, _image.Height);
+	/// <summary>The scale the image was rasterized at (font glyphs and SVGs are drawn larger than their size in points).</summary>
+	public double ImageScale { get; set; } = 1;
+
+	Size ImageSize => _image is null ? Size.Zero : new Size(_image.Width / ImageScale, _image.Height / ImageScale);
 
 	public override Size Measure(double widthConstraint, double heightConstraint)
 	{

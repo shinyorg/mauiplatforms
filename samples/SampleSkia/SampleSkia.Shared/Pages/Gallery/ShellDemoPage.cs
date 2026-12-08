@@ -66,7 +66,7 @@ public class DemoShell : Shell
 		Routing.RegisterRoute("details", typeof(ShellDetailsPage));
 
 		// Home item (single section, single content)
-		var homeItem = new ShellItem { Title = "🏠 Home", Route = "home" };
+		var homeItem = new ShellItem { Title = "🏠 Home", Route = "home", FlyoutIcon = Theme.Icon(Theme.Glyph.House) };
 		var homeSection = new ShellSection { Title = "Home" };
 		homeSection.Items.Add(new ShellContent
 		{
@@ -77,7 +77,7 @@ public class DemoShell : Shell
 		Items.Add(homeItem);
 
 		// Explore item (multiple tab sections)
-		var exploreItem = new ShellItem { Title = "🔍 Explore", Route = "explore" };
+		var exploreItem = new ShellItem { Title = "🔍 Explore", Route = "explore", FlyoutIcon = Theme.Icon(Theme.Glyph.Globe) };
 
 		var browseSection = new ShellSection { Title = "Browse" };
 		browseSection.Items.Add(new ShellContent
@@ -98,7 +98,7 @@ public class DemoShell : Shell
 		Items.Add(exploreItem);
 
 		// Settings item
-		var settingsItem = new ShellItem { Title = "⚙️ Settings", Route = "settings" };
+		var settingsItem = new ShellItem { Title = "⚙️ Settings", Route = "settings", FlyoutIcon = Theme.Icon(Theme.Glyph.Toggle) };
 		var settingsSection = new ShellSection { Title = "Settings" };
 		settingsSection.Items.Add(new ShellContent
 		{

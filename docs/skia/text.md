@@ -31,7 +31,13 @@ A `TextLayout` is built from styled spans and options (width, MaxLines, line bre
    measuring all work on these advances, so measurement and drawing agree by construction. Character spacing is added
    per grapheme. Clusters (a ligature, an emoji sequence, a letter and its marks, a conjunct) are never split by line
    breaking, truncation or a style change.
-4. **Lines.** Wrapping is unchanged (word or character, CJK between characters, spaces hang), then each line's
+4. **Lines.** Wrapping breaks at word or character boundaries (CJK between characters, spaces hang). How word
+   wrapping picks its breaks is `TextLayoutOptions.BreakStrategy`: `Simple` fills each line (UIKit, AppKit, the
+   browser), `HighQuality` chooses the breaks over the whole paragraph as Android's TextView does (minikin's optimal
+   breaker without hyphenation: the least total of the space left on each line but the last, squared, plus font size ×
+   line width per line), so paragraphs wrap where they do in a native Android app. The Android host sets
+   `TextLayoutOptions.DefaultBreakStrategy = HighQuality`; text boxes always break simply (Android's EditText does too,
+   so typing never reflows earlier lines), and a word wider than the line falls back to the simple breaker. Then each line's
    logical segments (one style and one level each, possibly several words) are reordered visually (L2) and become
    `GlyphRun`s laid out left to right. A run holds its glyphs and positions (in visual order) and `Offsets`: the caret
    x before each character in logical order, falling across a right-to-left run.
@@ -41,6 +47,35 @@ A `TextLayout` is built from styled spans and options (width, MaxLines, line bre
 Truncation keeps whole clusters and places the ellipsis by the paragraph's direction (a right-to-left tail truncation
 puts it on the left). Start alignment is the right edge only with `IsRightToLeft` (as before: alignment follows
 FlowDirection, not the text).
+
+## Platform metrics (matching the native text stack)
+
+Text measures and sits where the platform's own text would, so a page lays out as in MAUI's native backend:
+
+- **Optical size.** A variable font with an `opsz` axis is drawn and shaped at the axis value of its size
+  (`SkiaFonts.ForSize`, clamped to the axis range), as CoreText and browsers do automatically. HarfBuzz shapes at the
+  typeface's own instance (its design position: optical size, weight), not the font's default instance. Without this,
+  San Francisco (`opsz` 17-96, default 28) shaped at its Display cut and drew Text-cut outlines at those advances: body
+  text was ~8% narrower than UIKit's and looked cramped.
+- **Tracking ('trak').** CoreText adds a font's size-specific tracking to every glyph (San Francisco: +0.06 pt per glyph
+  at 11 pt, -0.15 at 14, -0.43 at 17, +0.38 at 28). HarfBuzz doesn't for OpenType fonts, so the layout does it under
+  `SkiaFonts.ApplyTrackingTables` (the normal track, linear between the listed sizes; `TrackingTable`), which the iOS
+  and macOS hosts set. With both, San Francisco measures the same as `NSString.GetSizeUsingAttributes` to 0.01 pt at
+  11 to 34 pt.
+- **LineHeight.** UIKit's `lineHeightMultiple` (what a MAUI Label's LineHeight is on iOS) puts a taller line's extra
+  space above the text, so the text sits at the bottom of the line box. Under `SkiaFonts.ExtraLineHeightAbove` (iOS and
+  macOS hosts) the layout does the same; elsewhere the extra is split above and below, as in CSS. Apps compensate for
+  the iOS behavior with padding (e.g. `Padding="{OnPlatform '12,0,12,8', Android='12,0,12,0'}"` on a pill with a
+  LineHeight label), which only looks right when the drawn text sits where UIKit puts it.
+- **Dynamic Type.** MAUI scales each font with `UIFontMetrics.DefaultMetrics.GetScaledFont`, which isn't one factor
+  for every size (at XXL body text grows 17 to 20 pt but 14 to 17 pt) and rounds to whole points, app fonts included.
+  The iOS host gives the same function to `SkiaAccessibilitySettings.FontSizeScaler`; other hosts scale by
+  `TextScale`.
+- **TextTransform.** Labels (and their spans: a span's own transform, else the label's) and buttons apply it, through
+  MAUI's `TextTransformUtilities`.
+
+Still different: measured sizes are rounded up to whole points (`TextLayout.Size`), where UIKit rounds to device pixels,
+so a label can be up to 2/3 pt taller than native and a stack of them drifts by that much per label.
 
 ## Bidi (UAX #9)
 
@@ -135,6 +170,9 @@ changes, not per frame.
   movement and hit testing, discontiguous selection, and the full UCD conformance file when present.
 - Editing: grapheme boundaries of a ZWJ family, Backspace and Delete remove the whole emoji sequence through the text
   box, e + combining acute deletes together, arrows walk visually through Hebrew in the text box.
+- Platform metrics (`PlatformMetricsTests`): 'trak' parsing and interpolation, tracking added per glyph, optical size
+  following the font size (with a system variable font, where the host has one), LineHeight space split or above,
+  `FontSizeScaler`, and TextTransform on labels, spans and buttons.
 - A snapshot sheet (`TextSnapshotTests`, set `TEXT_SNAPSHOT_DIR` to keep the PNG): Latin ligatures, Arabic, Hebrew mixed
   with English, Devanagari, Thai, emoji and CJK, a right-to-left paragraph, a two-piece selection and every caret stop.
 
@@ -148,7 +186,8 @@ The gallery has a **Text shaping** page (`samples/SampleSkia/SampleSkia.Shared/P
   left aligned, as with MAUI's explicit alignment on the platforms).
 - A word broken across lines keeps its shaping (glyphs are sliced at cluster boundaries, not reshaped); Arabic joining
   across a mid-word break is therefore kept rather than cut.
-- No font features API (`font-feature-settings`), no variable-font axes, no vertical text, no justification.
+- No font features API (`font-feature-settings`), no variable-font axes beyond the automatic optical size, no vertical
+  text, no justification.
 - Caret affinity: at a direction boundary the caret has one place per index (no upstream/downstream affinity), so after
   some arrow steps the caret can sit at the visually other end of a run boundary than where it arrived from.
 - The browser fallback pictures: an LRU for the raster cache, and optional script fonts as described above.

@@ -45,6 +45,37 @@ public static class SkiaAccessibilitySettings
 		}
 	}
 
+	static Func<double, double>? s_fontSizeScaler;
+
+	/// <summary>
+	/// The size text of a given size is drawn at under the system's text size, for platforms that don't scale every
+	/// size by one factor: iOS Dynamic Type grows small text less than body text, and rounds to whole points
+	/// (UIFontMetrics), as MAUI's native backend scales fonts. Null (the default): the size times <see cref="TextScale"/>.
+	/// Set by the host; it is only asked while <see cref="TextScale"/> isn't 1, so it may assume the system's text size
+	/// isn't the default.
+	/// </summary>
+	public static Func<double, double>? FontSizeScaler
+	{
+		get => s_fontSizeScaler;
+		set
+		{
+			if (s_fontSizeScaler == value)
+				return;
+			s_fontSizeScaler = value;
+			if (Math.Abs(s_textScale - 1) >= 0.001)
+				Raise(contentChanged: true);
+		}
+	}
+
+	/// <summary>The size text of <paramref name="size"/> is drawn at under the system's text size (<see cref="FontSizeScaler"/>).</summary>
+	public static double ScaleFontSize(double size)
+	{
+		if (Math.Abs(s_textScale - 1) < 0.001 || !(size > 0))
+			return size;
+		var scaled = s_fontSizeScaler?.Invoke(size) ?? size * s_textScale;
+		return double.IsFinite(scaled) && scaled > 0 ? scaled : size * s_textScale;
+	}
+
 	/// <summary>A screen reader is running (VoiceOver, TalkBack, NVDA ...), where the host can tell.</summary>
 	public static bool IsScreenReaderRunning { get => s_screenReader; set => Set(ref s_screenReader, value, contentChanged: false); }
 

@@ -191,12 +191,14 @@ public abstract class SkiaAnchoredPopup : SkiaOverlay
 	public override void Layout(Size windowSize)
 	{
 		Frame = new Rect(0, 0, windowSize.Width, windowSize.Height);
-		var size = ContentSize(windowSize);
-		var width = Math.Min(MatchAnchorWidth ? Math.Max(size.Width, _anchor.Width) : size.Width, windowSize.Width - 16);
-		var height = Math.Min(size.Height, windowSize.Height - 16);
+		// The card stays clear of the status bar, home indicator and side rails.
+		var safe = SafeBounds(windowSize);
+		var size = ContentSize(safe.Size);
+		var width = Math.Min(MatchAnchorWidth ? Math.Max(size.Width, _anchor.Width) : size.Width, safe.Width - 16);
+		var height = Math.Min(size.Height, safe.Height - 16);
 		var below = _anchor.Bottom + 4;
-		var top = below + height <= windowSize.Height - 8 ? below : Math.Max(8, _anchor.Top - 4 - height);
-		var left = Math.Clamp(_anchor.Left, 8, Math.Max(8, windowSize.Width - width - 8));
+		var top = below + height <= safe.Bottom - 8 ? below : Math.Max(safe.Top + 8, _anchor.Top - 4 - height);
+		var left = Math.Clamp(_anchor.Left, safe.Left + 8, Math.Max(safe.Left + 8, safe.Right - width - 8));
 		_card = new Rect(left, top, width, height);
 		LayoutContent(_card);
 	}

@@ -111,9 +111,14 @@ public class NavigationPageHandler : SkiaViewHandler<IStackNavigationView, SkiaN
 	{
 		base.PlatformArrange(frame);
 		var node = PlatformView;
-		var top = node.IsBarVisible ? SkiaNavigationBar.DefaultHeight : 0;
+		// The bar runs under the status bar (its background fills the band, its content sits below it), as UIKit's
+		// and Material's bars do; the page under it is then clear of the band.
+		var safe = SkiaSafeArea.BarInsets(node, new Rect(0, 0, frame.Width, SkiaNavigationBar.DefaultHeight));
+		var barHeight = SkiaNavigationBar.DefaultHeight + safe.Top;
+		var top = node.IsBarVisible ? barHeight : 0;
 		node.Bar.IsVisible = node.IsBarVisible;
-		node.Bar.Frame = new Rect(0, 0, frame.Width, SkiaNavigationBar.DefaultHeight);
+		node.Bar.SafeInsets = new Thickness(safe.Left, safe.Top, safe.Right, 0);
+		node.Bar.Frame = new Rect(0, 0, frame.Width, barHeight);
 		node.Bar.LayoutBar(frame.Width);
 
 		var content = new Rect(0, top, frame.Width, Math.Max(0, frame.Height - top));

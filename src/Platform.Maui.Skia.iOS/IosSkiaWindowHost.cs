@@ -14,8 +14,8 @@ namespace Microsoft.Maui.Platform.Skia.iOS;
 
 /// <summary>
 /// One MAUI window on iOS: a UIWindow in a window scene whose root view is a Metal surface Skia draws into. The scene
-/// is laid out inside the safe area and above the on-screen keyboard; the strips outside it (status bar, home
-/// indicator) show the theme's background.
+/// covers the whole view above the on-screen keyboard; the safe area (status bar, notch, home indicator) is reported
+/// as <see cref="SafeAreaInsets"/> and applied by pages and layouts as their SafeAreaEdges ask.
 /// </summary>
 public sealed class IosSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews, ISkiaFullScreenWindowHost
 {
@@ -57,14 +57,20 @@ public sealed class IosSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews, ISkia
 		_view.Accessibility = new IosAccessibility(_view, this, root);
 	}
 
-	/// <summary>The scene's area in the view: the safe area, less what the keyboard covers below it.</summary>
-	internal UIEdgeInsets ContentInsets
+	/// <summary>
+	/// The scene's area in the view: all of it but what the docked keyboard covers. The status bar, notch and home
+	/// indicator are inside it (<see cref="SafeAreaInsets"/>): pages and layouts keep clear of them as their
+	/// SafeAreaEdges ask.
+	/// </summary>
+	internal UIEdgeInsets ContentInsets => new(0, 0, (nfloat)_keyboardOverlap, 0);
+
+	/// <summary>The safe area's insets in the scene; the home indicator's is gone while the keyboard covers it.</summary>
+	public Thickness SafeAreaInsets
 	{
 		get
 		{
 			var safe = _view.SafeAreaInsets;
-			var bottom = (nfloat)Math.Max((double)safe.Bottom, _keyboardOverlap);
-			return new UIEdgeInsets(safe.Top, safe.Left, bottom, safe.Right);
+			return new Thickness(safe.Left, safe.Top, safe.Right, Math.Max(0, (double)safe.Bottom - _keyboardOverlap));
 		}
 	}
 
@@ -521,8 +527,7 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 	{
 		try
 		{
-			// The scene starts at the safe area's corner; a whole frame clears the surface first, so the strips around
-			// it show the theme's background.
+			// The scene starts at the view's corner (the safe area is the scene's to apply, see SkiaSafeArea).
 			var insets = _host.ContentInsets;
 			var scale = (float)ContentScaleFactor;
 			var save = canvas.Save();
@@ -532,7 +537,10 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 				damage = root.RenderFrameRetained(canvas, preserved);
 			canvas.RestoreToCount(save);
 			if (_host.IsFullScreen && damage.IsFull)
-				PaintStrips(canvas, insets, scale, size);
+			{
+				var safe = _host.SafeAreaInsets;
+				PaintStrips(canvas, new UIEdgeInsets((nfloat)safe.Top, (nfloat)safe.Left, (nfloat)Math.Max(safe.Bottom, (double)insets.Bottom), (nfloat)safe.Right), scale, size);
+			}
 			return damage;
 		}
 		catch (Exception ex)

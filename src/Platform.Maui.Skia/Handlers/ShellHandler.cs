@@ -68,18 +68,30 @@ public class SkiaShellView : SkiaView
 	}
 }
 
-/// <summary>Shell's flyout items: a row per item or menu item (icon and title), in groups divided by separators.</summary>
+/// <summary>
+/// Shell's flyout items: a row per item or menu item, in groups divided by separators. A row is drawn (icon and title,
+/// per <see cref="SkiaTheme.FlyoutItem"/>) unless it carries a view made from the app's item template, which the list
+/// lays out in its place.
+/// </summary>
 public class SkiaShellFlyoutList : SkiaScrollView
 {
 	public sealed record Row(Element Element, string Title, bool IsSeparator, bool IsSelected)
 	{
 		public SKImage? Icon { get; set; }
+
+		/// <summary>The row's view, from the app's ItemTemplate / MenuItemTemplate; null for a drawn row.</summary>
+		public IView? View { get; init; }
+
+		/// <summary>The view's node (a child of the list).</summary>
+		public SkiaView? Node { get; init; }
+
+		internal double Height { get; set; }
 	}
 
-	const double RowHeight = 44;
 	const double SeparatorHeight = 13;
 	IReadOnlyList<Row> _rows = [];
 	readonly List<TextLayout?> _layouts = new();
+	SkiaFlyoutItemStyle? _layoutStyle;
 	int _hover = -1;
 
 	public event EventHandler<Element>? ItemSelected;
@@ -93,6 +105,8 @@ public class SkiaShellFlyoutList : SkiaScrollView
 		Semantics.Landmark = SkiaLandmark.Navigation;
 	}
 
+	static SkiaFlyoutItemStyle ItemStyle => SkiaTheme.Current.FlyoutItem;
+
 	IEnumerable<int> ItemRows => Enumerable.Range(0, _rows.Count).Where(i => !_rows[i].IsSeparator);
 
 	protected internal override SkiaSemanticCollection? SemanticCollection
@@ -104,20 +118,31 @@ public class SkiaShellFlyoutList : SkiaScrollView
 		}
 	}
 
-	protected internal override void AddVirtualSemantics(List<SkiaVirtualSemantic> items)
+	double HeightOf(Row row, SkiaFlyoutItemStyle style)
+		=> row.IsSeparator ? SeparatorHeight : row.View is not null ? row.Height : style.RowHeight;
+
+	/// <summary>Each row's top, in content coordinates (before scrolling).</summary>
+	List<double> RowTops(SkiaFlyoutItemStyle style)
 	{
-		var origin = ToRoot(Point.Zero);
-		var viewport = BoundsInRoot();
-		var rows = ItemRows.ToList();
-		var y = 8 - ScrollOffset.Y;
-		var tops = new List<double>();
+		var tops = new List<double>(_rows.Count);
+		var y = style.ListPadding;
 		foreach (var row in _rows)
 		{
 			tops.Add(y);
-			y += row.IsSeparator ? SeparatorHeight : RowHeight;
+			y += HeightOf(row, style);
 		}
+		return tops;
+	}
+
+	protected internal override void AddVirtualSemantics(List<SkiaVirtualSemantic> items)
+	{
+		var style = ItemStyle;
+		var origin = ToRoot(Point.Zero);
+		var viewport = BoundsInRoot();
+		var rows = ItemRows.ToList();
+		var tops = RowTops(style);
 		items.AddRange(rows
-			.Select((i, position) => (Index: i, Position: position, Rect: new Rect(origin.X, origin.Y + tops[i], Width, RowHeight).Intersect(viewport)))
+			.Select((i, position) => (Index: i, Position: position, Rect: new Rect(origin.X, origin.Y + tops[i] - ScrollOffset.Y, Width, HeightOf(_rows[i], style)).Intersect(viewport)))
 			.Where(x => x.Rect.Height > 1)
 			.Select(x => new SkiaVirtualSemantic(SkiaSemanticRole.ListItem, _rows[x.Index].Title, x.Rect, _rows[x.Index].IsSelected)
 			{
@@ -125,22 +150,71 @@ public class SkiaShellFlyoutList : SkiaScrollView
 			}));
 	}
 
+	/// <summary>Replaces the rows. Template views' nodes must already be children of the list (the handler adds them).</summary>
 	public void SetRows(IReadOnlyList<Row> rows)
 	{
 		_rows = rows;
-		_layouts.Clear();
-		_layouts.AddRange(rows.Select(r => r.IsSeparator ? null : new TextLayout(r.Title, new TextStyle { FontSize = 14, FontWeight = r.IsSelected ? 600 : 400, Color = SKColors.Black }, new TextLayoutOptions { LineBreakMode = LineBreakMode.TailTruncation })));
+		RowsChanged();
+		ArrangeTemplatedRows();
+	}
+
+	/// <summary>A row's icon arrived (the title may move): the titles are laid out again on the next draw.</summary>
+	public void RowsChanged()
+	{
+		_layoutStyle = null;
 		Invalidate();
 	}
 
-	public override Size ContentSize => new(Width, _rows.Sum(r => r.IsSeparator ? SeparatorHeight : RowHeight) + 16);
+	protected override void OnSizeChanged()
+	{
+		base.OnSizeChanged();
+		_layoutStyle = null;
+	}
+
+	void BuildLayouts(SkiaFlyoutItemStyle style)
+	{
+		_layoutStyle = style;
+		_layouts.Clear();
+		var family = string.IsNullOrEmpty(style.FontFamily) ? null : style.FontFamily;
+		_layouts.AddRange(_rows.Select(r => r.IsSeparator || r.View is not null ? null : new TextLayout(r.Title, new TextStyle
+		{
+			FontFamily = family,
+			FontSize = (float)style.FontSize,
+			FontWeight = r.IsSelected ? style.SelectedFontWeight : style.FontWeight,
+			Color = SKColors.Black,
+		}, new TextLayoutOptions { LineBreakMode = LineBreakMode.TailTruncation, MaxWidth = (float)Math.Max(1, TextRight(style) - style.Columns(style.RowInset, r.Icon is not null).TextX) })));
+	}
+
+	double TextRight(SkiaFlyoutItemStyle style) => Width - style.RowInset - style.TrailingPadding;
+
+	/// <summary>Measures the template rows at the list's width and arranges them where their rows are.</summary>
+	public void ArrangeTemplatedRows()
+	{
+		var style = ItemStyle;
+		var width = Width;
+		foreach (var row in _rows.Where(r => r.View is not null))
+			row.Height = width > 0 ? row.View!.Measure(width, double.PositiveInfinity).Height : 0;
+		var tops = RowTops(style);
+		foreach (var i in Enumerable.Range(0, _rows.Count).Where(i => _rows[i].View is not null))
+			_rows[i].View!.Arrange(new Rect(0, tops[i], width, _rows[i].Height));
+	}
+
+	public override Size ContentSize
+	{
+		get
+		{
+			var style = ItemStyle;
+			return new(Width, _rows.Sum(r => HeightOf(r, style)) + style.ListPadding * 2);
+		}
+	}
 
 	(int Index, Rect Bounds) RowAt(Point p)
 	{
-		var y = 8 - ScrollOffset.Y;
+		var style = ItemStyle;
+		var y = style.ListPadding - ScrollOffset.Y;
 		for (var i = 0; i < _rows.Count; i++)
 		{
-			var h = _rows[i].IsSeparator ? SeparatorHeight : RowHeight;
+			var h = HeightOf(_rows[i], style);
 			if (p.Y >= y && p.Y < y + h)
 				return (i, new Rect(0, y, Width, h));
 			y += h;
@@ -182,49 +256,64 @@ public class SkiaShellFlyoutList : SkiaScrollView
 	protected override void OnDraw(SKCanvas canvas)
 	{
 		var theme = SkiaTheme.Current;
-		var y = 8 - ScrollOffset.Y;
+		var style = theme.FlyoutItem;
+		if (!ReferenceEquals(_layoutStyle, style))
+			BuildLayouts(style);
+		var y = style.ListPadding - ScrollOffset.Y;
 		using var paint = new SKPaint { IsAntialias = true };
 		var save = canvas.Save();
 		canvas.ClipRect(Bounds.ToSKRect());
 		for (var i = 0; i < _rows.Count; i++)
 		{
 			var row = _rows[i];
+			var height = HeightOf(row, style);
 			if (row.IsSeparator)
 			{
 				paint.Color = theme.Outline;
 				canvas.DrawRect(16, (float)(y + SeparatorHeight / 2), (float)Width - 32, 1, paint);
-				y += SeparatorHeight;
+			}
+			else if (row.View is null)
+			{
+				DrawRow(canvas, theme, style, i, new Rect(style.RowInset, y + style.HighlightInset, Width - style.RowInset * 2, height - style.HighlightInset * 2), paint);
+			}
+			y += height;
+		}
+		canvas.RestoreToCount(save);
+	}
+
+	void DrawRow(SKCanvas canvas, SkiaTheme theme, SkiaFlyoutItemStyle style, int index, Rect rect, SKPaint paint)
+	{
+		var row = _rows[index];
+		if (row.IsSelected || index == _hover)
+		{
+			paint.Color = row.IsSelected
+				? style.SelectedBackground ?? theme.PrimaryContainer
+				: style.HoverBackground ?? theme.OnSurface.WithOpacity(0.05);
+			if (style.HighlightCornerRadius > 0)
+			{
+				using var highlight = SkiaPaints.RoundRect(rect, style.HighlightCornerRadius);
+				canvas.DrawRoundRect(highlight, paint);
 			}
 			else
 			{
-				var rect = new Rect(8, y + 2, Width - 16, RowHeight - 4);
-				if (row.IsSelected || i == _hover)
-				{
-					paint.Color = row.IsSelected ? theme.PrimaryContainer : theme.OnSurface.WithOpacity(0.05);
-					using var highlight = SkiaPaints.RoundRect(rect, 22);
-					canvas.DrawRoundRect(highlight, paint);
-				}
-				var color = row.IsSelected ? theme.Primary : theme.OnSurface;
-				var x = rect.X + 16;
-				if (row.Icon is { } icon)
-				{
-					using var tint = new SKPaint { IsAntialias = true, ColorFilter = SKColorFilter.CreateBlendMode(color, SKBlendMode.SrcIn) };
-					var iconRect = SkiaImages.AspectRect(Aspect.AspectFit, new Size(icon.Width, icon.Height), new Rect(x, rect.Center.Y - 11, 22, 22));
-					canvas.DrawImage(icon, iconRect.ToSKRect(), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), tint);
-					x += 34;
-				}
-				if (_layouts[i] is { } layout)
-				{
-					using var layer = new SKPaint { ColorFilter = SKColorFilter.CreateBlendMode(color, SKBlendMode.SrcIn) };
-					var textBounds = new SKRect((float)x, (float)rect.Y, (float)(rect.Right - 12), (float)rect.Bottom);
-					canvas.SaveLayer(textBounds, layer);
-					layout.Draw(canvas, (float)x, (float)(rect.Center.Y - layout.Size.Height / 2), (float)(rect.Right - 12 - x));
-					canvas.Restore();
-				}
-				y += RowHeight;
+				canvas.DrawRect(rect.ToSKRect(), paint);
 			}
 		}
-		canvas.RestoreToCount(save);
+		var color = row.IsSelected ? style.SelectedTextColor ?? theme.Primary : style.TextColor ?? theme.OnSurface;
+		var (iconX, textX) = style.Columns(rect.X, row.Icon is not null);
+		if (row.Icon is { } icon)
+		{
+			// Template icons are tinted in the drawn look; MAUI's native templates draw the image as it is.
+			using var tint = style.TintIcons ? new SKPaint { IsAntialias = true, ColorFilter = SKColorFilter.CreateBlendMode(color, SKBlendMode.SrcIn) } : new SKPaint { IsAntialias = true };
+			var size = style.IconSize;
+			var iconRect = SkiaImages.AspectRect(Aspect.AspectFit, new Size(icon.Width, icon.Height), new Rect(iconX, rect.Center.Y - size / 2, size, size));
+			canvas.DrawImage(icon, iconRect.ToSKRect(), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), tint);
+		}
+		if (_layouts[index] is { } layout)
+		{
+			// The run color passed in (not an SrcIn layer), so color glyphs such as emoji keep their colors.
+			layout.Draw(canvas, (float)textX, (float)(rect.Center.Y - layout.Size.Height / 2), (float)Math.Max(0, TextRight(style) - textX), color);
+		}
 	}
 }
 
@@ -236,7 +325,6 @@ public class SkiaShellFlyoutList : SkiaScrollView
 /// </summary>
 public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 {
-	const double DefaultFlyoutWidth = 300;
 
 	public static IPropertyMapper<Shell, ShellHandler> Mapper =
 		new PropertyMapper<Shell, ShellHandler>(SkiaViewHandler.ViewMapper)
@@ -253,6 +341,8 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 			[nameof(Shell.FlyoutFooterTemplate)] = MapFlyoutChrome,
 			[nameof(Shell.FlyoutContent)] = MapFlyoutChrome,
 			[nameof(Shell.FlyoutContentTemplate)] = MapFlyoutChrome,
+			[nameof(Shell.ItemTemplate)] = MapFlyoutChrome,
+			[nameof(Shell.MenuItemTemplate)] = MapFlyoutChrome,
 		};
 
 	public ShellHandler() : base(Mapper)
@@ -314,6 +404,9 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 		ObserveSection(null);
 		ObserveChrome();
 		ObserveTabs([]);
+		foreach (var entry in _flyoutItemViews.Values.ToList())
+			RemoveFlyoutItemView(entry);
+		_flyoutItemViews.Clear();
 		base.DisconnectHandler(platformView);
 	}
 
@@ -619,6 +712,7 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 			return;
 		var shell = VirtualView;
 		var rows = new List<SkiaShellFlyoutList.Row>();
+		var styled = AppStyleClasses();
 		var first = true;
 		foreach (var group in Controller.GenerateFlyoutGrouping())
 		{
@@ -635,11 +729,13 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 				};
 				var selected = element == shell.CurrentItem || element == shell.CurrentItem?.CurrentItem
 					|| element == shell.CurrentItem?.CurrentItem?.CurrentItem;
-				rows.Add(new SkiaShellFlyoutList.Row(element, title ?? "", false, selected));
+				var view = FlyoutItemView(element, selected, styled);
+				rows.Add(new SkiaShellFlyoutList.Row(element, title ?? "", false, selected) { View = view?.View, Node = view?.Node });
 			}
 		}
+		RemoveStaleFlyoutItemViews(rows);
 		PlatformView.Items.SetRows(rows);
-		foreach (var row in rows.Where(r => !r.IsSeparator))
+		foreach (var row in rows.Where(r => !r.IsSeparator && r.View is null))
 		{
 			var icon = row.Element switch
 			{
@@ -656,7 +752,193 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 	{
 		var (image, _) = await SkiaImages.LoadAsync(source);
 		row.Icon = image;
-		PlatformView.Items.Invalidate();
+		PlatformView.Items.RowsChanged();
+	}
+
+	// ── Flyout item templates ───────────────────────────────────────────────
+	// Like native MAUI (Shell.GetFlyoutItemDataTemplate), an item uses its own Shell.ItemTemplate (MenuItemTemplate for
+	// a menu item), else the Shell's, else the default. The default is drawn from SkiaTheme.FlyoutItem tokens, unless the
+	// app styles the default template's parts (Style Class="FlyoutItemLabelStyle", "FlyoutItemImageStyle",
+	// "FlyoutItemLayoutStyle", or the item's own StyleClass): then the row is a real Grid / Image / Label built like
+	// MAUI's default template (BaseShellItem.CreateDefaultFlyoutItemCell), so those styles and their visual states apply.
+
+	sealed record FlyoutItemEntry(object Template, View View, SkiaView Node);
+
+	readonly Dictionary<Element, FlyoutItemEntry> _flyoutItemViews = new();
+
+	static readonly string[] FlyoutItemStyleClasses = [FlyoutItem.LabelStyle, FlyoutItem.ImageStyle, FlyoutItem.LayoutStyle];
+	const string DefaultLayoutClass = "Default_FlyoutItemLayoutStyle";
+	const string DefaultLabelClass = "Default_FlyoutItemLabelStyle";
+	const string DefaultImageClass = "Default_FlyoutItemImageStyle";
+
+	DataTemplate? FlyoutItemTemplate(Element element)
+	{
+		var shell = VirtualView;
+		var template = element is IMenuItemController
+			? Shell.GetMenuItemTemplate(element) ?? shell.MenuItemTemplate
+			: Shell.GetItemTemplate(element) ?? shell.ItemTemplate;
+		return template?.SelectDataTemplate(element, shell);
+	}
+
+	/// <summary>The classes the app's styles have, from the Shell's and the application's resources (merged ones too).</summary>
+	HashSet<string> AppStyleClasses()
+	{
+		var styles = ResourceStyles(VirtualView.Resources).Concat(ResourceStyles(Application.Current?.Resources));
+		return styles.Select(s => s.Class).OfType<string>().ToHashSet();
+	}
+
+	static IEnumerable<Style> ResourceStyles(ResourceDictionary? resources)
+	{
+		if (resources is null)
+			return [];
+		// A class style is kept in a list of the class's styles; other styles are values themselves.
+		var own = resources.Select(pair => pair.Value).SelectMany(value => value switch
+		{
+			Style style => [style],
+			IEnumerable<Style> classStyles => classStyles,
+			_ => Enumerable.Empty<Style>(),
+		});
+		return own.Concat(resources.MergedDictionaries.SelectMany(ResourceStyles));
+	}
+
+	static IEnumerable<string> ItemStyleClasses(Element element)
+		=> element is NavigableElement { StyleClass: { } classes } ? classes : [];
+
+	(View View, SkiaView Node)? FlyoutItemView(Element element, bool selected, HashSet<string> appClasses)
+	{
+		var template = FlyoutItemTemplate(element);
+		var classes = FlyoutItemStyleClasses.Concat(ItemStyleClasses(element)).ToList();
+		object? key = template is not null ? template : classes.Any(appClasses.Contains) ? DefaultItemTemplateKey : null;
+		if (key is null || MauiContext is null)
+			return null;
+
+		if (!_flyoutItemViews.TryGetValue(element, out var entry) || entry.Template != key)
+		{
+			if (entry is not null)
+				RemoveFlyoutItemView(entry);
+			var view = template is not null ? template.CreateContent() as View : CreateDefaultItemView(element, classes);
+			if (view is null)
+				return null;
+			view.BindingContext = element;
+			VirtualView.AddLogicalChild(view);
+			var node = ToPlatform(view);
+			PlatformView.Items.Add(node);
+			entry = new FlyoutItemEntry(key, view, node);
+			_flyoutItemViews[element] = entry;
+		}
+		VisualStateManager.GoToState(entry.View, selected ? "Selected" : "Normal");
+		return (entry.View, entry.Node);
+	}
+
+	static readonly object DefaultItemTemplateKey = new();
+
+	static Color ToColor(SKColor color) => Color.FromRgba(color.Red, color.Green, color.Blue, color.Alpha);
+
+	void RemoveStaleFlyoutItemViews(IReadOnlyList<SkiaShellFlyoutList.Row> rows)
+	{
+		var kept = rows.Where(r => r.View is not null).Select(r => r.Element).ToHashSet();
+		foreach (var stale in _flyoutItemViews.Where(p => !kept.Contains(p.Key)).ToList())
+		{
+			RemoveFlyoutItemView(stale.Value);
+			_flyoutItemViews.Remove(stale.Key);
+		}
+	}
+
+	void RemoveFlyoutItemView(FlyoutItemEntry entry)
+	{
+		PlatformView.Items.Remove(entry.Node);
+		VirtualView.RemoveLogicalChild(entry.View);
+	}
+
+	/// <summary>
+	/// MAUI's default flyout item template, built with public API: a Grid (FlyoutItemLayout) with an Image
+	/// (FlyoutItemImage) and a Label (FlyoutItemLabel), its default styles as class styles in the grid's resources, the
+	/// app's FlyoutItem*Style classes and the item's own StyleClass on all three, and Normal / Selected visual states.
+	/// Sizes and fonts come from <see cref="SkiaTheme.FlyoutItem"/> (the platform's native values on Android and iOS).
+	/// </summary>
+	View CreateDefaultItemView(Element element, List<string> appClasses)
+	{
+		var style = SkiaTheme.Current.FlyoutItem;
+		var light = SkiaTheme.Light.FlyoutItem;
+		var dark = SkiaTheme.Dark.FlyoutItem;
+		var isMenuItem = element is MenuItem;
+
+		var selectedState = new VisualState { Name = "Selected" };
+		selectedState.Setters.Add(new Setter
+		{
+			Property = VisualElement.BackgroundColorProperty,
+			Value = new AppThemeBinding
+			{
+				Light = ToColor(light.SelectedBackground ?? SkiaTheme.Light.PrimaryContainer),
+				Dark = ToColor(dark.SelectedBackground ?? SkiaTheme.Dark.PrimaryContainer),
+			},
+		});
+		var normalState = new VisualState { Name = "Normal" };
+		normalState.Setters.Add(new Setter { Property = VisualElement.BackgroundColorProperty, Value = Colors.Transparent });
+		var common = new VisualStateGroup { Name = "CommonStates" };
+		common.States.Add(normalState);
+		common.States.Add(selectedState);
+		var groups = new VisualStateGroupList { common };
+
+		var columns = new ColumnDefinitionCollection
+		{
+			new ColumnDefinition { Width = style.IconColumnWidth > 0 ? new GridLength(style.IconColumnWidth) : GridLength.Auto },
+			new ColumnDefinition { Width = GridLength.Star },
+		};
+		var gridStyle = new Style(typeof(Grid)) { Class = DefaultLayoutClass };
+		gridStyle.Setters.Add(new Setter { Property = VisualStateManager.VisualStateGroupsProperty, Value = groups });
+		gridStyle.Setters.Add(new Setter { Property = VisualElement.HeightRequestProperty, Value = style.RowHeight });
+		gridStyle.Setters.Add(new Setter { Property = Grid.ColumnDefinitionsProperty, Value = columns });
+
+		var imageStyle = new Style(typeof(Image)) { Class = DefaultImageClass };
+		imageStyle.Setters.Add(new Setter { Property = View.VerticalOptionsProperty, Value = LayoutOptions.Center });
+		imageStyle.Setters.Add(new Setter { Property = VisualElement.WidthRequestProperty, Value = style.IconSize });
+		imageStyle.Setters.Add(new Setter { Property = VisualElement.HeightRequestProperty, Value = style.IconSize });
+		if (style.IconColumnWidth <= 0)
+			imageStyle.Setters.Add(new Setter { Property = View.MarginProperty, Value = new Thickness(style.LeadingPadding, 0, 0, 0) });
+		imageStyle.Setters.Add(new Setter
+		{
+			Property = Image.SourceProperty,
+			Value = isMenuItem ? Binding.Create(static (MenuItem item) => item.IconImageSource) : Binding.Create(static (BaseShellItem item) => item.FlyoutIcon),
+		});
+
+		var labelStyle = new Style(typeof(Label)) { Class = DefaultLabelClass };
+		labelStyle.Setters.Add(new Setter { Property = Label.VerticalTextAlignmentProperty, Value = TextAlignment.Center });
+		labelStyle.Setters.Add(new Setter { Property = Label.FontSizeProperty, Value = style.FontSize });
+		labelStyle.Setters.Add(new Setter { Property = View.MarginProperty, Value = new Thickness(style.TextMargin, 0, style.TrailingPadding, 0) });
+		labelStyle.Setters.Add(new Setter
+		{
+			Property = Label.TextProperty,
+			Value = isMenuItem ? Binding.Create(static (MenuItem item) => item.Text) : Binding.Create(static (BaseShellItem item) => item.Title),
+		});
+		if (SkiaFlyoutItemStyle.CurrentLook == SkiaFlyoutItemLook.Android)
+			labelStyle.Setters.Add(new Setter { Property = Label.FontFamilyProperty, Value = "sans-serif-medium" });
+		else if (style.FontWeight >= 600)
+			labelStyle.Setters.Add(new Setter { Property = Label.FontAttributesProperty, Value = FontAttributes.Bold });
+		else if (!string.IsNullOrEmpty(style.FontFamily))
+			labelStyle.Setters.Add(new Setter { Property = Label.FontFamilyProperty, Value = style.FontFamily });
+
+		var classes = new List<string> { DefaultLabelClass, DefaultImageClass, DefaultLayoutClass };
+		classes.AddRange(appClasses);
+		var image = new Image { StyleClass = classes };
+		var label = new Label { StyleClass = classes };
+		var grid = new Grid
+		{
+			ColumnSpacing = 0,
+			RowSpacing = 0,
+			Resources = new ResourceDictionary { gridStyle, labelStyle, imageStyle },
+			StyleClass = classes,
+		};
+		grid.Add(image);
+		grid.Add(label, 1, 0);
+		INameScope names = new NameScope();
+		NameScope.SetNameScope(grid, names);
+		names.RegisterName("FlyoutItemLayout", grid);
+		names.RegisterName("FlyoutItemImage", image);
+		names.RegisterName("FlyoutItemLabel", label);
+		if (element is BaseShellItem)
+			grid.SetBinding(SemanticProperties.DescriptionProperty, static (BaseShellItem i) => i.Title);
+		return grid;
 	}
 
 	void OnFlyoutItemSelected(object? sender, Element element) => _ = SelectFlyoutItemAsync(element);
@@ -720,7 +1002,11 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 		}
 	}
 
-	double PaneWidth(double available) => Math.Min(VirtualView.FlyoutWidth > 0 ? VirtualView.FlyoutWidth : DefaultFlyoutWidth, available * 0.85);
+	// Shell.FlyoutWidth when the app sets it, else the platform default (SkiaTheme.FlyoutItem: 336 at most on Android,
+	// 80% of the shorter side on an iPhone, 320 on an iPad, 300 on desktop and web).
+	double PaneWidth(double available) => VirtualView.FlyoutWidth > 0
+		? Math.Min(VirtualView.FlyoutWidth, available * 0.85)
+		: Math.Min(SkiaTheme.Current.FlyoutItem.DefaultPaneWidth(new Size(available, PlatformView.Height)), available);
 
 	void ApplyFlyout()
 	{
@@ -783,21 +1069,32 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 		ApplyFlyout();
 		ArrangeFlyout(paneWidth, frame.Height);
 
+		// The bars run under the system's (status bar, home indicator / navigation bar), their content clear of them.
 		var y = 0.0;
 		if (node.Bar.IsVisible)
 		{
-			node.Bar.Frame = new Rect(0, 0, mainWidth, SkiaNavigationBar.DefaultHeight);
+			var safe = SkiaSafeArea.BarInsets(node.Main, new Rect(0, 0, mainWidth, SkiaNavigationBar.DefaultHeight));
+			node.Bar.SafeInsets = new Thickness(safe.Left, safe.Top, safe.Right, 0);
+			node.Bar.Frame = new Rect(0, 0, mainWidth, SkiaNavigationBar.DefaultHeight + safe.Top);
 			node.Bar.LayoutBar(mainWidth);
-			y += SkiaNavigationBar.DefaultHeight;
+			y += node.Bar.Height;
 		}
 		if (node.TopTabs.IsVisible)
 		{
-			node.TopTabs.Frame = new Rect(0, y, mainWidth, node.TopTabs.PreferredHeight);
-			y += node.TopTabs.PreferredHeight;
+			var safe = SkiaSafeArea.BarInsets(node.Main, new Rect(0, y, mainWidth, node.TopTabs.PreferredHeight));
+			node.TopTabs.SafeInsets = new Thickness(safe.Left, safe.Top, safe.Right, 0);
+			node.TopTabs.Frame = new Rect(0, y, mainWidth, node.TopTabs.PreferredHeight + safe.Top);
+			y += node.TopTabs.Height;
 		}
-		var bottom = node.BottomTabs.IsVisible ? node.BottomTabs.PreferredHeight : 0;
+		var bottom = 0.0;
 		if (node.BottomTabs.IsVisible)
+		{
+			var preferred = node.BottomTabs.PreferredHeight;
+			var safe = SkiaSafeArea.BarInsets(node.Main, new Rect(0, frame.Height - preferred, mainWidth, preferred));
+			node.BottomTabs.SafeInsets = new Thickness(safe.Left, 0, safe.Right, safe.Bottom);
+			bottom = preferred + safe.Bottom;
 			node.BottomTabs.Frame = new Rect(0, frame.Height - bottom, mainWidth, bottom);
+		}
 
 		var contentHeight = Math.Max(0, frame.Height - y - bottom);
 		node.PageHost.Frame = new Rect(0, y, mainWidth, contentHeight);
@@ -810,21 +1107,25 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 
 	void ArrangeFlyout(double width, double height)
 	{
-		var top = 0.0;
+		// The drawn item list stays clear of the status bar and home indicator (a header or footer, MAUI views, pad
+		// themselves as their SafeAreaEdges ask). Measured where the open pane sits.
+		var open = new Rect(PlatformView.IsRightToLeft ? PlatformView.Width - width : 0, 0, width, height);
+		var safe = SkiaSafeArea.BarInsets(PlatformView, open);
+		var top = safe.Top;
 		if (_header.View is IView header)
 		{
 			var size = header.Measure(width, double.PositiveInfinity);
 			header.Arrange(new Rect(0, 0, width, size.Height));
 			top = size.Height;
 		}
-		var bottom = height;
+		var bottom = height - safe.Bottom;
 		if (_footer.View is IView footer)
 		{
 			var size = footer.Measure(width, double.PositiveInfinity);
 			bottom = height - size.Height;
 			footer.Arrange(new Rect(0, bottom, width, size.Height));
 		}
-		var middle = new Rect(0, top, width, Math.Max(0, bottom - top));
+		var middle = new Rect(safe.Left, top, Math.Max(0, width - safe.HorizontalThickness), Math.Max(0, bottom - top));
 		if (_flyoutContent.View is IView content)
 		{
 			content.Measure(middle.Width, middle.Height);
@@ -833,6 +1134,7 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 		else
 		{
 			PlatformView.Items.Frame = middle;
+			PlatformView.Items.ArrangeTemplatedRows();
 		}
 	}
 }

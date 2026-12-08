@@ -201,6 +201,8 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 			LineBreakMode = _isMultiline ? LineBreakMode.WordWrap : LineBreakMode.NoWrap,
 			Alignment = _horizontalAlignment,
 			IsRightToLeft = IsRightToLeft,
+			// Text being typed never reflows earlier lines (Android's EditText breaks simply too).
+			BreakStrategy = TextBreakStrategy.Simple,
 		});
 	}
 
@@ -213,8 +215,9 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 		{
 			MaxWidth = _isMultiline ? (float)contentWidth : float.PositiveInfinity,
 			LineBreakMode = _isMultiline ? LineBreakMode.WordWrap : LineBreakMode.NoWrap,
+			BreakStrategy = TextBreakStrategy.Simple,
 		});
-		var placeholder = new TextLayout(_placeholder, Style, new TextLayoutOptions { MaxWidth = _isMultiline ? (float)contentWidth : float.PositiveInfinity });
+		var placeholder = new TextLayout(_placeholder, Style, new TextLayoutOptions { MaxWidth = _isMultiline ? (float)contentWidth : float.PositiveInfinity, BreakStrategy = TextBreakStrategy.Simple });
 		var oneLine = new TextLayout("Xg", Style, new TextLayoutOptions()).Size.Height;
 		var width = Math.Max(Math.Max(text.Size.Width, placeholder.Size.Width), 100) + _padding.HorizontalThickness + 2;
 		var height = Math.Max(_isMultiline ? Math.Max(text.Size.Height, placeholder.Size.Height) : oneLine, oneLine) + _padding.VerticalThickness;
@@ -293,6 +296,7 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 				LineBreakMode = _isMultiline ? LineBreakMode.WordWrap : LineBreakMode.TailTruncation,
 				Alignment = _horizontalAlignment,
 				IsRightToLeft = IsRightToLeft,
+				BreakStrategy = TextBreakStrategy.Simple,
 			});
 			placeholder.Draw(canvas, (float)content.Left, (float)TextTop(placeholder), boxWidth, opacity);
 		}

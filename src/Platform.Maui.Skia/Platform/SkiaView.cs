@@ -54,6 +54,9 @@ public class SkiaView
 
 	public Rect Bounds => new(0, 0, _frame.Width, _frame.Height);
 
+	/// <summary>The safe-area padding this node's handler put around its content (see <see cref="SkiaSafeArea"/>).</summary>
+	internal Thickness SafeAreaPadding { get; set; }
+
 	public double Opacity { get => _opacity; set => Set(ref _opacity, value); }
 
 	public bool IsVisible { get => _isVisible; set => Set(ref _isVisible, value); }

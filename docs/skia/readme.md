@@ -101,6 +101,18 @@ Caching across deploys: static hosts let browsers keep a script under the same U
   RadioButton, Switch, Slider, Stepper, ProgressBar, ActivityIndicator, Image (file, URI, stream, font glyph, SVG),
   BoxView and all Shapes, GraphicsView, WebView and HybridWebView (iframes over the canvas on the web), context menus
   and tooltips, drawn alert/action sheet/prompt dialogs, light/dark theme.
+- **Shell flyout items** follow `SkiaTheme.FlyoutItem` (`SkiaFlyoutItemStyle`). On Android and iOS the built-in
+  themes use native MAUI's default item template (`BaseShellItem.CreateDefaultFlyoutItemCell`): Android rows are 50
+  tall with a 54 icon column (24 icon) and the title 20 after it in medium weight, black at 87% / white; iOS rows are
+  44 tall with a 50 icon column (22 icon) and a bold title; both select with a full-width square bar (black / white at
+  10%), keep the title column when a row has no icon, and draw icons untinted. The default pane width is native too:
+  the shorter side less 56, at most 336, on Android (`ShellFlyoutRenderer`); 80% of the shorter side, 320 on an iPad,
+  on iOS (`SlideFlyoutTransition`). Desktop and web keep the drawn look (an inset, rounded accent pill, tinted icons,
+  300 wide): MAUI's Windows flyout is a native `NavigationView` with no template analogue. `Shell.ItemTemplate` /
+  `MenuItemTemplate` (on the Shell or an item, selectors too) make the rows real views with Normal / Selected visual
+  states, and app styles with `Class="FlyoutItemLabelStyle"`, `FlyoutItemImageStyle`, `FlyoutItemLayoutStyle` (or an
+  item's own `StyleClass`) switch the default rows to a Grid / Image / Label built like MAUI's default template so
+  those styles apply. Titles are drawn in their color, not tinted, so emoji keep their colors.
 - **Gestures**: tap, pan, swipe, pinch (two touches, or Ctrl+wheel for trackpads), drag and drop between views
   (with a snapshot preview), pointer. Nested recognizers arbitrate as on UIKit: a press on a view that only taps is
   taken over by its nearest panning or swiping ancestor once it moves past the slop (the tap is canceled), ahead of

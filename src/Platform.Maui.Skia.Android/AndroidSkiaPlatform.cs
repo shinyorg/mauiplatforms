@@ -175,6 +175,8 @@ public sealed class AndroidSkiaApplication : SkiaMauiApplication
 		ConfigureFonts();
 		SkiaImages.SyncAssetLoader = name => OpenAsset(name);
 		SkiaFonts.AssetLoader = name => Task.FromResult(OpenAsset(name));
+		// Android's TextView balances word-wrapped paragraphs (BREAK_STRATEGY_HIGH_QUALITY).
+		Text.TextLayoutOptions.DefaultBreakStrategy = Text.TextBreakStrategy.HighQuality;
 		AndroidAccessibilitySettings.Start(activity);
 		StartMaui();
 	}
@@ -211,12 +213,16 @@ public sealed class AndroidSkiaApplication : SkiaMauiApplication
 			_activity.FinishAndRemoveTask();
 	}
 
-	/// <summary>Roboto (the platform's sans-serif) for text that sets no family.</summary>
+	/// <summary>
+	/// Roboto (the platform's sans-serif, which every Android has) for text that sets no family. Skia's font manager
+	/// reads the system font configuration when it's first used: that happens on a worker thread while MAUI starts on
+	/// the UI thread, instead of in front of it.
+	/// </summary>
 	static void ConfigureFonts()
 	{
-		var system = SkiaSharp.SKFontManager.Default.MatchFamily("sans-serif");
-		if (system is { GlyphCount: > 0 })
-			SkiaFonts.DefaultFamily = "sans-serif";
+		SkiaFonts.DefaultFamily = "sans-serif";
+		// Not disposed: the UI thread may be handed the same typeface wrapper meanwhile.
+		Task.Run(static () => SkiaSharp.SKFontManager.Default.MatchFamily("sans-serif"));
 	}
 
 	/// <summary>The app's Android assets (AndroidAsset items: MauiFont, MauiImage and raw files), read into memory so they can seek.</summary>

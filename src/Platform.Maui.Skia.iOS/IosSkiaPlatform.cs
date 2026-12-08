@@ -72,11 +72,16 @@ public abstract class IosSkiaApplication : SkiaMauiApplication
 		return new IosSkiaWindowHost(this, scene, window);
 	}
 
-	/// <summary>The system UI font (San Francisco) for text that sets no family.</summary>
+	/// <summary>
+	/// The system UI font (San Francisco) for text that sets no family, and CoreText's text metrics: a font's own
+	/// size-specific tracking, and a LineHeight's extra space above the text.
+	/// </summary>
 	static void ConfigureFonts()
 	{
 		var system = SkiaSharp.SKFontManager.Default.MatchFamily(".AppleSystemUIFont");
 		SkiaFonts.DefaultFamily = system is { GlyphCount: > 0 } ? ".AppleSystemUIFont" : "Helvetica Neue";
+		SkiaFonts.ApplyTrackingTables = true;
+		SkiaFonts.ExtraLineHeightAbove = true;
 	}
 
 	/// <summary>Files from the app bundle, where MauiImage, MauiAsset and BundleResource items are copied.</summary>

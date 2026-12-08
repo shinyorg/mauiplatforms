@@ -125,21 +125,30 @@ public class SkiaTabBar : SkiaView
 
 	public override Size Measure(double widthConstraint, double heightConstraint) => new(double.IsFinite(widthConstraint) ? widthConstraint : 400, PreferredHeight);
 
+	/// <summary>
+	/// The part of the bar under the system's UI (the home indicator or navigation bar below a bottom bar, the status
+	/// bar above a top one, landscape side rails): the background covers it, the tabs stay out of it. The bar's frame
+	/// includes it.
+	/// </summary>
+	public Thickness SafeInsets { get; set; }
+
 	Rect TabRect(int index)
 	{
 		if (_tabs.Count == 0)
 			return Rect.Zero;
+		var safe = SafeInsets;
+		var area = new Rect(safe.Left, safe.Top, Math.Max(0, Width - safe.HorizontalThickness), Math.Max(0, Height - safe.VerticalThickness));
 		if (FillWidth || Placement == SkiaTabBarPlacement.Bottom)
 		{
-			var width = Width / _tabs.Count;
-			var x = IsRightToLeft ? Width - (index + 1) * width : index * width;
-			return new Rect(x, 0, width, Height);
+			var width = area.Width / _tabs.Count;
+			var x = IsRightToLeft ? area.Width - (index + 1) * width : index * width;
+			return new Rect(area.X + x, area.Y, width, area.Height);
 		}
 		var left = 8.0;
 		for (var i = 0; i < index; i++)
 			left += _tabs[i].Title.Size.Width + 32;
 		var w = _tabs[index].Title.Size.Width + 32;
-		return new Rect(IsRightToLeft ? Width - left - w : left, 0, w, Height);
+		return new Rect(area.X + (IsRightToLeft ? area.Width - left - w : left), area.Y, w, area.Height);
 	}
 
 	int TabAt(Point p) => Enumerable.Range(0, _tabs.Count).FirstOrDefault(i => TabRect(i).Contains(p), -1);
@@ -229,13 +238,12 @@ public class SkiaTabBar : SkiaView
 
 	static void DrawTitle(SKCanvas canvas, TextLayout title, double x, double y, double maxWidth, SKColor color)
 	{
-		// The layout was made in black: tint it with the state color through a color filter.
-		using var layer = new SKPaint { ColorFilter = SKColorFilter.CreateBlendMode(color, SKBlendMode.SrcIn) };
 		var bounds = new SKRect((float)x - 2, (float)y - 2, (float)(x + Math.Min(title.Size.Width, maxWidth) + 2), (float)(y + title.Size.Height + 2));
-		canvas.SaveLayer(bounds, layer);
+		var save = canvas.Save();
 		canvas.ClipRect(bounds);
-		title.Draw(canvas, (float)x, (float)y, (float)Math.Min(title.Size.Width, maxWidth));
-		canvas.Restore();
+		// In the state color; emoji in a title keep their colors.
+		title.Draw(canvas, (float)x, (float)y, (float)Math.Min(title.Size.Width, maxWidth), color);
+		canvas.RestoreToCount(save);
 	}
 
 	static void DrawIcon(SKCanvas canvas, SkiaTab tab, Rect rect, SKColor color)

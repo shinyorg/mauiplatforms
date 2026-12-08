@@ -102,6 +102,11 @@ public static class SkiaFonts
 		Generation++;
 		Cache.Clear();
 		CharacterFallbacks.Clear();
+		lock (SizedGate)
+		{
+			Sized.Clear();
+			TrackingTables.Clear();
+		}
 		FontsChanged?.Invoke(null, EventArgs.Empty);
 	}
 
@@ -109,6 +114,7 @@ public static class SkiaFonts
 	public static SKTypeface Resolve(string? family, int weight, bool italic)
 	{
 		family = Normalize(family) ?? Normalize(SkiaTheme.Current.FontFamily) ?? DefaultFamily;
+		(family, weight) = FromSystemFontName(family, weight);
 		var key = (family ?? "", weight, italic);
 		if (Cache.TryGetValue(key, out var cached))
 			return cached;
@@ -156,6 +162,30 @@ public static class SkiaFonts
 	/// <summary>The color emoji typeface, if one is loaded or on the system (null in the browser, where the host draws emoji).</summary>
 	public static SKTypeface? ResolveEmoji(int weight, bool italic) => ResolveCharacter(0x1F600, weight, italic);
 
+	/// <summary>
+	/// Apple's private names for the system font with a weight (".SFUI-Semibold", ".SFUIText-Bold"), which MAUI apps set
+	/// on iOS and UIFont resolves: the host's UI font at that weight (or the requested one, when heavier).
+	/// </summary>
+	static (string? Family, int Weight) FromSystemFontName(string? family, int weight)
+	{
+		if (family is null || !family.StartsWith(".SF", StringComparison.OrdinalIgnoreCase) || AppFonts.ContainsKey(family))
+			return (family, weight);
+		var dash = family.LastIndexOf('-');
+		var named = (dash < 0 ? "" : family[(dash + 1)..]).ToLowerInvariant() switch
+		{
+			"ultralight" => 100,
+			"thin" => 200,
+			"light" => 300,
+			"medium" => 500,
+			"semibold" => 600,
+			"bold" => 700,
+			"heavy" => 800,
+			"black" => 900,
+			_ => 400,
+		};
+		return (DefaultFamily, Math.Max(weight, named));
+	}
+
 	/// <summary>"File.ttf#Family" (the Forms form) names the family after the '#'.</summary>
 	static string? Normalize(string? family)
 	{
@@ -169,6 +199,77 @@ public static class SkiaFonts
 
 	public static int ToSkiaWeight(FontWeight weight) => (int)weight;
 
+	// ── Optical size and tracking ───────────────────────────────────────────
+
+	const uint OpszTag = 0x6F70737A; // 'opsz'
+	const uint TrakTag = 0x7472616B; // 'trak'
+	static readonly object SizedGate = new();
+	static readonly Dictionary<(SKTypeface Typeface, float Size), SKTypeface> Sized = new();
+	static readonly Dictionary<SKTypeface, TrackingTable?> TrackingTables = new();
+
+	/// <summary>
+	/// The platform's text stack applies a font's size-specific tracking (its AAT 'trak' table), as Apple's CoreText
+	/// does: San Francisco is tightened at body sizes and loosened at small ones. Set by the Apple hosts; HarfBuzz
+	/// doesn't apply it to OpenType fonts.
+	/// </summary>
+	public static bool ApplyTrackingTables { get; set; }
+
+	/// <summary>
+	/// A line taller than its font (a Label's LineHeight) gets the extra space above its text, as UIKit's
+	/// lineHeightMultiple does, instead of half above and half below (CSS). Set by the Apple hosts.
+	/// </summary>
+	public static bool ExtraLineHeightAbove { get; set; }
+
+	/// <summary>
+	/// The typeface as drawn at <paramref name="size"/>: a variable font with an optical size axis is set to the size
+	/// (within the axis' range), as CoreText and browsers do automatically (San Francisco is its Text cut at body
+	/// sizes and its Display cut from 28 on). Other typefaces come back as they are.
+	/// </summary>
+	public static SKTypeface ForSize(SKTypeface typeface, float size)
+	{
+		if (!(size > 0) || typeface.VariationDesignParameterCount <= 0)
+			return typeface;
+		lock (SizedGate)
+		{
+			if (Sized.TryGetValue((typeface, size), out var cached))
+				return cached;
+			var result = typeface;
+			var axis = typeface.VariationDesignParameters.FirstOrDefault(a => a.Tag == OpszTag);
+			if (axis.Tag == OpszTag)
+			{
+				var opsz = Math.Clamp(size, axis.Min, axis.Max);
+				var current = typeface.VariationDesignPosition.FirstOrDefault(c => c.Axis == OpszTag);
+				var differs = current.Axis != OpszTag || Math.Abs(current.Value - opsz) > 0.001f;
+				var clone = differs ? typeface.Clone([new SKFontVariationPositionCoordinate { Axis = OpszTag, Value = opsz }]) : null;
+				result = clone ?? typeface;
+			}
+			Sized[(typeface, size)] = result;
+			return result;
+		}
+	}
+
+	/// <summary>
+	/// The typeface's own tracking at <paramref name="size"/>, in ems, added to every glyph's advance: its 'trak'
+	/// table's normal track, interpolated between the sizes it lists, under <see cref="ApplyTrackingTables"/>; 0
+	/// otherwise.
+	/// </summary>
+	public static float Tracking(SKTypeface typeface, float size)
+	{
+		if (!ApplyTrackingTables || !(size > 0))
+			return 0;
+		TrackingTable? table;
+		lock (SizedGate)
+		{
+			if (!TrackingTables.TryGetValue(typeface, out table))
+			{
+				table = typeface.GetTableSize(TrakTag) > 0 ? TrackingTable.Parse(typeface.GetTableData(TrakTag)) : null;
+				TrackingTables[typeface] = table;
+			}
+		}
+		var unitsPerEm = typeface.UnitsPerEm > 0 ? typeface.UnitsPerEm : 1000;
+		return table is null ? 0 : table.At(size) / unitsPerEm;
+	}
+
 	/// <summary>Loads a typeface from a stream, or null when the data isn't a font.</summary>
 	public static SKTypeface? Load(Stream stream)
 	{
@@ -176,6 +277,77 @@ public static class SkiaFonts
 		stream.CopyTo(memory);
 		using var data = SKData.CreateCopy(memory.ToArray());
 		return SKTypeface.FromData(data);
+	}
+}
+
+/// <summary>
+/// The normal (0) horizontal track of an AAT 'trak' table: tracking in font units at each listed point size, linear
+/// between them and held beyond the ends, as CoreText applies it.
+/// </summary>
+internal sealed class TrackingTable
+{
+	readonly float[] _sizes;
+	readonly float[] _values;
+
+	TrackingTable(float[] sizes, float[] values)
+	{
+		_sizes = sizes;
+		_values = values;
+	}
+
+	/// <summary>The table, or null when it has no horizontal normal track (or isn't a 'trak' table).</summary>
+	public static TrackingTable? Parse(byte[] data)
+	{
+		static int U16(byte[] d, int o) => d[o] << 8 | d[o + 1];
+		static int I32(byte[] d, int o) => d[o] << 24 | d[o + 1] << 16 | d[o + 2] << 8 | d[o + 3];
+		try
+		{
+			// Header: version (Fixed), format, horizOffset, vertOffset, reserved.
+			if (data.Length < 12)
+				return null;
+			var horizontal = U16(data, 6);
+			if (horizontal == 0)
+				return null;
+			// TrackData: nTracks, nSizes, sizeTableOffset, then per track: track (Fixed), nameIndex, offset.
+			var tracks = U16(data, horizontal);
+			var count = U16(data, horizontal + 2);
+			var sizeTable = I32(data, horizontal + 4);
+			if (count == 0)
+				return null;
+			var sizes = new float[count];
+			for (var i = 0; i < count; i++)
+				sizes[i] = I32(data, sizeTable + i * 4) / 65536f;
+			var normal = Enumerable.Range(0, tracks)
+				.Select(t => horizontal + 8 + t * 8)
+				.Where(entry => I32(data, entry) == 0)
+				.Select(entry => U16(data, entry + 6))
+				.DefaultIfEmpty(-1)
+				.First();
+			if (normal < 0)
+				return null;
+			var values = new float[count];
+			for (var i = 0; i < count; i++)
+				values[i] = (short)U16(data, normal + i * 2);
+			return new TrackingTable(sizes, values);
+		}
+		catch (IndexOutOfRangeException)
+		{
+			// A truncated table tracks nothing.
+			return null;
+		}
+	}
+
+	/// <summary>The tracking at <paramref name="size"/> points, in font units.</summary>
+	public float At(float size)
+	{
+		if (size <= _sizes[0])
+			return _values[0];
+		var upper = Array.FindIndex(_sizes, s => s >= size);
+		if (upper < 0)
+			return _values[^1];
+		var lower = upper - 1;
+		var t = (size - _sizes[lower]) / (_sizes[upper] - _sizes[lower]);
+		return _values[lower] + (_values[upper] - _values[lower]) * t;
 	}
 }
 

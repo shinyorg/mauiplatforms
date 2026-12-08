@@ -351,17 +351,26 @@ public class SkiaNavigationBar : SkiaView
 		SkiaMenu.ShowBelow(root, entries, _more.BoundsInRoot(), alignEnd: true);
 	}
 
-	/// <summary>Places the children in a bar <paramref name="width"/> wide.</summary>
-	public void LayoutBar(double width)
+	/// <summary>
+	/// The part of the bar under the system's UI (the status bar, a landscape notch): the background covers it, the
+	/// buttons and title stay out of it, as UIKit's and Material's bars do. The bar's frame includes it.
+	/// </summary>
+	public Thickness SafeInsets { get; set; }
+
+	/// <summary>Places the children in a bar <paramref name="frameWidth"/> wide (its <see cref="SafeInsets"/> included).</summary>
+	public void LayoutBar(double frameWidth)
 	{
-		var height = Height > 0 ? Height : DefaultHeight;
+		var safe = SafeInsets;
+		var top = safe.Top;
+		var height = Math.Max(0, (Height > 0 ? Height : DefaultHeight + top) - top);
+		var width = Math.Max(0, frameWidth - safe.HorizontalThickness);
 		var rtl = IsRightToLeft;
-		double Place(double x, double w) => rtl ? width - x - w : x;
+		double Place(double x, double w) => safe.Left + (rtl ? width - x - w : x);
 
 		var left = 4.0;
 		if (Leading.IsVisible)
 		{
-			Leading.Frame = new Rect(Place(left, 48), (height - 48) / 2, 48, 48);
+			Leading.Frame = new Rect(Place(left, 48), top + (height - 48) / 2, 48, 48);
 			left += 52;
 		}
 		else
@@ -372,13 +381,13 @@ public class SkiaNavigationBar : SkiaView
 		var right = 4.0;
 		if (_more.IsVisible)
 		{
-			_more.Frame = new Rect(Place(width - right - 48, 48), (height - 48) / 2, 48, 48);
+			_more.Frame = new Rect(Place(width - right - 48, 48), top + (height - 48) / 2, 48, 48);
 			right += 48;
 		}
 		foreach (var item in Enumerable.Reverse(_items))
 		{
 			var size = item.Measure(double.PositiveInfinity, height);
-			item.Frame = new Rect(Place(width - right - size.Width, size.Width), (height - size.Height) / 2, size.Width, size.Height);
+			item.Frame = new Rect(Place(width - right - size.Width, size.Width), top + (height - size.Height) / 2, size.Width, size.Height);
 			right += size.Width + 4;
 		}
 		right = Math.Max(right, 16);
@@ -388,12 +397,12 @@ public class SkiaNavigationBar : SkiaView
 		{
 			var size = _titleViewVirtual.Measure(titleWidth, height);
 			var h = Math.Min(height, size.Height > 0 ? size.Height : height);
-			_titleViewVirtual.Arrange(new Rect(Place(left, titleWidth), (height - h) / 2, titleWidth, h));
+			_titleViewVirtual.Arrange(new Rect(Place(left, titleWidth), top + (height - h) / 2, titleWidth, h));
 		}
 		else
 		{
 			var size = _title.Measure(titleWidth, height);
-			_title.Frame = new Rect(Place(left, titleWidth), (height - size.Height) / 2, titleWidth, size.Height);
+			_title.Frame = new Rect(Place(left, titleWidth), top + (height - size.Height) / 2, titleWidth, size.Height);
 		}
 	}
 

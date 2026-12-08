@@ -37,6 +37,12 @@ public sealed record SkiaTheme
 	/// <summary>Opacity of a disabled control.</summary>
 	public float DisabledOpacity { get; init; } = 0.38f;
 
+	/// <summary>
+	/// Shell flyout item rows and the pane's default width. The built-in themes use the platform's native MAUI defaults
+	/// on Android and iOS (<see cref="SkiaFlyoutItemStyle.For"/>) and the drawn look elsewhere.
+	/// </summary>
+	public SkiaFlyoutItemStyle FlyoutItem { get; init; } = new();
+
 	public static SkiaTheme Light { get; set; } = new()
 	{
 		Background = SKColor.Parse("#FEFBFF"),
@@ -50,6 +56,7 @@ public sealed record SkiaTheme
 		PrimaryContainer = SKColor.Parse("#EADDFF"),
 		Error = SKColor.Parse("#B3261E"),
 		Scrim = new SKColor(0, 0, 0, 0x66),
+		FlyoutItem = SkiaFlyoutItemStyle.For(SkiaFlyoutItemStyle.CurrentLook, dark: false),
 	};
 
 	public static SkiaTheme Dark { get; set; } = new()
@@ -65,6 +72,7 @@ public sealed record SkiaTheme
 		PrimaryContainer = SKColor.Parse("#4F378B"),
 		Error = SKColor.Parse("#F2B8B5"),
 		Scrim = new SKColor(0, 0, 0, 0x99),
+		FlyoutItem = SkiaFlyoutItemStyle.For(SkiaFlyoutItemStyle.CurrentLook, dark: true),
 	};
 
 	/// <summary>The theme the system asks for (reported by the host).</summary>
@@ -92,6 +100,7 @@ public sealed record SkiaTheme
 		PrimaryContainer = SKColor.Parse("#D6C7FF"),
 		Error = SKColor.Parse("#8C0009"),
 		Scrim = new SKColor(0, 0, 0, 0xB3),
+		FlyoutItem = SkiaFlyoutItemStyle.For(SkiaFlyoutItemStyle.CurrentLook, dark: false, highContrast: true),
 		FocusRingWidth = 3,
 	};
 
@@ -109,6 +118,7 @@ public sealed record SkiaTheme
 		PrimaryContainer = SKColor.Parse("#6A4FB3"),
 		Error = SKColor.Parse("#FFD2CC"),
 		Scrim = new SKColor(0, 0, 0, 0xCC),
+		FlyoutItem = SkiaFlyoutItemStyle.For(SkiaFlyoutItemStyle.CurrentLook, dark: true, highContrast: true),
 		FocusRingWidth = 3,
 	};
 

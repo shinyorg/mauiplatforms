@@ -30,10 +30,11 @@ public sealed record TextStyle
 		var bold = SkiaAccessibilitySettings.BoldText;
 		if (!AutoScale || (Math.Abs(scale - 1) < 0.001 && !bold))
 			return this;
+		var size = (float)SkiaAccessibilitySettings.ScaleFontSize(FontSize);
 		return this with
 		{
-			FontSize = (float)(FontSize * scale),
-			CharacterSpacing = (float)(CharacterSpacing * scale),
+			FontSize = size,
+			CharacterSpacing = FontSize > 0 ? CharacterSpacing * size / FontSize : CharacterSpacing,
 			FontWeight = bold ? Math.Min(900, Math.Max(600, FontWeight + 200)) : FontWeight,
 			AutoScale = false,
 		};
@@ -68,6 +69,25 @@ public sealed record TextLayoutOptions
 	/// right edge. Otherwise each paragraph takes its direction from its first strong character.
 	/// </summary>
 	public bool IsRightToLeft { get; init; }
+
+	/// <summary>How word-wrapped text picks its line breaks (the host's platform default unless set).</summary>
+	public TextBreakStrategy BreakStrategy { get; init; } = DefaultBreakStrategy;
+
+	/// <summary>The platform's default: Android's text views balance paragraphs (HighQuality), other platforms fill each line.</summary>
+	public static TextBreakStrategy DefaultBreakStrategy { get; set; } = TextBreakStrategy.Simple;
+}
+
+/// <summary>How word-wrapped text picks its line breaks.</summary>
+public enum TextBreakStrategy
+{
+	/// <summary>Each line takes as many words as fit (UIKit, AppKit, the browser, an Android text field).</summary>
+	Simple,
+
+	/// <summary>
+	/// Breaks chosen over the whole paragraph for even lines, as Android's TextView (BREAK_STRATEGY_HIGH_QUALITY): the
+	/// space left on every line but the last counts against a set of breaks, squared, plus a cost for each line.
+	/// </summary>
+	HighQuality,
 }
 
 /// <summary>A run of characters drawn with one font, style and direction, on one line: shaped glyphs placed left to right.</summary>
@@ -276,7 +296,8 @@ public sealed class TextLayout
 					{
 						font = _fonts.Count;
 						fonts[(typeface, style.FontSize, embolden, skew)] = font;
-						_fonts.Add((typeface, CreateFont(typeface, style)));
+						var sized = SkiaFonts.ForSize(typeface, style.FontSize);
+						_fonts.Add((sized, CreateFont(sized, style)));
 					}
 					if (!pieces.TryGetValue((font, style), out piece))
 					{
@@ -336,7 +357,8 @@ public sealed class TextLayout
 		if (_rasterPieceByStyle.TryGetValue(style, out var piece))
 			return piece;
 		piece = _pieces.Count;
-		_fonts.Add((primary, CreateFont(primary, style)));
+		var sized = SkiaFonts.ForSize(primary, style.FontSize);
+		_fonts.Add((sized, CreateFont(sized, style)));
 		_pieces.Add((_fonts.Count - 1, style));
 		_rasterPieces.Add(piece);
 		_rasterPieceByStyle[style] = piece;
@@ -485,7 +507,7 @@ public sealed class TextLayout
 
 		var (typeface, font) = _fonts[_pieces[piece].Font];
 		var rtl = (_levels[start] & 1) == 1;
-		var shaped = TextShaper.Shape(typeface, _text, start, end - start, rtl, script);
+		var shaped = TextShaper.Shape(typeface, _text, start, end - start, rtl, script, SkiaFonts.Tracking(typeface, font.Size));
 		_items.Add(new ShapingItem(start, end, _pieces[piece].Font, _levels[start], shaped, false));
 
 		// Each cluster's width, spread evenly over the graphemes inside it (caret positions inside a ligature).
@@ -578,8 +600,12 @@ public sealed class TextLayout
 		var characterWrap = _options.LineBreakMode == LineBreakMode.CharacterWrap;
 		var ranges = new List<(int Start, int End, int ContentEnd)>();
 
+		var optimal = wraps && !characterWrap && _options.BreakStrategy == TextBreakStrategy.HighQuality ? OptimalLines(maxWidth) : null;
+		if (optimal is not null)
+			ranges.AddRange(optimal);
+
 		var lineStart = 0;
-		var done = false;
+		var done = optimal is not null;
 		while (!done)
 		{
 			var (end, contentEnd, hard) = NextLine(lineStart, wraps, maxWidth, characterWrap);
@@ -628,6 +654,110 @@ public sealed class TextLayout
 		}
 
 		Size = new Size(Math.Ceiling(maxLineWidth), Math.Ceiling(y));
+	}
+
+	/// <summary>
+	/// The lines of word-wrapped text with breaks chosen per paragraph as Android's minikin does for high quality: the
+	/// least total of (space left)² on each line but the last plus a penalty per line of font size × line width. Null when
+	/// a word doesn't fit a line by itself (the simple breaker then breaks it mid-word).
+	/// </summary>
+	List<(int Start, int End, int ContentEnd)>? OptimalLines(float maxWidth)
+	{
+		var prefix = new float[_text.Length + 1];
+		for (var i = 0; i < _text.Length; i++)
+			prefix[i + 1] = prefix[i] + _advances[i];
+		var fontSize = _spans.Length > 0 ? _spans.Max(s => s.Style.FontSize) : 14f;
+		var linePenalty = fontSize * maxWidth;
+
+		var lines = new List<(int Start, int End, int ContentEnd)>();
+		var start = 0;
+		var done = false;
+		while (!done)
+		{
+			var hard = start;
+			while (hard < _text.Length && !IsLineBreak(_text[hard]))
+				hard++;
+			var paragraph = OptimalParagraph(start, hard, maxWidth, linePenalty, prefix);
+			if (paragraph is null)
+				return null;
+			if (hard < _text.Length)
+			{
+				var length = _text[hard] == '\r' && hard + 1 < _text.Length && _text[hard + 1] == '\n' ? 2 : 1;
+				// The paragraph's last line ends at its line break, as the simple breaker's does.
+				paragraph[^1] = (paragraph[^1].Start, hard + length, hard);
+				start = hard + length;
+				// A trailing line break starts an empty last line (the caret goes there).
+				if (start >= _text.Length)
+				{
+					lines.AddRange(paragraph);
+					lines.Add((_text.Length, _text.Length, _text.Length));
+					done = true;
+				}
+				else
+				{
+					lines.AddRange(paragraph);
+				}
+			}
+			else
+			{
+				lines.AddRange(paragraph);
+				done = true;
+			}
+		}
+		return lines;
+	}
+
+	List<(int Start, int End, int ContentEnd)>? OptimalParagraph(int from, int to, float maxWidth, float linePenalty, float[] prefix)
+	{
+		// Break candidates: the paragraph's start, each break opportunity inside it, and its end.
+		var breaks = new List<int> { from };
+		breaks.AddRange(Enumerable.Range(from + 1, Math.Max(0, to - from - 1)).Where(k => CanBreakAfter(k - 1) && IsClusterStart(k) && !IsSpace(_text[k])));
+		breaks.Add(to);
+		if (to == from)
+			return [(from, to, to)];
+
+		var count = breaks.Count;
+		var best = new double[count];
+		var previous = new int[count];
+		for (var j = 1; j < count; j++)
+		{
+			best[j] = double.PositiveInfinity;
+			var contentEnd = TrimSpaces(from, breaks[j]);
+			var isLast = j == count - 1;
+			var i = j - 1;
+			var fits = true;
+			while (i >= 0 && fits)
+			{
+				var lineStart = breaks[i];
+				var width = prefix[contentEnd] - prefix[lineStart];
+				fits = width <= maxWidth + 0.01f;
+				if (fits && !double.IsPositiveInfinity(best[i]))
+				{
+					var slack = maxWidth - width;
+					var score = best[i] + (isLast ? 0 : (double)slack * slack) + linePenalty;
+					if (score < best[j])
+					{
+						best[j] = score;
+						previous[j] = i;
+					}
+				}
+				i--;
+			}
+			if (double.IsPositiveInfinity(best[j]))
+				return null;
+		}
+
+		var lines = new List<(int Start, int End, int ContentEnd)>();
+		for (var j = count - 1; j > 0; j = previous[j])
+			lines.Insert(0, (breaks[previous[j]], breaks[j], TrimSpaces(breaks[previous[j]], breaks[j])));
+		return lines;
+	}
+
+	int TrimSpaces(int start, int end)
+	{
+		while (end > start && IsSpace(_text[end - 1]))
+			end--;
+		return end;
 	}
 
 	/// <summary>Finds where the line starting at <paramref name="start"/> ends: (next line's start, end of its visible content, ended by a line break).</summary>
@@ -863,7 +993,7 @@ public sealed class TextLayout
 		var (typeface, font, style) = piece >= 0
 			? (_fonts[_pieces[piece].Font].Typeface, _fonts[_pieces[piece].Font].Font, _pieces[piece].Style)
 			: DefaultFont();
-		var shaped = TextShaper.Shape(typeface, Ellipsis, 0, Ellipsis.Length, false, Script.Common);
+		var shaped = TextShaper.Shape(typeface, Ellipsis, 0, Ellipsis.Length, false, Script.Common, SkiaFonts.Tracking(typeface, font.Size));
 		var positions = new SKPoint[shaped.Glyphs.Length];
 		var pen = 0f;
 		for (var g = 0; g < positions.Length; g++)
@@ -879,7 +1009,7 @@ public sealed class TextLayout
 
 	(SKTypeface Typeface, SKFont Font, TextStyle Style) DefaultFont()
 	{
-		var typeface = SkiaFonts.Resolve(_defaultStyle.FontFamily, _defaultStyle.FontWeight, _defaultStyle.Italic);
+		var typeface = SkiaFonts.ForSize(SkiaFonts.Resolve(_defaultStyle.FontFamily, _defaultStyle.FontWeight, _defaultStyle.Italic), _defaultStyle.FontSize);
 		return (typeface, CreateFont(typeface, _defaultStyle), _defaultStyle);
 	}
 
@@ -901,7 +1031,11 @@ public sealed class TextLayout
 		var height = _options.LineHeight > 0 ? natural * _options.LineHeight : natural;
 		line.Top = top;
 		line.Height = height;
-		line.Baseline = top + (height - (ascent + descent)) / 2 + ascent;
+		// The font's leading is split above and below; a LineHeight's extra space goes above the text on Apple
+		// platforms (UIKit's lineHeightMultiple), else half above and half below.
+		var extra = height - natural;
+		var above = SkiaFonts.ExtraLineHeightAbove ? extra : extra / 2;
+		line.Baseline = top + above + leading / 2 + ascent;
 	}
 
 	// ── Drawing ─────────────────────────────────────────────────────────────
@@ -931,6 +1065,13 @@ public sealed class TextLayout
 
 	/// <summary>Draws the text with its top-left at (<paramref name="x"/>, <paramref name="y"/>), aligned in a box <paramref name="boxWidth"/> wide.</summary>
 	public void Draw(SKCanvas canvas, float x, float y, float boxWidth, float opacity = 1)
+		=> Draw(canvas, x, y, boxWidth, null, opacity);
+
+	/// <summary>
+	/// Draws the text in <paramref name="color"/> instead of its styles' colors (state colors: selected, pressed). Color
+	/// glyphs (emoji) keep their own colors, which tinting a layer with a color filter would flatten.
+	/// </summary>
+	public void Draw(SKCanvas canvas, float x, float y, float boxWidth, SKColor? color, float opacity = 1)
 	{
 		using var paint = new SKPaint { IsAntialias = true };
 		foreach (var line in _lines)
@@ -939,7 +1080,7 @@ public sealed class TextLayout
 			foreach (var run in line.Runs)
 			{
 				var runX = lineX + run.X;
-				var color = run.Style.Color.WithOpacity(opacity);
+				var runColor = (color ?? run.Style.Color).WithOpacity(opacity);
 
 				if (run.Style.BackgroundColor is { } background)
 				{
@@ -947,7 +1088,7 @@ public sealed class TextLayout
 					canvas.DrawRect(runX, y + line.Top, run.Width, line.Height, paint);
 				}
 
-				paint.Color = color;
+				paint.Color = runColor;
 				DrawRun(canvas, run, runX, y + line.Baseline, paint);
 
 				if (run.Style.Decorations != TextDecorations.None)
