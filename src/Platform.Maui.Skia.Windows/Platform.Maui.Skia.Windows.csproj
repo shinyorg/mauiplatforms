@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- Plain Win32, no Windows App SDK: net11.0-windows (no OS version) makes NuGet pick MAUI's platform-agnostic
+             net11.0 assemblies over its WinUI net11.0-windows10.0.x ones, exactly what a drawn backend needs. -->
+        <TargetFramework>$(BaseTargetFramework)-windows</TargetFramework>
+        <!-- Builds on macOS and Linux too (CI packs the Skia packages on a Mac). -->
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <RootNamespace>Microsoft.Maui.Platform.Skia.Windows</RootNamespace>
+        <PackageId>Platform.Maui.Skia.Windows</PackageId>
+        <PackageVersion>$(SkiaPackageVersion)</PackageVersion>
+        <Description>The Windows (Win32) host for Platform.Maui.Skia: each MAUI window is one HWND that Skia draws the whole UI into, on Direct3D 12 (falling back to OpenGL, then the CPU). No Windows App SDK.</Description>
+        <PackageTags>$(PackageTags) skia windows win32 direct3d</PackageTags>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Platform.Maui.Skia.Windows.Essentials" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="SkiaSharp" Version="$(SkiaBackendSkiaSharpVersion)" />
+        <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="$(SkiaBackendSkiaSharpVersion)" />
+        <!-- HarfBuzz text shaping in the core (and the Shiny Office controls). -->
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.Win32" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!-- App identity through runtimeconfig.json, and MauiImage/MauiFont/MauiAsset items copied next to the executable. -->
+    <ItemGroup>
+        <None Include="buildTransitive\Platform.Maui.Skia.Windows.targets" Pack="true" PackagePath="build;buildTransitive" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

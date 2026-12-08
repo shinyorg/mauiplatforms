@@ -54,4 +54,8 @@
     <Project Path="src/Platform.Maui.Skia.Linux/Platform.Maui.Skia.Linux.csproj"/>
     <Project Path="src/Platform.Maui.Skia.Linux.Essentials/Platform.Maui.Skia.Linux.Essentials.csproj"/>
     <Project Path="samples/SampleSkia/SampleSkia.Linux/SampleSkia.Linux.csproj"/>
+    <Project Path="src/Platform.Maui.Skia.Windows/Platform.Maui.Skia.Windows.csproj"/>
+    <Project Path="src/Platform.Maui.Skia.Windows.Essentials/Platform.Maui.Skia.Windows.Essentials.csproj"/>
+    <Project Path="samples/SampleSkia/SampleSkia.Windows/SampleSkia.Windows.csproj"/>
+    <Project Path="tests/Platform.Maui.Skia.Windows.Tests/Platform.Maui.Skia.Windows.Tests.csproj"/>
 </Solution>

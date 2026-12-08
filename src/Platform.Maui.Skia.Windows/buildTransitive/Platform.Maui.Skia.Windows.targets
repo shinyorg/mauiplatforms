@@ -1,0 +1,49 @@
+<Project>
+  <!--
+    The Skia Windows (Win32) host's build support for apps.
+
+    The app's identity for IAppInfo goes through runtimeconfig.json (AppContext.GetData) rather than assembly
+    attributes, which only reflection could read.
+  -->
+  <ItemGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
+    <RuntimeHostConfigurationOption Include="Platform.Maui.Skia.ApplicationTitle" Value="$(ApplicationTitle)" Condition="'$(ApplicationTitle)' != ''" />
+    <RuntimeHostConfigurationOption Include="Platform.Maui.Skia.ApplicationId" Value="$(ApplicationId)" Condition="'$(ApplicationId)' != ''" />
+    <RuntimeHostConfigurationOption Include="Platform.Maui.Skia.ApplicationDisplayVersion" Value="$(ApplicationDisplayVersion)" Condition="'$(ApplicationDisplayVersion)' != ''" />
+    <RuntimeHostConfigurationOption Include="Platform.Maui.Skia.ApplicationVersion" Value="$(ApplicationVersion)" Condition="'$(ApplicationVersion)' != ''" />
+  </ItemGroup>
+
+  <!--
+    MAUI resources: an app's MauiImage, MauiFont and MauiAsset items, as a MAUI single project lists them, are copied next
+    to the executable, where the host loads them by name: fonts by file name (ConfigureFonts), images by name, raw assets
+    by their LogicalName (FileSystem.OpenAppPackageFileAsync). Nothing is resized: the drawn backend scales images itself.
+    A project that lists none gets nothing, so apps that copy their files as Content items (SampleSkia.Windows) are
+    unaffected.
+  -->
+  <ItemGroup>
+    <AvailableItemName Include="MauiAsset" />
+    <AvailableItemName Include="MauiImage" />
+    <AvailableItemName Include="MauiFont" />
+  </ItemGroup>
+
+  <Target Name="_SkiaWindowsMauiResources" BeforeTargets="AssignTargetPaths"
+          Condition="'$(UseMaui)' != 'true' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
+    <ItemGroup>
+      <_SkiaWindowsMauiResource Include="@(MauiImage->Distinct())">
+        <SkiaPath Condition="'%(MauiImage.Link)' != ''">$([System.IO.Path]::GetFileNameWithoutExtension('%(MauiImage.Link)'))%(MauiImage.Extension)</SkiaPath>
+        <SkiaPath Condition="'%(MauiImage.Link)' == ''">%(MauiImage.Filename)%(MauiImage.Extension)</SkiaPath>
+      </_SkiaWindowsMauiResource>
+      <_SkiaWindowsMauiResource Include="@(MauiFont->Distinct())">
+        <SkiaPath>%(Filename)%(Extension)</SkiaPath>
+      </_SkiaWindowsMauiResource>
+      <_SkiaWindowsMauiResource Include="@(MauiAsset->Distinct())">
+        <SkiaPath Condition="'%(MauiAsset.LogicalName)' != ''">%(MauiAsset.LogicalName)</SkiaPath>
+        <SkiaPath Condition="'%(MauiAsset.LogicalName)' == ''">%(MauiAsset.RecursiveDir)%(MauiAsset.Filename)%(MauiAsset.Extension)</SkiaPath>
+      </_SkiaWindowsMauiResource>
+      <None Include="@(_SkiaWindowsMauiResource)">
+        <Link>%(_SkiaWindowsMauiResource.SkiaPath)</Link>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </None>
+    </ItemGroup>
+  </Target>
+</Project>

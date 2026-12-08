@@ -1,0 +1,214 @@
+# Windows host (Win32)
+
+`src/Platform.Maui.Skia.Windows` hosts the Skia-drawn backend in plain Win32 windows: no WinUI, no Windows App SDK,
+no XAML. Each MAUI window is one top-level HWND whose client area is a single GPU surface Skia draws the whole UI into.
+`src/Platform.Maui.Skia.Windows.Essentials` adds the MAUI Essentials, and `samples/SampleSkia/SampleSkia.Windows` is
+the gallery head.
+
+> **Status: built, never run.** Everything here was written and cross-compiled on a Mac (`EnableWindowsTargeting`).
+> Nothing has run on Windows yet. The platform-neutral parts (key and scan-code mapping, DPI and wheel arithmetic, menu
+> labels) are unit-tested (`tests/Platform.Maui.Skia.Windows.Tests`, 88 tests, run on any OS); the Win32, DXGI/D3D12,
+> WGL and IMM32 code is unverified. Run the [smoke test](#smoke-test) before relying on it.
+
+## Setup
+
+```xml
+<PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>   <!-- no OS version: see below -->
+    <OutputType>WinExe</OutputType>
+    <ApplicationTitle>My App</ApplicationTitle>
+    <ApplicationId>com.example.myapp</ApplicationId>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+</PropertyGroup>
+<ItemGroup>
+    <PackageReference Include="Platform.Maui.Skia.Windows" Version="..." />
+    <PackageReference Include="Platform.Maui.Skia.Windows.Essentials" Version="..." />
+</ItemGroup>
+```
+
+```csharp
+public class MyApp : WindowsSkiaApplication
+{
+    protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
+        .UseMauiAppSkiaWindows(_ => new App())
+        .UseSkiaWindowsEssentials()
+        .Build();
+}
+
+public static class Program
+{
+    [STAThread]
+    public static int Main(string[] args) => WindowsSkiaApplication.Run<MyApp>(args);
+}
+```
+
+- **`net11.0-windows` with no OS version** is what makes this work without the Windows App SDK: MAUI's packages ship
+  WinUI builds for `net11.0-windows10.0.19041` and up, which a `windows7.0` project can't use, so NuGet picks their
+  portable `net11.0` assemblies, exactly what a drawn backend needs (and the Shiny packages resolve the same way). No
+  `UseMaui`, so none of the WinUI build steps run.
+- `ApplicationTitle`, `ApplicationId`, `ApplicationDisplayVersion` and `ApplicationVersion` reach `IAppInfo` through
+  runtimeconfig.json (the package's buildTransitive targets), not assembly attributes.
+- `MauiImage`, `MauiFont` and `MauiAsset` items are copied next to the executable, where the host loads fonts and images
+  by name and `FileSystem.OpenAppPackageFileAsync` finds raw assets. (The gallery head lists its files as `Content`.)
+- `EnableWindowsTargeting=true` is set in the host projects, so they build (and pack) on macOS and Linux too.
+
+Running the gallery on Windows:
+
+```powershell
+dotnet run --project samples/SampleSkia/SampleSkia.Windows
+# Debug builds are console apps, so the backend's log shows: "[maui-skia] Drawing with Direct3D12."
+$env:SKIA_SNAPSHOT="C:\temp\shot.png"     # the first window as Skia drew it, to a PNG
+$env:SKIA_PAGE="Entry"                    # opens a gallery page at launch
+$env:SKIA_TOUR="C:\temp\tour"             # every page to a PNG, then quits
+$env:MAUI_SKIA_RENDERER="gl"              # d3d12 (default), gl or raster
+$env:MAUI_SKIA_D3D12_DEBUG="1"            # the D3D12 debug layer (needs the Graphics Tools optional feature)
+```
+
+## How it is built
+
+| File | What it does |
+|---|---|
+| `WindowsSkiaApplication.cs` | `WindowsSkiaApplication` (`Run<TApp>`, the message loop), `WindowsPlatform` (per-monitor-v2 DPI awareness, `EnableMouseInPointer`, the window classes, a message-only window for posted work), the dispatcher, dispatcher timers, a `SynchronizationContext` (await continuations come back to the UI thread), the frame ticker, `IAppInfo`, the light/dark theme from the registry |
+| `WindowsSkiaWindowHost.cs` | One window: `ISkiaWindowHost`, `ISkiaPositionedWindowHost`, `ISkiaNativeMenuBar`, `ISkiaFullScreenWindowHost`, and the window procedure (paint, size, DPI, activation, pointer, wheel, keyboard, cursor, close) |
+| `WindowsTextInput.cs` | The IME through IMM32 |
+| `WindowsMenuBar.cs` | MenuBarItems as an HMENU |
+| `WindowsClipboard.cs` | CF_UNICODETEXT |
+| `Rendering/` | `D3D12Renderer` (+ the shared `D3D12Device`), `WglRenderer`, `RasterRenderer`, and the fallback order |
+| `Input/` | Platform-neutral, unit-tested: `WindowsKeys` (virtual key and scan code to KeyboardEvent `key`/`code`, UTF-16 surrogate assembly for WM_CHAR), `WindowsUnits` (DPI and wheel math), `WindowsMenuText` (menu labels) |
+| `Interop/` | Source-generated `[LibraryImport]` P/Invoke (user32, kernel32, gdi32, imm32, dwmapi, shell32, opengl32), and DXGI/D3D12 COM calls as raw vtable calls through unmanaged function pointers |
+
+Zero reflection, as everywhere in the backend (NoReflection.props is imported): no `DllImport` marshalling stubs, no
+COM interop wrappers (`ComWrappers`/`[ComImport]`), the window procedure is an `[UnmanagedCallersOnly]` function pointer,
+services are registered with factories. Trim and AOT safe.
+
+### Rendering: Direct3D 12 first
+
+The order is **Direct3D 12 → OpenGL (WGL) → CPU**, decided per window at creation; a GPU renderer that fails later
+(device removed) hands the window to the CPU renderer.
+
+- **Direct3D 12**: SkiaSharp 4.159 exposes Ganesh's D3D backend (`GRContext.CreateDirect3D`, `GRD3DBackendContext`,
+  `GRD3DTextureResourceInfo`) and the Win32 native library is built with it (`gr_direct_context_make_direct3d`), so this
+  is the native path: no extra DLLs, the API Windows' own compositor is built on, and the best-supported GPU API on
+  current Windows drivers (including ARM64 PCs, whose OpenGL is a translation layer). One device, queue and Skia context
+  are shared by all windows; each window has a two-buffer flip-discard swap chain. Each frame wraps the current back
+  buffer (in PRESENT state), lets Skia draw and submit, then runs a pre-recorded barrier (RENDER_TARGET → PRESENT) and
+  presents with vsync; a fence per buffer keeps the CPU from reusing one the GPU still draws into. That final barrier is
+  ours because SkiaSharp has no flush with Skia's "present" surface access; Skia leaves a render target it can't sample
+  in RENDER_TARGET after its last draw. The COM calls are vtable slots counted from the SDK headers (commented in
+  `Interop/D3D12.cs`).
+- **ANGLE was not chosen**: SkiaSharp.NativeAssets.Win32 doesn't ship libEGL/libGLESv2, so ANGLE would mean bundling
+  another native dependency to reach D3D11 through a GL translation layer, when Skia can drive D3D12 directly.
+- **OpenGL (WGL)** is the second choice: simple, robust, available on most desktop drivers. A double-buffered pixel
+  format on the window's own DC (CS_OWNDC), a GL context per window, Skia's native GL interface, vsync through
+  `WGL_EXT_swap_control`.
+- **CPU raster** always works: Skia draws into a top-down 32-bit DIB that `SetDIBitsToDevice` copies to the paint DC,
+  paced to the display with `DwmFlush`.
+
+Frames are drawn on demand: `RequestFrame` invalidates the window and the frame is drawn in `WM_PAINT` (which Windows
+coalesces), presented with vsync.
+
+### Input
+
+- **Pointer**: `EnableMouseInPointer` makes mouse, touch and pen all arrive as `WM_POINTER*`; `GetPointerInfo` gives the
+  device, position and which button changed (primary/secondary/middle; the pen tip is primary and the barrel button
+  secondary). Touch pointers keep their own ids, so multi-touch gestures (pinch) work. The mouse is captured while a
+  button is held. Hover ends on `WM_POINTERLEAVE` or `WM_MOUSELEAVE`. If mouse-in-pointer is unavailable the classic
+  mouse messages are handled instead.
+- **Wheel**: `WM_MOUSEWHEEL` / `WM_MOUSEHWHEEL` (and the `WM_POINTER` forms) honour the system's lines-per-notch
+  setting; a notch scrolls 100 units, as browsers on Windows do. Ctrl+wheel zooms (pinch), as on the other hosts.
+- **Keyboard**: `WM_KEYDOWN`/`WM_SYSKEYDOWN` become the scene's web-style key names (`ToUnicodeEx` with Ctrl/Alt
+  released names character keys, so Ctrl+A is "a"; AltGr keeps its character) plus the physical `code` from the scan
+  code. Typed text comes from `WM_CHAR` (surrogate pairs assembled), skipped when the scene handled the key down.
+  Unhandled system keys go on to Windows, so Alt+F4, Alt+Space and menu mnemonics work; a lone Alt tap without a menu
+  bar doesn't enter system-menu mode.
+- **Text input: IMM32**, not TSF, for this pass. The composition string is drawn inline by the focused field
+  (`OnCompositionChanged`, with the IME's cursor position); the system composition window is suppressed and the candidate
+  list is placed under the caret (`ImmSetCompositionWindow`/`ImmSetCandidateWindow` from `UpdateTextInput`'s caret
+  rectangle). The IME is detached from the window when no text field, or a password field, has focus. Windows' TSF IMEs
+  serve IMM32 apps through their compatibility layer.
+
+### Windows, menus, theme
+
+- **Multiple windows**: every MAUI window is its own HWND; activation, closing (the app quits after the last) and
+  `Window.X/Y/Width/Height` (in units at the window's scale) work through the core's window hooks.
+- **DPI**: per-monitor v2. `WM_DPICHANGED` takes Windows' suggested rectangle and re-lays out at the new scale; the
+  window honours Window.MinimumWidth/Height and MaximumWidth/Height (320 × 240 units minimum by default).
+- **Menu bar**: the page's MenuBarItems become the window's native menu bar (HMENU), with sub-menus, separators,
+  disabled items and each item's first accelerator shown right-aligned ("Save\tCtrl+S"). Accelerators are matched
+  against key presses the scene didn't handle, with the drawn menus' rules (`SkiaMenus.FindAccelerator`), rather than a
+  Win32 accelerator table. Adding or removing the bar resizes the window so the content keeps its size.
+- **Fullscreen** (MediaElement's fullscreen, `ISkiaFullScreenWindowHost`): borderless over the window's monitor, menu
+  bar hidden; restored to the previous placement.
+- **Theme**: light/dark from `AppsUseLightTheme`, updated on `WM_SETTINGCHANGE` ("ImmersiveColorSet"); the title bar
+  follows the app's effective theme (`DWMWA_USE_IMMERSIVE_DARK_MODE`).
+- **Cursors**: the scene's cursors as system cursors (`WM_SETCURSOR`).
+- **Fonts**: Segoe UI Variable Text (Windows 11) or Segoe UI for text that sets no family.
+
+### Essentials
+
+`UseSkiaWindowsEssentials()` registers: AppInfo (from the host), DeviceInfo (maker and model from SMBIOS via the
+registry, `DevicePlatform.WinUI`, desktop idiom), DeviceDisplay (primary monitor, refresh rate, KeepScreenOn through
+`SetThreadExecutionState`), Battery (`GetSystemPowerStatus`, polled while observed), Preferences (a JSON file per
+preference set in `%LOCALAPPDATA%\{ApplicationId}`), SecureStorage (DPAPI, current user), FileSystem (app data and cache
+under `%LOCALAPPDATA%\{ApplicationId}`, package files next to the executable), Clipboard, Connectivity
+(`System.Net.NetworkInformation`, changes on the UI thread), Launcher and Browser (`ShellExecute`), Map (`bingmaps:`),
+Email (`mailto:`), PhoneDialer (`tel:`), Sms (`sms:`), VersionTracking, and unsupported Vibration/HapticFeedback.
+Sensors, geolocation, pickers, media picker, text to speech, share and screenshots are not implemented (MAUI's neutral
+implementation throws when used).
+
+## Smoke test
+
+On a Windows 10 (1703+) or 11 machine with the .NET 11 SDK, run the gallery head in Debug (a console shows the log) and
+check:
+
+1. **Startup and renderer**: the window opens at about 1024 × 720 units at the system's default position, titled
+   "MAUI Skia", with the executable's icon; the console says `[maui-skia] Drawing with Direct3D12.`; no `[maui-skia] ... failed` lines. Repeat with
+   `MAUI_SKIA_RENDERER=gl` and `=raster`: each draws the same gallery. Try `MAUI_SKIA_D3D12_DEBUG=1` (Graphics Tools
+   installed) and watch the debugger output for D3D12 validation errors, especially about resource states at Present.
+2. **Resize**: drag the window edges and maximize/restore: content re-lays out, no stretching that persists, no black
+   frames or flicker, no `ResizeBuffers failed` in the log. Minimize and restore.
+3. **DPI**: at 100%, 150% and 200% display scale the UI is crisp and the same physical size; drag the window between
+   monitors with different scales: it re-scales once it crosses (WM_DPICHANGED) and stays sharp.
+4. **Mouse**: hover highlights and clears when the pointer leaves the window; click buttons, right-click for context
+   menus, middle-click; drag a slider and keep dragging outside the window; double-click selects a word in an Entry.
+5. **Wheel**: vertical wheel scrolls lists (about three lines per notch), a tilt wheel scrolls horizontally, precision
+   touchpad two-finger scrolling is smooth, Ctrl+wheel pinch-zooms where supported.
+6. **Touch and pen** (on a touch screen / pen): tap, scroll with momentum, pinch, swipe a SwipeView, open the flyout by
+   edge swipe; pen tip taps and drags, pen hover shows hover states.
+7. **Keyboard**: type in Entry and Editor (letters, digits, shifted symbols, AltGr characters on a non-US layout, dead
+   keys such as ´ + e = é); arrows, Home/End, Shift-selection, Ctrl+arrows word moves, Backspace/Delete, Tab focus
+   moves, Enter in an Editor; Ctrl+C/X/V/A/Z work and paste to and from Notepad (clipboard); emoji from Win+. .
+   Alt+F4 closes the window; tapping Alt alone does not freeze the next key.
+8. **IME**: with Japanese (Microsoft IME) or Chinese (Pinyin) input, the composition is drawn inline in the field, the
+   candidate list appears just below the caret and follows it, Enter commits once (no doubled text), Escape cancels;
+   switching focus to a password Entry disables the IME.
+9. **Menu bar**: the gallery's Menus page (MenuBarItems) shows a native menu bar; items, sub-menus, separators and
+   disabled items look right, "Save\tCtrl+S"-style shortcuts are shown and the shortcuts trigger the items; F10 / Alt+letter opens the menus.
+10. **Windows**: open a second window (the gallery's Windows page): both draw and take input independently; close
+    one, the other stays; closing the last quits the process. Window.X/Y/Width/Height move and size the window.
+11. **Theme**: switch Windows between light and dark mode while running: the app and the title bar follow.
+12. **Fullscreen**: MediaElement's fullscreen button covers the monitor without borders and returns to the old placement.
+13. **Essentials pages**: Preferences persist across restarts (`%LOCALAPPDATA%\org.shiny.skia.sample\preferences.json`),
+    SecureStorage round-trips, DeviceInfo shows the PC's maker/model, Connectivity reports Internet and changes when the
+    network drops, Launcher/Browser open the default browser, Email opens the mail app.
+14. **Snapshot hooks**: `SKIA_SNAPSHOT` writes a PNG; `SKIA_TOUR` walks every page and exits 0.
+15. **Publish**: `dotnet publish -c Release -r win-x64 -p:PublishAot=true` produces a working native executable
+    (trim/AOT warnings should be none from the host).
+
+## What's left
+
+- **Run it** (the smoke test above), then fix what it finds. The highest-risk pieces are the raw D3D12/DXGI vtable calls
+  and the RENDER_TARGET → PRESENT assumption, the WM_POINTER mouse path, and IMM32 placement.
+- **TSF** (ITextStoreACP) instead of IMM32: reconversion, per-character candidate placement, the touch keyboard's text
+  suggestions, and showing the touch keyboard when a field gets focus on tablets.
+- **UI Automation** bridge (`WM_GETOBJECT` → IRawElementProviderSimple) over `SkiaAccessibility`, and
+  `SemanticScreenReader.Announce` through it.
+- **WebView / HybridWebView** (`ISkiaNativeViews`): WebView2 needs its loader DLL and COM; an HWND child placed over the
+  canvas, like the WKWebViews on macOS.
+- **Media** (`ISkiaMediaPlatform`): Media Foundation playback and capture into D3D12 textures for MediaElement and
+  CameraView.
+- **Dirty-region presents** (`Present1` with dirty rects) once the core renders dirty regions.
+- Essentials still missing: file/media pickers (IFileOpenDialog), geolocation, text to speech (SAPI), share, screenshot,
+  display-change events, clipboard change notifications from other apps (AddClipboardFormatListener).
+- A Windows Store / MSIX packaging story (the host is unpackaged today), and drag and drop from Explorer (OLE
+  `IDropTarget`).
