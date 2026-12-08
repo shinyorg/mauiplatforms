@@ -104,7 +104,9 @@ Caching across deploys: static hosts let browsers keep a script under the same U
   until its edge), edge swipe to open and swipe to close the FlyoutPage and Shell flyouts, and the focused field is
   scrolled above the on-screen keyboard.
 - **Accessibility**: every window's scene is read as a semantics tree (`SkiaAccessibility`); the web host mirrors it
-  as transparent ARIA elements over the canvas, and a screen reader's activation taps the control.
+  as transparent ARIA elements over the canvas, and a screen reader's activation taps the control. VoiceOver on macOS
+  (NSAccessibility) and iOS (UIAccessibility, also what XCUITest reads) works over the same tree: roles, labels,
+  values, frames, press / increment / scroll actions, text editing and change notifications ([accessibility.md](accessibility.md)).
 - **macOS host**: Metal-backed windows, the page's MenuBarItems in the system menu bar (accelerators as key
   equivalents), WebView and HybridWebView as WKWebViews placed and clipped over the canvas (with .NET MAUI's
   window.HybridWebView bridge), Essentials (`Platform.Maui.Skia.MacOS.Essentials`, adapted from dotnet/maui-labs'

@@ -125,8 +125,8 @@ command file and runs each line as real XCUITest input against `org.shiny.skia.s
 (slow drags and flicks), `pinch scale velocity`, `rotate landscapeLeft`, soft-keyboard keys by label
 (`app.keyboards.keys["a"]`), hardware keys (`typeKey`), the edit menu (`app.menuItems`), screenshots. Coordinates
 are points in the app's (rotated) frame. It goes through the system's real touch and keyboard paths, the way a finger
-does. `typeText` can't be used: XCUITest wants an accessibility element with keyboard focus, which the drawn scene
-doesn't expose yet (no UIAccessibility bridge). Incremental iOS builds: the R2R step kept stale copies of changed
+does. Since the UIAccessibility bridge ([accessibility.md](accessibility.md)) XCUITest can also find drawn controls by
+label or identifier and `typeText` into a focused field (`tests/skia-ios-uitests`). Incremental iOS builds: the R2R step kept stale copies of changed
 project-reference assemblies in the app (`obj/.../R2R`); delete that folder before building to be sure the app has
 your change.
 
@@ -202,7 +202,7 @@ Open problems and next steps:
    has a system menu bar the host could fill instead).
 3. **Multiple windows**: iPad scenes beyond the first and Android multi-window / `Application.OpenWindow` aren't wired
    up (each platform shows one MAUI window).
-4. **Accessibility** bridges (UIAccessibility, AccessibilityNodeProvider) over `SkiaAccessibility`.
+4. **Accessibility**: UIAccessibility and AccessibilityNodeProvider bridges are in ([accessibility.md](accessibility.md), [accessibility-android.md](accessibility-android.md)); see those pages for what's left.
 5. **Rendering**: Vulkan or Graphite on Android, Graphite Metal on iOS; Release (trimmed / AOT) builds aren't tried yet.
 6. **Text**: emoji with a variation selector (U+FE0F, e.g. the gallery's 🖥️ headers) draw a missing-glyph box on
    Android; the iOS monospaced fallback isn't monospaced. Both are the core's font fallback.
