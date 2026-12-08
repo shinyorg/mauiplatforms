@@ -1,0 +1,1143 @@
+[
+  {
+    "role": "header",
+    "name": "Accessibility conformance",
+    "automationId": "conf-h1",
+    "level": 1,
+    "states": [],
+    "actions": [
+      "scroll"
+    ]
+  },
+  {
+    "role": "header",
+    "name": "Controls",
+    "automationId": "conf-h2",
+    "level": 2,
+    "states": [],
+    "actions": [
+      "scroll"
+    ]
+  },
+  {
+    "role": "header",
+    "name": "Buttons",
+    "automationId": "conf-h3",
+    "level": 3,
+    "states": [],
+    "actions": [
+      "scroll"
+    ]
+  },
+  {
+    "role": "button",
+    "name": "Save",
+    "automationId": "conf-button",
+    "hint": "Saves the form",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "button",
+    "name": "Disabled",
+    "automationId": "conf-disabled",
+    "states": [
+      "disabled"
+    ],
+    "actions": [
+      "activate",
+      "scroll"
+    ]
+  },
+  {
+    "role": "button",
+    "name": "Settings",
+    "automationId": "conf-imagebutton",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "button",
+    "name": "",
+    "automationId": "conf-imagebutton-unlabeled",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "button",
+    "name": "More",
+    "automationId": "conf-context",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "showMenu",
+      "scroll"
+    ],
+    "customActions": [
+      "Copy",
+      "Share"
+    ]
+  },
+  {
+    "role": "checkBox",
+    "name": "Accept terms",
+    "automationId": "conf-checkbox",
+    "states": [
+      "checked",
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "switch",
+    "name": "Wi-Fi",
+    "automationId": "conf-switch",
+    "states": [
+      "unchecked",
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "radioButton",
+    "name": "Small",
+    "automationId": "conf-radio-small",
+    "states": [
+      "unchecked",
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ],
+    "position": {
+      "index": 0,
+      "size": 3
+    }
+  },
+  {
+    "role": "radioButton",
+    "name": "Medium",
+    "automationId": "conf-radio-medium",
+    "states": [
+      "checked",
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ],
+    "position": {
+      "index": 1,
+      "size": 3
+    }
+  },
+  {
+    "role": "radioButton",
+    "name": "Large",
+    "automationId": "conf-radio-large",
+    "states": [
+      "unchecked",
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ],
+    "position": {
+      "index": 2,
+      "size": 3
+    }
+  },
+  {
+    "role": "header",
+    "name": "Values",
+    "automationId": "conf-values",
+    "level": 2,
+    "states": [],
+    "actions": [
+      "scroll"
+    ]
+  },
+  {
+    "role": "slider",
+    "name": "Rating",
+    "automationId": "conf-slider",
+    "value": "3.5",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "focus",
+      "increment",
+      "decrement",
+      "scroll"
+    ],
+    "range": {
+      "min": 1,
+      "max": 6,
+      "value": 3.5
+    }
+  },
+  {
+    "role": "stepper",
+    "name": "Quantity",
+    "automationId": "conf-stepper",
+    "value": "10",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "focus",
+      "increment",
+      "decrement",
+      "scroll"
+    ],
+    "range": {
+      "min": 0,
+      "max": 50,
+      "value": 10,
+      "step": 5
+    }
+  },
+  {
+    "role": "progressBar",
+    "name": "Upload",
+    "automationId": "conf-progress",
+    "value": "40%",
+    "states": [],
+    "actions": [
+      "scroll"
+    ],
+    "range": {
+      "min": 0,
+      "max": 1,
+      "value": 0.4
+    }
+  },
+  {
+    "role": "progressBar",
+    "name": "In progress",
+    "automationId": "conf-busy",
+    "states": [
+      "busy"
+    ],
+    "actions": [
+      "scroll"
+    ]
+  },
+  {
+    "role": "comboBox",
+    "name": "Plan",
+    "automationId": "conf-picker",
+    "value": "Pro",
+    "placeholder": "Plan",
+    "states": [
+      "collapsed",
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "expandCollapse",
+      "scroll"
+    ]
+  },
+  {
+    "role": "comboBox",
+    "name": "Start date",
+    "automationId": "conf-date",
+    "value": "2026-03-14",
+    "states": [
+      "collapsed",
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "expandCollapse",
+      "scroll"
+    ]
+  },
+  {
+    "role": "comboBox",
+    "name": "Start time",
+    "automationId": "conf-time",
+    "value": "09:30",
+    "states": [
+      "collapsed",
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "expandCollapse",
+      "scroll"
+    ]
+  },
+  {
+    "role": "header",
+    "name": "Text",
+    "automationId": "conf-text",
+    "level": 2,
+    "states": [],
+    "actions": [
+      "scroll"
+    ]
+  },
+  {
+    "role": "textField",
+    "name": "Search the docs",
+    "automationId": "conf-entry-placeholder",
+    "value": "",
+    "placeholder": "Search the docs",
+    "states": [
+      "focusable",
+      "editable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "setText",
+      "scroll"
+    ]
+  },
+  {
+    "role": "textField",
+    "name": "Greeting",
+    "automationId": "conf-entry",
+    "value": "Hello brave new world",
+    "hint": "Say hello",
+    "states": [
+      "focusable",
+      "editable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "setText",
+      "scroll"
+    ]
+  },
+  {
+    "role": "textField",
+    "name": "Password",
+    "automationId": "conf-password",
+    "states": [
+      "focusable",
+      "editable",
+      "password"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "setText",
+      "scroll"
+    ]
+  },
+  {
+    "role": "textField",
+    "name": "Work email",
+    "automationId": "conf-required",
+    "value": "",
+    "placeholder": "name@example.com",
+    "states": [
+      "focusable",
+      "editable",
+      "required",
+      "invalid"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "setText",
+      "scroll"
+    ],
+    "error": "Enter an email address"
+  },
+  {
+    "role": "textField",
+    "name": "Account id",
+    "automationId": "conf-readonly",
+    "value": "Read only value",
+    "states": [
+      "focusable",
+      "editable",
+      "readonly"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "textField",
+    "name": "Notes",
+    "automationId": "conf-editor",
+    "value": "First line of notes.\nשורה שנייה בעברית.\nFamily \uD83D\uDC68‍\uD83D\uDC69‍\uD83D\uDC67 emoji.",
+    "states": [
+      "focusable",
+      "editable",
+      "multiline"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "setText",
+      "scroll"
+    ]
+  },
+  {
+    "role": "text",
+    "name": "Email address",
+    "automationId": "conf-email-caption",
+    "states": [],
+    "actions": [
+      "scroll"
+    ]
+  },
+  {
+    "role": "textField",
+    "name": "Email address",
+    "automationId": "conf-email",
+    "value": "",
+    "placeholder": "you@example.com",
+    "states": [
+      "focusable",
+      "editable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "setText",
+      "scroll"
+    ]
+  },
+  {
+    "role": "button",
+    "name": "Refresh",
+    "automationId": "conf-legacy",
+    "hint": "Reloads the list",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "text",
+    "name": "A long label that wraps over several lines so a screen reader can read it by line and by word, and a bridge can map each line to its bounds.",
+    "automationId": "conf-long-label",
+    "states": [],
+    "actions": [
+      "scroll"
+    ]
+  },
+  {
+    "role": "image",
+    "name": "Company logo",
+    "automationId": "conf-image",
+    "states": [],
+    "actions": [
+      "scroll"
+    ]
+  },
+  {
+    "role": "header",
+    "name": "Groups and actions",
+    "automationId": "conf-groups",
+    "level": 2,
+    "states": [],
+    "actions": [
+      "scroll"
+    ]
+  },
+  {
+    "role": "group",
+    "name": "Pro plan card",
+    "automationId": "conf-group",
+    "states": [],
+    "actions": [
+      "scroll"
+    ],
+    "children": [
+      {
+        "role": "text",
+        "name": "Pro plan",
+        "states": [],
+        "actions": [
+          "scroll"
+        ]
+      },
+      {
+        "role": "text",
+        "name": "Everything in Free, plus sync",
+        "states": [],
+        "actions": [
+          "scroll"
+        ]
+      }
+    ]
+  },
+  {
+    "role": "button",
+    "name": "Order #1042, Shipped today",
+    "automationId": "conf-tap-card",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "group",
+    "name": "",
+    "automationId": "conf-tap-group",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ],
+    "children": [
+      {
+        "role": "text",
+        "name": "Invoice",
+        "states": [],
+        "actions": [
+          "scroll"
+        ]
+      },
+      {
+        "role": "button",
+        "name": "Pay",
+        "automationId": "conf-tap-group-pay",
+        "states": [
+          "focusable"
+        ],
+        "actions": [
+          "activate",
+          "focus",
+          "scroll"
+        ]
+      }
+    ]
+  },
+  {
+    "role": "group",
+    "name": "Message from Ada",
+    "automationId": "conf-swipe",
+    "states": [],
+    "actions": [
+      "scroll"
+    ],
+    "customActions": [
+      "Archive",
+      "Delete"
+    ]
+  },
+  {
+    "role": "button",
+    "name": "Shipping details",
+    "automationId": "conf-expander",
+    "states": [
+      "collapsed",
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "expandCollapse",
+      "scroll"
+    ]
+  },
+  {
+    "role": "header",
+    "name": "Lists",
+    "automationId": "conf-lists",
+    "level": 2,
+    "states": [],
+    "actions": [
+      "scroll"
+    ]
+  },
+  {
+    "role": "list",
+    "name": "Inbox",
+    "automationId": "conf-list",
+    "states": [],
+    "actions": [
+      "scrollToIndex",
+      "scroll"
+    ],
+    "collection": {
+      "items": 200,
+      "rows": 200,
+      "columns": 1,
+      "selection": "single"
+    },
+    "children": [
+      {
+        "role": "listItem",
+        "name": "Item 1",
+        "states": [
+          "unselected",
+          "focusable"
+        ],
+        "actions": [
+          "activate",
+          "focus",
+          "scroll"
+        ],
+        "position": {
+          "index": 0,
+          "size": 200
+        }
+      },
+      {
+        "role": "listItem",
+        "name": "Item 2",
+        "states": [
+          "unselected",
+          "focusable"
+        ],
+        "actions": [
+          "activate",
+          "focus",
+          "scroll"
+        ],
+        "position": {
+          "index": 1,
+          "size": 200
+        }
+      },
+      {
+        "role": "listItem",
+        "name": "Item 3",
+        "states": [
+          "unselected",
+          "focusable"
+        ],
+        "actions": [
+          "activate",
+          "focus",
+          "scroll"
+        ],
+        "position": {
+          "index": 2,
+          "size": 200
+        }
+      },
+      {
+        "role": "listItem",
+        "name": "Item 4",
+        "states": [
+          "unselected",
+          "focusable"
+        ],
+        "actions": [
+          "activate",
+          "focus",
+          "scroll"
+        ],
+        "position": {
+          "index": 3,
+          "size": 200
+        }
+      },
+      {
+        "role": "listItem",
+        "name": "Item 5",
+        "states": [
+          "unselected",
+          "focusable"
+        ],
+        "actions": [
+          "activate",
+          "focus",
+          "scroll"
+        ],
+        "position": {
+          "index": 4,
+          "size": 200
+        }
+      },
+      {
+        "role": "listItem",
+        "name": "Item 6",
+        "states": [
+          "unselected",
+          "focusable"
+        ],
+        "actions": [
+          "activate",
+          "focus",
+          "scroll"
+        ],
+        "position": {
+          "index": 5,
+          "size": 200
+        }
+      },
+      {
+        "role": "listItem",
+        "name": "Item 7",
+        "states": [
+          "unselected",
+          "focusable"
+        ],
+        "actions": [
+          "activate",
+          "focus",
+          "scroll"
+        ],
+        "position": {
+          "index": 6,
+          "size": 200
+        }
+      },
+      {
+        "role": "listItem",
+        "name": "Item 8",
+        "states": [
+          "unselected",
+          "focusable"
+        ],
+        "actions": [
+          "activate",
+          "focus",
+          "scroll"
+        ],
+        "position": {
+          "index": 7,
+          "size": 200
+        }
+      }
+    ]
+  },
+  {
+    "role": "grid",
+    "name": "Photos",
+    "automationId": "conf-grid",
+    "states": [],
+    "actions": [
+      "scrollToIndex",
+      "scroll"
+    ],
+    "collection": {
+      "items": 12,
+      "rows": 4,
+      "columns": 3,
+      "selection": "none"
+    },
+    "children": [
+      {
+        "role": "cell",
+        "name": "Photo 1",
+        "states": [],
+        "actions": [
+          "scroll"
+        ],
+        "position": {
+          "index": 0,
+          "size": 12,
+          "row": 0,
+          "column": 0
+        }
+      },
+      {
+        "role": "cell",
+        "name": "Photo 2",
+        "states": [],
+        "actions": [
+          "scroll"
+        ],
+        "position": {
+          "index": 1,
+          "size": 12,
+          "row": 0,
+          "column": 1
+        }
+      },
+      {
+        "role": "cell",
+        "name": "Photo 3",
+        "states": [],
+        "actions": [
+          "scroll"
+        ],
+        "position": {
+          "index": 2,
+          "size": 12,
+          "row": 0,
+          "column": 2
+        }
+      },
+      {
+        "role": "cell",
+        "name": "Photo 4",
+        "states": [],
+        "actions": [
+          "scroll"
+        ],
+        "position": {
+          "index": 3,
+          "size": 12,
+          "row": 1,
+          "column": 0
+        }
+      },
+      {
+        "role": "cell",
+        "name": "Photo 5",
+        "states": [],
+        "actions": [
+          "scroll"
+        ],
+        "position": {
+          "index": 4,
+          "size": 12,
+          "row": 1,
+          "column": 1
+        }
+      },
+      {
+        "role": "cell",
+        "name": "Photo 6",
+        "states": [],
+        "actions": [
+          "scroll"
+        ],
+        "position": {
+          "index": 5,
+          "size": 12,
+          "row": 1,
+          "column": 2
+        }
+      },
+      {
+        "role": "cell",
+        "name": "Photo 7",
+        "states": [],
+        "actions": [
+          "scroll"
+        ],
+        "position": {
+          "index": 6,
+          "size": 12,
+          "row": 2,
+          "column": 0
+        }
+      },
+      {
+        "role": "cell",
+        "name": "Photo 8",
+        "states": [],
+        "actions": [
+          "scroll"
+        ],
+        "position": {
+          "index": 7,
+          "size": 12,
+          "row": 2,
+          "column": 1
+        }
+      },
+      {
+        "role": "cell",
+        "name": "Photo 9",
+        "states": [],
+        "actions": [
+          "scroll"
+        ],
+        "position": {
+          "index": 8,
+          "size": 12,
+          "row": 2,
+          "column": 2
+        }
+      },
+      {
+        "role": "cell",
+        "name": "Photo 10",
+        "states": [],
+        "actions": [
+          "scroll"
+        ],
+        "position": {
+          "index": 9,
+          "size": 12,
+          "row": 3,
+          "column": 0
+        }
+      },
+      {
+        "role": "cell",
+        "name": "Photo 11",
+        "states": [],
+        "actions": [
+          "scroll"
+        ],
+        "position": {
+          "index": 10,
+          "size": 12,
+          "row": 3,
+          "column": 1
+        }
+      },
+      {
+        "role": "cell",
+        "name": "Photo 12",
+        "states": [],
+        "actions": [
+          "scroll"
+        ],
+        "position": {
+          "index": 11,
+          "size": 12,
+          "row": 3,
+          "column": 2
+        }
+      }
+    ]
+  },
+  {
+    "role": "header",
+    "name": "Live region",
+    "automationId": "conf-live",
+    "level": 2,
+    "states": [],
+    "actions": [
+      "scroll"
+    ]
+  },
+  {
+    "role": "text",
+    "name": "Status: idle",
+    "automationId": "conf-status",
+    "states": [],
+    "actions": [
+      "scroll"
+    ],
+    "live": "polite"
+  },
+  {
+    "role": "button",
+    "name": "Update status",
+    "automationId": "conf-update",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "button",
+    "name": "Announce",
+    "automationId": "conf-announce",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "header",
+    "name": "Keyboard",
+    "automationId": "conf-keyboard",
+    "level": 2,
+    "states": [],
+    "actions": [
+      "scroll"
+    ]
+  },
+  {
+    "role": "button",
+    "name": "Third",
+    "automationId": "conf-tab-3",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "button",
+    "name": "First",
+    "automationId": "conf-tab-1",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "button",
+    "name": "Second",
+    "automationId": "conf-tab-2",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "button",
+    "name": "Not a tab stop",
+    "automationId": "conf-no-tab",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "button",
+    "name": "Move screen reader focus",
+    "automationId": "conf-set-focus",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "header",
+    "name": "Semantic focus target",
+    "automationId": "conf-focus-target",
+    "level": 3,
+    "states": [],
+    "actions": [
+      "scroll"
+    ]
+  },
+  {
+    "role": "header",
+    "name": "Dialogs",
+    "automationId": "conf-dialogs",
+    "level": 2,
+    "states": [],
+    "actions": [
+      "scroll"
+    ]
+  },
+  {
+    "role": "button",
+    "name": "Show alert",
+    "automationId": "conf-alert",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "button",
+    "name": "Open modal",
+    "automationId": "conf-modal",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  },
+  {
+    "role": "textField",
+    "name": "Search orders",
+    "automationId": "conf-search",
+    "value": "",
+    "placeholder": "Search orders",
+    "states": [
+      "focusable",
+      "editable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "setText",
+      "scroll"
+    ],
+    "landmark": "search"
+  },
+  {
+    "role": "button",
+    "name": "Offscreen target",
+    "automationId": "conf-offscreen",
+    "states": [
+      "focusable"
+    ],
+    "actions": [
+      "activate",
+      "focus",
+      "scroll"
+    ]
+  }
+]

@@ -101,6 +101,7 @@ public class MainShell : FlyoutPage
 		[
 			new("🌗", "Theme", () => new ThemePage()),
 			new("♿", "Accessibility", () => new AccessibilityPage()),
+			new("✅", AccessibilityConformancePage.PageTitle, () => new AccessibilityConformancePage()),
 		]),
 	];
 

@@ -16,6 +16,9 @@ public class App : Application
 
 	protected override Window CreateWindow(Microsoft.Maui.IActivationState? activationState)
 	{
+		// SKIA_START_PAGE=conformance: the accessibility conformance fixture alone (the host accessibility tests read it).
+		if (Environment.GetEnvironmentVariable("SKIA_START_PAGE") == "conformance")
+			return new Window(new Pages.AccessibilityConformancePage()) { Title = Pages.AccessibilityConformancePage.PageTitle };
 		var window = new Window(new MainShell()) { Title = "MAUI Skia Gallery" };
 		// The animated app background picked on the Animated Backgrounds page, behind every page.
 		AppBackground.Attach(window);
