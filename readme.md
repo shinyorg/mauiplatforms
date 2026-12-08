@@ -455,11 +455,11 @@ signed with a provisioning profile, as for any Apple app.
 [`samples/SampleTv`](samples/SampleTv) is a streaming-style catalog (tabs, navigation, CollectionView shelves)
 built this way.
 
-## Skia-drawn backend (macOS, iOS, Android, web)
+## Skia-drawn backend (macOS, iOS, Android, web, Linux, Windows)
 
 `Platform.Maui.Skia` draws a MAUI app itself instead of using native controls: each window is one GPU surface, and
 Skia draws the whole UI into it. You get the same pixels on every platform, from MAUI's own layout and your existing
-pages. One portable core runs on four hosts:
+pages. One portable core runs on six hosts:
 
 | Host | Package | Draws with |
 |---|---|---|
@@ -467,8 +467,11 @@ pages. One portable core runs on four hosts:
 | iOS (UIKit) | `Platform.Maui.Skia.iOS` | Metal |
 | Android | `Platform.Maui.Skia.Android` | OpenGL ES |
 | Web (WebAssembly) | `Platform.Maui.Skia.Web` | WebGPU, falling back to WebGL2 and then the CPU |
+| Linux (GTK 4) | `Platform.Maui.Skia.Linux` | OpenGL (Ganesh), falling back to the CPU |
+| Windows (Win32) | `Platform.Maui.Skia.Windows` | Direct3D 12, falling back to OpenGL and then the CPU (preview: not yet run on Windows) |
 
-Add-ons: `Platform.Maui.Skia.MacOS.Essentials` and `Platform.Maui.Skia.Web.Essentials` (iOS and Android use MAUI's
+Add-ons: `Platform.Maui.Skia.MacOS.Essentials`, `Platform.Maui.Skia.Web.Essentials`,
+`Platform.Maui.Skia.Linux.Essentials` and `Platform.Maui.Skia.Windows.Essentials` (iOS and Android use MAUI's
 own Essentials, so they need nothing extra), `Platform.Maui.Skia.Maps` (MAUI's Map drawn by Skia, with OpenStreetMap
 and Esri tiles) and `Platform.Maui.Skia.SkiaSharp` (SkiaSharp's `SKCanvasView`).
 
@@ -719,9 +722,107 @@ public static class Program
 ```
 
 The web host needs the `wasm-tools` workload, since Skia's native code links into `dotnet.native.wasm`. Publish with
-`dotnet publish -c Release` and serve the `wwwroot` folder from any static host. Leave `RunAOTCompilation` off for now:
-.NET 11's AOT compiler crashes on SkiaSharp 4.159. The browser console logs which renderer draws
+`dotnet publish -c Release` and serve the `wwwroot` folder from any static host. `RunAOTCompilation=true` works: the
+package keeps SkiaSharp.dll interpreted (.NET 11's AOT compiler crashes on it) and AOT-compiles everything else
+([docs/skia/web-aot.md](docs/skia/web-aot.md)). The browser console logs which renderer draws
 (`[maui-skia] Drawing with WebGpu.`); add `?maui-skia-backend=webgl` (or `raster`) to the URL to force one.
+
+#### 2e. Linux
+
+The Linux and Windows hosts ship from 0.1.0-beta.2. Linux has no target framework, so the head is a plain `net11.0`
+console project; it needs GTK 4 at runtime (`sudo apt install libgtk-4-1` on Ubuntu 24.04).
+
+```xml title="MyApp.Linux.csproj"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ApplicationTitle>My App</ApplicationTitle>
+    <ApplicationId>com.example.myapp</ApplicationId>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Platform.Maui.Skia.Linux" Version="0.1.0-beta.2" />
+    <PackageReference Include="Platform.Maui.Skia.Linux.Essentials" Version="0.1.0-beta.2" />
+    <!-- Fonts, images and raw files by name, next to the executable. -->
+    <Content Include="Resources\**\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
+```
+
+```csharp title="Program.cs"
+using Microsoft.Maui.Essentials.Skia.Linux;
+using Microsoft.Maui.Hosting;
+using Microsoft.Maui.Platform.Skia.Linux;
+
+namespace MyApp;
+
+public class MyLinuxApp : LinuxSkiaApplication
+{
+    protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
+        .UseMauiAppSkiaLinux(_ => new App())
+        .UseSkiaLinuxEssentials()
+        .ConfigureApp()
+        .Build();
+}
+
+public static class Program
+{
+    public static void Main(string[] args) => LinuxSkiaApplication.Run<MyLinuxApp>(args);
+}
+```
+
+Run it with `dotnet run`. Status and what's left: [docs/skia/linux.md](docs/skia/linux.md).
+
+#### 2f. Windows (preview, not yet run on Windows)
+
+Plain Win32: `net11.0-windows` with no OS version, so MAUI's portable assemblies are used and no Windows App SDK is
+needed.
+
+```xml title="MyApp.Windows.csproj"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <ApplicationTitle>My App</ApplicationTitle>
+    <ApplicationId>com.example.myapp</ApplicationId>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Platform.Maui.Skia.Windows" Version="0.1.0-beta.2" />
+    <PackageReference Include="Platform.Maui.Skia.Windows.Essentials" Version="0.1.0-beta.2" />
+    <Content Include="Resources\**\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
+```
+
+```csharp title="Program.cs"
+using Microsoft.Maui.Essentials.Skia.Windows;
+using Microsoft.Maui.Hosting;
+using Microsoft.Maui.Platform.Skia.Windows;
+
+namespace MyApp;
+
+public class MyWindowsApp : WindowsSkiaApplication
+{
+    protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
+        .UseMauiAppSkiaWindows(_ => new App())
+        .UseSkiaWindowsEssentials()
+        .ConfigureApp()
+        .Build();
+}
+
+public static class Program
+{
+    [STAThread]
+    public static int Main(string[] args) => WindowsSkiaApplication.Run<MyWindowsApp>(args);
+}
+```
+
+It draws with Direct3D 12, falling back to OpenGL and then the CPU. Status and a smoke-test checklist:
+[docs/skia/windows.md](docs/skia/windows.md).
 
 #### 3. Optional add-ons
 

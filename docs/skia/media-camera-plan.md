@@ -720,8 +720,8 @@ generically there and reuse it. No reflection is involved; it's an MSBuild item 
 4. **CORS-less remote videos** fall back to an overlay, with the drawn transport bar hidden beneath it. This is
    visible in demos that use third-party URLs. Mitigation: document it; samples use same-origin or CORS-enabled
    media.
-5. **ZXing performance in interpreted WASM** (S6): throttle and downscale; revisit when Mono AOT works with
-   SkiaSharp 4.159 (`RunAOTCompilation` is off today).
+5. **ZXing performance in interpreted WASM** (S6): throttle and downscale; AOT now works with SkiaSharp kept
+   interpreted ([web-aot.md](web-aot.md)), so measure again under AOT.
 6. **Shiny contract drift:** `AttachOutput`/`DetachOutput` are internal (UnsafeAccessor by name). Pin the package
    version and add a test that fails if the accessor no longer binds.
 7. **Browser gaps:** torch, zoom and focus constraints are mostly Chrome Android; `ImageCapture` is Chrome-only;

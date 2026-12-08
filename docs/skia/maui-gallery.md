@@ -184,7 +184,7 @@ All changes are additive to the public surface, use no reflection (the NoReflect
 | Drawn menu bar not in the ARIA mirror | Menu bar (web) | `SkiaMenuBar` contributes no semantics nodes. | Add `menubar`/`menuitem` virtual semantics so screen readers (and tests) reach the menus. |
 | No app icon on the Mac, no splash on the web | (app) | `MauiIcon`/`MauiSplashScreen` aren't processed by the Skia hosts (the web favicon is served). | macOS: generate an `.icns` (or asset catalog) from the MauiIcon in the host's targets; web: a splash like Platform.Maui.Web's (`maui-splash` + runtime config). |
 | Title bar, deep links | Title bar, Deep links | Window.TitleBar isn't mapped by either host; the heads register no URL scheme. | Map `Window.TitleBar` on macOS (full-size content view + titlebar accessory) later; deep links need an `Info.plist` scheme and an Apple Event handler in the macOS host. |
-| Web publish is interpreted | (all) | .NET 11's Mono AOT compiler crashes on SkiaSharp 4.159 (known, see readme). | Re-enable `RunAOTCompilation` once fixed. |
+| Web publish is interpreted | (all) | .NET 11's Mono AOT compiler crashes on SkiaSharp 4.159; Platform.Maui.Skia.Web now keeps only SkiaSharp.dll interpreted ([web-aot.md](web-aot.md)). | Drop the head's `RunAOTCompilation=false` once a package with the fix ships. |
 
 The local feed used here lives in the session scratchpad (`gallery/feed`, versions `0.9.0-gallery.1` to `.4`), which isn't
 durable: rebuild it with the commands above.

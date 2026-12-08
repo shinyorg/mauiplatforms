@@ -155,14 +155,19 @@ and took the whole page down with it, blank and with no console error, so field 
 
 1. **iOS / Android**: done as a first pass (the asset swap, both hosts, both heads; iOS input exercised with
    XCUITest; see [ios-android.md](ios-android.md)). Next there: `UITextInput`, multiple windows.
-2. **Linux** (GTK4 or SDL window, Vulkan/GL) and **Windows** (Win32 + D3D/ANGLE, TSF for the input method).
-3. **Accessibility bridges** for the native hosts (NSAccessibility, UIAccessibility, AccessibilityNodeProvider,
-   AT-SPI, UIA) over the same `SkiaAccessibility` tree the web uses; slider adjustment and focus sync on the web.
+2. **Linux** and **Windows**: hosts done ([linux.md](linux.md): GTK 4 + Ganesh GL, run in an Ubuntu container;
+   [windows.md](windows.md): Win32 + Direct3D 12, cross-built and unit tested, **not yet run on Windows**). Next there:
+   a Windows smoke test (checklist in windows.md), TSF instead of IMM32, WebView/media on Linux, Wayland and a real GPU.
+3. **Accessibility**: bridges done for macOS, iOS ([accessibility.md](accessibility.md)) and Android
+   ([accessibility-android.md](accessibility-android.md)); web slider adjustment, focus sync and menu bar semantics
+   done. Next: AT-SPI (Linux) and UI Automation (Windows), nesting/lists, character-level text on iOS; roadmap in
+   [accessibility-plan.md](accessibility-plan.md).
 4. **Media**: picture-in-picture on an iOS device (done on macOS), iOS camera on a device, a real-camera barcode
    pass on hardware ([plan](media-camera-plan.md)); the rest of the Shiny controls work in
    [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md) (touch drags inside scrollers); ListView and TableView (MAUI's, still
    unsupported); cross-origin images without CORS headers on the web (an `<img>` overlay fallback or a proxy).
-5. **Text**: HarfBuzz shaping and bidi; bundled emoji/CJK fallback fonts (the browser rasterizes glyphs Skia's fonts
-   lack today).
-6. **Rendering**: dirty-region repaint (today every frame redraws the window), Graphite Metal on Apple, AOT on the
-   web once mono-aot-cross stops crashing on SkiaSharp 4.159, tests built on `Snapshot()`.
+5. **Text**: HarfBuzz shaping and UAX #9 bidi done ([text.md](text.md)). Next: caret affinity at direction
+   boundaries, an LRU for the web's fallback glyph cache, optional bundled emoji/CJK fallback fonts.
+6. **Rendering**: dirty-region repaint done on macOS, iOS, Android and the web ([rendering.md](rendering.md)); web AOT
+   done (SkiaSharp.dll stays interpreted, everything else AOT-compiled: [web-aot.md](web-aot.md)). Next: retained
+   repaint on the Linux and Windows hosts, Graphite Metal on Apple, tests built on `Snapshot()`.
