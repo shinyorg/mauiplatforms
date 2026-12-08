@@ -69,7 +69,7 @@ public class SampleApp : MacSkiaApplication
 		// SKIA_PAGE="Page title": opens that gallery page once the window is up.
 		if (Environment.GetEnvironmentVariable("SKIA_PAGE") is { Length: > 0 } page)
 			Microsoft.Maui.Dispatching.Dispatcher.GetForCurrentThread()!.DispatchDelayed(TimeSpan.FromSeconds(1), () => MainShell.Current?.Navigate(page));
-		// SKIA_BENCH=caret|hover: measures dirty-region repaint on the page (see SkiaDamageBench), then quits.
+		// SKIA_BENCH=idle|caret|hover: measures dirty-region repaint on the page (see SkiaDamageBench), then quits.
 		if (Environment.GetEnvironmentVariable("SKIA_BENCH") is { Length: > 0 } bench)
 		{
 			var dispatcher = Microsoft.Maui.Dispatching.Dispatcher.GetForCurrentThread()!;

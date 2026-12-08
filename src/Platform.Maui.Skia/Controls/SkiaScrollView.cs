@@ -28,6 +28,8 @@ public class SkiaScrollView : SkiaView
 	(Point From, Point To, TimeSpan Start, TimeSpan Duration)? _animation;
 	TimeSpan _barsShownAt = TimeSpan.FromDays(-1);
 	bool _barsFading;
+	// The bars' opacity as of the last animation frame: drawing uses it, so a frame draws the same however often it's rendered.
+	double _barOpacity;
 	bool? _draggingVerticalBar;
 	double _barGrab;
 
@@ -356,6 +358,7 @@ public class SkiaScrollView : SkiaView
 	void ShowBars()
 	{
 		_barsShownAt = CurrentTime();
+		_barOpacity = BarOpacity;
 		Invalidate();
 		if (!_barsFading)
 		{
@@ -366,8 +369,14 @@ public class SkiaScrollView : SkiaView
 
 	void FadeBars(TimeSpan now)
 	{
-		Invalidate();
-		if (BarOpacity > 0)
+		// Repaint only while the opacity changes: not every frame the pointer rests on a bar.
+		var opacity = BarOpacity;
+		if (opacity != _barOpacity)
+		{
+			_barOpacity = opacity;
+			Invalidate();
+		}
+		if (opacity > 0)
 			RequestAnimationFrame(FadeBars);
 		else
 			_barsFading = false;
@@ -420,7 +429,7 @@ public class SkiaScrollView : SkiaView
 	protected override void OnDrawOverlay(SKCanvas canvas)
 	{
 		var always = (_verticalBar == ScrollBarVisibility.Always && ShowsVerticalBar) || (_horizontalBar == ScrollBarVisibility.Always && ShowsHorizontalBar);
-		var opacity = always ? 1 : BarOpacity;
+		var opacity = always ? 1 : _barOpacity;
 		if (opacity <= 0)
 			return;
 		using var paint = new SKPaint { IsAntialias = true, Color = SkiaTheme.Current.OnSurface.WithOpacity(0.4 * opacity) };

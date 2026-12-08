@@ -128,6 +128,8 @@ public class SkiaDrawableView : SkiaView
 		if (_drawable is null || Width <= 0 || Height <= 0)
 			return;
 		var save = canvas.Save();
+		// A GraphicsView's drawing stays inside it, as a native view's does (an IDrawable may draw past the rect it gets).
+		canvas.ClipRect(Bounds.ToSKRect());
 		_canvas.Canvas = canvas;
 		try
 		{

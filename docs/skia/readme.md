@@ -44,6 +44,9 @@ files rather than assembly resources, and app identity comes from the bundle (ma
 - `OperatingSystem.IsSkia()` tells shared code it runs on this backend (true once a host's `UseMauiAppSkia...` has
   run); combine it with `IsBrowser()`, `IsMacOS()` and so on for a particular host.
 - `SkiaRoot.Snapshot()` renders any window to a CPU bitmap: the scene doesn't depend on its host's GPU surface.
+- **Dirty-region repaint**: a frame repaints only what changed (nodes that invalidated, moved, appeared or
+  disappeared) into an offscreen surface each host keeps, then copies it to the screen. Design, the host contract,
+  debug switches (`SKIA_DEBUG_DAMAGE=1|verify`, `SKIA_FRAME_STATS=1`) and numbers: [rendering.md](rendering.md).
 
 ## Running the samples
 

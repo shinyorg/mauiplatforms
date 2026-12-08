@@ -8,6 +8,7 @@ namespace SampleSkia;
 /// <summary>
 /// Drives a window with synthesized input, as its host would deliver it, to measure and check dirty-region repaint:
 /// <list type="bullet">
+/// <item>SKIA_BENCH=idle: lets the page animate by itself (the home page draws a moving wave).</item>
 /// <item>SKIA_BENCH=caret: focuses the page's first text field and lets the caret blink (run with SKIA_FRAME_STATS=1).</item>
 /// <item>SKIA_BENCH=hover: moves the pointer on and off the page's first button, 20 times a second.</item>
 /// <item><see cref="Sweep"/>: hovers a grid of points over the window and scrolls under it (the tour's damage check).</item>
@@ -18,6 +19,14 @@ public static class SkiaDamageBench
 	public static void Run(SkiaRoot root, IDispatcher dispatcher, string scenario, TimeSpan duration, Action done)
 	{
 		Console.Error.WriteLine($"[bench] {scenario} for {duration.TotalSeconds:0}s (damage tracking {(SkiaRenderDebug.DamageTracking ? "on" : "off")})");
+		if (scenario == "idle")
+		{
+			// Whatever the page animates by itself (the home page's wave).
+			SkiaFrameStats.FlushAll();
+			dispatcher.DispatchDelayed(duration, () => Finish(done));
+			return;
+		}
+
 		if (scenario == "caret")
 		{
 			var field = Find<SkiaTextBoxView>(root);
