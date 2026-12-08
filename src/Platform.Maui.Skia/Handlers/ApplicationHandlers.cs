@@ -121,13 +121,32 @@ public class WindowHandler : ElementHandler<IWindow, SkiaRoot>
 		{
 			// A full-window modal page covers what's under it, in the theme's background where the page sets none. A
 			// layer of its own under the page, so the page's own Background mapping (which can run again at any time)
-			// never uncovers the page below.
-			var backdrop = new SkiaThemeBackdrop();
-			_modalBackdrops[page] = backdrop;
-			PlatformView.PushModal(backdrop, null);
+			// never uncovers the page below. A see-through page (a popup that dims the page under it) gets none.
+			if (!ShowsPageBelow(page))
+			{
+				var backdrop = new SkiaThemeBackdrop();
+				_modalBackdrops[page] = backdrop;
+				PlatformView.PushModal(backdrop, null);
+			}
 			_modals[page] = view;
 			PlatformView.PushModal(view, page);
 		}
+	}
+
+	/// <summary>
+	/// Whether a full-window modal page shows the page under it, as MAUI's native backends do: iOS's
+	/// <c>ModalPresentationStyle</c> OverFullScreen (the platform-specific is read on every host,
+	/// as apps set it for their see-through popups), or a transparent page background (Android, Windows).
+	/// </summary>
+	internal static bool ShowsPageBelow(Page page)
+	{
+		var style = (Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific.UIModalPresentationStyle)page.GetValue(
+			Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific.Page.ModalPresentationStyleProperty);
+		if (style == Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific.UIModalPresentationStyle.OverFullScreen)
+			return true;
+
+		return page.Background is SolidColorBrush { Color: { Alpha: < 1 } }
+			|| (page.Background is null && page.BackgroundColor is { Alpha: < 1 });
 	}
 
 	void OnModalPopped(object? sender, ModalPoppedEventArgs e)
