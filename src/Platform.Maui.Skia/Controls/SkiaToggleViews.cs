@@ -6,6 +6,9 @@ namespace Microsoft.Maui.Platform.Skia.Controls;
 /// <summary>Shared behavior of small interactive controls: focusable, click to activate, Space to toggle, an animated 0..1 state.</summary>
 public abstract class SkiaToggleBase : SkiaView
 {
+	// It draws its own focus indicator.
+	protected internal override bool DrawsDefaultFocusRing => false;
+
 	double _progress;
 	double _target;
 	TimeSpan _animationStart = TimeSpan.MinValue;
@@ -247,6 +250,9 @@ public class SkiaSwitchView : SkiaToggleBase
 
 public class SkiaSliderView : SkiaView
 {
+	// It draws its own focus indicator.
+	protected internal override bool DrawsDefaultFocusRing => false;
+
 	double _value;
 	double _minimum;
 	double _maximum = 1;
@@ -433,6 +439,11 @@ public class SkiaActivityIndicatorView : SkiaView
 	{
 		Semantics.Role = SkiaSemanticRole.ProgressBar;
 	}
+
+	// An indeterminate progress bar, busy while it runs.
+	protected internal override bool SemanticIsBusy => _isRunning;
+
+	protected internal override string? SemanticText => _isRunning ? "In progress" : null;
 
 	public Color? Color { get; set; }
 

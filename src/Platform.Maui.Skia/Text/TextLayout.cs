@@ -17,9 +17,31 @@ public sealed record TextStyle
 	/// <summary>Extra space after each character, in device-independent units.</summary>
 	public float CharacterSpacing { get; init; }
 	public SKColor? BackgroundColor { get; init; }
+	/// <summary>
+	/// The text follows the system's text size (and bold text) setting, <see cref="SkiaAccessibilitySettings.TextScale"/>:
+	/// MAUI's FontAutoScalingEnabled, true by default.
+	/// </summary>
+	public bool AutoScale { get; init; } = true;
+
+	/// <summary>The style as drawn: scaled by the system's text size and made heavier under bold text, when <see cref="AutoScale"/>.</summary>
+	public TextStyle ForAccessibility()
+	{
+		var scale = SkiaAccessibilitySettings.TextScale;
+		var bold = SkiaAccessibilitySettings.BoldText;
+		if (!AutoScale || (Math.Abs(scale - 1) < 0.001 && !bold))
+			return this;
+		return this with
+		{
+			FontSize = (float)(FontSize * scale),
+			CharacterSpacing = (float)(CharacterSpacing * scale),
+			FontWeight = bold ? Math.Min(900, Math.Max(600, FontWeight + 200)) : FontWeight,
+			AutoScale = false,
+		};
+	}
 
 	public static TextStyle From(Font font, SKColor color, double characterSpacing = 0, TextDecorations decorations = TextDecorations.None) => new()
 	{
+		AutoScale = font.AutoScalingEnabled,
 		FontFamily = font.Family,
 		FontSize = (float)(font.Size > 0 && double.IsFinite(font.Size) ? font.Size : SkiaTheme.Current.FontSize),
 		FontWeight = (int)font.Weight,
@@ -177,9 +199,10 @@ public sealed class TextLayout
 
 	public TextLayout(IReadOnlyList<TextSpan> spans, TextLayoutOptions options, TextStyle? defaultStyle = null)
 	{
-		_spans = spans.ToArray();
+		// The system's text size and bold text settings apply here, once, so every measure and draw agrees.
+		_spans = spans.Select(s => s.Style.AutoScale ? s with { Style = s.Style.ForAccessibility() } : s).ToArray();
 		_options = options;
-		_defaultStyle = defaultStyle ?? _spans.FirstOrDefault()?.Style ?? new TextStyle();
+		_defaultStyle = (defaultStyle ?? spans.FirstOrDefault()?.Style ?? new TextStyle()).ForAccessibility();
 		_text = string.Concat(_spans.Select(s => s.Text));
 		AssignFonts();
 		ResolveBidi();

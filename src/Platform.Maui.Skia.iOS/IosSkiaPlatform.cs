@@ -48,6 +48,7 @@ public abstract class IosSkiaApplication : SkiaMauiApplication
 				ConfigureFonts();
 				SkiaImages.SyncAssetLoader = OpenBundleResource;
 				SkiaFonts.AssetLoader = name => Task.FromResult(OpenBundleResource(name));
+				IosAccessibilitySettings.Start();
 				StartMaui();
 			}
 			else
@@ -245,7 +246,7 @@ sealed class IosDispatcherTimer : IDispatcherTimer
 }
 
 /// <summary>Drives MAUI animations from the display's refresh (CADisplayLink), also while a scroll tracks a touch.</summary>
-sealed class IosTicker : Ticker
+sealed class IosTicker : SkiaTicker
 {
 	CADisplayLink? _link;
 

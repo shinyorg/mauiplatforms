@@ -27,8 +27,9 @@ sealed class IosAccessibility : IDisposable
 	{
 		_view = view;
 		_host = host;
-		_monitor = new SkiaSemanticsMonitor(root, includeOffscreen: true);
+		_monitor = new SkiaSemanticsMonitor(root, SkiaSemanticsOptions.Flat);
 		_monitor.Changed += OnChanged;
+		_monitor.Requested += OnRequested;
 	}
 
 	internal UIView View => _view;
@@ -70,7 +71,8 @@ sealed class IosAccessibility : IDisposable
 		_synced = nodes;
 		var ids = new HashSet<string>(nodes.Count);
 		var items = new List<NSObject>(nodes.Count);
-		foreach (var node in nodes)
+		// Flat here (containers are the iOS bridge's next step): nodes that only structure the tree stay out.
+		foreach (var node in nodes.Where(n => !SkiaAccessibility.IsStructural(n)))
 		{
 			ids.Add(node.Id);
 			if (!_elements.TryGetValue(node.Id, out var element))
@@ -89,6 +91,9 @@ sealed class IosAccessibility : IDisposable
 	void OnChanged(object? sender, SkiaSemanticChanges changes)
 	{
 		Sync();
+		// VoiceOver has no live regions: a live region's update is announced.
+		foreach (var change in changes.Nodes.Where(c => c.Kind.HasFlag(SkiaSemanticChangeKind.LiveRegion)))
+			Announce(change.Node.Value is { Length: > 0 } value && value != change.Node.Label ? $"{change.Node.Label}, {value}" : change.Node.Label);
 		var focused = changes.Focused is { } f ? _elements.GetValueOrDefault(f.Id) : null;
 		if (changes.ScreenChanged)
 		{
@@ -106,9 +111,36 @@ sealed class IosAccessibility : IDisposable
 			UIAccessibility.PostNotification(UIAccessibilityPostNotification.LayoutChanged, null);
 	}
 
+	/// <summary>The app's requests: announcements (SemanticScreenReader.Announce) and moving VoiceOver's cursor (SetSemanticFocus).</summary>
+	void OnRequested(object? sender, SkiaSemanticRequest request)
+	{
+		switch (request.Kind)
+		{
+			case SkiaSemanticRequestKind.Announce when request.Text is { Length: > 0 } text:
+				Announce(text);
+				request.Handled = true;
+				break;
+			case SkiaSemanticRequestKind.MoveAccessibilityFocus when request.NodeId is { } id:
+				Sync();
+				if (_elements.GetValueOrDefault(id) is { } element)
+				{
+					UIAccessibility.PostNotification(UIAccessibilityPostNotification.LayoutChanged, element);
+					request.Handled = true;
+				}
+				break;
+		}
+	}
+
+	static void Announce(string text)
+	{
+		if (!string.IsNullOrEmpty(text))
+			UIAccessibility.PostNotification(UIAccessibilityPostNotification.Announcement, new NSString(text));
+	}
+
 	public void Dispose()
 	{
 		_monitor.Changed -= OnChanged;
+		_monitor.Requested -= OnRequested;
 		_monitor.Dispose();
 		_elements.Clear();
 		_items = [];
@@ -176,7 +208,9 @@ sealed class IosAccessibilityElement : UIAccessibilityElement
 			var node = Fresh;
 			var traits = node.Role switch
 			{
-				SkiaSemanticRole.Button or SkiaSemanticRole.MenuItem => UIAccessibilityTrait.Button,
+				SkiaSemanticRole.Button or SkiaSemanticRole.MenuItem or SkiaSemanticRole.ComboBox => UIAccessibilityTrait.Button,
+				// A list item or cell reads its merged texts, as a button when it selects.
+				SkiaSemanticRole.ListItem or SkiaSemanticRole.Cell when node.Capabilities.HasFlag(SkiaSemanticCapabilities.Activate) => UIAccessibilityTrait.Button,
 				SkiaSemanticRole.CheckBox or SkiaSemanticRole.Switch => UIAccessibilityTrait.Button,
 				SkiaSemanticRole.RadioButton or SkiaSemanticRole.Tab => UIAccessibilityTrait.Button | (node.Checked == true || node.Selected == true ? UIAccessibilityTrait.Selected : 0),
 				SkiaSemanticRole.Link => UIAccessibilityTrait.Link,
@@ -185,7 +219,9 @@ sealed class IosAccessibilityElement : UIAccessibilityElement
 				SkiaSemanticRole.Slider or SkiaSemanticRole.Stepper => UIAccessibilityTrait.Adjustable,
 				SkiaSemanticRole.ProgressBar => UIAccessibilityTrait.UpdatesFrequently,
 				SkiaSemanticRole.TextField => UIAccessibilityTrait.None,
-				SkiaSemanticRole.Group or SkiaSemanticRole.List or SkiaSemanticRole.MenuBar or SkiaSemanticRole.ScrollView => UIAccessibilityTrait.None,
+				SkiaSemanticRole.Group or SkiaSemanticRole.List or SkiaSemanticRole.MenuBar or SkiaSemanticRole.ScrollView or SkiaSemanticRole.Grid
+					or SkiaSemanticRole.Dialog or SkiaSemanticRole.Alert or SkiaSemanticRole.Toolbar or SkiaSemanticRole.TabList or SkiaSemanticRole.Menu
+					or SkiaSemanticRole.RadioGroup => UIAccessibilityTrait.None,
 				_ => UIAccessibilityTrait.StaticText,
 			};
 			if (node.Selected == true)

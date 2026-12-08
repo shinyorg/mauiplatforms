@@ -117,6 +117,7 @@ public sealed class SkiaRoot : SkiaView
 	public void PushModal(SkiaView view, IView? page, Action<Rect>? layout)
 	{
 		_modals.Add((view, page, layout));
+		_restoreFocus[view] = FocusedView;
 		_modalLayer.Add(view);
 		if (FocusedView is not null && !view.IsAncestorOf(FocusedView))
 			Focus(null);
@@ -127,12 +128,14 @@ public sealed class SkiaRoot : SkiaView
 	{
 		_modals.RemoveAll(m => m.View == view);
 		_modalLayer.Remove(view);
+		RestoreFocus(view);
 		InvalidateLayout();
 	}
 
 	/// <summary>Shows a node above everything (a dialog, a menu). It lays itself out in <see cref="SkiaOverlay.Layout"/>.</summary>
 	public void ShowOverlay(SkiaOverlay overlay)
 	{
+		_restoreFocus[overlay] = FocusedView;
 		_overlayLayer.Add(overlay);
 		InvalidateLayout();
 	}
@@ -142,6 +145,61 @@ public sealed class SkiaRoot : SkiaView
 		if (overlay.IsAncestorOf(FocusedView) || FocusedView == overlay)
 			Focus(null);
 		_overlayLayer.Remove(overlay);
+		RestoreFocus(overlay);
+	}
+
+	readonly Dictionary<SkiaView, SkiaView?> _restoreFocus = new();
+
+	/// <summary>A dialog, menu or modal page closed: focus goes back where it was before it opened (if that's still there).</summary>
+	void RestoreFocus(SkiaView layer)
+	{
+		if (!_restoreFocus.Remove(layer, out var previous) || FocusedView is not null || previous is null)
+			return;
+		if (previous.Root == this && previous.IsFocusable && previous.IsEffectivelyEnabled && !layer.IsAncestorOf(previous))
+			Focus(previous);
+	}
+
+	/// <summary>
+	/// Closes what Escape closes: the top overlay (a dialog, menu or popup), else the top modal page (as Android's back
+	/// button does). False when nothing closed.
+	/// </summary>
+	public bool DismissTopLayer()
+	{
+		if (_overlayLayer.Children.OfType<SkiaOverlay>().LastOrDefault() is { } top && top.DismissOnEscape())
+			return true;
+		if (_modals.Count == 0 || _modals[^1].Page is not Microsoft.Maui.Controls.Page page)
+			return false;
+		if (!page.SendBackButtonPressed())
+			_ = page.Navigation.PopModalAsync();
+		return true;
+	}
+
+	// ── Requests to assistive technology (through the host bridge's monitor) ─
+
+	/// <summary>The app asked assistive technology for something: <see cref="SkiaSemanticsMonitor"/> relays it to its bridge.</summary>
+	public event EventHandler<SkiaSemanticRequest>? SemanticRequested;
+
+	/// <summary>
+	/// Speaks <paramref name="text"/> through the window's accessibility bridge (SemanticScreenReader.Announce). Returns
+	/// false when no bridge took it (the host's Essentials then announce it their own way).
+	/// </summary>
+	public bool Announce(string text, SkiaLiveSetting politeness = SkiaLiveSetting.Polite)
+	{
+		if (string.IsNullOrEmpty(text))
+			return false;
+		var request = new SkiaSemanticRequest { Kind = SkiaSemanticRequestKind.Announce, Text = text, Politeness = politeness };
+		SemanticRequested?.Invoke(this, request);
+		return request.Handled;
+	}
+
+	/// <summary>Moves the screen reader's cursor to <paramref name="view"/> (SetSemanticFocus); keyboard focus doesn't move.</summary>
+	public bool RequestSemanticFocus(SkiaView view)
+	{
+		if (view.Root != this)
+			return false;
+		var request = new SkiaSemanticRequest { Kind = SkiaSemanticRequestKind.MoveAccessibilityFocus, NodeId = SkiaAccessibility.IdOf(view) };
+		SemanticRequested?.Invoke(this, request);
+		return request.Handled;
 	}
 
 	/// <summary>The layer input and Tab navigation are confined to: the top overlay that is modal, else the top modal page, else the content.</summary>
@@ -189,6 +247,17 @@ public sealed class SkiaRoot : SkiaView
 
 	/// <summary>Identifies the layer assistive technology is confined to: it changes when a modal page or dialog opens or closes.</summary>
 	internal object SemanticLayerKey => ActiveLayer;
+
+	/// <summary>How many layers are stacked over the content (modal pages plus modal overlays): it grows when one opens.</summary>
+	internal int SemanticLayerDepth => _modals.Count + _overlayLayer.Children.OfType<SkiaOverlay>().Count(o => o.IsModal);
+
+	/// <summary>The title of the layer assistive technology is confined to: the dialog's, or the modal page's.</summary>
+	internal string? SemanticLayerTitle => ActiveLayer switch
+	{
+		SkiaOverlay overlay => overlay.Semantics.Description ?? overlay.SemanticText,
+		var layer when layer == _contentLayer => (_contentView as ITitledElement)?.Title,
+		_ => (_modals[^1].Page as ITitledElement)?.Title,
+	};
 
 	/// <summary>
 	/// A screen reader activated the item at <paramref name="position"/> (window units): tap it, as a finger would, so
@@ -659,7 +728,7 @@ public sealed class SkiaRoot : SkiaView
 
 	IEnumerable<SkiaView> FocusableViews(SkiaView view)
 	{
-		if (!view.IsVisible || !view.IsEnabled)
+		if (!view.IsVisible || !view.IsEnabled || view.Opacity <= 0)
 			yield break;
 		if (view.IsFocusable)
 			yield return view;
@@ -670,9 +739,26 @@ public sealed class SkiaRoot : SkiaView
 		}
 	}
 
+	/// <summary>
+	/// The Tab order of the active layer: focusable views in reading order, sorted by TabIndex (ties keep reading order),
+	/// without IsTabStop=false views, and with each group of radio buttons or list items as one stop (arrow keys move
+	/// inside it).
+	/// </summary>
+	internal List<SkiaView> TabOrder()
+	{
+		var focused = FocusedView;
+		return FocusableViews(ActiveLayer)
+			.Where(v => v == focused || (v.IsTabStop && IsGroupEntry(v)))
+			.Select((v, i) => (View: v, Index: i))
+			.OrderBy(x => x.View.TabIndex)
+			.ThenBy(x => x.Index)
+			.Select(x => x.View)
+			.ToList();
+	}
+
 	void MoveFocus(bool backwards)
 	{
-		var focusable = FocusableViews(ActiveLayer).ToList();
+		var focusable = TabOrder();
 		if (focusable.Count == 0)
 			return;
 		var index = FocusedView is null ? -1 : focusable.IndexOf(FocusedView);
@@ -680,6 +766,88 @@ public sealed class SkiaRoot : SkiaView
 			? focusable[index <= 0 ? focusable.Count - 1 : index - 1]
 			: focusable[(index + 1) % focusable.Count];
 		Focus(next);
+		if (next.IsFocused)
+			SkiaAccessibility.ShowOnScreen(next);
+	}
+
+	static SkiaSemanticRole RoleOf(SkiaView view) => view.Semantics.RoleOverride ?? view.Semantics.Role;
+
+	/// <summary>Radio buttons and list items move focus among their siblings with the arrow keys (one Tab stop per group).</summary>
+	static bool IsRovingMember(SkiaView view) => RoleOf(view) is SkiaSemanticRole.RadioButton or SkiaSemanticRole.ListItem or SkiaSemanticRole.Cell;
+
+	/// <summary>The focusable siblings of a roving view with its role, in order (data index for list items, else reading order).</summary>
+	static List<SkiaView> GroupOf(SkiaView view)
+	{
+		var role = RoleOf(view);
+		var siblings = view.Parent?.Children ?? [view];
+		return siblings
+			.Where(s => s.IsFocusable && s.IsVisible && s.IsEffectivelyEnabled && RoleOf(s) == role)
+			.Select((s, i) => (View: s, Index: s.SemanticCollectionItem?.Index ?? i))
+			.OrderBy(x => x.Index)
+			.Select(x => x.View)
+			.ToList();
+	}
+
+	bool IsGroupEntry(SkiaView view)
+	{
+		if (!IsRovingMember(view))
+			return true;
+		var group = GroupOf(view);
+		var entry = group.FirstOrDefault(v => v == FocusedView)
+			?? group.FirstOrDefault(v => v.SemanticChecked == true || v.SemanticSelected == true)
+			?? group.FirstOrDefault();
+		return entry == view;
+	}
+
+	/// <summary>Arrow keys (and Home / End) inside a group of radio buttons or list items; a radio button is checked as it gets focus.</summary>
+	bool MoveInGroup(SkiaView focused, string key)
+	{
+		var group = GroupOf(focused);
+		var index = group.IndexOf(focused);
+		if (index < 0)
+			return false;
+		var item = focused.SemanticCollectionItem;
+		var columns = item is { Column: >= 0 } && focused.Parent?.SemanticCollection is { ColumnCount: > 1 } collection ? collection.ColumnCount : 1;
+		var rtl = focused.IsRightToLeft;
+		var step = key switch
+		{
+			"ArrowLeft" => rtl ? 1 : -1,
+			"ArrowRight" => rtl ? -1 : 1,
+			"ArrowUp" => -columns,
+			"ArrowDown" => columns,
+			_ => 0,
+		};
+		var dataIndex = item?.Index ?? index;
+		var count = item?.SetSize ?? group.Count;
+		var target = key switch
+		{
+			"Home" => 0,
+			"End" => count - 1,
+			_ => Math.Clamp(dataIndex + step, 0, Math.Max(0, count - 1)),
+		};
+		if (target == dataIndex)
+			return true;
+		var next = item is null ? group[Math.Clamp(target, 0, group.Count - 1)] : FindItem(focused.Parent, target);
+		if (next is null)
+			return false;
+		SetShowFocusRings(true);
+		Focus(next);
+		SkiaAccessibility.ShowOnScreen(next);
+		if (RoleOf(next) == SkiaSemanticRole.RadioButton && next.SemanticChecked != true)
+			SkiaAccessibility.Perform(this, SkiaAccessibility.IdOf(next), SkiaSemanticAction.Activate);
+		return true;
+	}
+
+	/// <summary>The realized item with data index <paramref name="index"/> in a list, realizing it first when it isn't.</summary>
+	SkiaView? FindItem(SkiaView? list, int index)
+	{
+		SkiaView? Realized() => list?.Children.FirstOrDefault(c => c.SemanticCollectionItem?.Index == index && c.IsFocusable);
+		if (Realized() is { } found)
+			return found;
+		if (list is null || !list.SemanticScrollToIndex(index))
+			return null;
+		UpdateLayout();
+		return Realized();
 	}
 
 	// ── Pointer input (from the host, in window coordinates) ────────────────
@@ -1000,8 +1168,14 @@ public sealed class SkiaRoot : SkiaView
 			MoveFocus(modifiers.HasFlag(SkiaKeyModifiers.Shift));
 			return true;
 		}
-		if (key == "Escape" && _overlayLayer.Children.OfType<SkiaOverlay>().LastOrDefault() is { } top && top.DismissOnEscape())
-			return true;
+		var plain = (modifiers & ~SkiaKeyModifiers.Shift) == SkiaKeyModifiers.None;
+		if (plain && key is "ArrowUp" or "ArrowDown" or "ArrowLeft" or "ArrowRight" or "Home" or "End" && FocusedView is { } member && IsRovingMember(member))
+			return MoveInGroup(member, key);
+		// Enter / Space on a view whose meaning is a tap gesture (a card, a list item) taps it.
+		if (plain && key is " " or "Enter" && !isRepeat && FocusedView?.Semantics.Tap is { } tap)
+			return tap();
+		if (key == "Escape")
+			return DismissTopLayer();
 		return false;
 	}
 

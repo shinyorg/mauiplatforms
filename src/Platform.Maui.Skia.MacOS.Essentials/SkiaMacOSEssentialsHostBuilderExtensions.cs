@@ -76,7 +76,8 @@ public static class SkiaMacOSEssentialsHostBuilderExtensions
 		services.TryAddSingleton<ITextToSpeech>(static _ => new TextToSpeechImplementation());
 		services.TryAddSingleton<IMediaPicker>(static _ => new MediaPickerImplementation());
 		services.TryAddSingleton<IScreenshot>(static _ => new ScreenshotImplementation());
-		services.TryAddSingleton<ISemanticScreenReader>(static _ => new SemanticScreenReaderImplementation());
+		// Announcements go through the window's accessibility bridge, this implementation when no window has one.
+		services.TryAddSingleton<ISemanticScreenReader>(static _ => new Microsoft.Maui.Platform.Skia.SkiaSemanticScreenReader(new SemanticScreenReaderImplementation()));
 
 		builder.ConfigureContainer(new MacEssentialsServiceProviderFactory());
 		return builder;

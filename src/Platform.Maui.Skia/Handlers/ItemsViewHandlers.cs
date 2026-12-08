@@ -33,6 +33,16 @@ public class SkiaItemsView : SkiaScrollView
 	public Func<Vector2, bool>? DragReleased { get; set; }
 
 	protected override bool OnDragReleased(Vector2 velocity) => DragReleased?.Invoke(velocity) ?? false;
+
+	/// <summary>The list's size for assistive technology, counted from its items source (set by the handler).</summary>
+	public Func<SkiaSemanticCollection?>? CollectionInfo { get; set; }
+
+	/// <summary>Brings the item at a data index into view (set by the handler).</summary>
+	public Func<int, bool>? ScrollToIndex { get; set; }
+
+	protected internal override SkiaSemanticCollection? SemanticCollection => CollectionInfo?.Invoke();
+
+	protected internal override bool SemanticScrollToIndex(int index) => ScrollToIndex?.Invoke(index) ?? false;
 }
 
 /// <summary>Wraps one realized item: draws the selection and hover highlight and turns a tap into a selection.</summary>
@@ -52,7 +62,57 @@ public class SkiaItemContainer : SkiaView
 	/// <summary>Draw the default highlight (when the item's template has no Selected visual state of its own).</summary>
 	public bool DrawsHighlight { get; set; }
 
-	public bool IsSelectable { get; set; }
+	public bool IsSelectable
+	{
+		get => _isSelectable;
+		set
+		{
+			_isSelectable = value;
+			// A selectable item takes keyboard focus (arrow keys move among the items, Space / Enter select).
+			IsFocusable = value && ItemIndex >= 0;
+			Semantics.Tap = IsFocusable ? Select : null;
+		}
+	}
+
+	bool _isSelectable;
+	int _itemIndex = -1;
+	int _row = -1;
+	int _column = -1;
+
+	/// <summary>The item's index among all the items (-1 for a header, footer or group header); set by the engine.</summary>
+	public int ItemIndex
+	{
+		get => _itemIndex;
+		set
+		{
+			_itemIndex = value;
+			Semantics.Role = value < 0 ? SkiaSemanticRole.None : (Parent as SkiaItemsView)?.Semantics.Role == SkiaSemanticRole.Grid ? SkiaSemanticRole.Cell : SkiaSemanticRole.ListItem;
+		}
+	}
+
+	/// <summary>Row and column of the item in a grid layout (-1 in a linear one).</summary>
+	public void SetCell(int row, int column)
+	{
+		_row = row;
+		_column = column;
+	}
+
+	bool Select()
+	{
+		Tapped?.Invoke(this, EventArgs.Empty);
+		return true;
+	}
+
+	protected internal override bool SemanticMergesDescendants => _itemIndex >= 0;
+
+	protected internal override bool? SemanticSelected => _itemIndex >= 0 && IsSelectable ? _isSelected : null;
+
+	protected internal override SkiaSemanticCollectionItem? SemanticCollectionItem
+		=> _itemIndex >= 0 && (Parent as SkiaItemsView)?.SemanticCollection is { } collection
+			? new SkiaSemanticCollectionItem(_itemIndex, collection.ItemCount, _row, _column)
+			: null;
+
+	protected internal override double FocusRingRadius => 2;
 
 	protected override void DrawBackground(SKCanvas canvas)
 	{
@@ -262,7 +322,38 @@ internal class ItemsEngine
 		if (_watchedLayout is not null)
 			_watchedLayout.PropertyChanged += OnLayoutPropertyChanged;
 		Node.Orientation = Horizontal ? ScrollOrientation.Horizontal : ScrollOrientation.Vertical;
+		Node.Semantics.Role = Span > 1 ? SkiaSemanticRole.Grid : SkiaSemanticRole.List;
+		Node.CollectionInfo = () => CollectionInfo();
+		Node.ScrollToIndex = ScrollToIndexForAccessibility;
 		Reset();
+	}
+
+	/// <summary>The data's size: rows and columns of a grid (span across), the item count of a list, and the selection mode.</summary>
+	SkiaSemanticCollection CollectionInfo()
+	{
+		var count = _flatItems.Count;
+		var span = Span;
+		var lines = (count + span - 1) / span;
+		var mode = Owner switch
+		{
+			SelectableItemsView { SelectionMode: SelectionMode.Single } => SkiaSemanticSelectionMode.Single,
+			SelectableItemsView { SelectionMode: SelectionMode.Multiple } => SkiaSemanticSelectionMode.Multiple,
+			_ => SkiaSemanticSelectionMode.None,
+		};
+		var grouped = Owner is GroupableItemsView { IsGrouped: true };
+		return Horizontal
+			? new SkiaSemanticCollection(count, span > 1 ? span : 1, span > 1 ? lines : count, mode) { IsHierarchical = grouped }
+			: new SkiaSemanticCollection(count, span > 1 ? lines : count, span, mode) { IsHierarchical = grouped };
+	}
+
+	bool ScrollToIndexForAccessibility(int index)
+	{
+		if (_resetPending)
+			Rebuild();
+		if (index < 0 || index >= _flatItems.Count)
+			return false;
+		ScrollToItemIndex(index, ScrollToPosition.MakeVisible, false);
+		return true;
 	}
 
 	void OnLayoutPropertyChanged(object? sender, PropertyChangedEventArgs e) => Reset();
@@ -662,7 +753,10 @@ internal class ItemsEngine
 	Realized? Realize(int rowIndex, int cell)
 	{
 		if (_realized.TryGetValue((rowIndex, cell), out var existing))
+		{
+			SetPosition(existing, rowIndex, cell);
 			return existing;
+		}
 		var context = Context;
 		if (context is null)
 			return null;
@@ -697,8 +791,23 @@ internal class ItemsEngine
 		realized.Container.DrawsHighlight = realized.View is VisualElement element && !HasSelectedState(element);
 		ApplySelection(realized);
 		Node.Add(realized.Container);
+		SetPosition(realized, rowIndex, cell);
 		_realized[(rowIndex, cell)] = realized;
 		return realized;
+	}
+
+	/// <summary>The realized item's place among all the items, for assistive technology and arrow-key navigation.</summary>
+	void SetPosition(Realized realized, int rowIndex, int cell)
+	{
+		var row = Rows[rowIndex];
+		var index = realized.IsItem ? row.FirstItemIndex + cell : -1;
+		realized.Container.ItemIndex = index;
+		var gridRow = index >= 0 ? index / Span : -1;
+		if (Span > 1 && index >= 0)
+			realized.Container.SetCell(Horizontal ? cell : gridRow, Horizontal ? gridRow : cell);
+		else
+			realized.Container.SetCell(-1, -1);
+		realized.Container.IsSelectable = realized.IsItem && Owner is SelectableItemsView { SelectionMode: not SelectionMode.None };
 	}
 
 	static bool HasSelectedState(VisualElement element)

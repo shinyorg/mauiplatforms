@@ -134,7 +134,7 @@ public class NavigationPageHandler : SkiaViewHandler<IStackNavigationView, SkiaN
 		if (top != handler._current)
 		{
 			var pushing = stack.Count > handler._depth;
-			var animate = request.Animated && handler._current is not null;
+			var animate = request.Animated && handler._current is not null && !SkiaAccessibilitySettings.ReduceMotion;
 			if (handler._currentNode is not null)
 				handler.PlatformView.PageHost.Remove(handler._currentNode);
 			handler._current = top;
@@ -163,6 +163,7 @@ public class NavigationPageHandler : SkiaViewHandler<IStackNavigationView, SkiaN
 		var showMenu = !canGoBack && flyout is not null && !FlyoutPageHandler.IsSplit(flyout);
 		bar.Leading.IsVisible = canGoBack || showMenu;
 		bar.Leading.Kind = canGoBack ? SkiaBarButtonKind.Back : SkiaBarButtonKind.Menu;
+		bar.Leading.FlyoutOpen = flyout is null ? null : () => flyout.IsPresented;
 
 		Watch(page);
 		bar.SetTitle(page?.Title);

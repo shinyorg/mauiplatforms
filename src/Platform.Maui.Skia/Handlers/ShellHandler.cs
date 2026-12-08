@@ -88,6 +88,41 @@ public class SkiaShellFlyoutList : SkiaScrollView
 	{
 		HandlesInput = true;
 		Cursor = SkiaCursor.Hand;
+		// The flyout's items: a list in a navigation landmark, each row a list item (selected: the current one).
+		Semantics.Role = SkiaSemanticRole.List;
+		Semantics.Landmark = SkiaLandmark.Navigation;
+	}
+
+	IEnumerable<int> ItemRows => Enumerable.Range(0, _rows.Count).Where(i => !_rows[i].IsSeparator);
+
+	protected internal override SkiaSemanticCollection? SemanticCollection
+	{
+		get
+		{
+			var count = ItemRows.Count();
+			return new SkiaSemanticCollection(count, count, 1, SkiaSemanticSelectionMode.Single);
+		}
+	}
+
+	protected internal override void AddVirtualSemantics(List<SkiaVirtualSemantic> items)
+	{
+		var origin = ToRoot(Point.Zero);
+		var viewport = BoundsInRoot();
+		var rows = ItemRows.ToList();
+		var y = 8 - ScrollOffset.Y;
+		var tops = new List<double>();
+		foreach (var row in _rows)
+		{
+			tops.Add(y);
+			y += row.IsSeparator ? SeparatorHeight : RowHeight;
+		}
+		items.AddRange(rows
+			.Select((i, position) => (Index: i, Position: position, Rect: new Rect(origin.X, origin.Y + tops[i], Width, RowHeight).Intersect(viewport)))
+			.Where(x => x.Rect.Height > 1)
+			.Select(x => new SkiaVirtualSemantic(SkiaSemanticRole.ListItem, _rows[x.Index].Title, x.Rect, _rows[x.Index].IsSelected)
+			{
+				CollectionItem = new SkiaSemanticCollectionItem(x.Position, rows.Count),
+			}));
 	}
 
 	public void SetRows(IReadOnlyList<Row> rows)
@@ -505,6 +540,7 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 		var showMenu = !showBack && shell.FlyoutBehavior == FlyoutBehavior.Flyout;
 		bar.Leading.IsVisible = showBack || showMenu;
 		bar.Leading.Kind = showBack ? SkiaBarButtonKind.Back : SkiaBarButtonKind.Menu;
+		bar.Leading.FlyoutOpen = () => shell.FlyoutIsPresented;
 		bar.Leading.IsEnabled = behavior?.IsEnabled != false;
 		bar.SetToolbarItems(page?.ToolbarItems ?? []);
 		bar.BarBackgroundColor = Shell.GetBackgroundColor(source) ?? Shell.GetBackgroundColor(shell);
@@ -659,7 +695,7 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 
 	void AnimateFlyout(double target)
 	{
-		if (PlatformView.Root is null || _docked || PlatformView.Width <= 0)
+		if (PlatformView.Root is null || _docked || PlatformView.Width <= 0 || SkiaAccessibilitySettings.ReduceMotion)
 		{
 			_open = target;
 			ApplyFlyout();

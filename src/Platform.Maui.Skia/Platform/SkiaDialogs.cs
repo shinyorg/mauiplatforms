@@ -83,10 +83,16 @@ public sealed class SkiaDialog : SkiaOverlay
 	readonly object? _cancelResult;
 	Rect _card;
 	bool _done;
+	readonly string? _semanticTitle;
+
+	protected internal override string? SemanticText => _semanticTitle;
 
 	SkiaDialog(string? title, string? message, IReadOnlyList<(string Text, object? Result)> buttons, IReadOnlyList<(string Text, object? Result)>? actions, SkiaTextBoxView? field, Action<object?> complete)
 	{
 		_complete = complete;
+		// A modal dialog named by its title (or message), confining assistive technology while it is up.
+		Semantics.Role = SkiaSemanticRole.Dialog;
+		_semanticTitle = !string.IsNullOrEmpty(title) ? title : message;
 		var theme = SkiaTheme.Current;
 		if (!string.IsNullOrEmpty(title))
 		{

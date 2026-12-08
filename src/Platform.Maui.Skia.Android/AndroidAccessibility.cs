@@ -16,31 +16,29 @@ namespace Microsoft.Maui.Platform.Skia.Android;
 
 /// <summary>
 /// TalkBack's view of a window's drawn scene: an <see cref="AccessibilityNodeProvider"/> on the surface view whose
-/// virtual views are the nodes of <see cref="SkiaAccessibility"/> (scroll containers included, so scroll actions have a
-/// target). Explore by touch hit-tests the tree; actions go to <see cref="SkiaSemanticActions"/>; after frames the tree
-/// is re-read (only while an accessibility service is on) and the changes are announced as accessibility events.
-/// Nothing extra is drawn: TalkBack draws its focus rectangle from the bounds.
+/// virtual views are the nodes of the window's <see cref="SkiaSemanticsMonitor"/> (scroll containers included, so scroll
+/// actions have a target). Explore by touch hit-tests the tree; actions go to <see cref="SkiaSemanticActions"/>; while
+/// an accessibility service is on, the monitor's change records become accessibility events and its requests
+/// (announcements, SetSemanticFocus) go to TalkBack. Nothing extra is drawn: TalkBack draws its focus rectangle from the
+/// bounds.
 /// </summary>
 sealed class SkiaAccessibilityProvider : AccessibilityNodeProvider
 {
 	const int HostId = -1; // AccessibilityNodeProvider.HOST_VIEW_ID
 	const int NoNode = int.MinValue;
-	static readonly TimeSpan SyncDelay = TimeSpan.FromMilliseconds(100);
+	static readonly SkiaSemanticsOptions Options = new(IncludeScrollContainers: true, IncludeOffscreen: false, Delay: TimeSpan.FromMilliseconds(100));
 
 	readonly SkiaSurfaceView _view;
 	readonly AndroidSkiaWindowHost _host;
 	readonly Dictionary<string, int> _ids = new();
+	SkiaSemanticsMonitor? _monitor;
+	IReadOnlyList<SkiaSemanticNode>? _indexed;
 	IReadOnlyList<SkiaSemanticNode> _nodes = [];
 	Dictionary<int, SkiaSemanticNode> _byVirtualId = new();
 	Dictionary<string, List<int>> _children = new();
-	IReadOnlyList<SkiaSemanticNode> _announced = [];
-	string _announcedSignature = "";
-	bool _dirty = true;
-	long _refreshedAt;
 	int _nextId = 1;
 	int _accessibilityFocus = NoNode;
 	int _hovered = NoNode;
-	bool _syncScheduled;
 
 	public SkiaAccessibilityProvider(SkiaSurfaceView view, AndroidSkiaWindowHost host)
 	{
@@ -52,36 +50,38 @@ sealed class SkiaAccessibilityProvider : AccessibilityNodeProvider
 
 	bool ServicesOn => Manager?.IsEnabled == true;
 
-	// ── The tree ────────────────────────────────────────────────────────────
+	// ── The tree (the monitor's, indexed by virtual view id) ───────────────
 
-	/// <summary>Re-reads the scene's tree.</summary>
-	void Refresh()
+	/// <summary>The window's monitor (made when the scene is attached; a new scene gets a new one).</summary>
+	SkiaSemanticsMonitor? Monitor
 	{
-		_dirty = false;
-		_refreshedAt = Environment.TickCount64;
-		if (_host.Root is not { } root)
+		get
 		{
-			_nodes = [];
-			_byVirtualId = new();
-			_children = new();
-			return;
+			if (_host.Root is not { } root)
+				return null;
+			if (_monitor?.Root == root)
+				return _monitor;
+			_monitor?.Dispose();
+			_monitor = new SkiaSemanticsMonitor(root, Options);
+			_monitor.Changed += OnChanged;
+			_monitor.Requested += OnRequested;
+			_indexed = null;
+			return _monitor;
 		}
-		var nodes = SkiaAccessibility.Collect(root, includeScrollContainers: true);
+	}
+
+	/// <summary>Indexes the monitor's current tree by virtual view id (once per snapshot).</summary>
+	void EnsureTree()
+	{
+		var nodes = Monitor?.Nodes ?? [];
+		if (ReferenceEquals(nodes, _indexed))
+			return;
+		_indexed = nodes;
 		_nodes = nodes;
 		_byVirtualId = nodes.ToDictionary(n => VirtualId(n.Id));
 		_children = nodes
 			.GroupBy(n => n.ParentId ?? "")
 			.ToDictionary(g => g.Key, g => g.Select(n => VirtualId(n.Id)).ToList());
-	}
-
-	/// <summary>
-	/// Re-reads the tree when a frame was drawn since the last read (at most once per frame interval, so a service
-	/// walking the nodes of an animating page doesn't re-read it for every node).
-	/// </summary>
-	void EnsureTree()
-	{
-		if (_nodes.Count == 0 || _dirty && Environment.TickCount64 - _refreshedAt >= 16)
-			Refresh();
 	}
 
 	int VirtualId(string id)
@@ -93,44 +93,23 @@ sealed class SkiaAccessibilityProvider : AccessibilityNodeProvider
 		return value;
 	}
 
-	static string Signature(IReadOnlyList<SkiaSemanticNode> nodes)
-	{
-		var text = new StringBuilder();
-		foreach (var n in nodes)
-			text.Append(n.Id).Append('|').Append((int)n.Role).Append('|').Append(n.Label).Append('|').Append(n.Value).Append('|')
-				.Append(n.Checked).Append(n.Selected).Append(n.Enabled).Append(n.IsFocused).Append('|').Append(n.Bounds.ToString())
-				.Append('|').Append(n.Range?.Current.ToString(CultureInfo.InvariantCulture)).Append('|').Append(n.TextSelection?.ToString())
-				.Append('|').Append((int)n.Scroll).Append('\n');
-		return text.ToString();
-	}
-
 	// ── Frames: announce what changed ───────────────────────────────────────
 
-	/// <summary>A frame was drawn: soon after, re-read the tree and tell TalkBack what changed.</summary>
+	/// <summary>A frame was drawn: the monitor reports changes while a service listens.</summary>
 	internal void OnFrame()
 	{
-		_dirty = true;
-		if (_syncScheduled || !ServicesOn)
-			return;
-		_syncScheduled = true;
-		_view.PostDelayed(Sync, (long)SyncDelay.TotalMilliseconds);
+		if (Monitor is { } monitor)
+			monitor.IsActive = ServicesOn;
 	}
 
-	void Sync()
+	void OnChanged(object? sender, SkiaSemanticChanges changes)
 	{
-		_syncScheduled = false;
 		try
 		{
 			if (!ServicesOn)
 				return;
-			Refresh();
-			var signature = Signature(_nodes);
-			if (signature == _announcedSignature)
-				return;
-			var previous = _announced;
-			_announced = _nodes;
-			_announcedSignature = signature;
-			Announce(previous);
+			EnsureTree();
+			Announce(changes);
 		}
 		catch (Exception ex)
 		{
@@ -138,25 +117,21 @@ sealed class SkiaAccessibilityProvider : AccessibilityNodeProvider
 		}
 	}
 
-	void Announce(IReadOnlyList<SkiaSemanticNode> previous)
+	void Announce(SkiaSemanticChanges changes)
 	{
-		var before = previous.ToDictionary(n => n.Id);
-		var changes = _nodes
-			.Where(n => before.ContainsKey(n.Id))
-			.Select(n => (Old: before[n.Id], New: n))
-			.ToList();
-
-		foreach (var (old, now) in changes.Where(c => c.New.IsEditable && c.New.Value != c.Old.Value && !c.New.IsPassword))
-			SendTextChanged(old, now);
-		foreach (var (_, now) in changes.Where(c => c.New.IsEditable && c.New.IsFocused && c.New.TextSelection != c.Old.TextSelection))
-			SendSelectionChanged(now);
-		foreach (var (_, now) in changes.Where(c => c.New.Selected == true && c.Old.Selected != true))
-			Send(VirtualId(now.Id), EventTypes.ViewSelected);
+		foreach (var change in changes.Nodes.Where(c => c.Text is not null))
+			SendTextChanged(change.Node, change.Text!.Value);
+		foreach (var change in changes.Nodes.Where(c => c.Kind.HasFlag(SkiaSemanticChangeKind.TextSelection) && c.Node.IsEditable && c.Node.IsFocused))
+			SendSelectionChanged(change.Node);
+		foreach (var change in changes.Nodes.Where(c => c.Kind.HasFlag(SkiaSemanticChangeKind.State) && c.Node.Selected == true))
+			Send(VirtualId(change.Node.Id), EventTypes.ViewSelected);
 		var state = OperatingSystem.IsAndroidVersionAtLeast(30) ? ContentChangeTypes.StateDescription : ContentChangeTypes.Undefined;
-		foreach (var (_, now) in changes.Where(c => c.New.Checked != c.Old.Checked || c.New.Range?.Current != c.Old.Range?.Current))
-			SendContentChanged(VirtualId(now.Id), state);
-		var focused = _nodes.FirstOrDefault(n => n.IsFocused);
-		if (focused is not null && !(before.TryGetValue(focused.Id, out var was) && was.IsFocused))
+		foreach (var change in changes.Nodes.Where(c => (c.Kind & (SkiaSemanticChangeKind.State | SkiaSemanticChangeKind.Range)) != 0))
+			SendContentChanged(VirtualId(change.Node.Id), state);
+		// A live region's new text: TalkBack speaks a content change of a node marked as a live region.
+		foreach (var change in changes.Nodes.Where(c => c.Kind.HasFlag(SkiaSemanticChangeKind.LiveRegion)))
+			SendContentChanged(VirtualId(change.Node.Id), ContentChangeTypes.Text);
+		if (changes.FocusMoved && changes.FocusMovedTo is { } focused)
 			Send(VirtualId(focused.Id), EventTypes.ViewFocused);
 
 		// The node TalkBack is on went away (a page changed): its focus is gone too.
@@ -167,10 +142,32 @@ sealed class SkiaAccessibilityProvider : AccessibilityNodeProvider
 		}
 		SendContentChanged(HostId, ContentChangeTypes.Subtree);
 
-		// Most of the screen is new (a page was pushed, a modal or flyout opened): a window change to TalkBack, which
-		// then reads the new content from the top as it does for a new activity or dialog.
-		if (previous.Count > 0 && changes.Count * 2 < _nodes.Count)
+		// A dialog or modal page opened or closed, or most of the screen is new (a page was pushed, a flyout opened): a
+		// window change to TalkBack, which then reads the new content from the top as it does for a new activity.
+		var kept = _nodes.Count - changes.Added.Count;
+		if (changes.Screen is not null || (changes.Removed.Count > 0 && kept * 2 < _nodes.Count))
 			Send(HostId, EventTypes.WindowStateChanged);
+	}
+
+	void OnRequested(object? sender, SkiaSemanticRequest request)
+	{
+		switch (request.Kind)
+		{
+			case SkiaSemanticRequestKind.Announce when request.Text is { Length: > 0 } text:
+				// TalkBack only; with no service on there is nothing to speak to.
+#pragma warning disable CA1422 // announceForAccessibility is deprecated from API 36 (live regions replace it), and still works.
+				if (ServicesOn)
+					_view.AnnounceForAccessibility(text);
+#pragma warning restore CA1422
+				request.Handled = true;
+				break;
+			case SkiaSemanticRequestKind.MoveAccessibilityFocus when request.NodeId is { } id:
+				EnsureTree();
+				if (ServicesOn)
+					SetAccessibilityFocus(VirtualId(id));
+				request.Handled = true;
+				break;
+		}
 	}
 
 	// ── AccessibilityNodeProvider ───────────────────────────────────────────
@@ -181,8 +178,10 @@ sealed class SkiaAccessibilityProvider : AccessibilityNodeProvider
 		{
 			if (virtualViewId == HostId)
 			{
-				// The host node is asked for first on every pass over the tree: read it fresh.
-				Refresh();
+				// The host node is asked for first on every pass over the tree: a service is listening.
+				if (Monitor is { } monitor)
+					monitor.IsActive = ServicesOn;
+				EnsureTree();
 				return HostInfo();
 			}
 			EnsureTree();
@@ -256,6 +255,12 @@ sealed class SkiaAccessibilityProvider : AccessibilityNodeProvider
 			case SkiaSemanticRole.Group:
 				info.ContentDescription = WithHint(node.Label, node.Hint);
 				break;
+			case SkiaSemanticRole.ComboBox:
+				// "Pro" (the choice) with "Plan" (the title) as its name, as a Spinner reads.
+				info.Text = node.Value ?? node.Label;
+				if (node.Value is not null && node.Label.Length > 0)
+					info.ContentDescription = WithHint($"{node.Label}, {node.Value}", node.Hint);
+				break;
 			case SkiaSemanticRole.Slider:
 			case SkiaSemanticRole.ProgressBar:
 				info.ContentDescription = WithHint(node.Label, node.Hint);
@@ -307,10 +312,12 @@ sealed class SkiaAccessibilityProvider : AccessibilityNodeProvider
 		info.Focusable = node.IsFocusable;
 		info.Focused = node.IsFocused;
 		info.AccessibilityFocused = _accessibilityFocus == VirtualId(node.Id);
+		if (node.LiveSetting != SkiaLiveSetting.Off)
+			info.LiveRegion = node.LiveSetting == SkiaLiveSetting.Assertive ? AccessibilityLiveRegion.Assertive : AccessibilityLiveRegion.Polite;
 	}
 
-	static bool IsClickable(SkiaSemanticNode node) => node.Enabled && node.Role is SkiaSemanticRole.Button or SkiaSemanticRole.CheckBox
-		or SkiaSemanticRole.Switch or SkiaSemanticRole.RadioButton or SkiaSemanticRole.Link or SkiaSemanticRole.Tab or SkiaSemanticRole.TextField;
+	// Whatever the core says activates (buttons, toggles, menu items, list items, tap-only views) is clickable.
+	static bool IsClickable(SkiaSemanticNode node) => node.Enabled && node.Capabilities.HasFlag(SkiaSemanticCapabilities.Activate);
 
 	void AddActions(AccessibilityNodeInfo info, int id, SkiaSemanticNode node)
 	{
@@ -324,7 +331,8 @@ sealed class SkiaAccessibilityProvider : AccessibilityNodeProvider
 		}
 		if (node.IsFocusable)
 			AddAction(info, node.IsFocused ? NodeAction.ActionClearFocus : NodeAction.ActionFocus);
-		if (node.Role == SkiaSemanticRole.Slider && node.Range is { } range && node.Enabled)
+		// Sliders and steppers: TalkBack's adjust gestures are scroll forward / backward, plus set progress.
+		if (node.Capabilities.HasFlag(SkiaSemanticCapabilities.Increment) && node.Range is { } range && node.Enabled)
 		{
 			if (range.Current < Math.Max(range.Minimum, range.Maximum))
 				AddAction(info, NodeAction.ActionScrollForward);
@@ -370,6 +378,12 @@ sealed class SkiaAccessibilityProvider : AccessibilityNodeProvider
 		SkiaSemanticRole.ProgressBar => "android.widget.ProgressBar",
 		SkiaSemanticRole.Image => "android.widget.ImageView",
 		SkiaSemanticRole.Tab => "android.app.ActionBar$Tab",
+		SkiaSemanticRole.Stepper => "android.widget.NumberPicker",
+		SkiaSemanticRole.MenuItem => "android.widget.Button",
+		SkiaSemanticRole.ComboBox => "android.widget.Spinner",
+		SkiaSemanticRole.Grid => "android.widget.GridView",
+		SkiaSemanticRole.Dialog or SkiaSemanticRole.Alert or SkiaSemanticRole.Toolbar or SkiaSemanticRole.TabList or SkiaSemanticRole.Menu
+			or SkiaSemanticRole.RadioGroup => "android.view.ViewGroup",
 		SkiaSemanticRole.List => "android.widget.ListView",
 		SkiaSemanticRole.Group => "android.view.ViewGroup",
 		SkiaSemanticRole.ScrollView => node.Scroll.HasFlag(SkiaSemanticScroll.Horizontal) ? "android.widget.HorizontalScrollView" : "android.widget.ScrollView",
@@ -418,7 +432,7 @@ sealed class SkiaAccessibilityProvider : AccessibilityNodeProvider
 				return false;
 			var done = Perform(virtualViewId, node, (int)action, arguments);
 			if (done)
-				OnFrame();
+				_monitor?.Invalidate();
 			return done;
 		}
 		catch (Exception ex)
@@ -570,23 +584,15 @@ sealed class SkiaAccessibilityProvider : AccessibilityNodeProvider
 		Dispatch(e);
 	}
 
-	void SendTextChanged(SkiaSemanticNode old, SkiaSemanticNode now)
+	void SendTextChanged(SkiaSemanticNode now, SkiaTextChange edit)
 	{
 		var e = NewEvent(VirtualId(now.Id), EventTypes.ViewTextChanged);
 		if (e is null)
 			return;
-		var before = old.Value ?? "";
-		var after = now.Value ?? "";
-		var prefix = 0;
-		while (prefix < before.Length && prefix < after.Length && before[prefix] == after[prefix])
-			prefix++;
-		var suffix = 0;
-		while (suffix < before.Length - prefix && suffix < after.Length - prefix && before[before.Length - 1 - suffix] == after[after.Length - 1 - suffix])
-			suffix++;
-		e.FromIndex = prefix;
-		e.RemovedCount = before.Length - prefix - suffix;
-		e.AddedCount = after.Length - prefix - suffix;
-		e.BeforeText = before;
+		e.FromIndex = edit.Start;
+		e.RemovedCount = edit.Removed;
+		e.AddedCount = edit.Added;
+		e.BeforeText = edit.Before;
 		Dispatch(e);
 	}
 

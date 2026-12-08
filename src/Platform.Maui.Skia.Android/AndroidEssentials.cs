@@ -60,6 +60,7 @@ static class AndroidEssentials
 		services.TryAddSingleton<ITextToSpeech>(static _ => TextToSpeech.Default);
 		services.TryAddSingleton<IMediaPicker>(static _ => MediaPicker.Default);
 		services.TryAddSingleton<IScreenshot>(static _ => Screenshot.Default);
-		services.TryAddSingleton<ISemanticScreenReader>(static _ => SemanticScreenReader.Default);
+		// Announcements go through the window's accessibility bridge (TalkBack), MAUI's own implementation otherwise.
+		services.TryAddSingleton<ISemanticScreenReader>(static _ => new SkiaSemanticScreenReader(SemanticScreenReader.Default));
 	}
 }

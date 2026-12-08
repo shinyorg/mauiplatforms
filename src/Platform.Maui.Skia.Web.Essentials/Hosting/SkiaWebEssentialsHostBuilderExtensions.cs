@@ -85,7 +85,8 @@ public static class SkiaWebEssentialsHostBuilderExtensions
 		services.TryAddSingleton<ITextToSpeech>(static _ => new SkiaWebTextToSpeech());
 		services.TryAddSingleton<IMediaPicker>(static _ => new SkiaWebMediaPicker());
 		services.TryAddSingleton<IScreenshot>(static _ => new SkiaWebScreenshot());
-		services.TryAddSingleton<ISemanticScreenReader>(static _ => new SkiaWebSemanticScreenReader());
+		// Announcements go through the page's accessibility mirror, this live region when no window has one.
+		services.TryAddSingleton<ISemanticScreenReader>(static _ => new Microsoft.Maui.Platform.Skia.SkiaSemanticScreenReader(new SkiaWebSemanticScreenReader()));
 
 		// The factory's return type names the implementation, which TryAddEnumerable needs to tell initializers apart.
 		services.TryAddEnumerable(ServiceDescriptor.Singleton<IMauiInitializeService, SkiaWebEssentialsInitializer>(static _ => new SkiaWebEssentialsInitializer()));

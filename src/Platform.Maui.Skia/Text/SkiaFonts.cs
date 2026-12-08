@@ -89,6 +89,14 @@ public static class SkiaFonts
 		Changed();
 	}
 
+	/// <summary>The system's text size or bold text setting changed: text measures and layouts are stale (typefaces aren't).</summary>
+	internal static void InvalidateForSettings()
+	{
+		Generation++;
+		RasterCache.Clear();
+		FontsChanged?.Invoke(null, EventArgs.Empty);
+	}
+
 	static void Changed()
 	{
 		Generation++;

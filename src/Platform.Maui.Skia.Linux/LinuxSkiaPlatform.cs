@@ -60,6 +60,9 @@ public abstract class LinuxSkiaApplication : SkiaMauiApplication
 		try
 		{
 			ConfigureFonts();
+			// TODO(accessibility, Linux wave): feed SkiaAccessibilitySettings.Update(...) from GtkSettings
+			// (gtk-enable-animations for reduce motion, a high-contrast gtk-theme-name or org.gnome.desktop.a11y.interface
+			// high-contrast, org.gnome.desktop.interface text-scaling-factor) and again on their notify:: signals.
 			StartMaui();
 			LinuxTheme.Observe(this);
 		}
@@ -263,7 +266,7 @@ sealed class LinuxDispatcherTimer : IDispatcherTimer
 /// Drives MAUI animations from a window's GDK frame clock (gtk_widget_add_tick_callback), so they step with the
 /// display's refresh; with no window on screen yet, a GLib timeout at <see cref="Ticker.MaxFps"/> stands in.
 /// </summary>
-sealed class LinuxTicker : Ticker
+sealed class LinuxTicker : SkiaTicker
 {
 	internal static LinuxTicker? Instance { get; private set; }
 

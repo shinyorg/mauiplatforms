@@ -106,6 +106,7 @@ public abstract class SkiaActivity : Activity
 	{
 		base.OnConfigurationChanged(newConfig);
 		s_application?.SetSystemTheme(AndroidTheme.Current(newConfig));
+		AndroidAccessibilitySettings.OnConfigurationChanged(this, newConfig);
 		Host?.OnConfigurationChanged();
 	}
 
@@ -165,6 +166,7 @@ public sealed class AndroidSkiaApplication : SkiaMauiApplication
 		ConfigureFonts();
 		SkiaImages.SyncAssetLoader = name => OpenAsset(name);
 		SkiaFonts.AssetLoader = name => Task.FromResult(OpenAsset(name));
+		AndroidAccessibilitySettings.Start(activity);
 		StartMaui();
 	}
 
@@ -331,7 +333,7 @@ sealed class AndroidDispatcherTimer : IDispatcherTimer
 }
 
 /// <summary>Drives MAUI animations from the display's vsync (Choreographer).</summary>
-sealed class AndroidTicker : Ticker
+sealed class AndroidTicker : SkiaTicker
 {
 	readonly FrameCallback _callback;
 	bool _running;

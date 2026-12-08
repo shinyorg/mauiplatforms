@@ -164,7 +164,7 @@ public class SkiaScrollView : SkiaView
 	{
 		_flinging = false;
 		var target = new Point(Math.Clamp(x, 0, MaxX), Math.Clamp(y, 0, MaxY));
-		if (!animated || Root is null)
+		if (!animated || Root is null || SkiaAccessibilitySettings.ReduceMotion)
 		{
 			_animation = null;
 			SetOffset(target);

@@ -105,6 +105,9 @@ public abstract class WebSkiaApplication : SkiaMauiApplication
 		}
 		if (QueryValue("maui-skia-stats") is "1" or "true")
 			SkiaFrameStats.Enabled = true;
+		// ?maui-skia-start-page=conformance: SKIA_START_PAGE for apps that read it (the sample's accessibility fixture).
+		if (QueryValue("maui-skia-start-page") is { Length: > 0 } startPage)
+			Environment.SetEnvironmentVariable("SKIA_START_PAGE", startPage);
 	}
 
 	protected override AppTheme InitialSystemTheme => _darkAtStart ? AppTheme.Dark : AppTheme.Light;
@@ -607,7 +610,7 @@ sealed class WebSkiaDispatcherTimer : IDispatcherTimer
 
 /// <summary>MAUI animations, stepped by a 16ms timer (requestAnimationFrame drives drawing).</summary>
 [SupportedOSPlatform("browser")]
-sealed class WebSkiaTicker : Ticker
+sealed class WebSkiaTicker : SkiaTicker
 {
 	readonly WebSkiaDispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
 
