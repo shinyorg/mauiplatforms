@@ -415,7 +415,7 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 		start = Math.Clamp(start, 0, _text.Length);
 		var end = Math.Clamp(start + Math.Max(0, length), start, _text.Length);
 		var rects = end > start
-			? SelectionRects(layout, start, end, boxWidth).ToList()
+			? layout.SelectionRects(start, end, boxWidth).ToList()
 			: [layout.CaretBounds(start, boxWidth)];
 		if (rects.Count == 0)
 			return null;
