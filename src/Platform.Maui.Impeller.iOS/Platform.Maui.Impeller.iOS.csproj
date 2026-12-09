@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The props first, so the default ImpellerPortablePackage list applies to this library too: it compiles against MAUI's
+         portable net11.0 assemblies, the ones the app runs with. -->
+    <Import Project="buildTransitive/Platform.Maui.Impeller.iOS.props" />
+
+    <PropertyGroup>
+        <!-- MAUI ships net11.0-ios assemblies for its UIKit backend: the portable-asset swap (buildTransitive) replaces
+             them with its platform-agnostic net11.0 ones, which is what a drawn backend needs. -->
+        <TargetFramework>$(BaseTargetFramework)-ios</TargetFramework>
+        <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+        <RootNamespace>Microsoft.Maui.Platform.Impeller.iOS</RootNamespace>
+        <PackageId>Platform.Maui.Impeller.iOS</PackageId>
+        <PackageVersion>$(ImpellerPackageVersion)</PackageVersion>
+        <Description>The iOS (UIKit) host for Platform.Maui.Impeller: each MAUI window is one UIWindow with a Metal surface that Impeller draws the whole UI into.</Description>
+        <PackageTags>$(PackageTags) impeller ios uikit metal</PackageTags>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Impeller\Platform.Maui.Impeller.csproj" />
+    </ItemGroup>
+
+    <!-- AVFoundation media and cameras shared by the Apple hosts (macOS and iOS): compiled into each, see
+         src/Platform.Maui.Impeller.Apple. -->
+    <ItemGroup>
+        <Compile Include="..\Platform.Maui.Impeller.Apple\**\*.cs" Link="Apple\%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.iOS" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!-- Portable net11.0 assets for MAUI and the libraries whose net11.0-ios build targets MAUI's UIKit backend. -->
+    <ItemGroup>
+        <None Include="buildTransitive\Platform.Maui.Impeller.iOS.props;buildTransitive\Platform.Maui.Impeller.iOS.targets;buildTransitive\Platform.Maui.Impeller.iOS.SceneManifest.plist;buildTransitive\Platform.Maui.Impeller.iOS.LaunchScreen.plist" Pack="true" PackagePath="build;buildTransitive" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Impeller backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="buildTransitive/Platform.Maui.Impeller.iOS.targets" />
+
+</Project>

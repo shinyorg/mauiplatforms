@@ -1,0 +1,10 @@
+{
+  "comment": "The one Impeller native build every Platform.Maui.Impeller project and the generated binding are pinned to. Bootstrap: AvaloniaUI/impeller-builder releases, until our own builder fork publishes. Bump with eng/impeller/fetch-natives.sh + tools/ImpellerBindingGen.",
+  "source": "AvaloniaUI/impeller-builder",
+  "tag": "3.50.0-76d5ee7045",
+  "flutterRepository": "AvaloniaUI/flutter",
+  "flutterRef": "avalonia/3.50.0",
+  "flutterSha": "76d5ee70452d14a7c7fc8bbd1944cae549003ae9",
+  "impellerVersion": "1.4.0",
+  "headerSha256": "d76e3978d0d99fe57624ada9911b681df1b712ca5bd84772285b0712c9c8d6c7"
+}

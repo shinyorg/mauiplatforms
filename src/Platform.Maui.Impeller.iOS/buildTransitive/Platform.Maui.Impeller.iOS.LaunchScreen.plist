@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  A blank launch screen (UIKit requires one for the app to fill the screen), merged into the app's Info.plist by
+  Platform.Maui.Skia.iOS.targets when the app has no MauiSplashScreen. With one, MAUI's Resizetizer makes the launch
+  screen from it instead, as in a MAUI app.
+-->
+<plist version="1.0">
+<dict>
+	<key>UILaunchScreen</key>
+	<dict/>
+</dict>
+</plist>

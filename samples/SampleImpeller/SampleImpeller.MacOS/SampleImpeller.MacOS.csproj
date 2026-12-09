@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="../../../src/Platform.Maui.Impeller.MacOS/buildTransitive/Platform.Maui.Impeller.MacOS.props" />
+
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-macos</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
+        <RootNamespace>SampleImpeller.MacOS</RootNamespace>
+        <ApplicationId>org.shiny.impeller.sample</ApplicationId>
+        <ApplicationTitle>MAUI Impeller</ApplicationTitle>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <!-- The gallery's fonts, images and raw assets (shared with the web and Skia samples), in the bundle's Resources. -->
+    <ItemGroup>
+        <BundleResource Include="..\..\SampleWeb\Resources\Fonts\*.ttf" Link="Resources\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleWeb\Resources\Images\*" Link="Resources\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleWeb\Resources\Raw\*.*" Link="Resources\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="Resources\hybrid\%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Impeller.MacOS\Platform.Maui.Impeller.MacOS.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Impeller.MacOS.Essentials\Platform.Maui.Impeller.MacOS.Essentials.csproj" />
+        <ProjectReference Include="..\SampleImpeller.Shared\SampleImpeller.Shared.csproj" />
+    </ItemGroup>
+
+    <PropertyGroup>
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+    </PropertyGroup>
+    <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+    <Import Project="../../../src/Platform.Maui.Impeller.MacOS/buildTransitive/Platform.Maui.Impeller.MacOS.targets" />
+
+</Project>

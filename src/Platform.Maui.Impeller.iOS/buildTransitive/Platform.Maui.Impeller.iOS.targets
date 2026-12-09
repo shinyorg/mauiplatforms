@@ -1,0 +1,114 @@
+<Project>
+  <!--
+    Portable package assets for the Impeller iOS host.
+
+    NuGet always resolves the asset folder closest to the project's framework, so MAUI (and libraries built on it) are
+    used in their net11.0-ios form: assemblies written for MAUI's UIKit handlers. For each ImpellerPortablePackage (defaults
+    and how to change them: Platform.Maui.Impeller.iOS.props) this swaps the resolved compile, runtime and satellite
+    assemblies from lib/netX-ios* to the same package's portable lib/netX. A platform-only assembly with no portable
+    counterpart is dropped.
+  -->
+  <Target Name="_ImpellerUsePortablePackageAssets"
+          AfterTargets="ResolvePackageAssets"
+          Condition="'$(ImpellerUsePortablePackageAssets)' == 'true' And '@(ImpellerPortablePackage)' != ''">
+    <PropertyGroup>
+      <_ImpellerPortableIds>;@(ImpellerPortablePackage->'%(Identity)'->ToLowerInvariant());</_ImpellerPortableIds>
+      <_ImpellerPlatformLibPattern>lib[/\\]net(\d+\.\d+)-ios[^/\\]*</_ImpellerPlatformLibPattern>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_ImpellerPlatformCompile Include="@(ResolvedCompileFileDefinitions)"
+                            Condition="$(_ImpellerPortableIds.Contains(';$([System.String]::Copy('%(ResolvedCompileFileDefinitions.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedCompileFileDefinitions.Identity)', '$(_ImpellerPlatformLibPattern)'))" />
+      <_ImpellerPlatformRuntime Include="@(RuntimeCopyLocalItems)"
+                            Condition="$(_ImpellerPortableIds.Contains(';$([System.String]::Copy('%(RuntimeCopyLocalItems.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimeCopyLocalItems.Identity)', '$(_ImpellerPlatformLibPattern)'))" />
+      <_ImpellerPlatformResource Include="@(ResourceCopyLocalItems)"
+                             Condition="$(_ImpellerPortableIds.Contains(';$([System.String]::Copy('%(ResourceCopyLocalItems.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResourceCopyLocalItems.Identity)', '$(_ImpellerPlatformLibPattern)'))" />
+
+      <_ImpellerPlatformCompile>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_ImpellerPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_ImpellerPlatformCompile>
+      <_ImpellerPlatformRuntime>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_ImpellerPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_ImpellerPlatformRuntime>
+      <_ImpellerPlatformResource>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_ImpellerPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_ImpellerPlatformResource>
+
+      <ResolvedCompileFileDefinitions Remove="@(_ImpellerPlatformCompile)" />
+      <RuntimeCopyLocalItems Remove="@(_ImpellerPlatformRuntime)" />
+      <ResourceCopyLocalItems Remove="@(_ImpellerPlatformResource)" />
+      <!-- A transform keeps each item's metadata (NuGetPackageId, DestinationSubPath, ...), which copying needs. -->
+      <_ImpellerPortableCompile Include="@(_ImpellerPlatformCompile->'%(PortablePath)')" />
+      <_ImpellerPortableRuntime Include="@(_ImpellerPlatformRuntime->'%(PortablePath)')" />
+      <_ImpellerPortableResource Include="@(_ImpellerPlatformResource->'%(PortablePath)')" />
+      <ResolvedCompileFileDefinitions Include="@(_ImpellerPortableCompile)" Condition="Exists('%(_ImpellerPortableCompile.Identity)')" />
+      <RuntimeCopyLocalItems Include="@(_ImpellerPortableRuntime)" Condition="Exists('%(_ImpellerPortableRuntime.Identity)')" />
+      <ResourceCopyLocalItems Include="@(_ImpellerPortableResource)" Condition="Exists('%(_ImpellerPortableResource.Identity)')" />
+    </ItemGroup>
+
+    <Message Importance="normal" Text="Impeller iOS host: portable assets for @(ImpellerPortablePackage)" />
+  </Target>
+
+  <!--
+    Incremental builds. The iOS SDK copies assemblies into its post-processing folder and the app bundle only when the
+    source is newer than the copy already there, and a swapped assembly is usually the older file (both come from the
+    NuGet cache). So whenever the set of swapped assemblies changes, those copies are deleted and made again, and the
+    codesign stamps are cleared so the bundle is signed again.
+  -->
+  <Target Name="_ImpellerInvalidatePortablePackageCopies" AfterTargets="ResolvePackageAssets" DependsOnTargets="_ImpellerUsePortablePackageAssets">
+    <PropertyGroup>
+      <_ImpellerPortableMarker>$(IntermediateOutputPath)impeller-portable-assets.txt</_ImpellerPortableMarker>
+      <_ImpellerPortablePrevious Condition="Exists('$(_ImpellerPortableMarker)')">$([System.IO.File]::ReadAllText('$(_ImpellerPortableMarker)').Trim())</_ImpellerPortablePrevious>
+      <!-- One line ('|'-separated): WriteLinesToFile would split a ';' list into lines. -->
+      <_ImpellerPortableCurrent>@(_ImpellerPortableRuntime->'%(Identity)', '|')</_ImpellerPortableCurrent>
+      <_ImpellerPortableChanged Condition="'$(_ImpellerPortablePrevious)' != '$(_ImpellerPortableCurrent)'">true</_ImpellerPortableChanged>
+      <_ImpellerPostprocessedDir>$(DeviceSpecificIntermediateOutputPath)postprocessed-assemblies</_ImpellerPostprocessedDir>
+    </PropertyGroup>
+
+    <RemoveDir Directories="$(_ImpellerPostprocessedDir)" Condition="'$(_ImpellerPortableChanged)' == 'true' And Exists('$(_ImpellerPostprocessedDir)')" />
+    <RemoveDir Directories="$(DeviceSpecificIntermediateOutputPath)codesign" Condition="'$(_ImpellerPortableChanged)' == 'true' And Exists('$(DeviceSpecificIntermediateOutputPath)codesign')" />
+    <WriteLinesToFile File="$(_ImpellerPortableMarker)" Lines="$(_ImpellerPortableCurrent)" Overwrite="true"
+                      Condition="'$(_ImpellerPortableChanged)' == 'true'" />
+    <ItemGroup>
+      <FileWrites Include="$(_ImpellerPortableMarker)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The app bundle's copies (an iOS bundle is flat: assemblies sit at its root), once the SDK knows where it is. -->
+  <Target Name="_ImpellerInvalidatePortableBundleCopies" AfterTargets="_GenerateBundleName" Condition="'$(_ImpellerPortableChanged)' == 'true' And '$(AppBundleDir)' != ''">
+    <ItemGroup>
+      <_ImpellerStaleBundleAssembly Include="@(_ImpellerPortableRuntime->'$(AppBundleDir)/%(DestinationSubPath)')" />
+    </ItemGroup>
+    <Delete Files="@(_ImpellerStaleBundleAssembly)" />
+  </Target>
+
+  <!--
+    The scene manifest UIKit requires (and a default launch screen), merged into an app's Info.plist so apps don't write
+    them. An app that writes its own UIApplicationSceneManifest keeps working; set ImpellerIosSceneManifest=false to leave
+    the Info.plist entirely to the app.
+    The launch screen: an app's MauiSplashScreen becomes its launch screen as in a MAUI app (MAUI's Resizetizer, which
+    comes with MAUI's packages, makes the storyboard or asset catalog and its Info.plist keys). Without one, a blank
+    UILaunchScreen.
+  -->
+  <ItemGroup Condition="'$(OutputType)' == 'Exe' And '$(ImpellerIosSceneManifest)' != 'false'">
+    <PartialAppManifest Include="$(MSBuildThisFileDirectory)Platform.Maui.Impeller.iOS.SceneManifest.plist" />
+    <PartialAppManifest Include="$(MSBuildThisFileDirectory)Platform.Maui.Impeller.iOS.LaunchScreen.plist" Condition="'@(MauiSplashScreen)' == ''" />
+  </ItemGroup>
+  <!--
+    The native Impeller framework, pinned by eng/impeller/impeller.lock.json: the device or simulator slice for the
+    RuntimeIdentifier. Until the native packages exist it comes from artifacts/impeller/ios (eng/impeller/fetch-natives.sh
+    ios); set ImpellerNativeDirectory to a folder holding ios/ and iossimulator/ to use another build.
+  -->
+  <Target Name="_ImpellerAddNativeFramework" BeforeTargets="PrepareForBuild" Condition="'$(OutputType)' == 'Exe'">
+    <PropertyGroup>
+      <ImpellerNativeDirectory Condition="'$(ImpellerNativeDirectory)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../artifacts/impeller/ios/frameworks'))</ImpellerNativeDirectory>
+      <_ImpellerSlice>ios</_ImpellerSlice>
+      <_ImpellerSlice Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">iossimulator</_ImpellerSlice>
+      <_ImpellerFramework>$(ImpellerNativeDirectory)/$(_ImpellerSlice)/impeller.framework</_ImpellerFramework>
+    </PropertyGroup>
+    <ItemGroup Condition="Exists('$(_ImpellerFramework)')">
+      <NativeReference Include="$(_ImpellerFramework)" Kind="Framework" />
+    </ItemGroup>
+    <Warning Condition="!Exists('$(_ImpellerFramework)')" Text="impeller.framework wasn't found at $(_ImpellerFramework): run eng/impeller/fetch-natives.sh ios." />
+  </Target>
+</Project>

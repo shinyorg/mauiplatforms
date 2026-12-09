@@ -1,0 +1,16 @@
+{
+  "solution": {
+    "path": "MAUI Platforms.slnx",
+    "projects": [
+      "src\\Platform.Maui.Impeller\\Platform.Maui.Impeller.csproj",
+      "src\\Platform.Maui.Impeller.Interop\\Platform.Maui.Impeller.Interop.csproj",
+      "src\\Platform.Maui.Impeller.MacOS\\Platform.Maui.Impeller.MacOS.csproj",
+      "src\\Platform.Maui.Impeller.MacOS.Essentials\\Platform.Maui.Impeller.MacOS.Essentials.csproj",
+      "samples\\SampleImpeller\\SampleImpeller.Shared\\SampleImpeller.Shared.csproj",
+      "samples\\SampleImpeller\\SampleImpeller.MacOS\\SampleImpeller.MacOS.csproj",
+      "samples\\SampleImpeller\\ImpellerSmoke.MacOS\\ImpellerSmoke.MacOS.csproj",
+      "src\\Platform.Maui.Impeller.iOS\\Platform.Maui.Impeller.iOS.csproj",
+      "samples\\SampleImpeller\\SampleImpeller.iOS\\SampleImpeller.iOS.csproj"
+    ]
+  }
+}

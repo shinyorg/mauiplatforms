@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- Platform-agnostic: the drawn controls, scene tree, text layout and handlers, drawn with Impeller. Each
+             platform host (Platform.Maui.Impeller.MacOS, ...) adds the GPU surface, input, a dispatcher and a ticker. -->
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Platform.Impeller</RootNamespace>
+        <PackageId>Platform.Maui.Impeller</PackageId>
+        <PackageVersion>$(ImpellerPackageVersion)</PackageVersion>
+        <Description>A .NET MAUI backend drawn entirely by Flutter's Impeller: one GPU surface per window, the same pixels on every platform. The platform-agnostic core; add a host package for each platform.</Description>
+        <PackageTags>$(PackageTags) impeller flutter drawn canvas gpu</PackageTags>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Platform.Maui.Impeller.MacOS" />
+        <InternalsVisibleTo Include="Platform.Maui.Impeller.iOS" />
+        <InternalsVisibleTo Include="Platform.Maui.Impeller.Android" />
+        <InternalsVisibleTo Include="Platform.Maui.Impeller.Linux" />
+        <InternalsVisibleTo Include="Platform.Maui.Impeller.Windows" />
+        <InternalsVisibleTo Include="Platform.Maui.Impeller.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Impeller.Interop\Platform.Maui.Impeller.Interop.csproj" />
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <!-- HarfBuzz text shaping, font tables and metrics. Each host adds its native assets. -->
+        <PackageReference Include="HarfBuzzSharp" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+        <!-- Path unions (SVG clip paths). Pure managed. -->
+        <PackageReference Include="Clipper2" Version="1.5.4" />
+    </ItemGroup>
+
+    <!-- ZERO reflection, as for the Skia backend. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

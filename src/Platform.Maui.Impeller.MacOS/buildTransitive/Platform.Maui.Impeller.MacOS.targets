@@ -1,0 +1,131 @@
+<Project>
+  <!--
+    Portable package assets for the Impeller macOS host.
+
+    NuGet always resolves the asset folder closest to the project's framework, so a library that also ships a
+    net11.0-macos build for a native AppKit backend would be used in that form. For each ImpellerPortablePackage (defaults
+    and how to change them: Platform.Maui.Impeller.MacOS.props) this swaps the resolved compile and runtime assemblies from
+    lib/netX-macos* to the same package's portable lib/netX. A platform-only assembly with no portable counterpart is
+    dropped.
+  -->
+  <Target Name="_ImpellerUsePortablePackageAssets"
+          AfterTargets="ResolvePackageAssets"
+          Condition="'$(ImpellerUsePortablePackageAssets)' == 'true' And '@(ImpellerPortablePackage)' != ''">
+    <PropertyGroup>
+      <_ImpellerPortableIds>;@(ImpellerPortablePackage->'%(Identity)'->ToLowerInvariant());</_ImpellerPortableIds>
+      <_ImpellerMacLibPattern>lib[/\\]net(\d+\.\d+)-macos[^/\\]*</_ImpellerMacLibPattern>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_ImpellerMacCompile Include="@(ResolvedCompileFileDefinitions)"
+                       Condition="$(_ImpellerPortableIds.Contains(';$([System.String]::Copy('%(ResolvedCompileFileDefinitions.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedCompileFileDefinitions.Identity)', '$(_ImpellerMacLibPattern)'))" />
+      <_ImpellerMacRuntime Include="@(RuntimeCopyLocalItems)"
+                       Condition="$(_ImpellerPortableIds.Contains(';$([System.String]::Copy('%(RuntimeCopyLocalItems.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimeCopyLocalItems.Identity)', '$(_ImpellerMacLibPattern)'))" />
+
+      <_ImpellerMacCompile>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_ImpellerMacLibPattern)', 'lib/net$1'))</PortablePath>
+      </_ImpellerMacCompile>
+      <_ImpellerMacRuntime>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_ImpellerMacLibPattern)', 'lib/net$1'))</PortablePath>
+      </_ImpellerMacRuntime>
+
+      <ResolvedCompileFileDefinitions Remove="@(_ImpellerMacCompile)" />
+      <RuntimeCopyLocalItems Remove="@(_ImpellerMacRuntime)" />
+      <!-- A transform keeps each item's metadata (NuGetPackageId, DestinationSubPath, ...), which copying needs. -->
+      <_ImpellerPortableCompile Include="@(_ImpellerMacCompile->'%(PortablePath)')" />
+      <_ImpellerPortableRuntime Include="@(_ImpellerMacRuntime->'%(PortablePath)')" />
+      <ResolvedCompileFileDefinitions Include="@(_ImpellerPortableCompile)" Condition="Exists('%(_ImpellerPortableCompile.Identity)')" />
+      <RuntimeCopyLocalItems Include="@(_ImpellerPortableRuntime)" Condition="Exists('%(_ImpellerPortableRuntime.Identity)')" />
+    </ItemGroup>
+
+    <Message Importance="normal" Text="Impeller macOS host: portable assets for @(ImpellerPortablePackage)" />
+  </Target>
+
+  <!--
+    Incremental builds. The macOS SDK copies assemblies into its post-processing folder and the app bundle only when
+    the source is newer than the copy already there, and a swapped assembly is usually the older file (both come from
+    the NuGet cache). So whenever the set of swapped assemblies changes, those copies are deleted and made again, and the
+    codesign stamps are cleared so the bundle is signed again (a bundle with re-copied files and an old signature is
+    killed by macOS at launch).
+  -->
+  <Target Name="_ImpellerInvalidatePortablePackageCopies" AfterTargets="ResolvePackageAssets" DependsOnTargets="_ImpellerUsePortablePackageAssets">
+    <PropertyGroup>
+      <_ImpellerPortableMarker>$(IntermediateOutputPath)impeller-portable-assets.txt</_ImpellerPortableMarker>
+      <_ImpellerPortablePrevious Condition="Exists('$(_ImpellerPortableMarker)')">$([System.IO.File]::ReadAllText('$(_ImpellerPortableMarker)').Trim())</_ImpellerPortablePrevious>
+      <!-- One line ('|'-separated): WriteLinesToFile would split a ';' list into lines. -->
+      <_ImpellerPortableCurrent>@(_ImpellerPortableRuntime->'%(Identity)', '|')</_ImpellerPortableCurrent>
+      <_ImpellerPortableChanged Condition="'$(_ImpellerPortablePrevious)' != '$(_ImpellerPortableCurrent)'">true</_ImpellerPortableChanged>
+      <_ImpellerPostprocessedDir>$(DeviceSpecificIntermediateOutputPath)postprocessed-assemblies</_ImpellerPostprocessedDir>
+    </PropertyGroup>
+
+    <RemoveDir Directories="$(_ImpellerPostprocessedDir)" Condition="'$(_ImpellerPortableChanged)' == 'true' And Exists('$(_ImpellerPostprocessedDir)')" />
+    <!-- The bundle is re-signed only for files its codesign stamps say changed: forget them so it's signed again whole. -->
+    <RemoveDir Directories="$(DeviceSpecificIntermediateOutputPath)codesign" Condition="'$(_ImpellerPortableChanged)' == 'true' And Exists('$(DeviceSpecificIntermediateOutputPath)codesign')" />
+    <WriteLinesToFile File="$(_ImpellerPortableMarker)" Lines="$(_ImpellerPortableCurrent)" Overwrite="true"
+                      Condition="'$(_ImpellerPortableChanged)' == 'true'" />
+    <ItemGroup>
+      <FileWrites Include="$(_ImpellerPortableMarker)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    MAUI resources: an app's MauiImage, MauiFont and MauiAsset items, as a MAUI single project lists them, go into the
+    app bundle's Resources folder, where the host loads them by name: fonts by file name (ConfigureFonts), images by name
+    ("logo.png" finds logo.svg: SVGs are drawn as SVG, not rasterized), raw assets by their LogicalName
+    (FileSystem.OpenAppPackageFileAsync). Nothing is resized: the drawn backend scales images itself. A project that
+    lists none gets nothing, so apps that list their files as BundleResource items (SampleImpeller.MacOS) are unaffected.
+  -->
+  <ItemGroup>
+    <AvailableItemName Include="MauiAsset" />
+    <AvailableItemName Include="MauiImage" />
+    <AvailableItemName Include="MauiFont" />
+  </ItemGroup>
+
+  <Target Name="_ImpellerMacMauiResources" BeforeTargets="_CollectBundleResources" Condition="'$(UseMaui)' != 'true'">
+    <ItemGroup>
+      <_ImpellerMacMauiResource Include="@(MauiImage->Distinct())">
+        <LogicalName Condition="'%(MauiImage.Link)' != ''">$([System.IO.Path]::GetFileNameWithoutExtension('%(MauiImage.Link)'))%(MauiImage.Extension)</LogicalName>
+        <LogicalName Condition="'%(MauiImage.Link)' == ''">%(MauiImage.Filename)%(MauiImage.Extension)</LogicalName>
+      </_ImpellerMacMauiResource>
+      <_ImpellerMacMauiResource Include="@(MauiFont->Distinct())">
+        <LogicalName>%(Filename)%(Extension)</LogicalName>
+      </_ImpellerMacMauiResource>
+      <_ImpellerMacMauiResource Include="@(MauiAsset->Distinct())">
+        <LogicalName Condition="'%(MauiAsset.LogicalName)' == ''">%(MauiAsset.RecursiveDir)%(MauiAsset.Filename)%(MauiAsset.Extension)</LogicalName>
+      </_ImpellerMacMauiResource>
+      <BundleResource Include="@(_ImpellerMacMauiResource)">
+        <LogicalName>$([System.String]::Copy('%(_ImpellerMacMauiResource.LogicalName)').Replace('\', '/'))</LogicalName>
+      </BundleResource>
+    </ItemGroup>
+  </Target>
+
+  <!-- The app bundle's copies, once the SDK has worked out where the bundle is (_GenerateBundleName sets AppBundleDir). -->
+  <Target Name="_ImpellerInvalidatePortableBundleCopies" AfterTargets="_GenerateBundleName" Condition="'$(_ImpellerPortableChanged)' == 'true' And '$(AppBundleDir)' != ''">
+    <RemoveDir Directories="$(AppBundleDir)/Contents/MonoBundle" Condition="Exists('$(AppBundleDir)/Contents/MonoBundle')" />
+  </Target>
+  <!--
+    HarfBuzz (text shaping). The macOS SDK gives every bundled dylib a new install name
+    (@executable_path/../../Contents/MonoBundle/...), and libHarfBuzzSharp.dylib from HarfBuzzSharp.NativeAssets.macOS is
+    linked without room in its header for a name that long (install_name_tool fails: "larger updated load commands do
+    not fit"). So it is bundled as it ships, with its own @rpath name: .NET loads it by path and nothing links to it.
+  -->
+  <Target Name="_ImpellerKeepHarfBuzzInstallName" AfterTargets="_ComputeDynamicLibrariesToReidentify">
+    <ItemGroup>
+      <_DynamicLibraryToReidentify Remove="@(_DynamicLibraryToReidentify)" Condition="'%(Filename)%(Extension)' == 'libHarfBuzzSharp.dylib'" />
+    </ItemGroup>
+  </Target>
+  <!--
+    The native Impeller library, pinned by eng/impeller/impeller.lock.json. Until the native packages exist it comes
+    from artifacts/impeller/<rid> (eng/impeller/fetch-natives.sh); set ImpellerNativeDirectory to use another build.
+  -->
+  <!-- In a target: RuntimeIdentifier isn't known yet when this file is evaluated. -->
+  <Target Name="_ImpellerAddNativeLibrary" BeforeTargets="PrepareForBuild" Condition="'$(OutputType)' == 'Exe'">
+    <PropertyGroup>
+      <ImpellerNativeDirectory Condition="'$(ImpellerNativeDirectory)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../artifacts/impeller/$(RuntimeIdentifier)/lib'))</ImpellerNativeDirectory>
+    </PropertyGroup>
+    <ItemGroup Condition="Exists('$(ImpellerNativeDirectory)/libimpeller.dylib')">
+      <NativeReference Include="$(ImpellerNativeDirectory)/libimpeller.dylib" Kind="Dynamic" />
+    </ItemGroup>
+    <Warning Condition="!Exists('$(ImpellerNativeDirectory)/libimpeller.dylib')" Text="libimpeller.dylib wasn't found in $(ImpellerNativeDirectory): run eng/impeller/fetch-natives.sh $(RuntimeIdentifier)." />
+  </Target>
+</Project>

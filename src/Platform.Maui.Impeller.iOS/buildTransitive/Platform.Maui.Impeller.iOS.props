@@ -1,0 +1,58 @@
+<Project>
+  <!--
+    Packages whose net11.0-ios build is written for MAUI's native UIKit backend (UIView handlers, native services) rather
+    than for a host that draws everything itself. The Impeller iOS host uses their portable net11.0 builds instead (see
+    Platform.Maui.Impeller.iOS.targets). Unlike macOS, MAUI itself ships iOS assemblies, so its own Core, Controls and Maps
+    are on the list.
+
+    Kept native on purpose:
+    - Microsoft.Maui.Essentials and Microsoft.Maui.Graphics: Essentials doesn't depend on MAUI's handlers, so its iOS
+      build (preferences, secure storage, device info, sensors, ...) works under the drawn backend as it is.
+    - ImpellerSharp and HarfBuzzSharp: their iOS builds load the native library linked into the app.
+
+    These are props so an app can change the list in its project file:
+
+      <ItemGroup>
+        <ImpellerPortablePackage Include="Some.Other.Package" />
+        <ImpellerPortablePackage Remove="Shiny.Gamepad" />
+      </ItemGroup>
+
+    Set ImpellerUsePortablePackageAssets to false to turn the swap off entirely (the app then can't use the drawn backend).
+  -->
+  <PropertyGroup>
+    <ImpellerUsePortablePackageAssets Condition="'$(ImpellerUsePortablePackageAssets)' == ''">true</ImpellerUsePortablePackageAssets>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(ImpellerUsePortablePackageAssets)' == 'true'">
+    <!-- .NET MAUI -->
+    <ImpellerPortablePackage Include="Microsoft.Maui.Core" />
+    <ImpellerPortablePackage Include="Microsoft.Maui.Controls.Core" />
+    <ImpellerPortablePackage Include="Microsoft.Maui.Controls.Xaml" />
+    <ImpellerPortablePackage Include="Microsoft.Maui.Controls.Maps" />
+    <ImpellerPortablePackage Include="Microsoft.Maui.Maps" />
+    <ImpellerPortablePackage Include="Microsoft.Maui.Graphics.Impeller" />
+    <ImpellerPortablePackage Include="ImpellerSharp.Views.Maui.Core" />
+    <ImpellerPortablePackage Include="ImpellerSharp.Views.Maui.Controls" />
+    <!-- Shiny -->
+    <ImpellerPortablePackage Include="Shiny.Maui.Shell" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Agents" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Desktop" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Diagram" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.FloorPlan" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Foldables" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Gamepad" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Keyframe" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Markdown" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Office" />
+    <!-- Their iOS builds carry AVFoundation UIView handlers for MAUI's UIKit backend; the portable builds take the
+         backend's Impeller adapters (Shiny.Maui.Controls.Camera.Impeller / .MediaElement.Impeller). -->
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Camera" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.MediaElement" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Analysis" />
+    <!-- Its native builds use ML Kit / Vision; the portable one reads barcodes with ZXing from the luminance frames the
+         backend's camera adapter reads back. -->
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Analysis.Barcode" />
+    <ImpellerPortablePackage Include="Shiny.Gamepad" />
+  </ItemGroup>
+</Project>

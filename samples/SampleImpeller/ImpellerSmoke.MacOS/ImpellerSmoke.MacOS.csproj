@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- Phase 1 smoke test of the Impeller toolchain: the generated binding, the pinned native build and Metal WSI in
+         an AppKit window, before any of the MAUI backend exists. SMOKE_SHOT=/path.png captures the window and quits. -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-macos</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
+        <RootNamespace>ImpellerSmoke</RootNamespace>
+        <ApplicationId>org.shiny.impeller.smoke</ApplicationId>
+        <ApplicationTitle>Impeller Smoke</ApplicationTitle>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Impeller.Interop\Platform.Maui.Impeller.Interop.csproj" />
+        <PackageReference Include="HarfBuzzSharp" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.macOS" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+        <!-- The pinned native build (eng/impeller/fetch-natives.sh osx-arm64), into the bundle's MonoBundle. -->
+        <NativeReference Include="..\..\..\artifacts\impeller\osx-arm64\lib\libimpeller.dylib" Kind="Dynamic" />
+    </ItemGroup>
+
+    <!-- libHarfBuzzSharp.dylib has no header room for the SDK's longer install name (same as the Skia macOS host). -->
+    <Target Name="_ImpellerKeepHarfBuzzInstallName" AfterTargets="_ComputeDynamicLibrariesToReidentify">
+        <ItemGroup>
+            <_DynamicLibraryToReidentify Remove="@(_DynamicLibraryToReidentify)" Condition="'%(Filename)%(Extension)' == 'libHarfBuzzSharp.dylib'" />
+        </ItemGroup>
+    </Target>
+
+</Project>

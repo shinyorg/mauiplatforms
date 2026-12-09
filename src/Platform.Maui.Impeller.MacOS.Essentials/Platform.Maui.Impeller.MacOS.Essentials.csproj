@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-macos</TargetFramework>
+        <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
+        <RootNamespace>Microsoft.Maui.Essentials.Impeller.MacOS</RootNamespace>
+        <PackageId>Platform.Maui.Impeller.MacOS.Essentials</PackageId>
+        <PackageVersion>$(ImpellerPackageVersion)</PackageVersion>
+        <Description>MAUI Essentials for Platform.Maui.Impeller.MacOS, the Impeller-drawn AppKit host: preferences, secure storage, device info, connectivity, clipboard, file and media pickers, geolocation, text to speech and more. Adapted from dotnet/maui-labs' macOS Essentials; no reflection.</Description>
+        <PackageTags>$(PackageTags) impeller macos appkit essentials</PackageTags>
+        <IsTrimmable>true</IsTrimmable>
+        <Nullable>enable</Nullable>
+        <!-- CS1591: undocumented members; CA1422: AppKit APIs (NSSpeechSynthesizer) marked obsolete on newer macOS. -->
+        <NoWarn>$(NoWarn);CS1591;CA1422</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Essentials" Version="$(MauiVersion)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Impeller.MacOS\Platform.Maui.Impeller.MacOS.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Impeller backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

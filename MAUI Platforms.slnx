@@ -5,6 +5,19 @@
         <Project Path="samples/SampleSingle/SampleSingle.csproj" />
         <Project Path="samples/SampleLibrary/SampleLibrary.csproj" />
     </Folder>
+    <Folder Name="/samples/SampleImpeller/">
+        <Project Path="samples/SampleImpeller/SampleImpeller.Shared/SampleImpeller.Shared.csproj"/>
+        <Project Path="samples/SampleImpeller/SampleImpeller.MacOS/SampleImpeller.MacOS.csproj"/>
+        <Project Path="samples/SampleImpeller/SampleImpeller.iOS/SampleImpeller.iOS.csproj"/>
+        <Project Path="samples/SampleImpeller/ImpellerSmoke.MacOS/ImpellerSmoke.MacOS.csproj"/>
+    </Folder>
+    <Folder Name="/src/Impeller/">
+        <Project Path="src/Platform.Maui.Impeller/Platform.Maui.Impeller.csproj"/>
+        <Project Path="src/Platform.Maui.Impeller.Interop/Platform.Maui.Impeller.Interop.csproj"/>
+        <Project Path="src/Platform.Maui.Impeller.MacOS/Platform.Maui.Impeller.MacOS.csproj"/>
+        <Project Path="src/Platform.Maui.Impeller.iOS/Platform.Maui.Impeller.iOS.csproj"/>
+        <Project Path="src/Platform.Maui.Impeller.MacOS.Essentials/Platform.Maui.Impeller.MacOS.Essentials.csproj"/>
+    </Folder>
     <Folder Name="/samples/SampleSkia/">
         <Project Path="samples/SampleSkia/SampleSkia.Shared/SampleSkia.Shared.csproj" />
     </Folder>

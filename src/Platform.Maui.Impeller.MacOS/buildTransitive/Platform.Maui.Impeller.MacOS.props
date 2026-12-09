@@ -1,0 +1,33 @@
+<Project>
+  <!--
+    Libraries whose net11.0-macos build is written for a native AppKit MAUI backend (NSView handlers, native services)
+    rather than for a host that draws everything itself. The Impeller macOS host uses their portable net11.0 builds instead
+    (see Platform.Maui.Impeller.MacOS.targets). These are props so an app can change the list in its project file:
+
+      <ItemGroup>
+        <ImpellerPortablePackage Include="Some.Other.Package" />
+        <ImpellerPortablePackage Remove="Shiny.Gamepad" />
+      </ItemGroup>
+
+    Set ImpellerUsePortablePackageAssets to false to turn the swap off entirely.
+  -->
+  <PropertyGroup>
+    <ImpellerUsePortablePackageAssets Condition="'$(ImpellerUsePortablePackageAssets)' == ''">true</ImpellerUsePortablePackageAssets>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(ImpellerUsePortablePackageAssets)' == 'true'">
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Desktop" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Office" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.FloorPlan" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Diagram" />
+    <ImpellerPortablePackage Include="Shiny.Gamepad" />
+    <!-- Their macOS builds carry AVFoundation NSView handlers for the AppKit backend; the portable builds take the
+         backend's Impeller adapters (Shiny.Maui.Controls.Camera.Impeller / .MediaElement.Impeller). -->
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Camera" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.MediaElement" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Analysis" />
+    <!-- Its native builds use ML Kit / Vision; the portable one reads barcodes with ZXing from the luminance frames the
+         backend's camera adapter reads back. -->
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Analysis.Barcode" />
+  </ItemGroup>
+</Project>
