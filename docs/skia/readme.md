@@ -169,6 +169,58 @@ binds at compile time: no reflection, trim and AOT safe. On the web's mono runti
 static member's declaring type, but a field accessor whose field type was named that way (an internal type) failed
 and took the whole page down with it, blank and with no console error, so field accessors use public field types.
 
+## Give the backend your colors
+
+What an app doesn't style itself, the drawn controls take from `SkiaTheme` tokens: a text field's focus ring, a
+picker's selected row, a switch's track, the tab and navigation bars, menus, dialogs. The built-in tokens are a purple
+Material palette, so an app with its own colors still shows purple in those places until it replaces them. Do it once,
+before `MauiApp.CreateBuilder()` (a theme replaced later is used from the next theme change on), with `with` so the
+tokens you don't set (the platform's flyout row style among them) stay as they are:
+
+```csharp
+using Microsoft.Maui.Platform.Skia;
+using SkiaSharp;
+
+SkiaTheme.Light = SkiaTheme.Light with
+{
+    Primary = SKColor.Parse("#512BD4"),
+    OnPrimary = SKColors.White,
+    PrimaryContainer = SKColor.Parse("#DFD8F7"),
+};
+SkiaTheme.Dark = SkiaTheme.Dark with
+{
+    Primary = SKColor.Parse("#AC99EA"),
+    OnPrimary = SKColor.Parse("#242424"),
+    PrimaryContainer = SKColor.Parse("#2B0B98"),
+};
+var builder = MauiApp.CreateBuilder();
+```
+
+`Colors.Red.ToSK()` (`SkiaPaints`) turns a MAUI `Color` into an `SKColor`, so the colors can come from the app's
+resources. `SkiaTheme.HighContrastLight` and `HighContrastDark` are used instead while the system's increased contrast
+setting is on; replace them too to keep your accent there.
+
+The token names are Material's, not the names in the .NET MAUI template's `Colors.xaml`. A starting point, from how the
+template's `Styles.xaml` uses its colors (light / dark):
+
+| `SkiaTheme` token | What the backend draws with it | MAUI template color (light / dark) |
+|---|---|---|
+| `Primary` | Accent: a button's fill, focus ring, text selection, checked check box, radio button and switch, slider, progress, active tab, selected date | `Primary` / `PrimaryDark` |
+| `OnPrimary` | Text and marks on `Primary` (a button's text, a check mark) | `White` / `PrimaryDarkText` |
+| `PrimaryContainer` | Selection background (picker and menu rows, a list's selected item, the drawn flyout row) and hover | `Secondary` / `Tertiary` |
+| `Background` | Window, navigation bar, top tabs | `White` / `OffBlack` |
+| `Surface` | Raised surfaces: text fields, menus, dialogs, pickers, the bottom tab bar | `White` / `Gray900` |
+| `SurfaceVariant` | Tracks (an unchecked switch, a slider's rail) | `Gray100` / `Gray600` |
+| `OnSurface` | Text and icons | `Black` / `White` |
+| `OnSurfaceMuted` | Placeholders, captions, disabled text | `Gray500` / `Gray400` |
+| `Outline` | Borders of fields and menus, dividers | `Gray200` / `Gray500` |
+| `Error` | A tab badge's default color | none: keep the default or use your own |
+| `Scrim` | Shade behind dialogs and an open flyout | none: keep the default |
+
+A control's own MAUI properties (`TextColor`, `BackgroundColor`, `Color`, `OnColor`, styles) still win over the tokens.
+`CornerRadius`, `ControlHeight`, `FocusRingWidth`, `FontFamily`, `FontSize` and `DisabledOpacity` are tokens too, and
+`FlyoutItem` (`SkiaFlyoutItemStyle`) styles the Shell flyout rows.
+
 ## Control libraries with platform code: portable packages and stubs
 
 A control library ships an assembly per platform (`lib/net11.0-ios`, `-android`, `-maccatalyst`...) written for MAUI's

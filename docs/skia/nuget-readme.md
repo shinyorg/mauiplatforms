@@ -31,6 +31,18 @@ on the Skia backend (with `OperatingSystem.IsBrowser()` and the rest saying whic
 The backend uses no reflection and is trim and AOT friendly. Handlers and services are registered with factories, so
 there are no type-activated registrations.
 
+## Give the backend your colors
+
+What the app doesn't style, the drawn controls take from `SkiaTheme` tokens (focus rings, selected rows, switches,
+bars, menus). The defaults are a purple Material palette: replace them once, before `MauiApp.CreateBuilder()`:
+
+```csharp
+SkiaTheme.Light = SkiaTheme.Light with { Primary = SKColor.Parse("#512BD4"), PrimaryContainer = SKColor.Parse("#DFD8F7") };
+SkiaTheme.Dark = SkiaTheme.Dark with { Primary = SKColor.Parse("#AC99EA"), PrimaryContainer = SKColor.Parse("#2B0B98") };
+```
+
+The backend's readme maps the .NET MAUI template's colors (`Primary`, `Secondary`, `Gray100`...) to the tokens.
+
 ## Control libraries with platform code
 
 A library whose iOS or Android build is written for MAUI's native handlers is used in its portable `net11.0` build:
