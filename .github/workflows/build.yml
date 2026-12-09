@@ -5,13 +5,8 @@
 # - Pushing a tag vX.Y.Z (or vX.Y.Z-beta.1 and so on) publishes exactly that version to nuget.org
 #   and creates a GitHub Release with the packages attached. A tag build only builds, packs and publishes: no tests
 #   and no samples (the same commit was already tested on main), so a release takes minutes, not ~20.
-# - Only a successful release (a vX.Y.Z or skia-vX.Y.Z tag whose publish succeeded) deploys the web samples to GitHub
-#   Pages, built from the tagged commit: the MAUI web gallery (HTML elements) at https://shinyorg.github.io/mauiplatforms/
-#   and the same gallery drawn by Skia at .../mauiplatforms/skia/ and through Microsoft.Maui.Graphics at
-#   .../mauiplatforms/graphics/, separate apps with a DOM | Skia | Graphics | Runner switch in each,
-#   plus the MAUI Web Runner (tools/MauiWebRunner: runs an APK or IPA in the browser, and its CLI) at .../mauiplatforms/runner/.
-#   Branch builds still build the samples (kept as build artifacts) but never deploy them. To deploy main's samples
-#   without a release, run the Deploy Samples workflow (deploy-samples.yml) by hand.
+# - The web samples (the galleries on GitHub Pages and the MAUI Web Runner) are built and deployed only by the Web Samples
+#   workflow (web-samples.yml), run by hand. Pushes and releases never build or deploy them.
 # - Pushing a tag skia-vX.Y.Z (e.g. skia-v0.1.0-beta.1) runs only the skia-release job: it publishes the Skia-drawn
 #   backend's packages (Platform.Maui.Skia*) at exactly X.Y.Z, and nothing of tvOS or web. A vX.Y.Z tag never
 #   publishes the Skia packages (build.slnf doesn't contain them).
@@ -92,20 +87,14 @@ jobs:
       run: dotnet build samples/SampleSingle/SampleSingle.csproj -c Release -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
 
     - name: Publish Web Sample
-      if: steps.version.outputs.release != 'true'
-      # No packing here: the packages were built above, and a rebuild would add -dev copies to artifacts/nuget.
+      if: github.event_name == 'pull_request'
+      # For the smoke test below. No packing here: the packages were built above, and a rebuild would add -dev copies
+      # to artifacts/nuget.
       run: dotnet publish samples/SampleWeb/SampleWeb.csproj -c Release -o artifacts/SampleWeb -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
-
-    - name: Publish Skia Web Sample
-      if: steps.version.outputs.release != 'true'
-      # The gallery on the drawn backend (Platform.Maui.Skia.Web): a separate app, deployed beside the web sample.
-      # AOT-compiled like the web sample (wasm-tools above); the backend's targets leave SkiaSharp.dll to the
-      # interpreter, which .NET 11's AOT compiler can't compile (docs/skia/web-aot.md).
-      run: dotnet publish samples/SampleSkia/SampleSkia.Web/SampleSkia.Web.csproj -c Release -o artifacts/SampleSkia -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
 
     - name: Build Web Runner
       if: steps.version.outputs.release != 'true'
-      # The MAUI Web Runner (tools/MauiWebRunner): both renderers and the CLI. Deployed to Pages under runner/ on a release.
+      # The MAUI Web Runner (tools/MauiWebRunner): both renderers and the CLI (deployed to Pages by web-samples.yml).
       run: |
         dotnet build tools/MauiWebRunner/Runner.Web/Runner.Web.csproj -c Release -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
         dotnet build tools/MauiWebRunner/Runner.Skia/Runner.Skia.csproj -c Release -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
@@ -147,20 +136,6 @@ jobs:
         path: |
           artifacts/nuget/*.nupkg
           artifacts/nuget/*.snupkg
-
-    - name: Post Web Sample
-      if: steps.version.outputs.release != 'true'
-      uses: actions/upload-artifact@v7
-      with:
-        name: SampleWeb
-        path: 'artifacts/SampleWeb/wwwroot'
-
-    - name: Post Skia Web Sample
-      if: steps.version.outputs.release != 'true'
-      uses: actions/upload-artifact@v7
-      with:
-        name: SampleSkia
-        path: 'artifacts/SampleSkia/wwwroot'
 
     - name: NuGet Login (OIDC)
       id: nuget-login
@@ -206,17 +181,6 @@ jobs:
 
     - name: Test
       run: dotnet test tests/Platform.Maui.Skia.Windows.Tests/Platform.Maui.Skia.Windows.Tests.csproj -c Release -p:GeneratePackageOnBuild=false --logger "console;verbosity=normal"
-
-  # After a successful release (either tag), builds the web samples from the tagged commit and deploys them to GitHub
-  # Pages (deploy-samples.yml, which can also be run by hand from main).
-  release-samples:
-    needs: [build, skia-release]
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && !contains(needs.*.result, 'failure') && (needs.build.result == 'success' || needs.skia-release.result == 'success') }}
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/deploy-samples.yml
 
   # The Skia-drawn backend's release: only for a skia-vX.Y.Z tag, publishing exactly X.Y.Z of the packages in
   # skia.slnf. Its version is separate from tvOS and web (SkiaReleaseVersion, not ReleaseVersion).
