@@ -197,8 +197,12 @@ public sealed class WebSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews, ISkia
 
 	internal WebRenderBackend? Backend => _renderer?.Backend;
 
+	// The backends the page may use, best first: after a GPU path fails mid-flight, the host moves to the ones after it.
+	IReadOnlyList<WebRenderBackend> _backends = [WebRenderBackend.Raster];
+
 	internal async Task InitializeRendererAsync(IReadOnlyList<WebRenderBackend> backends)
 	{
+		_backends = backends;
 		foreach (var backend in backends)
 		{
 			try
@@ -290,12 +294,41 @@ public sealed class WebSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews, ISkia
 			return;
 		}
 
-		// The GPU path failed mid-flight (a lost device, an unsupported format): fall back to the CPU for good.
-		SkiaWebJs.Log($"[maui-skia] {_renderer.Backend} failed to draw a frame; falling back to the CPU.");
+		// The GPU path failed mid-flight (a lost device, an unsupported format, the browser rejecting its commands): fall
+		// back for good to the next backend in the list that starts (the CPU, at worst).
+		var failed = _renderer.Backend;
 		_renderer.Dispose();
 		SkiaWebJs.ResetCanvas();
-		_renderer = new RasterRenderer();
+		_renderer = StartFallback(failed);
+		SkiaWebJs.Log($"[maui-skia] {failed} failed to draw a frame; drawing with {_renderer.Backend}.");
 		root.InvalidateVisual();
+		// The failed frame never composed the scene, so the root still counts a frame as requested and ignores new
+		// requests: ask the page for the next frame directly, which composes it with the new backend.
+		RequestFrame();
+	}
+
+	// The backends after the failed one that start without waiting (WebGPU's start is asynchronous, and it is only ever
+	// first), ending with the CPU, which always does.
+	IWebRenderer StartFallback(WebRenderBackend failed)
+	{
+		var next = _backends
+			.SkipWhile(b => b != failed)
+			.Skip(1)
+			.Where(b => b == WebRenderBackend.WebGl);
+		foreach (var backend in next)
+		{
+			try
+			{
+				if (WebGlRenderer.Create() is { } gl)
+					return gl;
+			}
+			catch (Exception ex)
+			{
+				SkiaWebJs.Log($"[maui-skia] {backend} failed to start: {ex.Message}");
+			}
+			SkiaWebJs.ResetCanvas();
+		}
+		return new RasterRenderer();
 	}
 
 	// ── Framed windows ──────────────────────────────────────────────────────

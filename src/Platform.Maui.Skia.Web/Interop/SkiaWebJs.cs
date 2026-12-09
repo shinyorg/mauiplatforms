@@ -124,6 +124,10 @@ internal static partial class SkiaWebJs
 	[JSImport("releaseTexture", Module)]
 	public static partial void ReleaseTexture(int id);
 
+	/// <summary>How many validation errors the WebGPU device has raised so far.</summary>
+	[JSImport("webGpuErrorCount", Module)]
+	public static partial int WebGpuErrorCount();
+
 	[JSImport("initWebGl", Module)]
 	public static partial JSObject? InitWebGl();
 
