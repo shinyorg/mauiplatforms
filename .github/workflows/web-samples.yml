@@ -7,7 +7,8 @@ name: Web Samples
 # - the same gallery drawn through Microsoft.Maui.Graphics (Platform.Maui.Graphics.Web) under graphics/
 # - the MAUI Web Runner (tools/MauiWebRunner: an APK or IPA in the browser, and its CLI) under runner/
 # The three galleries and the runner site are built in parallel jobs (each AOT publish takes a while), then one job puts
-# them together and the last deploys it. It publishes no packages, and pushes and releases never run it. A new run
+# them together and the last deploys it. Everything runs on Linux: WebAssembly builds need only the wasm-tools workload,
+# no Xcode or MAUI workload. It publishes no packages, and pushes and releases never run it. A new run
 # replaces one still building. Needs Settings > Pages > Source: GitHub Actions.
 
 on:
@@ -20,7 +21,7 @@ concurrency:
 jobs:
   gallery:
     name: Publish ${{ matrix.name }}
-    runs-on: xcode-27
+    runs-on: ubuntu-latest
     strategy:
       matrix:
         include:
@@ -41,16 +42,13 @@ jobs:
       with:
           fetch-depth: 0
 
-    - name: Select Xcode
-      run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
-
     - name: Setup .NET 11.0
       uses: actions/setup-dotnet@v6
       with:
           dotnet-version: '11.0.x'
 
     - name: Add .NET Workloads
-      run: dotnet workload install maui wasm-tools
+      run: dotnet workload install wasm-tools
 
     - name: Publish
       run: dotnet publish ${{ matrix.project }} -c Release -o artifacts/${{ matrix.name }} -p:GeneratePackageOnBuild=false
@@ -64,7 +62,7 @@ jobs:
 
   runner:
     name: Build Web Runner Site
-    runs-on: xcode-27
+    runs-on: ubuntu-latest
 
     steps:
     - name: Checkout
@@ -72,16 +70,13 @@ jobs:
       with:
           fetch-depth: 0
 
-    - name: Select Xcode
-      run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
-
     - name: Setup .NET 11.0
       uses: actions/setup-dotnet@v6
       with:
           dotnet-version: '11.0.x'
 
     - name: Add .NET Workloads
-      run: dotnet workload install maui wasm-tools
+      run: dotnet workload install wasm-tools
 
     - name: Build Web Runner Site
       # The MAUI Web Runner's static site (start page, dom/, skia/ and graphics/ renderers, cli/ executables) into its dist/.
