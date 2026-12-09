@@ -24,7 +24,7 @@ The backend is versioned and released apart from tvOS, web and Skia, the same wa
 2. It checks that every package is a Graphics package at that version.
 3. It publishes them to nuget.org and creates a GitHub Release with the packages attached.
 
-Other builds are `$(MgNextVersion)-$(PreviewLabel)` (`Directory.build.props`). No `vX.Y.Z` or `skia-vX.Y.Z` tag
+Other builds are `$(MgNextVersion)-$(PreviewLabel)` (`Directory.Build.props`). No `vX.Y.Z` or `skia-vX.Y.Z` tag
 publishes them. The Shiny bridges (`Shiny.Maui.Controls.*Graphics*`), the sample and the runner are never packed.
 
 ## Projects

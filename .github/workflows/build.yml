@@ -12,7 +12,7 @@
 #   publishes the Skia packages (build.slnf doesn't contain them).
 # - Pushing a tag mg-vX.Y.Z (e.g. mg-v0.1.0-beta.1) runs only the mg-release job: it publishes the Microsoft.Maui.Graphics-
 #   drawn backend's packages (Platform.Maui.Graphics*, graphics.slnf) at exactly X.Y.Z, and nothing else.
-# NextVersion, SkiaNextVersion and MgNextVersion live in Directory.build.props.
+# NextVersion, SkiaNextVersion and MgNextVersion live in Directory.Build.props.
 
 on:
   workflow_dispatch:

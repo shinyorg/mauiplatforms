@@ -1245,7 +1245,7 @@ var model = DeviceInfo.Model;
 
 Install the latest [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0).
 
-Both backends build against .NET MAUI **11.0.0** (`MauiVersion` in [`Directory.build.props`](Directory.build.props)),
+Both backends build against .NET MAUI **11.0.0** (`MauiVersion` in [`Directory.Build.props`](Directory.Build.props)),
 so apps using the packages get MAUI 11.0.0 or later.
 
 ### Workloads
@@ -1295,7 +1295,7 @@ dotnet publish samples/SampleSkia/SampleSkia.Web -c Release -o artifacts/SampleS
 ## Versions & releases
 
 The tvOS and web packages share one version, set by `NextVersion` in
-[`Directory.build.props`](Directory.build.props). CI ([`.github/workflows/build.yml`](.github/workflows/build.yml))
+[`Directory.Build.props`](Directory.Build.props). CI ([`.github/workflows/build.yml`](.github/workflows/build.yml))
 builds and tests every push and pull request:
 
 | Trigger | Packages | Published to |

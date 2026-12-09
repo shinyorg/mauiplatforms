@@ -38,7 +38,7 @@
     </Folder>
     <Folder Name="/Solution/">
         <File Path=".github\workflows\build.yml" />
-        <File Path="Directory.build.props" />
+        <File Path="Directory.Build.props" />
         <File Path="LICENSE" />
         <File Path="maui_appletv.mp4" />
         <File Path="nuget.png" />
