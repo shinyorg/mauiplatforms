@@ -31,5 +31,28 @@ on the Skia backend (with `OperatingSystem.IsBrowser()` and the rest saying whic
 The backend uses no reflection and is trim and AOT friendly. Handlers and services are registered with factories, so
 there are no type-activated registrations.
 
+## Give the backend your colors
+
+What the app doesn't style, the drawn controls take from `SkiaTheme` tokens (focus rings, selected rows, switches,
+bars, menus). The defaults are a purple Material palette: replace them once, before `MauiApp.CreateBuilder()`:
+
+```csharp
+SkiaTheme.Light = SkiaTheme.Light with { Primary = SKColor.Parse("#512BD4"), PrimaryContainer = SKColor.Parse("#DFD8F7") };
+SkiaTheme.Dark = SkiaTheme.Dark with { Primary = SKColor.Parse("#AC99EA"), PrimaryContainer = SKColor.Parse("#2B0B98") };
+```
+
+The backend's readme maps the .NET MAUI template's colors (`Primary`, `Secondary`, `Gray100`...) to the tokens.
+
+## Control libraries with platform code
+
+A library whose iOS or Android build is written for MAUI's native handlers is used in its portable `net11.0` build:
+list it with `<SkiaPortablePackage Include="Its.Package.Id" />` in the app's project file. The portable build of such a
+library often has **stubs** where its platform code would be: methods that throw `NotImplementedException` or do
+nothing (no text, no touch, no redraw, or handlers that throw). The exceptions the backend catches are written to the
+console as `[maui-skia] <what> failed: ...` and raised as `SkiaDiagnostics.UnhandledException`. Register handlers of
+your own for those views (`builder.ConfigureMauiHandlers(h => h.AddHandler<TheView>(_ => new MyHandler()))`):
+`SkiaView.Invalidate()` redraws a node on the next frame, and the input rules for a control that draws itself
+(`HandlesInput`, `Handled` on the press, `YieldsDragToAncestors`) are in the backend's readme.
+
 This is a beta release, so expect gaps and changes between versions. You'll find the full documentation, the sample
 gallery and the status of each feature at https://github.com/shinyorg/mauiplatforms/tree/main/docs/skia.

@@ -29,10 +29,10 @@ public sealed class MacSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHo
 			NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Miniaturizable | NSWindowStyle.Resizable,
 			NSBackingStore.Buffered, false)
 		{
-			ReleasedWhenClosed = false,
 			Title = virtualWindow is ITitledElement { Title: { } title } ? title : NSProcessInfo.ProcessInfo.ProcessName,
 			MinSize = new CGSize(320, 240),
 		};
+		_window.ReleaseWhenClosed(false);
 		_window.CollectionBehavior |= NSWindowCollectionBehavior.FullScreenPrimary;
 		_view = new SkiaMetalView(this);
 		_window.ContentView = _view;
@@ -197,14 +197,16 @@ public sealed class MacSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHo
 
 sealed class MacClipboard : ISkiaClipboard
 {
-	public Task<string?> GetTextAsync() => Task.FromResult<string?>(NSPasteboard.GeneralPasteboard.GetStringForType(NSPasteboard.NSPasteboardTypeString));
+	static readonly string StringType = NSPasteboardType.String.GetConstant()!;
+
+	public Task<string?> GetTextAsync() => Task.FromResult<string?>(NSPasteboard.GeneralPasteboard.GetStringForType(StringType));
 
 	public Task SetTextAsync(string? text)
 	{
 		var pasteboard = NSPasteboard.GeneralPasteboard;
 		pasteboard.ClearContents();
 		if (text is not null)
-			pasteboard.SetStringForType(text, NSPasteboard.NSPasteboardTypeString);
+			pasteboard.SetStringForType(text, StringType);
 		return Task.CompletedTask;
 	}
 }

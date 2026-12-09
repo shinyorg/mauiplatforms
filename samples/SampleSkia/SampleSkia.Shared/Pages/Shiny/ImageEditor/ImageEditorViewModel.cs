@@ -57,10 +57,12 @@ public partial class ImageEditorViewModel(IDialogs dialogs) : ObservableObject
     [RelayCommand]
     async Task PickImage()
     {
-        var result = await MediaPicker.PickPhotoAsync(new MediaPickerOptions
+        var results = await MediaPicker.PickPhotosAsync(new MediaPickerOptions
         {
-            Title = "Select an image to edit"
+            Title = "Select an image to edit",
+            SelectionLimit = 1
         });
+        var result = results.FirstOrDefault();
         if (result == null)
             return;
 

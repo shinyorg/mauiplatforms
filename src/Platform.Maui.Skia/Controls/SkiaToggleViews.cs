@@ -119,56 +119,91 @@ public class SkiaCheckBoxView : SkiaToggleBase
 		CheckedChanged?.Invoke(this, IsChecked);
 	}
 
-	public override Size Measure(double widthConstraint, double heightConstraint) => new(32, 32);
+	public override Size Measure(double widthConstraint, double heightConstraint)
+	{
+		var size = SkiaTheme.Current.Controls.CheckBoxViewSize;
+		return new(size, size);
+	}
 
 	protected override void OnDraw(SKCanvas canvas)
 	{
 		var theme = SkiaTheme.Current;
-		var accent = Color?.ToSK() ?? theme.Primary;
+		var style = theme.Controls;
+		var accent = Color?.ToSK() ?? style.CheckBoxColor ?? theme.Primary;
 		var opacity = EnabledOpacity(this);
 		var center = new SKPoint((float)Width / 2, (float)Height / 2);
-		DrawHalo(canvas, center, 18, accent);
+		if (style.CheckBoxHalo)
+			DrawHalo(canvas, center, 18, accent);
 
-		const float size = 18;
+		var size = style.CheckBoxSize;
 		var box = new SKRect(center.X - size / 2, center.Y - size / 2, center.X + size / 2, center.Y + size / 2);
+		var circle = style.CheckBoxShape == SkiaCheckBoxShape.Circle;
 		var p = (float)Progress;
+		var outlineColor = style.CheckBoxOutlineFollowsColor ? accent : style.CheckBoxUncheckedColor ?? theme.OnSurfaceMuted;
 
 		using var paint = new SKPaint { IsAntialias = true };
 		if (p > 0)
 		{
 			paint.Color = accent.WithOpacity(opacity * Math.Min(1, p * 2));
-			canvas.DrawRoundRect(box, 3, 3, paint);
+			if (circle)
+				canvas.DrawCircle(center, size / 2, paint);
+			else
+				canvas.DrawRoundRect(box, 3, 3, paint);
 		}
-		if (p < 1)
+		// A UIKit check box keeps its tinted ring when checked; a Material one fades the outline into the fill.
+		var outlineAlpha = style.CheckBoxOutlineFollowsColor ? 1 : 1 - p;
+		if (outlineAlpha > 0)
 		{
 			paint.Style = SKPaintStyle.Stroke;
 			paint.StrokeWidth = 2;
-			paint.Color = theme.OnSurfaceMuted.WithOpacity(opacity * (1 - p));
-			canvas.DrawRoundRect(new SKRect(box.Left + 1, box.Top + 1, box.Right - 1, box.Bottom - 1), 2, 2, paint);
+			paint.Color = outlineColor.WithOpacity(opacity * outlineAlpha);
+			if (circle)
+				canvas.DrawCircle(center, size / 2 - 1, paint);
+			else
+				canvas.DrawRoundRect(new SKRect(box.Left + 1, box.Top + 1, box.Right - 1, box.Bottom - 1), 2, 2, paint);
 		}
 		if (p > 0)
 		{
 			// The check draws itself in as the box fills.
-			using var check = new SKPath();
-			check.MoveTo(box.Left + 4, box.MidY);
-			check.LineTo(box.Left + 7.5f, box.MidY + 3.5f);
-			check.LineTo(box.Right - 4, box.Top + 5);
+			using var checkBuilder = new SKPathBuilder();
+			if (circle)
+			{
+				// MauiCheckBox's check mark, in a circle of side size - 2 (its unit path, offset as UIKit draws it).
+				var d = size - 2;
+				var x0 = box.Left + 1 + 0.05f * d;
+				var y0 = box.Top + 1 + 0.1f * d;
+				checkBuilder.MoveTo(x0 + 0.15f * d, y0 + 0.42f * d);
+				checkBuilder.LineTo(x0 + 0.33f * d, y0 + 0.6f * d);
+				checkBuilder.LineTo(x0 + 0.72f * d, y0 + 0.22f * d);
+			}
+			else
+			{
+				checkBuilder.MoveTo(box.Left + 4, box.MidY);
+				checkBuilder.LineTo(box.Left + 7.5f, box.MidY + 3.5f);
+				checkBuilder.LineTo(box.Right - 4, box.Top + 5);
+			}
+			using var check = checkBuilder.Detach();
 			using var measure = new SKPathMeasure(check);
-			using var partial = new SKPath();
-			measure.GetSegment(0, measure.Length * p, partial, true);
+			using var partialBuilder = new SKPathBuilder();
+			measure.GetSegment(0, measure.Length * p, partialBuilder, true);
+			using var partial = partialBuilder.Detach();
 			paint.Style = SKPaintStyle.Stroke;
-			paint.StrokeWidth = 2;
+			paint.StrokeWidth = circle ? Math.Max(1, 0.077f * (size - 2)) : 2;
 			paint.StrokeCap = SKStrokeCap.Round;
 			paint.StrokeJoin = SKStrokeJoin.Round;
-			paint.Color = theme.OnPrimary.WithOpacity(opacity);
+			paint.Color = (style.CheckMarkColor ?? theme.OnPrimary).WithOpacity(opacity);
 			canvas.DrawPath(partial, paint);
 		}
 	}
 
 	protected override void OnDrawOverlay(SKCanvas canvas)
 	{
-		if (IsFocused && Root?.ShowFocusRings == true)
-			SkiaControlChrome.DrawFocusRing(canvas, new Rect(Width / 2 - 9, Height / 2 - 9, 18, 18), 3);
+		if (!IsFocused || Root?.ShowFocusRings != true)
+			return;
+		var style = SkiaTheme.Current.Controls;
+		var half = style.CheckBoxSize / 2;
+		var radius = style.CheckBoxShape == SkiaCheckBoxShape.Circle ? half : 3;
+		SkiaControlChrome.DrawFocusRing(canvas, new Rect(Width / 2 - half, Height / 2 - half, half * 2, half * 2), radius);
 	}
 }
 
@@ -206,33 +241,100 @@ public class SkiaSwitchView : SkiaToggleBase
 		Toggled?.Invoke(this, IsOn);
 	}
 
-	public override Size Measure(double widthConstraint, double heightConstraint) => new(52, 32);
+	public override Size Measure(double widthConstraint, double heightConstraint)
+	{
+		var style = SkiaTheme.Current.Controls;
+		return new(style.SwitchWidth, style.SwitchHeight);
+	}
+
+	/// <summary>
+	/// The track, in the view. A view wider than the switch (HorizontalOptions Fill in a wide slot) places it as the
+	/// platform's switch does (<see cref="SkiaControlStyle.SwitchFillAlignment"/>): at the start on iOS, at the end on
+	/// Android; a narrower one centers it.
+	/// </summary>
+	SKRect Track(SkiaControlStyle style)
+	{
+		var width = style.SwitchWidth;
+		var height = style.SwitchHeight;
+		var spare = (float)Width - width;
+		var atEnd = style.SwitchFillAlignment == Primitives.LayoutAlignment.End;
+		var left = spare <= 0 || style.SwitchFillAlignment == Primitives.LayoutAlignment.Center ? spare / 2
+			: atEnd != IsRightToLeft ? spare
+			: 0;
+		var top = ((float)Height - height) / 2;
+		return new SKRect(left, top, left + width, top + height);
+	}
 
 	protected override void OnDraw(SKCanvas canvas)
 	{
 		var theme = SkiaTheme.Current;
+		var style = theme.Controls;
 		var opacity = EnabledOpacity(this);
 		var p = (float)Progress;
-		var track = new SKRect((float)Width / 2 - 26, (float)Height / 2 - 16, (float)Width / 2 + 26, (float)Height / 2 + 16);
-		var onColor = TrackColor?.ToSK() ?? theme.Primary;
+		var track = Track(style);
+		// MAUI's TrackColor is OnColor while on and OffColor while off.
+		var onColor = (IsOn ? TrackColor?.ToSK() : null) ?? style.SwitchOnColor ?? theme.Primary;
+		var offColor = (IsOn ? null : TrackColor?.ToSK()) ?? style.SwitchOffColor ?? theme.SurfaceVariant;
+		var visualP = IsRightToLeft ? 1 - p : p;
 
+		if (style.SwitchShape == SkiaSwitchShape.Cupertino)
+		{
+			DrawCupertino(canvas, track, onColor, offColor, p, visualP, opacity, style);
+			return;
+		}
+
+		var radius = track.Height / 2;
 		using var paint = new SKPaint { IsAntialias = true };
-		paint.Color = Lerp(theme.SurfaceVariant, onColor, p).WithOpacity(opacity);
-		canvas.DrawRoundRect(track, 16, 16, paint);
+		paint.Color = Lerp(offColor, onColor, p).WithOpacity(opacity);
+		canvas.DrawRoundRect(track, radius, radius, paint);
 		if (p < 1)
 		{
 			paint.Style = SKPaintStyle.Stroke;
 			paint.StrokeWidth = 2;
 			paint.Color = theme.OnSurfaceMuted.WithOpacity(opacity * (1 - p));
-			canvas.DrawRoundRect(new SKRect(track.Left + 1, track.Top + 1, track.Right - 1, track.Bottom - 1), 15, 15, paint);
+			canvas.DrawRoundRect(new SKRect(track.Left + 1, track.Top + 1, track.Right - 1, track.Bottom - 1), radius - 1, radius - 1, paint);
 			paint.Style = SKPaintStyle.Fill;
 		}
 
-		var radius = 8 + 4 * p + (IsPressed ? 2 : 0);
-		var center = new SKPoint(track.Left + 16 + (track.Width - 32) * p, track.MidY);
-		DrawHalo(canvas, center, 20, onColor);
-		paint.Color = (ThumbColor?.ToSK() ?? Lerp(theme.OnSurfaceMuted, theme.OnPrimary, p)).WithOpacity(opacity);
-		canvas.DrawCircle(center, radius, paint);
+		var thumb = radius / 2 + radius / 4 * p + (IsPressed ? 2 : 0);
+		var center = new SKPoint(track.Left + radius + (track.Width - radius * 2) * visualP, track.MidY);
+		DrawHalo(canvas, center, radius + 4, onColor);
+		paint.Color = (ThumbColor?.ToSK() ?? style.SwitchThumbColor ?? Lerp(theme.OnSurfaceMuted, theme.OnPrimary, p)).WithOpacity(opacity);
+		canvas.DrawCircle(center, thumb, paint);
+	}
+
+	// A UISwitch: a filled pill (no outline), the on color growing over the off track, a white thumb with a soft shadow
+	// that widens while pressed.
+	void DrawCupertino(SKCanvas canvas, SKRect track, SKColor onColor, SKColor offColor, float p, float visualP, float opacity, SkiaControlStyle style)
+	{
+		var radius = track.Height / 2;
+		using var paint = new SKPaint { IsAntialias = true };
+		paint.Color = offColor.WithOpacity(opacity * offColor.Alpha / 255f * (1 - p));
+		canvas.DrawRoundRect(track, radius, radius, paint);
+		if (p > 0)
+		{
+			paint.Color = onColor.WithOpacity(opacity * onColor.Alpha / 255f * p);
+			canvas.DrawRoundRect(track, radius, radius, paint);
+		}
+
+		const float inset = 2;
+		var thumbHeight = track.Height - inset * 2;
+		var thumbWidth = thumbHeight + (IsPressed ? 7 : 0);
+		var travel = track.Width - inset * 2 - thumbWidth;
+		var left = track.Left + inset + travel * visualP;
+		var thumb = new SKRect(left, track.Top + inset, left + thumbWidth, track.Top + inset + thumbHeight);
+		var thumbColor = ThumbColor?.ToSK() ?? style.SwitchThumbColor ?? SKColors.White;
+
+		using (var shadow = new SKPaint { IsAntialias = true, Color = SKColors.Black.WithOpacity(0.15 * opacity) })
+		{
+			shadow.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 3);
+			canvas.DrawRoundRect(new SKRect(thumb.Left, thumb.Top + 3, thumb.Right, thumb.Bottom + 3), thumbHeight / 2, thumbHeight / 2, shadow);
+			shadow.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 0.5f);
+			shadow.Color = SKColors.Black.WithOpacity(0.06 * opacity);
+			canvas.DrawRoundRect(new SKRect(thumb.Left - 0.5f, thumb.Top, thumb.Right + 0.5f, thumb.Bottom + 1), thumbHeight / 2, thumbHeight / 2, shadow);
+		}
+		paint.Color = thumbColor.WithOpacity(opacity);
+		canvas.DrawRoundRect(thumb, thumbHeight / 2, thumbHeight / 2, paint);
 	}
 
 	static SKColor Lerp(SKColor a, SKColor b, float t) => new(
@@ -243,8 +345,10 @@ public class SkiaSwitchView : SkiaToggleBase
 
 	protected override void OnDrawOverlay(SKCanvas canvas)
 	{
-		if (IsFocused && Root?.ShowFocusRings == true)
-			SkiaControlChrome.DrawFocusRing(canvas, new Rect(Width / 2 - 26, Height / 2 - 16, 52, 32), 16);
+		if (!IsFocused || Root?.ShowFocusRings != true)
+			return;
+		var track = Track(SkiaTheme.Current.Controls);
+		SkiaControlChrome.DrawFocusRing(canvas, new Rect(track.Left, track.Top, track.Width, track.Height), track.Height / 2);
 	}
 }
 
@@ -500,8 +604,9 @@ public class SkiaActivityIndicatorView : SkiaView
 		};
 		// The arc grows and shrinks as it turns.
 		var sweep = 60 + 200 * (float)Math.Abs(Math.Sin(_angle * Math.PI / 360));
-		using var path = new SKPath();
-		path.AddArc(rect, (float)_angle * 2, sweep);
+		using var builder = new SKPathBuilder();
+		builder.AddArc(rect, (float)_angle * 2, sweep);
+		using var path = builder.Detach();
 		canvas.DrawPath(path, paint);
 	}
 }

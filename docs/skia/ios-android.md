@@ -185,7 +185,10 @@ and Android `SafeAreaExtensions` do:
 - **Once per edge**: an edge an ancestor already padded isn't padded again, and nothing inside a scroll view pads.
 - **ScrollView** insets its content instead (`SkiaScrollView.ContentInset`): the content starts clear of the bar
   and the extent leaves room past the trailing band. On iOS it scrolls under the bar (UIKit's content inset); on
-  Android it's clipped to the inset (MAUI pads the NestedScrollView, which clips to its padding).
+  Android it's clipped to the inset (MAUI pads the NestedScrollView, which clips to its padding). An edge left at
+  `Default` is inset only along the axis that scrolls, as UIKit's automatic content inset adjustment does on iOS: a
+  vertical scroll view gets the top and bottom bands, not the side rails (a horizontal one the reverse; `Both` and
+  `Neither` all four). Edges set explicitly (`Container`, `All`) are inset on every side. Android keeps all four.
 - A padding that changed during a layout pass asks for another pass (`SkiaRoot.RequestSafeAreaLayout`; a frame
   already runs layout twice), so sizes measured with the old padding settle.
 

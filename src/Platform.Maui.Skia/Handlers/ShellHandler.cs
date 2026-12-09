@@ -79,6 +79,9 @@ public class SkiaShellFlyoutList : SkiaScrollView
 	{
 		public SKImage? Icon { get; set; }
 
+		/// <summary>Counts the icon's loads, so a slower earlier load can't replace the icon of a later one.</summary>
+		internal int IconLoads { get; set; }
+
 		/// <summary>The row's view, from the app's ItemTemplate / MenuItemTemplate; null for a drawn row.</summary>
 		public IView? View { get; init; }
 
@@ -404,6 +407,8 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 		ObserveSection(null);
 		ObserveChrome();
 		ObserveTabs([]);
+		ObserveFlyoutIcons([]);
+		ObserveTabIcons(null, []);
 		foreach (var entry in _flyoutItemViews.Values.ToList())
 			RemoveFlyoutItemView(entry);
 		_flyoutItemViews.Clear();
@@ -655,11 +660,13 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 		bottom.IsVisible = tabBarVisible && _sections.Count > 1;
 		bottom.SetTabs(_sections.Select(s => new SkiaTab { Title = s.Title ?? "", AutomationId = s.AutomationId, IsEnabled = s.IsEnabled, Badge = s.BadgeText, BadgeColor = s.BadgeColor, BadgeTextColor = s.BadgeTextColor }));
 		bottom.SelectedIndex = section is null ? -1 : _sections.ToList().IndexOf(section);
-		for (var i = 0; i < _sections.Count; i++)
-		{
-			if (_sections[i].Icon is { IsEmpty: false } icon)
-				_ = LoadTabIconAsync(bottom, i, icon);
-		}
+		var icons = Enumerable.Range(0, _sections.Count)
+			.Where(i => _sections[i].Icon is not null)
+			.Select(i => (Index: i, Source: _sections[i].Icon))
+			.ToList();
+		ObserveTabIcons(bottom, icons);
+		foreach (var (index, icon) in icons.Where(i => !i.Source.IsEmpty))
+			_ = LoadTabIconAsync(bottom, index, icon);
 
 		var top = PlatformView.TopTabs;
 		top.IsVisible = _contents.Count > 1;
@@ -674,10 +681,51 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 		ObserveTabs(_sections.Cast<BaseShellItem>().Concat(_contents));
 	}
 
-	static async Task LoadTabIconAsync(SkiaTabBar bar, int index, ImageSource source)
+	async Task LoadTabIconAsync(SkiaTabBar bar, int index, ImageSource source)
 	{
+		var loads = _tabIconLoads;
+		var load = ++loads[index];
 		var (image, _) = await SkiaImages.LoadAsync(source);
+		// The tabs were built again, or a later load of this tab's icon started meanwhile.
+		if (!ReferenceEquals(loads, _tabIconLoads) || load != loads[index])
+			return;
 		bar.SetIcon(index, image);
+	}
+
+	// A tab's icon is loaded once, so the tab watches its ImageSource and loads it again when the source changes, as a
+	// drawn flyout row does (ObserveFlyoutIcons). The tabs stop watching when they are built again and when the handler
+	// disconnects. _tabIconLoads counts each tab's loads; a new array per build drops the loads of the tabs before.
+	readonly List<(ImageSource Source, PropertyChangedEventHandler Handler)> _tabIconSources = new();
+	int[] _tabIconLoads = [];
+
+	void ObserveTabIcons(SkiaTabBar? bar, IReadOnlyList<(int Index, ImageSource Source)> icons)
+	{
+		foreach (var (source, handler) in _tabIconSources)
+			source.PropertyChanged -= handler;
+		_tabIconSources.Clear();
+		_tabIconLoads = new int[icons.Count == 0 ? 0 : icons.Max(i => i.Index) + 1];
+		if (bar is null)
+			return;
+		foreach (var (index, source) in icons)
+		{
+			PropertyChangedEventHandler handler = (_, e) => OnTabIconChanged(bar, index, source, e.PropertyName);
+			source.PropertyChanged += handler;
+			_tabIconSources.Add((source, handler));
+		}
+	}
+
+	void OnTabIconChanged(SkiaTabBar bar, int index, ImageSource source, string? property)
+	{
+		// The element's own properties are not part of the image.
+		if (property is nameof(Element.Parent) or nameof(BindableObject.BindingContext))
+			return;
+		if (!source.IsEmpty)
+		{
+			_ = LoadTabIconAsync(bar, index, source);
+			return;
+		}
+		_tabIconLoads[index]++;
+		bar.SetIcon(index, null);
 	}
 
 	// Tab taps propose the change to the Shell first, as the native renderers do: that raises Shell.Navigating, which
@@ -709,7 +757,10 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 	void BuildFlyoutItems()
 	{
 		if (_flyoutContent.View is not null)
+		{
+			ObserveFlyoutIcons([]);
 			return;
+		}
 		var shell = VirtualView;
 		var rows = new List<SkiaShellFlyoutList.Row>();
 		var styled = AppStyleClasses();
@@ -735,23 +786,63 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 		}
 		RemoveStaleFlyoutItemViews(rows);
 		PlatformView.Items.SetRows(rows);
-		foreach (var row in rows.Where(r => !r.IsSeparator && r.View is null))
-		{
-			var icon = row.Element switch
+		var icons = rows
+			.Where(r => !r.IsSeparator && r.View is null)
+			.Select(r => (Row: r, Source: r.Element switch
 			{
 				BaseShellItem b => b.FlyoutIcon ?? b.Icon,
 				MenuItem m => m.IconImageSource,
 				_ => null,
-			};
-			if (icon is { IsEmpty: false })
-				_ = LoadFlyoutIconAsync(row, icon);
-		}
+			}))
+			.Where(i => i.Source is not null)
+			.Select(i => (i.Row, Source: i.Source!))
+			.ToList();
+		ObserveFlyoutIcons(icons);
+		foreach (var (row, icon) in icons.Where(i => !i.Source.IsEmpty))
+			_ = LoadFlyoutIconAsync(row, icon);
 	}
 
 	async Task LoadFlyoutIconAsync(SkiaShellFlyoutList.Row row, ImageSource source)
 	{
+		var load = ++row.IconLoads;
 		var (image, _) = await SkiaImages.LoadAsync(source);
+		if (load != row.IconLoads)
+			return;
 		row.Icon = image;
+		PlatformView.Items.RowsChanged();
+	}
+
+	// A drawn row loads its icon once, so the row watches its ImageSource and loads it again when the source changes
+	// (a FontImageSource's Color, Glyph, Size or FontFamily, a FileImageSource's File...), as an Image does. The rows
+	// stop watching when they are built again and when the handler disconnects. (A templated row's Image reloads by
+	// itself: MAUI raises its Source property when the source changes.)
+	readonly List<(ImageSource Source, PropertyChangedEventHandler Handler)> _flyoutIconSources = new();
+
+	void ObserveFlyoutIcons(IReadOnlyList<(SkiaShellFlyoutList.Row Row, ImageSource Source)> icons)
+	{
+		foreach (var (source, handler) in _flyoutIconSources)
+			source.PropertyChanged -= handler;
+		_flyoutIconSources.Clear();
+		foreach (var (row, source) in icons)
+		{
+			PropertyChangedEventHandler handler = (_, e) => OnFlyoutIconChanged(row, source, e.PropertyName);
+			source.PropertyChanged += handler;
+			_flyoutIconSources.Add((source, handler));
+		}
+	}
+
+	void OnFlyoutIconChanged(SkiaShellFlyoutList.Row row, ImageSource source, string? property)
+	{
+		// The element's own properties are not part of the image.
+		if (property is nameof(Element.Parent) or nameof(BindableObject.BindingContext))
+			return;
+		if (!source.IsEmpty)
+		{
+			_ = LoadFlyoutIconAsync(row, source);
+			return;
+		}
+		row.IconLoads++;
+		row.Icon = null;
 		PlatformView.Items.RowsChanged();
 	}
 

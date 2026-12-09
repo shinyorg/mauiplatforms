@@ -383,7 +383,8 @@ public class ScrollViewHandler : SkiaViewHandler<IScrollView, SkiaScrollView>
 		var vertical = view.Orientation is ScrollOrientation.Vertical or ScrollOrientation.Both;
 		// A ScrollView reaching under a system bar insets its content (SafeAreaEdges: Default, Container, All), as
 		// UIKit's content inset adjustment does: the content starts clear of the bar and scrolls under it. On Android
-		// MAUI pads the scroll view, which clips its content to the padding: it doesn't scroll under the bar.
+		// MAUI pads the scroll view, which clips its content to the padding: it doesn't scroll under the bar. Default edges
+		// across the scrolling axis aren't inset (SkiaSafeArea.ScrollAxisRegions), as UIKit's automatic adjustment.
 		var inset = SkiaSafeArea.Update(view, PlatformView, frame);
 		PlatformView.ContentInset = inset;
 		PlatformView.ClipsToContentInset = OperatingSystem.IsAndroid();

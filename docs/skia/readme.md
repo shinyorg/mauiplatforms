@@ -169,6 +169,141 @@ binds at compile time: no reflection, trim and AOT safe. On the web's mono runti
 static member's declaring type, but a field accessor whose field type was named that way (an internal type) failed
 and took the whole page down with it, blank and with no console error, so field accessors use public field types.
 
+## Give the backend your colors
+
+What an app doesn't style itself, the drawn controls take from `SkiaTheme` tokens: a text field's focus ring, a
+picker's selected row, a switch's track, the tab and navigation bars, menus, dialogs. The built-in tokens are a purple
+Material palette, so an app with its own colors still shows purple in those places until it replaces them. Do it once,
+before `MauiApp.CreateBuilder()` (a theme replaced later is used from the next theme change on), with `with` so the
+tokens you don't set (the platform's flyout row style among them) stay as they are:
+
+```csharp
+using Microsoft.Maui.Platform.Skia;
+using SkiaSharp;
+
+SkiaTheme.Light = SkiaTheme.Light with
+{
+    Primary = SKColor.Parse("#512BD4"),
+    OnPrimary = SKColors.White,
+    PrimaryContainer = SKColor.Parse("#DFD8F7"),
+};
+SkiaTheme.Dark = SkiaTheme.Dark with
+{
+    Primary = SKColor.Parse("#AC99EA"),
+    OnPrimary = SKColor.Parse("#242424"),
+    PrimaryContainer = SKColor.Parse("#2B0B98"),
+};
+var builder = MauiApp.CreateBuilder();
+```
+
+`Colors.Red.ToSK()` (`SkiaPaints`) turns a MAUI `Color` into an `SKColor`, so the colors can come from the app's
+resources. `SkiaTheme.HighContrastLight` and `HighContrastDark` are used instead while the system's increased contrast
+setting is on; replace them too to keep your accent there.
+
+The token names are Material's, not the names in the .NET MAUI template's `Colors.xaml`. A starting point, from how the
+template's `Styles.xaml` uses its colors (light / dark):
+
+| `SkiaTheme` token | What the backend draws with it | MAUI template color (light / dark) |
+|---|---|---|
+| `Primary` | Accent: a button's fill, focus ring, text selection, checked check box, radio button and switch, slider, progress, active tab, selected date | `Primary` / `PrimaryDark` |
+| `OnPrimary` | Text and marks on `Primary` (a button's text, a check mark) | `White` / `PrimaryDarkText` |
+| `PrimaryContainer` | Selection background (picker and menu rows, a list's selected item, the drawn flyout row) and hover | `Secondary` / `Tertiary` |
+| `Background` | Window, navigation bar, top tabs | `White` / `OffBlack` |
+| `Surface` | Raised surfaces: text fields, menus, dialogs, pickers, the bottom tab bar | `White` / `Gray900` |
+| `SurfaceVariant` | Tracks (an unchecked switch, a slider's rail) | `Gray100` / `Gray600` |
+| `OnSurface` | Text and icons | `Black` / `White` |
+| `OnSurfaceMuted` | Placeholders, captions, disabled text | `Gray500` / `Gray400` |
+| `Outline` | Borders of fields and menus, dividers | `Gray200` / `Gray500` |
+| `Error` | A tab badge's default color | none: keep the default or use your own |
+| `Scrim` | Shade behind dialogs and an open flyout | none: keep the default |
+
+A control's own MAUI properties (`TextColor`, `BackgroundColor`, `Color`, `OnColor`, styles) still win over the tokens.
+`CornerRadius`, `ControlHeight`, `FocusRingWidth`, `FontFamily`, `FontSize` and `DisabledOpacity` are tokens too, and
+`FlyoutItem` (`SkiaFlyoutItemStyle`) styles the Shell flyout rows.
+
+## Control libraries with platform code: portable packages and stubs
+
+A control library ships an assembly per platform (`lib/net11.0-ios`, `-android`, `-maccatalyst`...) written for MAUI's
+native handlers, and usually a portable one (`lib/net11.0`) for unit tests and the like. The drawn backend can't use the
+native one: its handlers create `UIView`s and Android views. Each host's buildTransitive props hold a
+`SkiaPortablePackage` list, and after restore a target swaps every listed package's platform assembly for the same
+package's portable one (an assembly with no portable counterpart is dropped). MAUI itself and the Shiny libraries are
+on the list; add other libraries in the app's project file:
+
+```xml
+<ItemGroup>
+  <SkiaPortablePackage Include="Syncfusion.Maui.Toolkit" />
+</ItemGroup>
+```
+
+The portable assembly builds and runs, but the parts the library meant to write per platform are often **stubs**
+there: a method that throws `NotImplementedException`, or one that does nothing. The app starts and shows most of the
+control, so the gap is found late. Typical stubs, with what they look like on screen:
+
+| Stub | Result |
+|---|---|
+| The library's handlers (their constructor or `CreatePlatformView` throws) | The page fails to build. Register a handler of your own for those views (below). |
+| Text measuring or drawing through the library's own helpers (throws) | No text, or the drawing stops at the first text it meets: no outline, no hint. It throws on every frame. |
+| Native touch hooks (empty) | The control draws but doesn't react to touch: your handler has to feed it input. |
+| Redraw requests sent to the native handler | The control doesn't redraw after a change: your handler has to call `Invalidate()`. |
+
+How to find them:
+
+- **Console**: what the backend catches it writes to stderr as `[maui-skia] <what> failed: <exception>`, e.g.
+  `[maui-skia] IDrawable.Draw failed: System.NotImplementedException` for a drawable drawn by `SkiaDrawableView`
+  (GraphicsView, or a handler of yours built on it). A stub that throws on every frame fills the log.
+- **`SkiaDiagnostics.UnhandledException`**: the same exceptions as an event, to log or break on:
+  `SkiaDiagnostics.UnhandledException += (_, e) => Debug.WriteLine(e.ExceptionObject);`
+- An exception in a node's own `OnDraw` override is not caught by the backend: catch it there.
+- Search the portable assembly (ILSpy, `dotnet-ildasm`) for `NotImplementedException` and for empty methods with
+  `Native`, `Platform` or `Handler` in their name.
+
+Adapters for particular libraries are not part of the backend; an app registers handlers for the views it uses.
+
+## Writing a handler for a control that draws itself
+
+A handler maps a MAUI view to a `SkiaView` node. For a control that draws through `IDrawable` (as many control
+libraries' do), derive from `SkiaViewHandler<TView, SkiaDrawableView>`, set the node's `Drawable`, and register it
+with a factory (no reflection: `AddHandler<T, THandler>()` doesn't build on this backend). Registered after the
+library's own registration, it replaces the library's handler.
+
+```csharp
+builder.ConfigureMauiHandlers(handlers => handlers.AddHandler<MyChart>(_ => new MyChartHandler()));
+```
+
+**Redraw**: `SkiaView.Invalidate()` asks for a frame and repaints the node (and its descendants) in it; there is no
+need for a timer. Call it every time the control asks to be drawn again (its `InvalidateDrawable()`, a property change,
+an animation step), on the UI thread. For an animation the control doesn't drive itself,
+`SkiaView.RequestAnimationFrame(callback)` calls back once before the next frame with the frame time; call it again
+from the callback to keep going. A node that isn't in a window yet ignores `Invalidate()`: it is painted when it's added.
+
+**Input**: the rules the scene's input routing follows (`SkiaRoot`):
+
+- **Hit testing**: a press goes to the deepest node under the pointer that takes input. A node with no background is
+  passed through unless it sets `SkiaView.HandlesInput = true`, so a press on a control that draws itself on a
+  transparent node goes to whatever is behind it (a scroll view). Set `HandlesInput` on the node.
+- **Pressed bubbles up, then the pointer is captured**: `PointerPressed` is raised on the hit node, then on each
+  ancestor in turn until a handler sets `e.Handled = true`. That node captures the pointer: it alone gets the
+  `PointerMoved`, `PointerReleased` and `PointerCanceled` that follow. When no node sets `Handled`, the hit node itself
+  captures it. So the hit node gets the release either way, but a node that handles input for its descendants (a
+  container that hit-tests its own children) must set `Handled` on the press to get the release.
+- **Ancestors don't see a handled press**: after `Handled`, the nodes above don't get `PointerPressed`. They see it
+  first through `PreviewPointerPressed` (outermost first, before delivery), and a node that only watches can call
+  `SkiaRoot.WatchPointerRelease(pointerId, node, callback)` to hear the release of a press it doesn't own. Controls
+  nested in controls (a library's effect view in a segment in a segmented control) that each expect to see the touch,
+  as their native recognizers would, need the handler to pass the events on to the controls above by itself.
+- **Scroll views take drags**: on touch, a scroll view (and SwipeView, RefreshView, the flyout edge swipes) above the
+  captured node takes the press over once it moves past the slop along an axis the scroll view can scroll: the captured node gets
+  `PointerCanceled` and the scroll view the rest. No flag is needed for that.
+- **`YieldsDragToAncestors`**: set it on a node that only taps, so an ancestor with a pan or swipe gesture recognizer
+  (`TakesOverDescendantDrags`) can take a drag that starts on it, as a parent's pan recognizer does on UIKit. With it
+  set, that nearest panning ancestor decides, and scroll views outside it are not asked; leave it off on a node that
+  drags something itself.
+- **Keep the nodes that stay**: removing a node from the tree, even to add it again at once or to move it to another
+  index (`Insert` removes it first), clears the focus and the pointer capture it holds. When the control's children
+  change, add and remove only the nodes that changed; don't rebuild the list, or a text field in the control loses its
+  focus as soon as it gets it.
+
 ## Next
 
 1. **iOS / Android**: done as a first pass (the asset swap, both hosts, both heads; iOS input exercised with

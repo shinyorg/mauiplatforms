@@ -107,7 +107,7 @@ public class EssentialsPage : SpecimenPage
 			preview.IsVisible = true;
 			return $"{photo.FileName}, {photo.ContentType}, {bytes.Length:N0} bytes";
 		}
-		Run(pickPhoto, media, async () => await ShowPhoto(await MediaPicker.Default.PickPhotoAsync()));
+		Run(pickPhoto, media, async () => await ShowPhoto((await MediaPicker.Default.PickPhotosAsync(new MediaPickerOptions { SelectionLimit = 1 })).FirstOrDefault()));
 		Run(capturePhoto, media, async () => await ShowPhoto(await MediaPicker.Default.CapturePhotoAsync()));
 		Run(pickPhotos, media, async () =>
 		{
@@ -119,7 +119,7 @@ public class EssentialsPage : SpecimenPage
 		});
 		Run(pickVideo, media, async () =>
 		{
-			var video = await MediaPicker.Default.PickVideoAsync();
+			var video = (await MediaPicker.Default.PickVideosAsync(new MediaPickerOptions { SelectionLimit = 1 })).FirstOrDefault();
 			if (video is null)
 				return "Nothing chosen.";
 			await using var stream = await video.OpenReadAsync();

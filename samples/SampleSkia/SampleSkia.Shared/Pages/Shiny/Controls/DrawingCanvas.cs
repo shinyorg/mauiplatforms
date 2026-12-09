@@ -139,10 +139,11 @@ public class DrawingCanvas : GraphicsView, IDrawable
 
         foreach (var stroke in committedStrokes.Where(s => s.Count >= 2))
         {
-            using var path = new SkiaSharp.SKPath();
-            path.MoveTo(stroke[0].X * scaleX, stroke[0].Y * scaleY);
+            using var builder = new SkiaSharp.SKPathBuilder();
+            builder.MoveTo(stroke[0].X * scaleX, stroke[0].Y * scaleY);
             for (var i = 1; i < stroke.Count; i++)
-                path.LineTo(stroke[i].X * scaleX, stroke[i].Y * scaleY);
+                builder.LineTo(stroke[i].X * scaleX, stroke[i].Y * scaleY);
+            using var path = builder.Detach();
 
             exportCanvas.DrawPath(path, paint);
         }

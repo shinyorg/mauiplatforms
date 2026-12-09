@@ -33,7 +33,7 @@ public partial class ChatViewModel : ObservableObject
             {
                 Text = "Translate",
                 Handler = async msg =>
-                    await Application.Current!.Windows[0].Page!.DisplayAlert("Translate", $"Translating: {msg.Body}", "OK")
+                    await Application.Current!.Windows[0].Page!.DisplayAlertAsync("Translate", $"Translating: {msg.Body}", "OK")
             }
         ];
     }
