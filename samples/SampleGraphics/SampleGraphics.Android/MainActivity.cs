@@ -1,0 +1,36 @@
+using Android.App;
+using Android.OS;
+using Microsoft.Maui.Hosting;
+using Microsoft.Maui.Platform.MauiGraphics.Android;
+
+namespace SampleGraphics.Android;
+
+/// <summary>
+/// The gallery on Android. The verification hooks (<see cref="MgVerification"/>) take their settings as intent
+/// extras, e.g. <c>adb shell am start -n org.shiny.mauigraphics.sample/samplegraphics.MainActivity -e MG_SNAPSHOT shot.png</c>;
+/// relative paths are in the app's files folder (<c>adb exec-out run-as org.shiny.mauigraphics.sample cat files/shot.png</c>).
+/// </summary>
+[Activity(Label = "MAUI Graphics", MainLauncher = true, Exported = true, Name = "samplegraphics.MainActivity",
+	Theme = "@style/Maui.SplashTheme", ConfigurationChanges = HandledConfigurationChanges)]
+public class MainActivity : MgActivity
+{
+	static readonly string[] HookNames = ["MG_SNAPSHOT", "MG_PAGE", "MG_TOUR", "MG_START_PAGE", "MG_A11Y_DUMP"];
+
+	protected override void OnCreate(Bundle? savedInstanceState)
+	{
+		foreach (var name in HookNames.Where(n => Intent?.GetStringExtra(n) is { Length: > 0 }))
+			System.Environment.SetEnvironmentVariable(name, Intent!.GetStringExtra(name));
+		base.OnCreate(savedInstanceState);
+	}
+
+	protected override void OnMauiStarted() => MgVerification.Run(MgApplication!, () => FinishAndRemoveTask());
+
+	protected override MauiApp CreateMauiApp()
+	{
+		var builder = MauiApp.CreateBuilder();
+		builder
+			.UseMauiAppMgAndroid(_ => new App())
+			.ConfigureSampleGraphics();
+		return builder.Build();
+	}
+}

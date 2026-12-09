@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-windows</TargetFramework>
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <RootNamespace>Microsoft.Maui.Essentials.MauiGraphics.Windows</RootNamespace>
+        <PackageId>Platform.Maui.Graphics.Windows.Essentials</PackageId>
+        <PackageVersion>$(MgPackageVersion)</PackageVersion>
+        <Description>MAUI Essentials for Platform.Maui.Graphics.Windows, the Mg-drawn Win32 host: app and device info, display, preferences, DPAPI secure storage, file system, clipboard, connectivity, launcher, browser, maps, email and battery. Plain Win32, no Windows App SDK; no reflection.</Description>
+        <PackageTags>$(PackageTags) skia windows win32 essentials</PackageTags>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Essentials" Version="$(MauiVersion)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Graphics.Windows\Platform.Maui.Graphics.Windows.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Mg backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

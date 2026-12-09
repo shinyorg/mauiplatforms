@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        What both renderers share: reading the APK/IPA, retargeting the app assembly with Cecil, loading it, and the
+        run flow the page calls into. Each renderer (Runner.Web, Runner.Skia, Runner.Graphics) adds its own application class and shim.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net11.0-browser</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <RootNamespace>MauiApkRunner</RootNamespace>
+        <NoWarn>$(NoWarn);IL2026;IL2072;IL2075;IL2060;IL2070</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- Rewrites the app assembly in the browser (UseMauiApp -> the renderer's, platform types out). -->
+        <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+        <!-- .NET 11 assembly stores are zstd-compressed. -->
+        <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
+    </ItemGroup>
+
+</Project>

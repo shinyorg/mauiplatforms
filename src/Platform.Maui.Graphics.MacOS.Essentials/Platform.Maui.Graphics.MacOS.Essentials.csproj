@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-macos</TargetFramework>
+        <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
+        <RootNamespace>Microsoft.Maui.Essentials.MauiGraphics.MacOS</RootNamespace>
+        <PackageId>Platform.Maui.Graphics.MacOS.Essentials</PackageId>
+        <PackageVersion>$(MgPackageVersion)</PackageVersion>
+        <Description>MAUI Essentials for Platform.Maui.Graphics.MacOS, the Mg-drawn AppKit host: preferences, secure storage, device info, connectivity, clipboard, file and media pickers, geolocation, text to speech and more. Adapted from dotnet/maui-labs' macOS Essentials; no reflection.</Description>
+        <PackageTags>$(PackageTags) maui-graphics macos appkit essentials</PackageTags>
+        <IsTrimmable>true</IsTrimmable>
+        <Nullable>enable</Nullable>
+        <!-- CS1591: undocumented members; CA1422: AppKit APIs (NSSpeechSynthesizer) marked obsolete on newer macOS. -->
+        <NoWarn>$(NoWarn);CS1591;CA1422</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Essentials" Version="$(MauiVersion)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Graphics.MacOS\Platform.Maui.Graphics.MacOS.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Mg backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

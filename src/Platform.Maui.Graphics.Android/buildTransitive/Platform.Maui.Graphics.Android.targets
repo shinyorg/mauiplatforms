@@ -1,0 +1,107 @@
+<Project>
+  <!--
+    Portable package assets for the Mg Android host.
+
+    NuGet always resolves the asset folder closest to the project's framework, so MAUI (and libraries built on it) are
+    used in their net11.0-android form: assemblies written for MAUI's Android View handlers. For each MgPortablePackage
+    (defaults and how to change them: Platform.Maui.Graphics.Android.props) this swaps the resolved compile, runtime and
+    satellite assemblies from lib/netX-android* to the same package's portable lib/netX. A platform-only file with no
+    portable counterpart (MAUI's maui.aar, for one) is dropped, so none of the native backend's Java code or Android
+    resources go into the APK.
+  -->
+  <Target Name="_MgUsePortablePackageAssets"
+          AfterTargets="ResolvePackageAssets"
+          Condition="'$(MgUsePortablePackageAssets)' == 'true' And '@(MgPortablePackage)' != ''">
+    <PropertyGroup>
+      <_MgPortableIds>;@(MgPortablePackage->'%(Identity)'->ToLowerInvariant());</_MgPortableIds>
+      <_MgPlatformLibPattern>lib[/\\]net(\d+\.\d+)-android[^/\\]*</_MgPlatformLibPattern>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_MgPlatformCompile Include="@(ResolvedCompileFileDefinitions)"
+                            Condition="$(_MgPortableIds.Contains(';$([System.String]::Copy('%(ResolvedCompileFileDefinitions.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedCompileFileDefinitions.Identity)', '$(_MgPlatformLibPattern)'))" />
+      <_MgPlatformRuntime Include="@(RuntimeCopyLocalItems)"
+                            Condition="$(_MgPortableIds.Contains(';$([System.String]::Copy('%(RuntimeCopyLocalItems.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimeCopyLocalItems.Identity)', '$(_MgPlatformLibPattern)'))" />
+      <_MgPlatformResource Include="@(ResourceCopyLocalItems)"
+                             Condition="$(_MgPortableIds.Contains(';$([System.String]::Copy('%(ResourceCopyLocalItems.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResourceCopyLocalItems.Identity)', '$(_MgPlatformLibPattern)'))" />
+
+      <_MgPlatformCompile>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_MgPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_MgPlatformCompile>
+      <_MgPlatformRuntime>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_MgPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_MgPlatformRuntime>
+      <_MgPlatformResource>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_MgPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_MgPlatformResource>
+
+      <ResolvedCompileFileDefinitions Remove="@(_MgPlatformCompile)" />
+      <RuntimeCopyLocalItems Remove="@(_MgPlatformRuntime)" />
+      <ResourceCopyLocalItems Remove="@(_MgPlatformResource)" />
+      <!-- A transform keeps each item's metadata (NuGetPackageId, DestinationSubPath, ...), which copying needs. -->
+      <_MgPortableCompile Include="@(_MgPlatformCompile->'%(PortablePath)')" />
+      <_MgPortableRuntime Include="@(_MgPlatformRuntime->'%(PortablePath)')" />
+      <_MgPortableResource Include="@(_MgPlatformResource->'%(PortablePath)')" />
+      <ResolvedCompileFileDefinitions Include="@(_MgPortableCompile)" Condition="Exists('%(_MgPortableCompile.Identity)')" />
+      <RuntimeCopyLocalItems Include="@(_MgPortableRuntime)" Condition="Exists('%(_MgPortableRuntime.Identity)')" />
+      <ResourceCopyLocalItems Include="@(_MgPortableResource)" Condition="Exists('%(_MgPortableResource.Identity)')" />
+    </ItemGroup>
+
+    <Message Importance="normal" Text="Mg Android host: portable assets for @(MgPortablePackage)" />
+  </Target>
+
+  <!--
+    Incremental builds. The Android SDK keeps its own copies of the app's assemblies (obj/.../android/assets) and only
+    refreshes one when the source is newer, and a swapped assembly is usually the older file (both come from the NuGet
+    cache). So whenever the set of swapped assemblies changes, those copies are deleted and made again.
+  -->
+  <Target Name="_MgInvalidatePortablePackageCopies" AfterTargets="ResolvePackageAssets" DependsOnTargets="_MgUsePortablePackageAssets">
+    <PropertyGroup>
+      <_MgPortableMarker>$(IntermediateOutputPath)skia-portable-assets.txt</_MgPortableMarker>
+      <_MgPortablePrevious Condition="Exists('$(_MgPortableMarker)')">$([System.IO.File]::ReadAllText('$(_MgPortableMarker)').Trim())</_MgPortablePrevious>
+      <!-- One line ('|'-separated): WriteLinesToFile would split a ';' list into lines. -->
+      <_MgPortableCurrent>@(_MgPortableRuntime->'%(Identity)', '|')</_MgPortableCurrent>
+      <_MgPortableChanged Condition="'$(_MgPortablePrevious)' != '$(_MgPortableCurrent)'">true</_MgPortableChanged>
+    </PropertyGroup>
+
+    <RemoveDir Directories="$(IntermediateOutputPath)android/assets" Condition="'$(_MgPortableChanged)' == 'true' And Exists('$(IntermediateOutputPath)android/assets')" />
+    <WriteLinesToFile File="$(_MgPortableMarker)" Lines="$(_MgPortableCurrent)" Overwrite="true"
+                      Condition="'$(_MgPortableChanged)' == 'true'" />
+    <ItemGroup>
+      <FileWrites Include="$(_MgPortableMarker)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    ReadyToRun for the drawn backend. A CoreCLR Release build is composite ReadyToRun, and MAUI makes it partial
+    (crossgen2 in partial mode): only the methods named in MAUI's own profiles are precompiled, and those were recorded from
+    MAUI's native Android backend. The drawn backend's code (and SkiaSharp's) is in none of them, so it was all JIT
+    compiled at startup. Each MgReadyToRunAssembly (list and opt-out: Platform.Maui.Graphics.Android.props) gets a profile
+    naming every one of its methods, which compiles it in full, like the Android SDK does for the app's main assembly.
+  -->
+  <Target Name="_MgReadyToRunProfileInputs">
+    <ItemGroup>
+      <_MgReadyToRunInput Include="@(MgReadyToRunAssembly->'$(IntermediateLinkDir)%(Identity).dll')" />
+      <!-- An app profile turns off the SDK's own one for the main assembly (it only runs with no other profile). -->
+      <_MgReadyToRunInput Include="$(IntermediateLinkDir)$(TargetName)$(TargetExt)" />
+      <_MgReadyToRunInput Remove="@(_MgReadyToRunInput)" Condition="!Exists('%(Identity)')" />
+      <_MgReadyToRunProfile Include="@(_MgReadyToRunInput->'$(IntermediateOutputPath)skia-r2r/%(Filename).mibc')" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="_MgGenerateReadyToRunProfiles"
+          AfterTargets="ILLink"
+          BeforeTargets="_PrepareForReadyToRunCompilation"
+          DependsOnTargets="_MgReadyToRunProfileInputs"
+          Condition="'$(PublishReadyToRun)' == 'true' And '$(UseMonoRuntime)' != 'true' And '$(PublishTrimmed)' == 'true' And '$(RunILLink)' != 'false' And $(PublishReadyToRunCrossgen2ExtraArgs.Contains('--partial')) And '@(MgReadyToRunAssembly)' != ''"
+          Inputs="@(_MgReadyToRunInput)"
+          Outputs="@(_MgReadyToRunProfile)">
+    <MakeDir Directories="$(IntermediateOutputPath)skia-r2r" />
+    <GenerateMibcProfile MainAssembly="%(_MgReadyToRunInput.Identity)" OutputFile="$(IntermediateOutputPath)skia-r2r/%(_MgReadyToRunInput.Filename).mibc" />
+    <!-- Item groups of a target skipped as up to date still run, so incremental builds keep the profiles. -->
+    <ItemGroup>
+      <PublishReadyToRunPgoFiles Include="@(_MgReadyToRunProfile)" Condition="Exists('%(Identity)')" />
+      <FileWrites Include="@(_MgReadyToRunProfile)" />
+    </ItemGroup>
+  </Target>
+</Project>

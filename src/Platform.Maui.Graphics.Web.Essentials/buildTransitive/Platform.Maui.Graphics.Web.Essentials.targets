@@ -1,0 +1,9 @@
+<Project>
+    <!--
+      The package's static web assets (maui-mg-web-essentials.js, which the browser Essentials import at runtime). The
+      project turns off the build files the static web assets SDK would generate, so this file imports the SDK's manifest
+      itself. With a project reference (SampleGraphics.Web) the file doesn't exist and the assets come from the project.
+    -->
+    <Import Project="$(MSBuildThisFileDirectory)..\build\Microsoft.AspNetCore.StaticWebAssets.targets"
+            Condition="Exists('$(MSBuildThisFileDirectory)..\build\Microsoft.AspNetCore.StaticWebAssets.targets')" />
+</Project>

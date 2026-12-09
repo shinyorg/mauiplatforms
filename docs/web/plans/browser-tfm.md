@@ -61,9 +61,9 @@ Findings:
 
 ## Work items
 
-1. **Libraries to `net11.0-browser`.** Add `WebTargetFramework` (`$(BaseTargetFramework)-browser`) to `Directory.build.props`, and point the six web libraries at it. Remove `<SupportedPlatform Include="browser" />`. *(Spiked: works.)*
+1. **Libraries to `net11.0-browser`.** Add `WebTargetFramework` (`$(BaseTargetFramework)-browser`) to `Directory.Build.props`, and point the six web libraries at it. Remove `<SupportedPlatform Include="browser" />`. *(Spiked: works.)*
 2. **The unit tests.** `tests/Platform.Maui.Web.Tests` runs on the host and references `Platform.Maui.Web`. A plain `net11.0` project can't reference a browser-only library. First try: retarget the test project to `net11.0-browser` on `Microsoft.NET.Sdk`. The spike showed that this gives a normal managed build with no browser-wasm RID, so the test host may well run it. If `dotnet test` refuses, fall back to multi-targeting `Platform.Maui.Web` (and SkiaSharp) as `net11.0;net11.0-browser`, with `net11.0` kept internal for tests.
-3. **Consumers on plain `net11.0`. Decided: clean break in 0.8.0.** There's no transition release, so packages from 0.8.0 on ship only `net11.0-browser`. Bump `NextVersion` to `0.8.0` in `Directory.build.props` with this change, and put the one-line migration in the release notes.
+3. **Consumers on plain `net11.0`. Decided: clean break in 0.8.0.** There's no transition release, so packages from 0.8.0 on ship only `net11.0-browser`. Bump `NextVersion` to `0.8.0` in `Directory.Build.props` with this change, and put the one-line migration in the release notes.
 4. **SampleWeb to `net11.0-browser`.** In `Platform.Maui.Web.targets`, key off `'$(TargetPlatformIdentifier)' == 'browser'` instead of `RuntimeIdentifier`. Stop adding `BROWSER` (keep `WEB` for back-compat), and drop the manual `SupportedOSPlatform` attribute. *(Spiked: builds.)*
 5. **`Platform.Maui.Web.Sdk` (MSBuild SDK package)** for single projects:
    - Conditionally import `Microsoft.NET.Sdk` or `Microsoft.NET.Sdk.WebAssembly` per inner build, as in the spike.

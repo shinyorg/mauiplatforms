@@ -1,0 +1,971 @@
+using Microsoft.Maui.Graphics;
+
+namespace Microsoft.Maui.Platform.MauiGraphics;
+
+/// <summary>
+/// A node in a window's drawn scene: the platform view of every Mg handler. MAUI's cross-platform layout
+/// sets <see cref="Frame"/>; the node draws itself in its own coordinates, then its children, and takes part in
+/// hit testing, pointer and keyboard routing and focus. Nothing here is native: one GPU surface per window
+/// (see <see cref="MgRoot"/>) shows the whole tree.
+/// </summary>
+public class MgView
+{
+	readonly List<MgView> _children = new();
+	Rect _frame;
+	double _opacity = 1;
+	bool _isVisible = true;
+	bool _isEnabled = true;
+	Paint? _background;
+	IShape? _clip;
+	IShadow? _shadow;
+	bool _clipsToBounds;
+	int _zIndex;
+	double _translationX, _translationY, _scaleX = 1, _scaleY = 1, _rotation, _anchorX = 0.5, _anchorY = 0.5;
+	MgRoot? _root;
+
+	public MgView? Parent { get; private set; }
+
+	public IReadOnlyList<MgView> Children => _children;
+
+	/// <summary>The window this node is shown in, once it is attached to one.</summary>
+	public MgRoot? Root => _root;
+
+	/// <summary>Position in the parent and size, in device-independent units. Set by layout.</summary>
+	public Rect Frame
+	{
+		get => _frame;
+		set
+		{
+			if (_frame == value)
+				return;
+			var resized = _frame.Size != value.Size;
+			_frame = value;
+			if (resized)
+				OnSizeChanged();
+			Invalidate();
+		}
+	}
+
+	public double Width => _frame.Width;
+
+	public double Height => _frame.Height;
+
+	public Rect Bounds => new(0, 0, _frame.Width, _frame.Height);
+
+	/// <summary>The safe-area padding this node's handler put around its content (see <see cref="MgSafeArea"/>).</summary>
+	internal Thickness SafeAreaPadding { get; set; }
+
+	public double Opacity { get => _opacity; set => Set(ref _opacity, value); }
+
+	public bool IsVisible { get => _isVisible; set => Set(ref _isVisible, value); }
+
+	public bool IsEnabled
+	{
+		get => _isEnabled;
+		set
+		{
+			if (_isEnabled == value)
+				return;
+			_isEnabled = value;
+			if (!value && IsFocused)
+				_root?.Focus(null);
+			Invalidate();
+		}
+	}
+
+	/// <summary>True when this node and every ancestor are enabled.</summary>
+	public bool IsEffectivelyEnabled => _isEnabled && (Parent?.IsEffectivelyEnabled ?? true);
+
+	/// <summary>Not hit by the pointer itself; children still are (MAUI cascades the property where it should).</summary>
+	public bool InputTransparent { get; set; }
+
+	public Paint? Background { get => _background; set => SetRef(ref _background, value); }
+
+	/// <summary>MAUI's IView.Clip geometry, in local coordinates.</summary>
+	public IShape? Clip { get => _clip; set => SetRef(ref _clip, value); }
+
+	public IShadow? Shadow { get => _shadow; set => SetRef(ref _shadow, value); }
+
+	public bool ClipsToBounds { get => _clipsToBounds; set => Set(ref _clipsToBounds, value); }
+
+	public int ZIndex
+	{
+		get => _zIndex;
+		set
+		{
+			if (_zIndex == value)
+				return;
+			_zIndex = value;
+			// The new order only shows where this node overlaps its siblings: inside its own painted area.
+			Invalidate();
+		}
+	}
+
+	public double TranslationX { get => _translationX; set => Set(ref _translationX, value); }
+	public double TranslationY { get => _translationY; set => Set(ref _translationY, value); }
+	public double ScaleX { get => _scaleX; set => Set(ref _scaleX, value); }
+	public double ScaleY { get => _scaleY; set => Set(ref _scaleY, value); }
+	public double Rotation { get => _rotation; set => Set(ref _rotation, value); }
+	public double AnchorX { get => _anchorX; set => Set(ref _anchorX, value); }
+	public double AnchorY { get => _anchorY; set => Set(ref _anchorY, value); }
+
+	Point _childrenOffset;
+
+	/// <summary>
+	/// Shifts the children (not this node's own drawing) up and left by this much: a scroll view's scroll position.
+	/// Drawing, hit testing and coordinate conversion all account for it.
+	/// </summary>
+	public Point ChildrenOffset
+	{
+		get => _childrenOffset;
+		protected set
+		{
+			if (_childrenOffset == value)
+				return;
+			_childrenOffset = value;
+			Invalidate();
+		}
+	}
+
+	public FlowDirection FlowDirection { get; set; } = FlowDirection.MatchParent;
+
+	/// <summary>Right-to-left after resolving MatchParent up the tree.</summary>
+	public bool IsRightToLeft => FlowDirection switch
+	{
+		FlowDirection.RightToLeft => true,
+		FlowDirection.LeftToRight => false,
+		_ => Parent?.IsRightToLeft ?? false,
+	};
+
+	public string? AutomationId { get; set; }
+
+	/// <summary>Accessible name, hint and role, for the host's accessibility bridge.</summary>
+	public MgSemantics Semantics { get; } = new();
+
+	static int s_nextSemanticId;
+	int _semanticId;
+
+	/// <summary>A stable id for the view in the accessibility tree.</summary>
+	internal int SemanticId => _semanticId != 0 ? _semanticId : _semanticId = Interlocked.Increment(ref s_nextSemanticId);
+
+	internal bool HasSemanticId(int id) => _semanticId != 0 && _semanticId == id;
+
+	/// <summary>
+	/// Whether the node acts on the pointer itself (a canvas raising touches, a text field, a scroll view): MAUI
+	/// recognizers that only watch a press (pinch, drag) then leave it to the node instead of taking it.
+	/// </summary>
+	public virtual bool HandlesPointerNatively => false;
+
+	/// <summary>What the view says when the app gives it no Description: a label's or button's text.</summary>
+	protected internal virtual string? SemanticText => null;
+
+	/// <summary>The view's current value for assistive technology: a field's text, a slider's position.</summary>
+	protected internal virtual string? SemanticValue => null;
+
+	/// <summary>Checked / on state for check boxes, switches and radio buttons.</summary>
+	protected internal virtual bool? SemanticChecked => null;
+
+	protected internal virtual string? SemanticPlaceholder => null;
+
+	/// <summary>
+	/// A host bridge asks for <paramref name="action"/> (VoiceOver's press or increment, ...). Return true when handled;
+	/// otherwise <see cref="MgAccessibility.Perform"/> falls back to a tap, arrow keys, focus or scrolling.
+	/// </summary>
+	protected internal virtual bool OnSemanticAction(MgSemanticAction action) => false;
+
+	internal bool HasContextMenu => Semantics.HasContextMenu;
+
+	/// <summary>Parts of one drawn view that read as items of their own (a tab bar's tabs). Activating one taps its center.</summary>
+	protected internal virtual void AddVirtualSemantics(List<MgVirtualSemantic> items)
+	{
+	}
+
+	// Optional semantics that bridges with richer models (TalkBack, VoiceOver, UIA) read and act on; see MgSemanticActions.
+
+	/// <summary>A slider's or progress bar's range and position (TalkBack RangeInfo, VoiceOver adjustable).</summary>
+	protected internal virtual MgSemanticRange? SemanticRange => null;
+
+	/// <summary>Sets the value a screen reader asked for (clamped by the view); false when the view isn't adjustable.</summary>
+	protected internal virtual bool SemanticSetValue(double value) => false;
+
+	/// <summary>An editable field's selection (caret when the length is 0), in UTF-16 units of <see cref="SemanticValue"/>.</summary>
+	protected internal virtual MgTextSelection? SemanticTextSelection => null;
+
+	/// <summary>Replaces an editable field's text, as an edit by the user; false when it isn't editable.</summary>
+	protected internal virtual bool SemanticSetText(string text) => false;
+
+	/// <summary>Selects text in an editable field (caret when the length is 0); false when it isn't editable.</summary>
+	protected internal virtual bool SemanticSetTextSelection(int start, int length) => false;
+
+	/// <summary>True for a password field: bridges announce it as one and never read its text.</summary>
+	protected internal virtual bool SemanticIsPassword => false;
+
+	/// <summary>
+	/// The ways the view can scroll right now. A view that returns anything but <see cref="MgSemanticScroll.None"/>
+	/// for <see cref="MgSemanticScroll.Container"/> is a scroll container: MgAccessibility.Collect emits it when asked to.
+	/// </summary>
+	protected internal virtual MgSemanticScroll SemanticScroll => MgSemanticScroll.None;
+
+	/// <summary>Scrolls about a page forward (down / right) or backward; false when it can't move that way.</summary>
+	protected internal virtual bool SemanticScrollPage(bool forward) => false;
+
+	/// <summary>
+	/// True while the view covers and blocks what's drawn beneath it (a flyout's scrim): the accessibility tree then
+	/// skips its earlier siblings, as a screen reader can't reach them by touch either.
+	/// </summary>
+	protected internal virtual bool SemanticBlocksBelow => false;
+
+	/// <summary>For a list or grid: its size and selection mode, counted from the data (virtualized items included).</summary>
+	protected internal virtual MgSemanticCollection? SemanticCollection => null;
+
+	/// <summary>For an item of a list or grid: its position (index, row, column) among all the items, realized or not.</summary>
+	protected internal virtual MgSemanticCollectionItem? SemanticCollectionItem => null;
+
+	/// <summary>Expanded (true) or collapsed (false) for a control that opens something (a picker's popup, a flyout); null otherwise.</summary>
+	protected internal virtual bool? SemanticExpanded => null;
+
+	/// <summary>Selected state of the view itself (a list item); null when it isn't selectable.</summary>
+	protected internal virtual bool? SemanticSelected => null;
+
+	/// <summary>True while the view shows work in progress (a running activity indicator).</summary>
+	protected internal virtual bool SemanticIsBusy => false;
+
+	/// <summary>
+	/// The view reads as one item with the texts of everything inside it (a list item, a swipe row), unless something
+	/// inside it is interactive: then it stays a container of those items.
+	/// </summary>
+	protected internal virtual bool SemanticMergesDescendants => false;
+
+	/// <summary>Extra actions a screen reader offers on the item (SwipeView items); the ids are the view's own.</summary>
+	protected internal virtual void AddSemanticCustomActions(List<MgSemanticCustomAction> actions)
+	{
+	}
+
+	/// <summary>Runs one of the actions from <see cref="AddSemanticCustomActions"/>; false when it's gone.</summary>
+	protected internal virtual bool OnSemanticCustomAction(int id) => false;
+
+	/// <summary>For a text view (a field, a label): its text for reading by character, word or line; null for others.</summary>
+	protected internal virtual IMgSemanticText? SemanticTextContent => this as IMgSemanticText;
+
+	/// <summary>For a list: brings the item at a data index into view (realizing it); false when it can't.</summary>
+	protected internal virtual bool SemanticScrollToIndex(int index) => false;
+
+	/// <summary>The pointer cursor while the pointer is over this node (the nearest ancestor that sets one wins).</summary>
+	public MgCursor Cursor { get; set; }
+
+	/// <summary>Takes keyboard focus when clicked or tabbed to.</summary>
+	public bool IsFocusable { get; set; }
+
+	/// <summary>Whether Tab stops here (VisualElement.IsTabStop); the view can still take focus by click or from code.</summary>
+	public bool IsTabStop { get; set; } = true;
+
+	/// <summary>Tab order (VisualElement.TabIndex): lower first, ties in reading order.</summary>
+	public int TabIndex { get; set; }
+
+	/// <summary>
+	/// Whether the window draws the standard focus ring around this view while it has keyboard focus after keyboard use.
+	/// Controls that draw a ring of their own (a switch's thumb) or show focus otherwise (a text field's caret) say no.
+	/// </summary>
+	protected internal virtual bool DrawsDefaultFocusRing => true;
+
+	/// <summary>The corner radius of the standard focus ring.</summary>
+	protected internal virtual double FocusRingRadius => MgTheme.Current.CornerRadius;
+
+	public bool IsFocused => _root?.FocusedView == this;
+
+	/// <summary>True while the pointer is over this node or one of its children.</summary>
+	public bool IsPointerOver { get; internal set; }
+
+	/// <summary>
+	/// Whether the node's drawing depends on <see cref="IsPointerOver"/> or <see cref="IsPressed"/>: the window repaints
+	/// it when they change. Plain containers (layouts, borders, pages), which every hover enters and leaves, say no.
+	/// </summary>
+	protected internal virtual bool DrawsPointerState => true;
+
+	/// <summary>True while a press that started on this node is held.</summary>
+	public bool IsPressed { get; internal set; }
+
+	/// <summary>The MAUI view this node renders, for tooling and the accessibility bridge.</summary>
+	public IView? VirtualView { get; set; }
+
+	// Input events, raised before the matching virtual method. Setting Handled stops the route.
+	public event EventHandler<MgPointerEventArgs>? PointerPressed;
+	public event EventHandler<MgPointerEventArgs>? PointerMoved;
+	public event EventHandler<MgPointerEventArgs>? PointerReleased;
+	public event EventHandler<MgPointerEventArgs>? PointerCanceled;
+	public event EventHandler<MgPointerEventArgs>? PointerEntered;
+	public event EventHandler<MgPointerEventArgs>? PointerExited;
+	public event EventHandler<MgPointerEventArgs>? PointerWheel;
+	public event EventHandler<MgKeyEventArgs>? KeyDown;
+	public event EventHandler<MgKeyEventArgs>? KeyUp;
+	public event EventHandler<bool>? FocusChanged;
+	public event EventHandler? SizeChanged;
+
+	/// <summary>
+	/// Raised on this node when a press starts on one of its descendants, before the press is delivered (ancestors
+	/// outermost first, after <see cref="OnPreviewPointerPressed"/>). Lets an observer note where a drag may start.
+	/// </summary>
+	public event EventHandler<MgPointerEventArgs>? PreviewPointerPressed;
+
+	/// <summary>
+	/// Gesture arbitration: raised on this node, when it <see cref="TakesOverDescendantDrags"/>, on every move of a press
+	/// held by a descendant that <see cref="YieldsDragToAncestors"/>. Set Handled to take the press over: the descendant
+	/// gets PointerCanceled (its tap doesn't fire) and later events come here. The nearest such ancestor is the only one
+	/// asked, and it is asked ahead of scroll views and swipe containers outside it (see MgRoot.OnPointerMoved).
+	/// </summary>
+	public event EventHandler<MgPointerEventArgs>? InterceptPointerMoved;
+
+	/// <summary>
+	/// The node's press recognizers are only taps: an ancestor that <see cref="TakesOverDescendantDrags"/> may take its
+	/// press over once the pointer moves past that ancestor's slop (as a parent's pan recognizer does on UIKit and WinUI).
+	/// </summary>
+	public bool YieldsDragToAncestors { get; set; }
+
+	/// <summary>
+	/// The node pans or swipes (a gesture recognizer): it may take over a press held by a descendant that
+	/// <see cref="YieldsDragToAncestors"/>, through <see cref="InterceptPointerMoved"/>.
+	/// </summary>
+	public bool TakesOverDescendantDrags { get; set; }
+
+	// ── Tree ────────────────────────────────────────────────────────────────
+
+	public void Add(MgView child) => Insert(_children.Count, child);
+
+	public void Insert(int index, MgView child)
+	{
+		ArgumentNullException.ThrowIfNull(child);
+		child.Parent?.Remove(child);
+		_children.Insert(Math.Clamp(index, 0, _children.Count), child);
+		child.Parent = this;
+		if (_root is not null)
+			child.Attach(_root);
+		// No damage for this node itself: the child has no painted area yet, so the next frame's paint pass damages
+		// wherever it lands.
+		_root?.RequestFrame();
+	}
+
+	public bool Remove(MgView child)
+	{
+		if (!_children.Remove(child))
+			return false;
+		child.Parent = null;
+		// Detach damages the area the child and its descendants painted last frame.
+		child.Detach();
+		_root?.RequestFrame();
+		return true;
+	}
+
+	public void RemoveAt(int index)
+	{
+		if (index >= 0 && index < _children.Count)
+			Remove(_children[index]);
+	}
+
+	public void Replace(int index, MgView child)
+	{
+		if (index >= 0 && index < _children.Count)
+		{
+			if (_children[index] == child)
+				return;
+			RemoveAt(index);
+		}
+		Insert(index, child);
+	}
+
+	public void Clear()
+	{
+		foreach (var child in _children.ToArray())
+			Remove(child);
+	}
+
+	public bool IsAncestorOf(MgView? view)
+	{
+		for (var v = view?.Parent; v is not null; v = v.Parent)
+		{
+			if (v == this)
+				return true;
+		}
+		return false;
+	}
+
+	internal void Attach(MgRoot root)
+	{
+		_root = root;
+		foreach (var child in _children)
+			child.Attach(root);
+		OnAttached();
+	}
+
+	internal void Detach()
+	{
+		var root = _root;
+		root?.AddDamage(SubtreePaintRect);
+		foreach (var child in _children)
+			child.Detach();
+		PaintRect = SubtreePaintRect = RenderRect.Empty;
+		PaintDirty = false;
+		_root = null;
+		root?.OnViewDetached(this);
+		OnDetached();
+	}
+
+	protected virtual void OnAttached()
+	{
+	}
+
+	protected virtual void OnDetached()
+	{
+	}
+
+	protected virtual void OnSizeChanged() => SizeChanged?.Invoke(this, EventArgs.Empty);
+
+	/// <summary>Raised when the light/dark theme changed: colors that came from <see cref="MgTheme"/> tokens need resolving again.</summary>
+	public event EventHandler? ThemeChanged;
+
+	internal void RaiseThemeChanged()
+	{
+		OnThemeChanged();
+		ThemeChanged?.Invoke(this, EventArgs.Empty);
+		foreach (var child in _children.ToArray())
+			child.RaiseThemeChanged();
+	}
+
+	/// <summary>The theme changed. Controls that cache theme colors (in text styles, layouts) drop those caches here.</summary>
+	protected virtual void OnThemeChanged() => Invalidate();
+
+	// ── Invalidation ────────────────────────────────────────────────────────
+
+	/// <summary>
+	/// The node's drawing changed: the next frame repaints the area it (and its descendants) painted last frame and
+	/// the area it paints now. Moves and resizes need no call (the frame's paint pass compares every node's painted
+	/// area with the last frame's), but anything that changes what <see cref="OnDraw"/> or
+	/// <see cref="OnDrawOverlay"/> draws must call it.
+	/// </summary>
+	public void Invalidate() => _root?.InvalidateView(this);
+
+	/// <summary>
+	/// Asks the window to run MAUI's layout before the next frame. It damages nothing by itself (MAUI invalidates the
+	/// measure of every ancestor up to the page): nodes the layout moves or resizes are repainted by the paint pass, and
+	/// a change to what a node draws calls <see cref="Invalidate"/>.
+	/// </summary>
+	public void InvalidateLayout() => _root?.InvalidateLayout();
+
+	/// <summary>Calls <paramref name="callback"/> before the next frame is drawn, with the frame time.</summary>
+	public void RequestAnimationFrame(Action<TimeSpan> callback) => _root?.RequestAnimationFrame(callback);
+
+	protected void Set<T>(ref T field, T value) where T : struct
+	{
+		if (EqualityComparer<T>.Default.Equals(field, value))
+			return;
+		field = value;
+		Invalidate();
+	}
+
+	protected void SetRef<T>(ref T field, T value) where T : class?
+	{
+		if (ReferenceEquals(field, value))
+			return;
+		field = value;
+		Invalidate();
+	}
+
+	// ── Measure ─────────────────────────────────────────────────────────────
+
+	/// <summary>The natural size of the node's own content within the constraints (infinite = unconstrained).</summary>
+	public virtual Size Measure(double widthConstraint, double heightConstraint) => Size.Zero;
+
+	// ── Transforms ──────────────────────────────────────────────────────────
+
+	bool HasRenderTransform => _translationX != 0 || _translationY != 0 || _scaleX != 1 || _scaleY != 1 || _rotation != 0;
+
+	/// <summary>Maps local coordinates to the parent's: frame offset, then translation, scale and rotation about the anchor.</summary>
+	public RenderMatrix LocalTransform
+	{
+		get
+		{
+			var m = RenderMatrix.CreateTranslation((float)(_frame.X + _translationX), (float)(_frame.Y + _translationY));
+			if (_scaleX == 1 && _scaleY == 1 && _rotation == 0)
+				return m;
+			var ax = (float)(_frame.Width * _anchorX);
+			var ay = (float)(_frame.Height * _anchorY);
+			m = m.PreConcat(RenderMatrix.CreateTranslation(ax, ay));
+			if (_rotation != 0)
+				m = m.PreConcat(RenderMatrix.CreateRotationDegrees((float)_rotation));
+			if (_scaleX != 1 || _scaleY != 1)
+				m = m.PreConcat(RenderMatrix.CreateScale((float)_scaleX, (float)_scaleY));
+			return m.PreConcat(RenderMatrix.CreateTranslation(-ax, -ay));
+		}
+	}
+
+	/// <summary>Maps a child's coordinates into its parent's, including the parent's <see cref="ChildrenOffset"/>.</summary>
+	RenderMatrix ToParentTransform()
+	{
+		var m = LocalTransform;
+		if (Parent is { } parent && parent._childrenOffset != Point.Zero)
+			m = RenderMatrix.CreateTranslation((float)-parent._childrenOffset.X, (float)-parent._childrenOffset.Y).PreConcat(m);
+		return m;
+	}
+
+	/// <summary>Maps local coordinates to the window's.</summary>
+	public RenderMatrix TransformToRoot()
+	{
+		var m = RenderMatrix.Identity;
+		for (var v = this; v is not null && v is not MgRoot; v = v.Parent)
+			m = v.ToParentTransform().PreConcat(m);
+		return m;
+	}
+
+	/// <summary>Converts a point in window coordinates to this node's coordinates.</summary>
+	public Point FromRoot(Point point)
+	{
+		var p = new RenderPoint((float)point.X, (float)point.Y);
+		return TransformToRoot().TryInvert(out var inverse) ? inverse.MapPoint(p).ToPoint() : point;
+	}
+
+	/// <summary>Converts a point in this node's coordinates to window coordinates.</summary>
+	public Point ToRoot(Point point) => TransformToRoot().MapPoint(new RenderPoint((float)point.X, (float)point.Y)).ToPoint();
+
+	/// <summary>This node's bounds in window coordinates (the bounding box, when transformed).</summary>
+	public Rect BoundsInRoot()
+	{
+		var a = ToRoot(Point.Zero);
+		var b = ToRoot(new Point(Width, Height));
+		var c = ToRoot(new Point(Width, 0));
+		var d = ToRoot(new Point(0, Height));
+		var left = Math.Min(Math.Min(a.X, b.X), Math.Min(c.X, d.X));
+		var top = Math.Min(Math.Min(a.Y, b.Y), Math.Min(c.Y, d.Y));
+		var right = Math.Max(Math.Max(a.X, b.X), Math.Max(c.X, d.X));
+		var bottom = Math.Max(Math.Max(a.Y, b.Y), Math.Max(c.Y, d.Y));
+		return new Rect(left, top, right - left, bottom - top);
+	}
+
+	// ── Rendering ───────────────────────────────────────────────────────────
+
+	/// <summary>Children in drawing order: by ZIndex, then insertion order.</summary>
+	protected IEnumerable<MgView> ChildrenInDrawOrder()
+		=> _children.Any(c => c._zIndex != 0) ? _children.OrderBy(c => c._zIndex) : _children;
+
+	/// <summary>Records the node and its children as a picture at its own origin (a drag preview, a snapshot).</summary>
+	public RenderPicture RecordPicture()
+	{
+		using var canvas = new MgCanvas(new RenderRect(0, 0, (float)Math.Max(1, Width), (float)Math.Max(1, Height)));
+		canvas.Translate(-(float)_frame.X, -(float)_frame.Y);
+		Render(canvas);
+		return canvas.EndRecording();
+	}
+
+	internal void Render(MgCanvas canvas) => Render(canvas, null);
+
+	/// <summary>
+	/// Draws the node and its children. With <paramref name="cull"/> (window units), nodes whose painted area (from
+	/// the frame's paint pass) misses it are skipped: a partial frame draws only what intersects its damage.
+	/// </summary>
+	internal void Render(MgCanvas canvas, RenderRect? cull)
+	{
+		if (!_isVisible || _opacity <= 0 || _frame.Width < 0 || _frame.Height < 0)
+			return;
+		if (cull is { } c && !MgDamage.Intersects(SubtreePaintRect, c))
+			return;
+		MgFrameStats.NodesDrawn++;
+
+		var save = canvas.Save();
+		canvas.Concat(LocalTransform);
+
+		// A shadow, or partial opacity, applies to the node with its children: draw them into a layer.
+		var shadowFilter = _shadow is null ? null : MgPaints.CreateShadowFilter(_shadow);
+		if (shadowFilter is not null || _opacity < 1)
+		{
+			var layerPaint = new RenderPaint { ImageFilter = shadowFilter, Color = RenderColors.Black.WithAlpha((byte)(Math.Min(1, _opacity) * 255)) };
+			canvas.SaveLayer(layerPaint);
+		}
+
+		if (_clip is not null)
+		{
+			var path = MgPaints.ShapePath(_clip, Bounds);
+			if (path is not null)
+				canvas.ClipPath(path, antialias: true);
+		}
+
+		DrawBackground(canvas);
+		OnDraw(canvas);
+
+		if (_children.Count > 0)
+		{
+			var childSave = canvas.Save();
+			ClipChildren(canvas);
+			if (_childrenOffset != Point.Zero)
+				canvas.Translate((float)-_childrenOffset.X, (float)-_childrenOffset.Y);
+			foreach (var child in ChildrenInDrawOrder())
+				child.Render(canvas, cull);
+			canvas.RestoreToCount(childSave);
+		}
+
+		OnDrawOverlay(canvas);
+		if (_root is { ShowFocusRings: true } root && root.FocusedView == this && DrawsDefaultFocusRing)
+			Controls.MgControlChrome.DrawFocusRing(canvas, Bounds, FocusRingRadius);
+		canvas.RestoreToCount(save);
+	}
+
+	/// <summary>Clips the children before they draw. Clips to the bounds when <see cref="ClipsToBounds"/> is set.</summary>
+	protected virtual void ClipChildren(MgCanvas canvas)
+	{
+		if (_clipsToBounds)
+			canvas.ClipRect(Bounds.ToRenderRect());
+	}
+
+	// ── Damage (dirty-region repaint) ───────────────────────────────────────
+
+	/// <summary>
+	/// What <see cref="ClipChildren"/> clips the children to, in local coordinates (null: nothing). Damage tracking
+	/// uses it to bound where the children can paint, so an override of <see cref="ClipChildren"/> that clips
+	/// differently overrides this too.
+	/// </summary>
+	protected virtual Rect? ChildClipBounds => _clipsToBounds ? Bounds : null;
+
+	/// <summary>
+	/// Where the node's own drawing (background, <see cref="OnDraw"/>, <see cref="OnDrawOverlay"/>) can reach, in
+	/// local coordinates: the bounds plus a margin for focus rings and antialiasing. A node that draws further outside
+	/// its bounds (a badge, a pull indicator, a glow) overrides it, or a partial frame would leave its old pixels behind.
+	/// </summary>
+	protected virtual Rect PaintBounds => Bounds.Inflate(PaintMargin, PaintMargin);
+
+	/// <summary>The margin around the bounds every node is assumed to paint into (focus rings reach 4.5 units out in high contrast).</summary>
+	public const double PaintMargin = 5;
+
+	/// <summary>
+	/// True for a node that samples what was drawn under it (a backdrop blur): when damage touches it, its whole area
+	/// is repainted, since it must not read back the pixels it drew over last frame.
+	/// </summary>
+	protected virtual bool ReadsBackdrop => false;
+
+	/// <summary>Window-unit area the node itself painted in the last frame (empty when hidden or not drawn yet).</summary>
+	internal RenderRect PaintRect;
+
+	/// <summary>The union of <see cref="PaintRect"/> over this node and its descendants.</summary>
+	internal RenderRect SubtreePaintRect;
+
+	/// <summary>Set by <see cref="Invalidate"/>: the next paint pass damages the old and new subtree areas.</summary>
+	internal bool PaintDirty;
+
+	/// <summary>
+	/// The frame's paint pass: works out where this node and its descendants paint now (window units, after
+	/// transforms, clips and shadow outsets), damages what changed, and returns the subtree's area.
+	/// </summary>
+	/// <param name="toWindow">Maps the parent's child coordinates (after its ChildrenOffset) to the window's.</param>
+	/// <param name="clip">Where the clips of the ancestors let anything show.</param>
+	/// <param name="shadowClip">With <paramref name="shadowOutset"/>: the clip outside the outermost ancestor casting a shadow.</param>
+	/// <param name="shadowOutset">How far the shadows of ancestors spread this node's pixels.</param>
+	internal RenderRect UpdatePaint(MgDamage damage, RenderMatrix toWindow, RenderRect clip, RenderRect shadowClip, float shadowOutset)
+	{
+		damage.NodeCount++;
+		if (!_isVisible || _opacity <= 0 || _frame.Width < 0 || _frame.Height < 0)
+		{
+			ClearPaint(damage);
+			return RenderRect.Empty;
+		}
+
+		var m = toWindow.PreConcat(LocalTransform);
+		if (_shadow is not null)
+		{
+			var extent = MgDamage.ShadowExtent(_shadow);
+			if (extent > 0)
+			{
+				if (shadowOutset <= 0)
+					shadowClip = clip;
+				shadowOutset += extent * MgDamage.MaxScale(m);
+			}
+		}
+		if (_clip is not null)
+		{
+			var path = MgPaints.ShapePath(_clip, Bounds);
+			if (path is not null)
+				clip = MgDamage.Intersect(clip, m.MapRect(path.Bounds));
+		}
+
+		var self = MgDamage.Clip(m.MapRect(PaintBounds.ToRenderRect()), clip, shadowClip, shadowOutset);
+		// The old area first: the children's own changes inside it then add nothing.
+		if (PaintDirty)
+			damage.Add(SubtreePaintRect);
+		var subtree = self;
+		if (_children.Count > 0)
+		{
+			var childClip = ChildClipBounds is { } bounds ? MgDamage.Intersect(clip, m.MapRect(bounds.ToRenderRect())) : clip;
+			var childMatrix = _childrenOffset == Point.Zero ? m : m.PreConcat(RenderMatrix.CreateTranslation((float)-_childrenOffset.X, (float)-_childrenOffset.Y));
+			foreach (var child in _children)
+				subtree = MgDamage.Union(subtree, child.UpdatePaint(damage, childMatrix, childClip, shadowClip, shadowOutset));
+		}
+
+		if (PaintDirty)
+		{
+			damage.Trace?.Add($"{VirtualView?.ToString() ?? ToString()} {subtree}");
+			damage.Add(subtree);
+			PaintDirty = false;
+		}
+		else if (self != PaintRect)
+		{
+			damage.Add(PaintRect);
+			damage.Add(self);
+		}
+		PaintRect = self;
+		SubtreePaintRect = subtree;
+		if (ReadsBackdrop && !self.IsEmpty)
+			damage.AddBackdropReader(this);
+		return subtree;
+	}
+
+	/// <summary>The node (or an ancestor) is hidden: damage what it painted last and forget it.</summary>
+	void ClearPaint(MgDamage damage)
+	{
+		PaintDirty = false;
+		if (SubtreePaintRect.IsEmpty && PaintRect.IsEmpty)
+			return;
+		damage.Add(SubtreePaintRect);
+		PaintRect = SubtreePaintRect = RenderRect.Empty;
+		foreach (var child in _children)
+			child.ClearPaint(damage);
+	}
+
+	/// <summary>Fills <see cref="Background"/> over the bounds. Controls with a shaped background override it.</summary>
+	protected virtual void DrawBackground(MgCanvas canvas)
+	{
+		if (_background is null || _background.IsNullOrEmpty())
+			return;
+		var paint = MgPaints.Fill(_background, Bounds);
+		if (paint is not null)
+			canvas.DrawRect(Bounds.ToRenderRect(), paint);
+	}
+
+	/// <summary>Draws the node's own content in local coordinates, under its children.</summary>
+	protected virtual void OnDraw(MgCanvas canvas)
+	{
+	}
+
+	/// <summary>Draws over the children (scroll bars, focus rings).</summary>
+	protected virtual void OnDrawOverlay(MgCanvas canvas)
+	{
+	}
+
+	// ── Hit testing ─────────────────────────────────────────────────────────
+
+	/// <summary>The deepest visible node under <paramref name="point"/> (local coordinates) that takes input, or null.</summary>
+	public virtual MgView? HitTest(Point point)
+	{
+		if (!_isVisible || _opacity <= 0)
+			return null;
+
+		var inside = point.X >= 0 && point.Y >= 0 && point.X < _frame.Width && point.Y < _frame.Height;
+		if (!inside && (_clipsToBounds || _clip is not null))
+			return null;
+
+		var target = new RenderPoint((float)(point.X + _childrenOffset.X), (float)(point.Y + _childrenOffset.Y));
+		foreach (var child in ChildrenInDrawOrder().Reverse())
+		{
+			var hit = child.LocalTransform.TryInvert(out var inverse) ? child.HitTest(inverse.MapPoint(target).ToPoint()) : null;
+			if (hit is not null)
+				return hit;
+		}
+
+		return inside && !InputTransparent && HitTestSelf(point) ? this : null;
+	}
+
+	/// <summary>Whether a point inside the bounds hits this node itself (not a child). Plain containers let it through.</summary>
+	protected virtual bool HitTestSelf(Point point) => _background is not null && !_background.IsNullOrEmpty() || HandlesInput;
+
+	/// <summary>True when the node reacts to the pointer (a control, or a view with gesture recognizers).</summary>
+	public bool HandlesInput { get; set; }
+
+	// ── Input routing (called by MgRoot) ──────────────────────────────────
+
+	internal void RaisePointerPressed(MgPointerEventArgs e) { PointerPressed?.Invoke(this, e); if (!e.Handled) OnPointerPressed(e); }
+	internal void RaisePointerMoved(MgPointerEventArgs e) { PointerMoved?.Invoke(this, e); if (!e.Handled) OnPointerMoved(e); }
+	internal void RaisePointerReleased(MgPointerEventArgs e) { PointerReleased?.Invoke(this, e); if (!e.Handled) OnPointerReleased(e); }
+	internal void RaisePointerCanceled(MgPointerEventArgs e) { PointerCanceled?.Invoke(this, e); OnPointerCanceled(e); }
+	internal void RaisePointerEntered(MgPointerEventArgs e) { PointerEntered?.Invoke(this, e); OnPointerEntered(e); }
+	internal void RaisePointerExited(MgPointerEventArgs e) { PointerExited?.Invoke(this, e); OnPointerExited(e); }
+	internal void RaisePointerWheel(MgPointerEventArgs e) { PointerWheel?.Invoke(this, e); if (!e.Handled) OnPointerWheel(e); }
+	internal void RaisePreviewPointerPressed(MgPointerEventArgs e) { OnPreviewPointerPressed(e); PreviewPointerPressed?.Invoke(this, e); }
+
+	/// <summary>Asks this node, as the press's arbitrating ancestor, whether it takes the press over.</summary>
+	internal bool RaiseInterceptPointerMoved(MgPointerEventArgs e)
+	{
+		var handled = e.Handled;
+		e.Handled = false;
+		InterceptPointerMoved?.Invoke(this, e);
+		var takes = e.Handled;
+		e.Handled = handled;
+		return takes;
+	}
+	internal void RaiseKeyDown(MgKeyEventArgs e) { KeyDown?.Invoke(this, e); if (!e.Handled) OnKeyDown(e); }
+	internal void RaiseKeyUp(MgKeyEventArgs e) { KeyUp?.Invoke(this, e); if (!e.Handled) OnKeyUp(e); }
+
+	internal void RaiseFocusChanged(bool focused)
+	{
+		OnFocusChanged(focused);
+		FocusChanged?.Invoke(this, focused);
+		Invalidate();
+	}
+
+	protected virtual void OnPointerPressed(MgPointerEventArgs e) { }
+	protected virtual void OnPointerMoved(MgPointerEventArgs e) { }
+	protected virtual void OnPointerReleased(MgPointerEventArgs e) { }
+	protected virtual void OnPointerCanceled(MgPointerEventArgs e) { }
+	protected virtual void OnPointerEntered(MgPointerEventArgs e) { }
+	protected virtual void OnPointerExited(MgPointerEventArgs e) { }
+	protected virtual void OnPointerWheel(MgPointerEventArgs e) { }
+	protected virtual void OnKeyDown(MgKeyEventArgs e) { }
+	protected virtual void OnKeyUp(MgKeyEventArgs e) { }
+	protected virtual void OnFocusChanged(bool focused) { }
+
+	/// <summary>
+	/// Called for each ancestor of the press target, outermost first, on every move of a held pointer. Return true
+	/// to take the gesture over (a scroll view does once the drag passes the slop): the target gets
+	/// PointerCanceled and later events come here.
+	/// </summary>
+	protected internal virtual bool OnInterceptPointerMoved(MgPointerEventArgs e) => false;
+
+	/// <summary>Called for each ancestor of the press target, outermost first, before the press is delivered.</summary>
+	protected internal virtual void OnPreviewPointerPressed(MgPointerEventArgs e) { }
+
+	/// <summary>Text typed while this node has focus (after the input method has composed it).</summary>
+	protected internal virtual void OnTextInput(string text) { }
+
+	/// <summary>Input method composition (preedit) text, or empty when composition ends.</summary>
+	protected internal virtual void OnCompositionChanged(string text, int cursor) { }
+
+	/// <summary>True when the node edits text: the host shows the on-screen keyboard and routes the input method here.</summary>
+	public virtual bool AcceptsTextInput => false;
+
+	/// <summary>Where the caret is, in local coordinates, so the host can place the input method's candidate window.</summary>
+	public virtual Rect? TextInputCaretBounds => null;
+
+	public override string ToString() => $"MgView {AutomationId} {_frame}";
+}
+
+/// <summary>Accessibility information for the host bridge (VoiceOver, TalkBack, UIA, AT-SPI, ARIA).</summary>
+public sealed class MgSemantics
+{
+	/// <summary>The app's name for the view (SemanticProperties.Description, AutomationProperties.Name): wins over the view's own text.</summary>
+	public string? Description { get; set; }
+	public string? Hint { get; set; }
+	public MgSemanticRole Role { get; set; }
+	public int HeadingLevel { get; set; }
+	/// <summary>Removes the view and everything in it (AutomationProperties.ExcludedWithChildren).</summary>
+	public bool IsExcluded { get; set; }
+	/// <summary>Removes the view but keeps its children (AutomationProperties.IsInAccessibleTree = false).</summary>
+	public bool IsHidden { get; set; }
+	/// <summary>The view whose text names this one (AutomationProperties.LabeledBy), looked up when the tree is read.</summary>
+	public Func<MgView?>? LabeledBy { get; set; }
+	/// <summary>The view has a context menu (FlyoutBase.ContextFlyout): bridges offer "show menu".</summary>
+	public bool HasContextMenu { get; set; }
+	/// <summary>The context menu's entries, offered as custom actions too (each runs its menu item).</summary>
+	public IReadOnlyList<(string Label, Action Invoke)> ContextActions { get; set; } = [];
+	/// <summary>A role the app asked for (<see cref="MgSemanticProperties.RoleProperty"/>), winning over the control's own.</summary>
+	public MgSemanticRole? RoleOverride { get; set; }
+	/// <summary>Updates are spoken (a live region): polite waits for the screen reader to finish, assertive interrupts.</summary>
+	public MgLiveSetting LiveSetting { get; set; }
+	/// <summary>A landmark the view marks (navigation, main content, search), for landmark navigation.</summary>
+	public MgLandmark Landmark { get; set; }
+	/// <summary>Expanded / collapsed as the app reports it (<see cref="MgSemanticProperties.IsExpandedProperty"/>), winning over the control's own.</summary>
+	public bool? Expanded { get; set; }
+	/// <summary>A required field (<see cref="MgSemanticProperties.IsRequiredProperty"/>).</summary>
+	public bool IsRequired { get; set; }
+	/// <summary>An invalid value's error text (<see cref="MgSemanticProperties.ErrorTextProperty"/>); null while valid.</summary>
+	public string? ErrorText { get; set; }
+	/// <summary>
+	/// The view has a primary single-tap gesture (TapGestureRecognizer): with no role of its own it reads as a button,
+	/// merging the texts inside it, and takes keyboard focus (Enter and Space tap it). Set by the gesture manager.
+	/// </summary>
+	public bool ActivatesOnTap { get; set; }
+	/// <summary>Runs the view's tap gesture (keyboard activation, a screen reader's press); set with <see cref="ActivatesOnTap"/>.</summary>
+	public Func<bool>? Tap { get; set; }
+}
+
+public enum MgSemanticRole
+{
+	None,
+	Text,
+	Button,
+	TextField,
+	CheckBox,
+	Switch,
+	Slider,
+	ProgressBar,
+	Image,
+	Header,
+	Link,
+	List,
+	Tab,
+	RadioButton,
+	/// <summary>A described container (a Border or layout with a Description).</summary>
+	Group,
+	/// <summary>A scroll container; only emitted by <c>MgAccessibility.Collect(root, includeScrollContainers: true)</c>.</summary>
+	ScrollView,
+	/// <summary>A control that steps a value up and down (Stepper).</summary>
+	Stepper,
+	/// <summary>The drawn menu bar; its titles are <see cref="MenuItem"/> items.</summary>
+	MenuBar,
+	/// <summary>A menu bar title or an entry of a drawn menu.</summary>
+	MenuItem,
+	/// <summary>A dialog (an alert, an action sheet, a prompt): modal while it is up.</summary>
+	Dialog,
+	/// <summary>A dialog that needs a response (reserved: dialogs read as <see cref="Dialog"/>).</summary>
+	Alert,
+	/// <summary>An item of a <see cref="List"/> (CollectionView, CarouselView).</summary>
+	ListItem,
+	/// <summary>Items in rows and columns (a CollectionView grid layout, a calendar month).</summary>
+	Grid,
+	/// <summary>An item of a <see cref="Grid"/>.</summary>
+	Cell,
+	/// <summary>A field that opens a list or a popup to choose from (Picker, DatePicker, TimePicker).</summary>
+	ComboBox,
+	/// <summary>A drawn menu (a context menu, a menu bar menu); its entries are <see cref="MenuItem"/> items.</summary>
+	Menu,
+	/// <summary>A row of tabs; its items are <see cref="Tab"/> items.</summary>
+	TabList,
+	/// <summary>A bar of commands (the navigation bar).</summary>
+	Toolbar,
+	/// <summary>A set of radio buttons (a layout with RadioButtonGroup.GroupName).</summary>
+	RadioGroup,
+}
+
+/// <summary>How a live region's updates are spoken.</summary>
+public enum MgLiveSetting
+{
+	Off,
+	/// <summary>After the screen reader finishes what it is saying.</summary>
+	Polite,
+	/// <summary>At once, interrupting.</summary>
+	Assertive,
+}
+
+/// <summary>A region of the window screen readers can jump between.</summary>
+public enum MgLandmark
+{
+	None,
+	/// <summary>Navigation (a tab bar, a flyout, a side menu).</summary>
+	Navigation,
+	/// <summary>The page's main content.</summary>
+	Main,
+	/// <summary>A search field or area.</summary>
+	Search,
+	/// <summary>The top bar of the window or page.</summary>
+	Banner,
+	/// <summary>Supporting content beside the main content.</summary>
+	Complementary,
+	/// <summary>Information at the end of the page (a footer).</summary>
+	ContentInfo,
+	/// <summary>A named region of its own.</summary>
+	Region,
+}
+
+public enum MgCursor
+{
+	Default,
+	Arrow,
+	Hand,
+	IBeam,
+	Move,
+	ResizeHorizontal,
+	ResizeVertical,
+	NotAllowed,
+}

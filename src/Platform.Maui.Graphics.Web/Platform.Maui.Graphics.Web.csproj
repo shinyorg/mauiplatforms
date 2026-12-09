@@ -1,0 +1,40 @@
+<!-- The static web assets SDK ships wwwroot/maui-mg-web.js to consumers under _content/Platform.Maui.Graphics.Web/. -->
+<Project Sdk="Microsoft.NET.Sdk.StaticWebAssets">
+
+    <PropertyGroup>
+        <TargetFramework>$(WebTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Platform.MauiGraphics.Web</RootNamespace>
+        <PackageId>Platform.Maui.Graphics.Web</PackageId>
+        <PackageVersion>$(MgPackageVersion)</PackageVersion>
+        <Description>The browser host for Platform.Maui.Graphics: a MAUI app on WebAssembly drawn through Microsoft.Maui.Graphics into one HTML canvas (Canvas 2D, which browsers draw on the GPU).</Description>
+        <PackageTags>$(PackageTags) maui-graphics web wasm webassembly browser canvas</PackageTags>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Graphics\Platform.Maui.Graphics.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- libHarfBuzzSharp.a, linked into dotnet.native.wasm the same way (text shaping). -->
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.WebAssembly" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <PropertyGroup>
+        <StaticWebAssetsDisableProjectBuildPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>true</StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>
+    </PropertyGroup>
+    <ItemGroup>
+        <None Include="buildTransitive\Platform.Maui.Graphics.Web.targets" Pack="true" PackagePath="build;buildTransitive" />
+    </ItemGroup>
+
+
+    <!-- ZERO reflection: an absolute rule for the Mg backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- WebModuleVersion.Query: a content version on this library's JavaScript module URLs. -->
+    <Import Project="MgWebModuleVersion.targets" />
+</Project>

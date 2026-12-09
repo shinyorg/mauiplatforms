@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- MAUI ships no macOS (AppKit) assemblies, so NuGet picks its platform-agnostic net11.0 ones: exactly what a drawn backend needs. -->
+        <TargetFramework>$(BaseTargetFramework)-macos</TargetFramework>
+        <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
+        <RootNamespace>Microsoft.Maui.Platform.MauiGraphics.MacOS</RootNamespace>
+        <PackageId>Platform.Maui.Graphics.MacOS</PackageId>
+        <PackageVersion>$(MgPackageVersion)</PackageVersion>
+        <Description>The macOS (AppKit) host for Platform.Maui.Graphics: each MAUI window is one NSWindow whose whole UI Microsoft.Maui.Graphics draws with CoreGraphics.</Description>
+        <PackageTags>$(PackageTags) maui-graphics macos appkit coregraphics</PackageTags>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Graphics\Platform.Maui.Graphics.csproj" />
+    </ItemGroup>
+
+    <!-- AVFoundation media and cameras shared by the Apple hosts (macOS and iOS): compiled into each, see
+         src/Platform.Maui.Graphics.Apple. -->
+    <ItemGroup>
+        <Compile Include="..\Platform.Maui.Graphics.Apple\**\*.cs" Link="Apple\%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.macOS" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+
+    <!-- ZERO reflection: an absolute rule for the Mg backend, enforced at build time. -->
+    <!-- Portable net11.0 assets for libraries whose net11.0-macos build targets a native AppKit backend. -->
+    <ItemGroup>
+        <None Include="buildTransitive\Platform.Maui.Graphics.MacOS.props;buildTransitive\Platform.Maui.Graphics.MacOS.targets" Pack="true" PackagePath="build;buildTransitive" />
+    </ItemGroup>
+
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

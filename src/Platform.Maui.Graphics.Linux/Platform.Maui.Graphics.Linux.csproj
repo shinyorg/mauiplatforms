@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- There is no Linux target framework: a plain net11.0 library, with GTK 4 reached through GirCore's bindings and
+             MAUI's platform-agnostic net11.0 assemblies, which is exactly what a drawn backend needs. -->
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Platform.MauiGraphics.Linux</RootNamespace>
+        <PackageId>Platform.Maui.Graphics.Linux</PackageId>
+        <PackageVersion>$(MgPackageVersion)</PackageVersion>
+        <Description>The Linux (GTK 4) host for Platform.Maui.Graphics: each MAUI window is one GTK window whose whole UI Microsoft.Maui.Graphics draws with Cairo.</Description>
+        <PackageTags>$(PackageTags) maui-graphics linux gtk gtk4 cairo</PackageTags>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Graphics\Platform.Maui.Graphics.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="GirCore.Gtk-4.0" Version="$(GirCoreVersion)" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!-- The app's identity (runtimeconfig) and its MauiImage / MauiFont / MauiAsset items next to the executable. -->
+    <ItemGroup>
+        <None Include="buildTransitive\Platform.Maui.Graphics.Linux.targets" Pack="true" PackagePath="build;buildTransitive" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Mg backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

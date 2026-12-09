@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The Shiny CameraView on the Mg-drawn backend, for every host: the preview is drawn as a texture inside the scene
+         (MgVideoView), so overlays, shutters and detection boxes drawn by MAUI sit on top of it. The cameras come from
+         the host through IMgMediaPlatform.Camera. -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Shiny.Maui.Controls.Camera.Graphics</RootNamespace>
+        <!-- Local to this repo: built as part of SampleGraphics, never published to NuGet. -->
+        <IsPackable>false</IsPackable>
+        <Description>Shiny .NET MAUI CameraView on the Mg-drawn backend (Platform.Maui.Graphics).</Description>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Shiny.Maui.Controls.Camera" Version="$(ShinyControlsVersion)" />
+        <!-- Shiny.Maui.Controls.Analysis.Barcode reads codes with ZXing.Net in its portable build, the one the Mg heads use
+             (MgPortablePackage), but its Android/iOS/macOS dependency groups list ML Kit or nothing instead: so a Mg
+             app gets ZXing.Net from here. Unused (no barcode analyzer), it's trimmed away. -->
+        <PackageReference Include="ZXing.Net" Version="0.16.11" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Graphics\Platform.Maui.Graphics.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Mg backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

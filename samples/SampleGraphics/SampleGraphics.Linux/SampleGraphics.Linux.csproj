@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- Plain net11.0: there is no Linux target framework. Publish for a machine with a runtime identifier
+             (linux-x64 or linux-arm64), self-contained or not; see docs/skia/linux.md. -->
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>SampleGraphics.Linux</RootNamespace>
+        <ApplicationId>org.shiny.mauigraphics.sample</ApplicationId>
+        <ApplicationTitle>MAUI Graphics</ApplicationTitle>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <!-- The gallery's fonts, images and raw assets, shared with the web sample, next to the executable (where the
+         backend and FileSystem.OpenAppPackageFileAsync look for them). -->
+    <ItemGroup>
+        <Content Include="..\..\SampleWeb\Resources\Fonts\*.ttf" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleWeb\Resources\Images\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleWeb\Resources\Raw\*.*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="hybrid\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <!-- The agent page's AG-UI recordings, opened as app package files. -->
+        <Content Include="..\SampleGraphics.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="AgentRecordings\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics.Linux\Platform.Maui.Graphics.Linux.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics.Linux.Essentials\Platform.Maui.Graphics.Linux.Essentials.csproj" />
+        <ProjectReference Include="..\SampleGraphics.Shared\SampleGraphics.Shared.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Mg backend, enforced at build time (see NoReflection.props for samples). -->
+    <PropertyGroup>
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+    </PropertyGroup>
+    <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- Package consumers get this from the package's build folder; a project reference imports it. -->
+    <Import Project="../../../src/Platform.Maui.Graphics.Linux/buildTransitive/Platform.Maui.Graphics.Linux.targets" />
+
+</Project>

@@ -52,6 +52,11 @@ internal sealed class WebGpuRenderer : IWebRenderer, ISkiaGpuFrame
 	readonly List<Action> _completed = new();
 	// The last frame: a canvas texture's contents don't survive the frame.
 	readonly SkiaRetainedSurface _retained = new();
+	// Validation errors are reported asynchronously, after the frame that caused them: each frame compares the device's
+	// count with the last one seen, and gives up once enough frames have brought new errors.
+	int _errorsSeen;
+	int _failingFrames;
+	const int MaxFailingFrames = 3;
 
 	WebGpuRenderer(SKGraphiteContext context, SKColorType colorType)
 	{
@@ -84,6 +89,16 @@ internal sealed class WebGpuRenderer : IWebRenderer, ISkiaGpuFrame
 
 	public bool Render(WebFrameDraw draw, int width, int height)
 	{
+		// The browser rejecting our command buffers (Safari does, on most frames, for Graphite's) drops those frames, and
+		// the canvas blinks between them and empty ones: report the backend failed, and the host draws with the next.
+		var errors = SkiaWebJs.WebGpuErrorCount();
+		if (errors > _errorsSeen)
+		{
+			_errorsSeen = errors;
+			if (++_failingFrames >= MaxFailingFrames)
+				return false;
+		}
+
 		var offscreen = _retained.Acquire(width, height, info => SKSurface.Create(_recorder, info), out var preserved);
 		if (offscreen is null)
 			return false;

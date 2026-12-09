@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>MAUI Web Runner</title>
+    <style>
+        :root { color-scheme: light dark; --bg: #f7f7f9; --fg: #17171c; --muted: #6b6b76; --line: #d9d9e0; --accent: #512bd4; }
+        @media (prefers-color-scheme: dark) { :root { --bg: #121216; --fg: #ececf1; --muted: #9a9aa6; --line: #2c2c35; --accent: #9b87ff; } }
+        html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+        #status { max-width: 720px; margin: 0 auto; padding: 32px 20px; }
+        #status header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+        #status h1 { font-size: 18px; margin: 0; }
+        #status a { color: var(--accent); }
+        #hint { color: var(--muted); margin: 0 0 12px; }
+        #log {
+            padding: 12px; border: 1px solid var(--line); border-radius: 8px; min-height: 120px; max-height: 60vh; overflow: auto;
+            font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; color: var(--muted);
+        }
+        #log .error { color: #d4351c; }
+        body.over #log { border-color: var(--accent); }
+        /* The app, once running, has the page to itself. */
+        #app { position: fixed; inset: 0; display: none; }
+        body.running #status { display: none; }
+        body.running #app { display: block; }
+        #another {
+            position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; display: none; padding: 8px 14px; border: 0;
+            border-radius: 999px; background: var(--accent); color: #fff; font: 600 13px system-ui, -apple-system, sans-serif;
+            box-shadow: 0 2px 10px rgb(0 0 0 / .25); cursor: pointer; opacity: .9;
+        }
+        #another:hover { opacity: 1; }
+        body.running:not(.embedded) #another { display: block; }
+        body.embedded #back { display: none; }
+    </style>
+    <script type="module" src="./main.js"></script>
+</head>
+<body>
+    <main id="status">
+        <header>
+            <h1 id="title">MAUI Web Runner</h1>
+            <a id="back" href="../">Start page</a>
+        </header>
+        <p id="hint">Starting .NET…</p>
+        <div id="log" role="log" aria-live="polite"></div>
+    </main>
+    <div id="app"></div>
+    <button id="another" type="button" title="Back to the start page to pick another .apk or .ipa">Try another app</button>
+</body>
+</html>

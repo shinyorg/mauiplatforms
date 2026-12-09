@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="../../../src/Platform.Maui.Graphics.iOS/buildTransitive/Platform.Maui.Graphics.iOS.props" />
+
+    <!-- No UseMaui: MAUI's packages are referenced directly (through the shared gallery and the host), so none of the
+         native UIKit backend's build steps run. The host swaps MAUI's iOS assemblies for its portable ones. -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-ios</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+        <RootNamespace>SampleGraphics.iOS</RootNamespace>
+        <ApplicationId>org.shiny.mauigraphics.sample</ApplicationId>
+        <ApplicationTitle>MAUI Graphics</ApplicationTitle>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <!-- The gallery's fonts, images and raw assets, shared with the web sample, at the app bundle's root. -->
+    <ItemGroup>
+        <BundleResource Include="..\..\SampleWeb\Resources\Fonts\*.ttf" Link="Resources\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleWeb\Resources\Images\*" Link="Resources\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleWeb\Resources\Raw\*.*" Link="Resources\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="Resources\hybrid\%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <!-- The splash screen, as in a MAUI app: MAUI's Resizetizer makes the launch screen from it. -->
+    <ItemGroup>
+        <MauiSplashScreen Include="..\..\SampleWeb\Resources\Splash\splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics.iOS\Platform.Maui.Graphics.iOS.csproj" />
+        <ProjectReference Include="..\SampleGraphics.Shared\SampleGraphics.Shared.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Mg backend, enforced at build time (see NoReflection.props for samples). -->
+    <PropertyGroup>
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+    </PropertyGroup>
+    <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- Package consumers get these from the package's build folder; a project reference imports them. -->
+    <Import Project="../../../src/Platform.Maui.Graphics.iOS/buildTransitive/Platform.Maui.Graphics.iOS.targets" />
+
+</Project>

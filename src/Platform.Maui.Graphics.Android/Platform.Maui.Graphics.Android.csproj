@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The props first, so the default MgPortablePackage list applies to this library too: it compiles against MAUI's
+         portable net11.0 assemblies, the ones the app runs with. -->
+    <Import Project="buildTransitive/Platform.Maui.Graphics.Android.props" />
+
+    <PropertyGroup>
+        <!-- MAUI ships net11.0-android assemblies for its native backend: the portable-asset swap (buildTransitive)
+             replaces them with its platform-agnostic net11.0 ones, which is what a drawn backend needs. -->
+        <TargetFramework>$(BaseTargetFramework)-android</TargetFramework>
+        <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+        <RootNamespace>Microsoft.Maui.Platform.MauiGraphics.Android</RootNamespace>
+        <PackageId>Platform.Maui.Graphics.Android</PackageId>
+        <PackageVersion>$(MgPackageVersion)</PackageVersion>
+        <Description>The Android host for Platform.Maui.Graphics: each MAUI window is one Activity whose whole UI Microsoft.Maui.Graphics draws into a hardware-accelerated canvas.</Description>
+        <PackageTags>$(PackageTags) maui-graphics android canvas</PackageTags>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Graphics\Platform.Maui.Graphics.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.Android" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!-- Portable net11.0 assets for MAUI and the libraries whose net11.0-android build targets MAUI's native backend. -->
+    <ItemGroup>
+        <None Include="buildTransitive\Platform.Maui.Graphics.Android.props;buildTransitive\Platform.Maui.Graphics.Android.targets" Pack="true" PackagePath="build;buildTransitive" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Mg backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="buildTransitive/Platform.Maui.Graphics.Android.targets" />
+
+</Project>

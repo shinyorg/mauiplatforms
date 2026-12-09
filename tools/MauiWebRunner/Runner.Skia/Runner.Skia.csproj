@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+    <!--
+        MAUI Web Runner, Skia renderer: runs the .NET MAUI app inside an APK or IPA in the browser on the
+        Platform.Maui.Skia.Web backend (MAUI drawn by Skia into one canvas: WebGPU, then WebGL2, then the CPU).
+        Deployed under skia/. A build of its own, not a switch in Runner.Web: it links a different SkiaSharp
+        (4.159, with Graphite and Dawn) into dotnet.native.wasm than Runner.Web's SKCanvasView does.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net11.0-browser</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <RootNamespace>MauiApkRunner</RootNamespace>
+        <AssemblyName>Runner.Skia</AssemblyName>
+
+        <ApplicationTitle>MAUI Web Runner (Skia)</ApplicationTitle>
+        <ApplicationId>dev.shiny.webrunner.skia</ApplicationId>
+        <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+
+        <!-- The app arrives at runtime: nothing is trimmed and nothing is compiled ahead of time (see Runner.Web). -->
+        <PublishTrimmed>false</PublishTrimmed>
+        <RunAOTCompilation>false</RunAOTCompilation>
+        <UseSystemResourceKeys>false</UseSystemResourceKeys>
+        <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+        <NoWarn>$(NoWarn);IL2026;IL2072;IL2075;IL2060</NoWarn>
+        <WasmFingerprintAssets>false</WasmFingerprintAssets>
+        <CompressionEnabled>false</CompressionEnabled>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <MauiPlatformsRoot Condition="'$(MauiPlatformsRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\</MauiPlatformsRoot>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Runner.Core\Runner.Core.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Skia.Web\Platform.Maui.Skia.Web.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Skia.Web.Essentials\Platform.Maui.Skia.Web.Essentials.csproj" />
+        <Content Include="..\shared\wwwroot\**" Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <!-- The Skia builds of the libraries an app commonly brings; MauiShim.Build turns each on when the app uses it. -->
+    <ItemGroup>
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Skia.SkiaSharp\Platform.Maui.Skia.SkiaSharp.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Skia.Maps\Platform.Maui.Skia.Maps.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Skia\Shiny.Maui.Controls.Skia.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Skia.Handlers\Shiny.Maui.Controls.Skia.Handlers.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Skia.Web\Shiny.Maui.Controls.Skia.Web.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Camera.Skia\Shiny.Maui.Controls.Camera.Skia.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.MediaElement.Skia\Shiny.Maui.Controls.MediaElement.Skia.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <PackageReference Include="Shiny.Maui.Shell" Version="8.0.1" />
+        <PackageReference Include="Shiny.Core" Version="7.2.2" />
+        <PackageReference Include="Shiny.Hosting.Maui" Version="7.2.2" />
+    </ItemGroup>
+
+    <Import Project="$(MauiPlatformsRoot)src\Platform.Maui.Skia.Web\buildTransitive\Platform.Maui.Skia.Web.targets" />
+
+</Project>

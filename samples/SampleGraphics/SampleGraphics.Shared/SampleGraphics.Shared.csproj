@@ -1,0 +1,81 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The gallery (the MAUI web sample's pages and its Shiny Controls tab, without the SkiaSharp-drawn controls (Office,
+         FloorPlan) and web views) and the Shiny Shell demo, shared by every Microsoft.Maui.Graphics host head. -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>SampleGraphics</RootNamespace>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+        <!-- Shiny Shell app links: one scheme, so the generator also writes Create{Route}AppLink(). The SHINY10x
+             warnings are the native manifest entries, which a library has no manifest for. -->
+        <ShinyAppLinkSchemes>shinymg</ShinyAppLinkSchemes>
+        <ShinyMauiShell_GenerateAiExtensions>true</ShinyMauiShell_GenerateAiExtensions>
+        <NoWarn>$(NoWarn);SHINY101;SHINY102;SHINY103;SHINY104;SHINY105</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- The Images page's resource:// demo, under the name the controls sample gives it. -->
+        <EmbeddedResource Include="Assets\embedded-icon.svg" LogicalName="Sample.Assets.embedded-icon.svg" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <PackageReference Include="Microsoft.Maui.Controls.Maps" Version="$(MauiVersion)" />
+        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+        <PackageReference Include="Microsoft.Extensions.AI" Version="10.8.3" />
+        <!-- The Shiny Shell tab: navigation, dialogs and the two dialog add-ons. -->
+        <PackageReference Include="Shiny.Maui.Shell" Version="8.0.1" />
+        <PackageReference Include="Shiny.Maui.Shell.ShinyDialogs" Version="8.0.1" />
+        <PackageReference Include="Shiny.Maui.Shell.UxDiversDialogs" Version="8.0.1" />
+    </ItemGroup>
+
+    <!-- The Shiny Controls tab: the packages the MAUI web sample uses. -->
+    <ItemGroup>
+        <PackageReference Include="Shiny.Maui.Controls" Version="$(ShinyControlsVersion)" />
+        <!-- CameraView, MediaElement and VideoText, drawn by Shiny.Maui.Controls.Camera.Graphics / .MediaElement.Mg. -->
+        <PackageReference Include="Shiny.Maui.Controls.Camera" Version="$(ShinyControlsVersion)" />
+        <!-- The CameraView page's barcode scanner: ZXing on the luminance frames the backend reads back. -->
+        <PackageReference Include="Shiny.Maui.Controls.Analysis.Barcode" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.MediaElement" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Diagram" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.MermaidDiagrams" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Keyframe" Version="$(ShinyControlsVersion)" />
+        <!-- AgentView and A2UISurfaceView (AG-UI / A2UI), and the Visual-Studio-style DockHostView. -->
+        <PackageReference Include="Shiny.Maui.Controls.Agents" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Desktop" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Markdown" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Barcodes" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Gamepad" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Themes.Aurora" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Themes.Material" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Themes.Ocean" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Themes.Terminal" Version="$(ShinyControlsVersion)" />
+        <!-- The agent page's "Endpoint" and "Your key" sources: an AG-UI HTTP client, and AGUI.Server in-process over an
+             OpenAI-compatible IChatClient, as the controls sample uses them. -->
+        <PackageReference Include="AGUI.Client" Version="1.0.1" />
+        <PackageReference Include="AGUI.Server" Version="1.0.1" />
+        <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="10.8.1" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics\Platform.Maui.Graphics.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics.Maps\Platform.Maui.Graphics.Maps.csproj" />
+        <!-- Keyboard shortcut keys and borderless fields. -->
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Graphics\Shiny.Maui.Controls.Graphics.csproj" />
+        <!-- The Shiny handlers: StaggeredGrid, VirtualizedGrid, CarouselGallery, FrostedGlassView's blur and the chat
+             composer's borderless editor. -->
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Graphics.Handlers\Shiny.Maui.Controls.Graphics.Handlers.csproj" />
+        <!-- MediaElement and VideoText: video frames drawn as textures in the scene, players from the host. -->
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.MediaElement.Graphics\Shiny.Maui.Controls.MediaElement.Graphics.csproj" />
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Camera.Graphics\Shiny.Maui.Controls.Camera.Graphics.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Mg backend, enforced at build time (see NoReflection.props for samples). -->
+    <PropertyGroup>
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+    </PropertyGroup>
+    <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

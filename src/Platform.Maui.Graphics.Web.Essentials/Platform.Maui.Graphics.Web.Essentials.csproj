@@ -1,0 +1,40 @@
+<!-- The static web assets SDK ships wwwroot/maui-mg-web-essentials.js to consumers under _content/Platform.Maui.Graphics.Web.Essentials/. -->
+<Project Sdk="Microsoft.NET.Sdk.StaticWebAssets">
+
+    <PropertyGroup>
+        <TargetFramework>$(WebTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Essentials.MauiGraphics.Web</RootNamespace>
+        <PackageId>Platform.Maui.Graphics.Web.Essentials</PackageId>
+        <PackageVersion>$(MgPackageVersion)</PackageVersion>
+        <Description>MAUI Essentials for Platform.Maui.Graphics.Web, the Mg-drawn browser backend: preferences, device info, connectivity, clipboard, geolocation, sensors, sharing, file picking and more using Web APIs. No reflection.</Description>
+        <PackageTags>$(PackageTags) maui-graphics web wasm webassembly browser essentials</PackageTags>
+        <!-- The [JSImport] source generator emits unsafe code. -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Essentials" Version="$(MauiVersion)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Graphics.Web\Platform.Maui.Graphics.Web.csproj" />
+    </ItemGroup>
+
+    <PropertyGroup>
+        <StaticWebAssetsDisableProjectBuildPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>true</StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>
+    </PropertyGroup>
+    <!-- With the SDK's generated build files turned off, this one brings the package's maui-mg-web-essentials.js to apps. -->
+    <ItemGroup>
+        <None Include="buildTransitive\Platform.Maui.Graphics.Web.Essentials.targets" Pack="true" PackagePath="build;buildTransitive" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Mg backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- WebModuleVersion.Query: a content version on this library's JavaScript module URLs. -->
+    <Import Project="../Platform.Maui.Graphics.Web/MgWebModuleVersion.targets" />
+</Project>

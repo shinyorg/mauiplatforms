@@ -43,6 +43,15 @@
         <ImpellerNextVersion>0.1.0</ImpellerNextVersion>
         <ImpellerPackageVersion Condition="'$(ImpellerReleaseVersion)' != ''">$(ImpellerReleaseVersion)</ImpellerPackageVersion>
         <ImpellerPackageVersion Condition="'$(ImpellerReleaseVersion)' == ''">$(ImpellerNextVersion)-$(PreviewLabel)</ImpellerPackageVersion>
+        <!--
+            The Microsoft.Maui.Graphics-drawn backend (Platform.Maui.Graphics*) has its own version too, released like Skia's:
+            - pushing a tag mg-vX.Y.Z publishes exactly X.Y.Z of the Graphics packages only (MgReleaseVersion, set by CI)
+            - a vX.Y.Z or skia-vX.Y.Z tag never publishes them, and an mg-v tag never publishes anything else
+            - other builds are $(MgNextVersion)-$(PreviewLabel)
+        -->
+        <MgNextVersion>0.1.0</MgNextVersion>
+        <MgPackageVersion Condition="'$(MgReleaseVersion)' != ''">$(MgReleaseVersion)</MgPackageVersion>
+        <MgPackageVersion Condition="'$(MgReleaseVersion)' == ''">$(MgNextVersion)-$(PreviewLabel)</MgPackageVersion>
         <Description>MAUI Platforms</Description>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <Copyright>Copyright (c) $([System.DateTime]::Now.Year) Allan Ritchie</Copyright>

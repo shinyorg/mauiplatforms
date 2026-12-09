@@ -1,0 +1,97 @@
+<Project>
+  <!--
+    Portable package assets for the Mg iOS host.
+
+    NuGet always resolves the asset folder closest to the project's framework, so MAUI (and libraries built on it) are
+    used in their net11.0-ios form: assemblies written for MAUI's UIKit handlers. For each MgPortablePackage (defaults
+    and how to change them: Platform.Maui.Graphics.iOS.props) this swaps the resolved compile, runtime and satellite
+    assemblies from lib/netX-ios* to the same package's portable lib/netX. A platform-only assembly with no portable
+    counterpart is dropped.
+  -->
+  <Target Name="_MgUsePortablePackageAssets"
+          AfterTargets="ResolvePackageAssets"
+          Condition="'$(MgUsePortablePackageAssets)' == 'true' And '@(MgPortablePackage)' != ''">
+    <PropertyGroup>
+      <_MgPortableIds>;@(MgPortablePackage->'%(Identity)'->ToLowerInvariant());</_MgPortableIds>
+      <_MgPlatformLibPattern>lib[/\\]net(\d+\.\d+)-ios[^/\\]*</_MgPlatformLibPattern>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_MgPlatformCompile Include="@(ResolvedCompileFileDefinitions)"
+                            Condition="$(_MgPortableIds.Contains(';$([System.String]::Copy('%(ResolvedCompileFileDefinitions.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedCompileFileDefinitions.Identity)', '$(_MgPlatformLibPattern)'))" />
+      <_MgPlatformRuntime Include="@(RuntimeCopyLocalItems)"
+                            Condition="$(_MgPortableIds.Contains(';$([System.String]::Copy('%(RuntimeCopyLocalItems.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimeCopyLocalItems.Identity)', '$(_MgPlatformLibPattern)'))" />
+      <_MgPlatformResource Include="@(ResourceCopyLocalItems)"
+                             Condition="$(_MgPortableIds.Contains(';$([System.String]::Copy('%(ResourceCopyLocalItems.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResourceCopyLocalItems.Identity)', '$(_MgPlatformLibPattern)'))" />
+
+      <_MgPlatformCompile>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_MgPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_MgPlatformCompile>
+      <_MgPlatformRuntime>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_MgPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_MgPlatformRuntime>
+      <_MgPlatformResource>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_MgPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_MgPlatformResource>
+
+      <ResolvedCompileFileDefinitions Remove="@(_MgPlatformCompile)" />
+      <RuntimeCopyLocalItems Remove="@(_MgPlatformRuntime)" />
+      <ResourceCopyLocalItems Remove="@(_MgPlatformResource)" />
+      <!-- A transform keeps each item's metadata (NuGetPackageId, DestinationSubPath, ...), which copying needs. -->
+      <_MgPortableCompile Include="@(_MgPlatformCompile->'%(PortablePath)')" />
+      <_MgPortableRuntime Include="@(_MgPlatformRuntime->'%(PortablePath)')" />
+      <_MgPortableResource Include="@(_MgPlatformResource->'%(PortablePath)')" />
+      <ResolvedCompileFileDefinitions Include="@(_MgPortableCompile)" Condition="Exists('%(_MgPortableCompile.Identity)')" />
+      <RuntimeCopyLocalItems Include="@(_MgPortableRuntime)" Condition="Exists('%(_MgPortableRuntime.Identity)')" />
+      <ResourceCopyLocalItems Include="@(_MgPortableResource)" Condition="Exists('%(_MgPortableResource.Identity)')" />
+    </ItemGroup>
+
+    <Message Importance="normal" Text="Mg iOS host: portable assets for @(MgPortablePackage)" />
+  </Target>
+
+  <!--
+    Incremental builds. The iOS SDK copies assemblies into its post-processing folder and the app bundle only when the
+    source is newer than the copy already there, and a swapped assembly is usually the older file (both come from the
+    NuGet cache). So whenever the set of swapped assemblies changes, those copies are deleted and made again, and the
+    codesign stamps are cleared so the bundle is signed again.
+  -->
+  <Target Name="_MgInvalidatePortablePackageCopies" AfterTargets="ResolvePackageAssets" DependsOnTargets="_MgUsePortablePackageAssets">
+    <PropertyGroup>
+      <_MgPortableMarker>$(IntermediateOutputPath)mg-portable-assets.txt</_MgPortableMarker>
+      <_MgPortablePrevious Condition="Exists('$(_MgPortableMarker)')">$([System.IO.File]::ReadAllText('$(_MgPortableMarker)').Trim())</_MgPortablePrevious>
+      <!-- One line ('|'-separated): WriteLinesToFile would split a ';' list into lines. -->
+      <_MgPortableCurrent>@(_MgPortableRuntime->'%(Identity)', '|')</_MgPortableCurrent>
+      <_MgPortableChanged Condition="'$(_MgPortablePrevious)' != '$(_MgPortableCurrent)'">true</_MgPortableChanged>
+      <_MgPostprocessedDir>$(DeviceSpecificIntermediateOutputPath)postprocessed-assemblies</_MgPostprocessedDir>
+    </PropertyGroup>
+
+    <RemoveDir Directories="$(_MgPostprocessedDir)" Condition="'$(_MgPortableChanged)' == 'true' And Exists('$(_MgPostprocessedDir)')" />
+    <RemoveDir Directories="$(DeviceSpecificIntermediateOutputPath)codesign" Condition="'$(_MgPortableChanged)' == 'true' And Exists('$(DeviceSpecificIntermediateOutputPath)codesign')" />
+    <WriteLinesToFile File="$(_MgPortableMarker)" Lines="$(_MgPortableCurrent)" Overwrite="true"
+                      Condition="'$(_MgPortableChanged)' == 'true'" />
+    <ItemGroup>
+      <FileWrites Include="$(_MgPortableMarker)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The app bundle's copies (an iOS bundle is flat: assemblies sit at its root), once the SDK knows where it is. -->
+  <Target Name="_MgInvalidatePortableBundleCopies" AfterTargets="_GenerateBundleName" Condition="'$(_MgPortableChanged)' == 'true' And '$(AppBundleDir)' != ''">
+    <ItemGroup>
+      <_MgStaleBundleAssembly Include="@(_MgPortableRuntime->'$(AppBundleDir)/%(DestinationSubPath)')" />
+    </ItemGroup>
+    <Delete Files="@(_MgStaleBundleAssembly)" />
+  </Target>
+
+  <!--
+    The scene manifest UIKit requires (and a default launch screen), merged into an app's Info.plist so apps don't write
+    them. An app that writes its own UIApplicationSceneManifest keeps working; set MgIosSceneManifest=false to leave
+    the Info.plist entirely to the app.
+    The launch screen: an app's MauiSplashScreen becomes its launch screen as in a MAUI app (MAUI's Resizetizer, which
+    comes with MAUI's packages, makes the storyboard or asset catalog and its Info.plist keys). Without one, a blank
+    UILaunchScreen.
+  -->
+  <ItemGroup Condition="'$(OutputType)' == 'Exe' And '$(MgIosSceneManifest)' != 'false'">
+    <PartialAppManifest Include="$(MSBuildThisFileDirectory)Platform.Maui.Graphics.iOS.SceneManifest.plist" />
+    <PartialAppManifest Include="$(MSBuildThisFileDirectory)Platform.Maui.Graphics.iOS.LaunchScreen.plist" Condition="'@(MauiSplashScreen)' == ''" />
+  </ItemGroup>
+</Project>

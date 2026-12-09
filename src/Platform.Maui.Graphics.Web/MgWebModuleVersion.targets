@@ -1,0 +1,57 @@
+<Project>
+  <!--
+    A version for a library's JavaScript modules, so browsers never pair a cached old module with a new build.
+
+    Static hosts (GitHub Pages: max-age=600) let browsers keep a module under the same URL for a while after a deploy;
+    a stale maui-mg-web.js beside a new maui-mg-media.js broke the media pages until a hard reload. This hashes the
+    project's wwwroot/*.js into an internal constant, WebModuleVersion.Query ("?v=<hash>"), which the library appends
+    to every module URL it imports or injects. It works in any app, with or without an import map, and changes only
+    when a module's content does.
+
+    Build-time only (imported by the web libraries' project files, not shipped in their packages).
+  -->
+  <PropertyGroup>
+    <MgWebModuleVersionNamespace Condition="'$(MgWebModuleVersionNamespace)' == ''">$(RootNamespace)</MgWebModuleVersionNamespace>
+  </PropertyGroup>
+
+  <Target Name="_MgWebModuleVersion" BeforeTargets="BeforeCompile;CoreCompile">
+    <!-- Inside the target: IntermediateOutputPath is set after project files are read. -->
+    <PropertyGroup>
+      <_MgWebModuleVersionFile>$(IntermediateOutputPath)WebModuleVersion.g.cs</_MgWebModuleVersionFile>
+      <_MgWebModuleHashesFile>$(IntermediateOutputPath)WebModuleVersion.hashes.txt</_MgWebModuleHashesFile>
+    </PropertyGroup>
+    <ItemGroup>
+      <_MgWebModule Include="$(MSBuildProjectDirectory)/wwwroot/**/*.js" />
+    </ItemGroup>
+
+    <GetFileHash Files="@(_MgWebModule)" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Items" ItemName="_MgWebModuleHashed" />
+    </GetFileHash>
+    <!-- One hash over every module's: the modules import each other with one version. -->
+    <WriteLinesToFile File="$(_MgWebModuleHashesFile)" Lines="@(_MgWebModuleHashed->'%(RecursiveDir)%(Filename)%(Extension) %(FileHash)')"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <GetFileHash Files="$(_MgWebModuleHashesFile)" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Hash" PropertyName="_MgWebModuleHash" />
+    </GetFileHash>
+
+    <PropertyGroup>
+      <_MgWebModuleVersionSource>
+// &lt;auto-generated/&gt; by MgWebModuleVersion.targets from wwwroot/*.js.
+namespace $(MgWebModuleVersionNamespace)%3B
+
+static class WebModuleVersion
+{
+	/// &lt;summary&gt;Appended to the library's module URLs: changes whenever one of its modules does.&lt;/summary&gt;
+	public const string Query = "?v=$(_MgWebModuleHash.Substring(0, 12).ToLowerInvariant())"%3B
+}
+</_MgWebModuleVersionSource>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_MgWebModuleVersionFile)" Lines="$(_MgWebModuleVersionSource)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+
+    <ItemGroup>
+      <Compile Remove="$(_MgWebModuleVersionFile)" />
+      <Compile Include="$(_MgWebModuleVersionFile)" />
+      <FileWrites Include="$(_MgWebModuleVersionFile);$(_MgWebModuleHashesFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,53 @@
+<Project>
+    <!-- The app's identity for IAppInfo (and the GTK application id), through runtimeconfig.json (AppContext.GetData)
+         rather than assembly attributes. -->
+    <ItemGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
+        <RuntimeHostConfigurationOption Include="Platform.Maui.Graphics.ApplicationTitle" Value="$(ApplicationTitle)" Condition="'$(ApplicationTitle)' != ''" />
+        <RuntimeHostConfigurationOption Include="Platform.Maui.Graphics.ApplicationId" Value="$(ApplicationId)" Condition="'$(ApplicationId)' != ''" />
+        <RuntimeHostConfigurationOption Include="Platform.Maui.Graphics.ApplicationDisplayVersion" Value="$(ApplicationDisplayVersion)" Condition="'$(ApplicationDisplayVersion)' != ''" />
+        <RuntimeHostConfigurationOption Include="Platform.Maui.Graphics.ApplicationVersion" Value="$(ApplicationVersion)" Condition="'$(ApplicationVersion)' != ''" />
+    </ItemGroup>
+
+    <!--
+      MAUI resources: an app's MauiImage, MauiFont and MauiAsset items, as a MAUI single project lists them, are copied
+      next to the executable, where the backend loads them by name: fonts by file name (ConfigureFonts), images by name
+      ("logo.png" finds logo.svg: SVGs are drawn as SVG, not rasterized), raw assets by their LogicalName
+      (FileSystem.OpenAppPackageFileAsync).
+    -->
+    <ItemGroup>
+        <AvailableItemName Include="MauiAsset" />
+        <AvailableItemName Include="MauiImage" />
+        <AvailableItemName Include="MauiFont" />
+    </ItemGroup>
+
+    <Target Name="_MauiMgLinuxResources" BeforeTargets="AssignTargetPaths"
+            Condition="('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and '$(UseMaui)' != 'true'">
+        <ItemGroup>
+            <_MauiMgLinuxResource Include="@(MauiImage->Distinct())">
+                <MauiMgPath Condition="'%(MauiImage.Link)' != ''">$([System.IO.Path]::GetFileNameWithoutExtension('%(MauiImage.Link)'))%(MauiImage.Extension)</MauiMgPath>
+                <MauiMgPath Condition="'%(MauiImage.Link)' == ''">%(MauiImage.Filename)%(MauiImage.Extension)</MauiMgPath>
+            </_MauiMgLinuxResource>
+            <_MauiMgLinuxResource Include="@(MauiFont->Distinct())">
+                <MauiMgPath>%(Filename)%(Extension)</MauiMgPath>
+            </_MauiMgLinuxResource>
+            <_MauiMgLinuxResource Include="@(MauiAsset->Distinct())">
+                <MauiMgPath Condition="'%(MauiAsset.LogicalName)' != ''">%(MauiAsset.LogicalName)</MauiMgPath>
+                <MauiMgPath Condition="'%(MauiAsset.LogicalName)' == ''">%(MauiAsset.RecursiveDir)%(MauiAsset.Filename)%(MauiAsset.Extension)</MauiMgPath>
+            </_MauiMgLinuxResource>
+            <None Include="@(_MauiMgLinuxResource)" Link="%(_MauiMgLinuxResource.MauiMgPath)"
+                  CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        </ItemGroup>
+    </Target>
+
+    <!-- The SVG MauiImages, by name, so the backend asks for name.svg when the app says "name.png" (MgImages.VectorImages). -->
+    <Target Name="_MauiMgLinuxVectorImages" BeforeTargets="_GenerateRuntimeConfigurationFilesInputCache;GenerateBuildRuntimeConfigurationFiles"
+            Condition="('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and '$(UseMaui)' != 'true' and '@(MauiImage)' != ''">
+        <ItemGroup>
+            <_MauiMgLinuxVectorImage Include="@(MauiImage->Distinct())" Condition="'%(Extension)' == '.svg'">
+                <ImageName Condition="'%(MauiImage.Link)' != ''">$([System.IO.Path]::GetFileNameWithoutExtension('%(MauiImage.Link)'))</ImageName>
+                <ImageName Condition="'%(MauiImage.Link)' == ''">%(MauiImage.Filename)</ImageName>
+            </_MauiMgLinuxVectorImage>
+            <RuntimeHostConfigurationOption Include="Platform.Maui.Graphics.VectorImages" Value="@(_MauiMgLinuxVectorImage->'%(ImageName)')" Condition="'@(_MauiMgLinuxVectorImage)' != ''" />
+        </ItemGroup>
+    </Target>
+</Project>

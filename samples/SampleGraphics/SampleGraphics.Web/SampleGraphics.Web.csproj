@@ -1,0 +1,68 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+    <PropertyGroup>
+        <TargetFramework>$(WebTargetFramework)</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>SampleGraphics.Web</RootNamespace>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+        <UseSystemResourceKeys>false</UseSystemResourceKeys>
+        <ApplicationTitle>MAUI Graphics Gallery</ApplicationTitle>
+        <ApplicationId>org.shiny.mauigraphics.gallery</ApplicationId>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <!-- AOT-compiled on publish (needs the wasm-tools workload). The backend's targets leave HarfBuzzSharp.dll to the
+             interpreter, which .NET 11's AOT compiler can't compile (docs/skia/web-aot.md). -->
+        <RunAOTCompilation>true</RunAOTCompilation>
+        <WasmBuildNative>true</WasmBuildNative>
+        <!-- Content-hashed framework script names through index.html's import map (see the comment there). -->
+        <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    </PropertyGroup>
+
+    <!-- The gallery pages (shared with the MAUI web sample) use string-path bindings and QueryProperty, which MAUI resolves
+         by reflection: keep the sample's own members out of trimming. The backend itself has none. -->
+    <ItemGroup>
+        <TrimmerRootAssembly Include="SampleGraphics.Shared" />
+        <!-- AGUI.Server's JSON options reach AGUI.Abstractions' interrupt content types by reflection; trimmed, every
+             "Your key" run of the agent page fails. The controls and MAUI web samples root it for the same reason. -->
+        <TrimmerRootAssembly Include="AGUI.Abstractions" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics.Web\Platform.Maui.Graphics.Web.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics.Web.Essentials\Platform.Maui.Graphics.Web.Essentials.csproj" />
+        <ProjectReference Include="..\SampleGraphics.Shared\SampleGraphics.Shared.csproj" />
+        <!-- Shiny Controls tab: browser file drop. -->
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Graphics.Web\Shiny.Maui.Controls.Graphics.Web.csproj" />
+    </ItemGroup>
+
+    <!-- The gallery's fonts, images and raw assets, shared with the web sample and served from the site root, where the
+         backend fetches them by name (FileImageSource "dotnet_bot.png" finds dotnet_bot.svg; fonts by file name). -->
+    <ItemGroup>
+        <Content Include="..\..\SampleWeb\Resources\Fonts\*.ttf" Link="wwwroot\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleWeb\Resources\Images\*" Link="wwwroot\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleWeb\Resources\AppIcon\appicon.svg" Link="wwwroot\app_logo.svg" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleWeb\Resources\Raw\*.*" Link="wwwroot\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="wwwroot\hybrid\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <!-- The agent page's AG-UI recordings (ReplayAgentSession opens "AgentRecordings/x.sse"). -->
+        <Content Include="..\SampleGraphics.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="wwwroot\AgentRecordings\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <!-- The splash screen, as on the other platforms: shown while .NET loads, until the gallery's first frame. -->
+    <ItemGroup>
+        <MauiSplashScreen Include="..\..\SampleWeb\Resources\Splash\splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+    </ItemGroup>
+
+    <!-- Package consumers get this from the package's build/ folder; a project reference must import it. -->
+    <Import Project="..\..\..\src\Platform.Maui.Graphics.Web\buildTransitive\Platform.Maui.Graphics.Web.targets" />
+
+
+    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time (see NoReflection.props for samples). -->
+    <PropertyGroup>
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+    </PropertyGroup>
+    <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

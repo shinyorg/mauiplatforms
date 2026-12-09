@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- Plain Win32, no Windows App SDK: net11.0-windows (no OS version) makes NuGet pick MAUI's platform-agnostic
+             net11.0 assemblies over its WinUI net11.0-windows10.0.x ones, exactly what a drawn backend needs. -->
+        <TargetFramework>$(BaseTargetFramework)-windows</TargetFramework>
+        <!-- Builds on macOS and Linux too (CI packs the Mg packages on a Mac). -->
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <RootNamespace>Microsoft.Maui.Platform.MauiGraphics.Windows</RootNamespace>
+        <PackageId>Platform.Maui.Graphics.Windows</PackageId>
+        <PackageVersion>$(MgPackageVersion)</PackageVersion>
+        <Description>The Windows (Win32) host for Platform.Maui.Graphics: each MAUI window is one HWND whose whole UI Microsoft.Maui.Graphics draws with GDI+. No Windows App SDK.</Description>
+        <PackageTags>$(PackageTags) maui-graphics windows win32 gdiplus</PackageTags>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Platform.Maui.Graphics.Windows.Essentials" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Graphics\Platform.Maui.Graphics.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- GDI+ (GdiCanvas): Microsoft.Maui.Graphics' ICanvas on plain Win32. -->
+        <PackageReference Include="System.Drawing.Common" Version="9.0.0" />
+        <!-- HarfBuzz text shaping in the core. -->
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.Win32" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!-- App identity through runtimeconfig.json, and MauiImage/MauiFont/MauiAsset items copied next to the executable. -->
+    <ItemGroup>
+        <None Include="buildTransitive\Platform.Maui.Graphics.Windows.targets" Pack="true" PackagePath="build;buildTransitive" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Mg backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>
