@@ -156,6 +156,42 @@ public class SafeAreaTests
 		Assert.Equal(default, ((SkiaView)content.Handler!.PlatformView!).SafeAreaPadding);
 	}
 
+	static readonly Thickness Landscape = new(44, 0, 44, 21);
+
+	[Fact]
+	public void ADefaultScrollViewInsetsOnlyItsScrollingAxis()
+	{
+		// UIKit's automatic content inset adjustment: a vertical scroll view gets the top and bottom bands, not the side
+		// rails; a horizontal one the side rails, not the bottom band.
+		var vertical = new ScrollView { Content = new BoxView { HeightRequest = 2000 } };
+		Open(() => new ContentPage { Content = new Grid { SafeAreaEdges = SafeAreaEdges.None, Children = { vertical } } }, Landscape);
+		Assert.Equal(new Thickness(0, 0, 0, 21), ((SkiaScrollView)vertical.Handler!.PlatformView!).ContentInset);
+
+		var horizontal = new ScrollView { Orientation = ScrollOrientation.Horizontal, Content = new BoxView { WidthRequest = 2000 } };
+		Open(() => new ContentPage { Content = new Grid { SafeAreaEdges = SafeAreaEdges.None, Children = { horizontal } } }, Landscape);
+		Assert.Equal(new Thickness(44, 0, 44, 0), ((SkiaScrollView)horizontal.Handler!.PlatformView!).ContentInset);
+	}
+
+	[Fact]
+	public void AScrollViewSetToContainerInsetsAllFourEdges()
+	{
+		var scroll = new ScrollView { SafeAreaEdges = SafeAreaEdges.Container, Content = new BoxView { HeightRequest = 2000 } };
+		Open(() => new ContentPage { Content = new Grid { SafeAreaEdges = SafeAreaEdges.None, Children = { scroll } } }, Landscape);
+		Assert.Equal(Landscape, ((SkiaScrollView)scroll.Handler!.PlatformView!).ContentInset);
+	}
+
+	[Fact]
+	public void ScrollAxisRegionsDropOnlyDefaultEdgesAcrossTheAxis()
+	{
+		Assert.Equal(new SafeAreaEdges(SafeAreaRegions.None, SafeAreaRegions.Default, SafeAreaRegions.None, SafeAreaRegions.Default),
+			SkiaSafeArea.ScrollAxisRegions(SafeAreaEdges.Default, ScrollOrientation.Vertical));
+		Assert.Equal(SafeAreaEdges.Default, SkiaSafeArea.ScrollAxisRegions(SafeAreaEdges.Default, ScrollOrientation.Both));
+		Assert.Equal(SafeAreaEdges.Default, SkiaSafeArea.ScrollAxisRegions(SafeAreaEdges.Default, ScrollOrientation.Neither));
+		var mixed = new SafeAreaEdges(SafeAreaRegions.Container, SafeAreaRegions.Default, SafeAreaRegions.Default, SafeAreaRegions.Default);
+		Assert.Equal(new SafeAreaEdges(SafeAreaRegions.Container, SafeAreaRegions.Default, SafeAreaRegions.None, SafeAreaRegions.Default),
+			SkiaSafeArea.ScrollAxisRegions(mixed, ScrollOrientation.Vertical));
+	}
+
 	[Fact]
 	public void AScrollViewSetToNoneStartsUnderTheBar()
 	{
