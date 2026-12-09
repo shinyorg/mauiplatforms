@@ -110,9 +110,11 @@ Where Impeller lacks a Skia feature, the canvas builds it from parts:
 
 ## Status
 
-All 40 gallery pages open and render with no backend errors on macOS, Android (emulator, API 37), Linux (Ubuntu 24.04
-container, Mesa llvmpipe over EGL); the gallery also runs on the iOS
-simulator and in Chrome over WebGL2. Side by side with the Skia gallery they match on these
+All 40 gallery pages open and render with no backend errors on macOS and Android (emulator, API 37), on the
+upstream-based natives; the gallery also runs on the iOS simulator and in Chrome over WebGL2.
+
+**Linux is paused** until it supports Wayland: the projects stay in the repo but aren't released, and no Linux natives
+are built. See [plans/linux-wayland.md](plans/linux-wayland.md). (On X11 the earlier build passed the whole tour.) Side by side with the Skia gallery they match on these
 pages: controls, layouts, shapes, transforms, the Maui.Graphics canvas and charts, gradients, dashes, caps and joins,
 images (URI, PNG, SVG), CollectionView, Shell and FlyoutPage, Arabic and emoji.
 

@@ -10,9 +10,8 @@ the whole UI into it, so you get the same pixels on every platform from MAUI's o
 | `Platform.Maui.Impeller.MacOS` | macOS (AppKit) host, Metal |
 | `Platform.Maui.Impeller.iOS` | iOS (UIKit) host, Metal |
 | `Platform.Maui.Impeller.Android` | Android host, OpenGL ES |
-| `Platform.Maui.Impeller.Linux` | Linux host, GTK 4 with OpenGL ES |
 | `Platform.Maui.Impeller.Web` | Browser (WebAssembly) host, WebGL2 |
-| `Platform.Maui.Impeller.*.Essentials` | MAUI Essentials for the macOS, Linux and web hosts |
+| `Platform.Maui.Impeller.*.Essentials` | MAUI Essentials for the macOS and web hosts |
 | `Platform.Maui.Impeller.Native.*` | Impeller itself for each platform (a dependency of the host packages) |
 
 ## Getting started
@@ -22,7 +21,7 @@ for your `App`:
 
 ```csharp
 var builder = MauiApp.CreateBuilder();
-builder.UseMauiAppImpellerMacOS(_ => new App());   // or UseMauiAppImpellerIos / ...Android / ...Linux / ...Web
+builder.UseMauiAppImpellerMacOS(_ => new App());   // or UseMauiAppImpellerIos / ...Android / ...Web
 return builder.Build();
 ```
 
