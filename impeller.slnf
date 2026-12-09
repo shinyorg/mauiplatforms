@@ -15,7 +15,10 @@
       "src\\Platform.Maui.Impeller.Native.iOS\\Platform.Maui.Impeller.Native.iOS.csproj",
       "src\\Platform.Maui.Impeller.Web\\Platform.Maui.Impeller.Web.csproj",
       "src\\Platform.Maui.Impeller.Web.Essentials\\Platform.Maui.Impeller.Web.Essentials.csproj",
-      "samples\\SampleImpeller\\SampleImpeller.Web\\SampleImpeller.Web.csproj"
+      "samples\\SampleImpeller\\SampleImpeller.Web\\SampleImpeller.Web.csproj",
+      "src\\Platform.Maui.Impeller.Android\\Platform.Maui.Impeller.Android.csproj",
+      "src\\Platform.Maui.Impeller.Native.Android\\Platform.Maui.Impeller.Native.Android.csproj",
+      "samples\\SampleImpeller\\SampleImpeller.Android\\SampleImpeller.Android.csproj"
     ]
   }
 }

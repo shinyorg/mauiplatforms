@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The props first, so the default ImpellerPortablePackage list applies to this library too: it compiles against MAUI's
+         portable net11.0 assemblies, the ones the app runs with. -->
+    <Import Project="buildTransitive/Platform.Maui.Impeller.Android.props" />
+
+    <PropertyGroup>
+        <!-- MAUI ships net11.0-android assemblies for its native backend: the portable-asset swap (buildTransitive)
+             replaces them with its platform-agnostic net11.0 ones, which is what a drawn backend needs. -->
+        <TargetFramework>$(BaseTargetFramework)-android</TargetFramework>
+        <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+        <RootNamespace>Microsoft.Maui.Platform.Impeller.Android</RootNamespace>
+        <PackageId>Platform.Maui.Impeller.Android</PackageId>
+        <PackageVersion>$(ImpellerPackageVersion)</PackageVersion>
+        <Description>The Android host for Platform.Maui.Impeller: each MAUI window is one Activity with an OpenGL ES surface that Impeller draws the whole UI into.</Description>
+        <PackageTags>$(PackageTags) impeller android opengl</PackageTags>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Impeller\Platform.Maui.Impeller.csproj" />
+        <!-- The native library: a package dependency when packed (this repo's builds use artifacts/impeller). -->
+        <ProjectReference Include="..\Platform.Maui.Impeller.Native.Android\Platform.Maui.Impeller.Native.Android.csproj" ReferenceOutputAssembly="false" Private="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.Android" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!-- Portable net11.0 assets for MAUI and the libraries whose net11.0-android build targets MAUI's native backend. -->
+    <ItemGroup>
+        <None Include="buildTransitive\Platform.Maui.Impeller.Android.props;buildTransitive\Platform.Maui.Impeller.Android.targets" Pack="true" PackagePath="build;buildTransitive" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Impeller backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="buildTransitive/Platform.Maui.Impeller.Android.targets" />
+
+</Project>

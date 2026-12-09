@@ -8,6 +8,7 @@
     <Folder Name="/samples/SampleImpeller/">
         <Project Path="samples/SampleImpeller/SampleImpeller.Shared/SampleImpeller.Shared.csproj"/>
         <Project Path="samples/SampleImpeller/SampleImpeller.MacOS/SampleImpeller.MacOS.csproj"/>
+        <Project Path="samples/SampleImpeller/SampleImpeller.Android/SampleImpeller.Android.csproj"/>
         <Project Path="samples/SampleImpeller/SampleImpeller.iOS/SampleImpeller.iOS.csproj"/>
         <Project Path="samples/SampleImpeller/SampleImpeller.Web/SampleImpeller.Web.csproj"/>
         <Project Path="samples/SampleImpeller/ImpellerSmoke.MacOS/ImpellerSmoke.MacOS.csproj"/>
@@ -18,6 +19,8 @@
         <Project Path="src/Platform.Maui.Impeller.Native.macOS/Platform.Maui.Impeller.Native.macOS.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.Native.iOS/Platform.Maui.Impeller.Native.iOS.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.MacOS/Platform.Maui.Impeller.MacOS.csproj"/>
+        <Project Path="src/Platform.Maui.Impeller.Android/Platform.Maui.Impeller.Android.csproj"/>
+        <Project Path="src/Platform.Maui.Impeller.Native.Android/Platform.Maui.Impeller.Native.Android.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.iOS/Platform.Maui.Impeller.iOS.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.Web/Platform.Maui.Impeller.Web.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.Web.Essentials/Platform.Maui.Impeller.Web.Essentials.csproj"/>

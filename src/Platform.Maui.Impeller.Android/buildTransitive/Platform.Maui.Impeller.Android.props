@@ -1,0 +1,85 @@
+<Project>
+  <!--
+    Packages whose net11.0-android build is written for MAUI's native Android backend (Android View handlers, native services) rather
+    than for a host that draws everything itself. The Impeller Android host uses their portable net11.0 builds instead (see
+    Platform.Maui.Impeller.Android.targets). Unlike macOS, MAUI itself ships Android assemblies, so its own Core, Controls and Maps
+    are on the list.
+
+    Kept native on purpose:
+    - Microsoft.Maui.Essentials and Microsoft.Maui.Graphics: Essentials doesn't depend on MAUI's handlers, so its Android
+      build (preferences, secure storage, device info, sensors, ...) works under the drawn backend as it is.
+    - ImpellerSharp and HarfBuzzSharp: their Android builds load the native libraries packaged in the APK.
+
+    These are props so an app can change the list in its project file:
+
+      <ItemGroup>
+        <ImpellerPortablePackage Include="Some.Other.Package" />
+        <ImpellerPortablePackage Remove="Shiny.Gamepad" />
+      </ItemGroup>
+
+    Set ImpellerUsePortablePackageAssets to false to turn the swap off entirely (the app then can't use the drawn backend).
+  -->
+  <PropertyGroup>
+    <ImpellerUsePortablePackageAssets Condition="'$(ImpellerUsePortablePackageAssets)' == ''">true</ImpellerUsePortablePackageAssets>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(ImpellerUsePortablePackageAssets)' == 'true'">
+    <!-- .NET MAUI -->
+    <ImpellerPortablePackage Include="Microsoft.Maui.Core" />
+    <ImpellerPortablePackage Include="Microsoft.Maui.Controls.Core" />
+    <ImpellerPortablePackage Include="Microsoft.Maui.Controls.Xaml" />
+    <ImpellerPortablePackage Include="Microsoft.Maui.Controls.Maps" />
+    <ImpellerPortablePackage Include="Microsoft.Maui.Maps" />
+    <ImpellerPortablePackage Include="Microsoft.Maui.Graphics.Impeller" />
+    <ImpellerPortablePackage Include="ImpellerSharp.Views.Maui.Core" />
+    <ImpellerPortablePackage Include="ImpellerSharp.Views.Maui.Controls" />
+    <!-- Shiny -->
+    <ImpellerPortablePackage Include="Shiny.Maui.Shell" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Agents" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Desktop" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Diagram" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.FloorPlan" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Foldables" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Gamepad" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Keyframe" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Markdown" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Office" />
+    <ImpellerPortablePackage Include="Shiny.Gamepad" />
+    <!-- Their net11.0-android builds bring native handlers (Media3, CameraX); the portable builds go through the
+         backend's Impeller adapters (Shiny.Maui.Controls.Camera.Impeller / .MediaElement.Impeller) and the host's AndroidMediaPlatform. -->
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Camera" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.MediaElement" />
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Analysis" />
+    <!-- Its native builds use ML Kit / Vision; the portable one reads barcodes with ZXing from the luminance frames the
+         backend's camera adapter reads back. -->
+    <ImpellerPortablePackage Include="Shiny.Maui.Controls.Analysis.Barcode" />
+  </ItemGroup>
+
+  <!--
+    Assemblies ReadyToRun compiles in full in a CoreCLR Release build (Platform.Maui.Impeller.Android.targets): MAUI's partial
+    ReadyToRun only precompiles what its native-backend profiles name, which leaves the drawn backend to the JIT at
+    startup. An app can add its own (or a library's) by assembly name, or set ImpellerReadyToRunBackend to false:
+
+      <ItemGroup>
+        <ImpellerReadyToRunAssembly Include="MyApp.Shared" />
+      </ItemGroup>
+  -->
+  <PropertyGroup>
+    <ImpellerReadyToRunBackend Condition="'$(ImpellerReadyToRunBackend)' == ''">true</ImpellerReadyToRunBackend>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(ImpellerReadyToRunBackend)' == 'true'">
+    <ImpellerReadyToRunAssembly Include="Platform.Maui.Impeller" />
+    <ImpellerReadyToRunAssembly Include="Platform.Maui.Impeller.Android" />
+    <ImpellerReadyToRunAssembly Include="ImpellerSharp" />
+    <ImpellerReadyToRunAssembly Include="HarfBuzzSharp" />
+    <ImpellerReadyToRunAssembly Include="ImpellerSharp.HarfBuzz" />
+    <ImpellerReadyToRunAssembly Include="Microsoft.Maui.Graphics.Impeller" />
+    <!-- MAUI's portable builds: the code paths the drawn backend takes through them aren't in MAUI's profiles either. -->
+    <ImpellerReadyToRunAssembly Include="Microsoft.Maui" />
+    <ImpellerReadyToRunAssembly Include="Microsoft.Maui.Controls" />
+    <!-- MAUI resolves every Essentials service the host registers at startup (to bridge DI and the static facades). -->
+    <ImpellerReadyToRunAssembly Include="Microsoft.Maui.Essentials" />
+  </ItemGroup>
+</Project>

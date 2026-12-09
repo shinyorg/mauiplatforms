@@ -1,0 +1,121 @@
+<Project>
+  <!--
+    Portable package assets for the Impeller Android host.
+
+    NuGet always resolves the asset folder closest to the project's framework, so MAUI (and libraries built on it) are
+    used in their net11.0-android form: assemblies written for MAUI's Android View handlers. For each ImpellerPortablePackage
+    (defaults and how to change them: Platform.Maui.Impeller.Android.props) this swaps the resolved compile, runtime and
+    satellite assemblies from lib/netX-android* to the same package's portable lib/netX. A platform-only file with no
+    portable counterpart (MAUI's maui.aar, for one) is dropped, so none of the native backend's Java code or Android
+    resources go into the APK.
+  -->
+  <Target Name="_ImpellerUsePortablePackageAssets"
+          AfterTargets="ResolvePackageAssets"
+          Condition="'$(ImpellerUsePortablePackageAssets)' == 'true' And '@(ImpellerPortablePackage)' != ''">
+    <PropertyGroup>
+      <_ImpellerPortableIds>;@(ImpellerPortablePackage->'%(Identity)'->ToLowerInvariant());</_ImpellerPortableIds>
+      <_ImpellerPlatformLibPattern>lib[/\\]net(\d+\.\d+)-android[^/\\]*</_ImpellerPlatformLibPattern>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_ImpellerPlatformCompile Include="@(ResolvedCompileFileDefinitions)"
+                            Condition="$(_ImpellerPortableIds.Contains(';$([System.String]::Copy('%(ResolvedCompileFileDefinitions.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedCompileFileDefinitions.Identity)', '$(_ImpellerPlatformLibPattern)'))" />
+      <_ImpellerPlatformRuntime Include="@(RuntimeCopyLocalItems)"
+                            Condition="$(_ImpellerPortableIds.Contains(';$([System.String]::Copy('%(RuntimeCopyLocalItems.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimeCopyLocalItems.Identity)', '$(_ImpellerPlatformLibPattern)'))" />
+      <_ImpellerPlatformResource Include="@(ResourceCopyLocalItems)"
+                             Condition="$(_ImpellerPortableIds.Contains(';$([System.String]::Copy('%(ResourceCopyLocalItems.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResourceCopyLocalItems.Identity)', '$(_ImpellerPlatformLibPattern)'))" />
+
+      <_ImpellerPlatformCompile>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_ImpellerPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_ImpellerPlatformCompile>
+      <_ImpellerPlatformRuntime>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_ImpellerPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_ImpellerPlatformRuntime>
+      <_ImpellerPlatformResource>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_ImpellerPlatformLibPattern)', 'lib/net$1'))</PortablePath>
+      </_ImpellerPlatformResource>
+
+      <ResolvedCompileFileDefinitions Remove="@(_ImpellerPlatformCompile)" />
+      <RuntimeCopyLocalItems Remove="@(_ImpellerPlatformRuntime)" />
+      <ResourceCopyLocalItems Remove="@(_ImpellerPlatformResource)" />
+      <!-- A transform keeps each item's metadata (NuGetPackageId, DestinationSubPath, ...), which copying needs. -->
+      <_ImpellerPortableCompile Include="@(_ImpellerPlatformCompile->'%(PortablePath)')" />
+      <_ImpellerPortableRuntime Include="@(_ImpellerPlatformRuntime->'%(PortablePath)')" />
+      <_ImpellerPortableResource Include="@(_ImpellerPlatformResource->'%(PortablePath)')" />
+      <ResolvedCompileFileDefinitions Include="@(_ImpellerPortableCompile)" Condition="Exists('%(_ImpellerPortableCompile.Identity)')" />
+      <RuntimeCopyLocalItems Include="@(_ImpellerPortableRuntime)" Condition="Exists('%(_ImpellerPortableRuntime.Identity)')" />
+      <ResourceCopyLocalItems Include="@(_ImpellerPortableResource)" Condition="Exists('%(_ImpellerPortableResource.Identity)')" />
+    </ItemGroup>
+
+    <Message Importance="normal" Text="Impeller Android host: portable assets for @(ImpellerPortablePackage)" />
+  </Target>
+
+  <!--
+    Incremental builds. The Android SDK keeps its own copies of the app's assemblies (obj/.../android/assets) and only
+    refreshes one when the source is newer, and a swapped assembly is usually the older file (both come from the NuGet
+    cache). So whenever the set of swapped assemblies changes, those copies are deleted and made again.
+  -->
+  <Target Name="_ImpellerInvalidatePortablePackageCopies" AfterTargets="ResolvePackageAssets" DependsOnTargets="_ImpellerUsePortablePackageAssets">
+    <PropertyGroup>
+      <_ImpellerPortableMarker>$(IntermediateOutputPath)impeller-portable-assets.txt</_ImpellerPortableMarker>
+      <_ImpellerPortablePrevious Condition="Exists('$(_ImpellerPortableMarker)')">$([System.IO.File]::ReadAllText('$(_ImpellerPortableMarker)').Trim())</_ImpellerPortablePrevious>
+      <!-- One line ('|'-separated): WriteLinesToFile would split a ';' list into lines. -->
+      <_ImpellerPortableCurrent>@(_ImpellerPortableRuntime->'%(Identity)', '|')</_ImpellerPortableCurrent>
+      <_ImpellerPortableChanged Condition="'$(_ImpellerPortablePrevious)' != '$(_ImpellerPortableCurrent)'">true</_ImpellerPortableChanged>
+    </PropertyGroup>
+
+    <RemoveDir Directories="$(IntermediateOutputPath)android/assets" Condition="'$(_ImpellerPortableChanged)' == 'true' And Exists('$(IntermediateOutputPath)android/assets')" />
+    <WriteLinesToFile File="$(_ImpellerPortableMarker)" Lines="$(_ImpellerPortableCurrent)" Overwrite="true"
+                      Condition="'$(_ImpellerPortableChanged)' == 'true'" />
+    <ItemGroup>
+      <FileWrites Include="$(_ImpellerPortableMarker)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    ReadyToRun for the drawn backend. A CoreCLR Release build is composite ReadyToRun, and MAUI makes it partial
+    (crossgen2 in partial mode): only the methods named in MAUI's own profiles are precompiled, and those were recorded from
+    MAUI's native Android backend. The drawn backend's code (and ImpellerSharp's) is in none of them, so it was all JIT
+    compiled at startup. Each ImpellerReadyToRunAssembly (list and opt-out: Platform.Maui.Impeller.Android.props) gets a profile
+    naming every one of its methods, which compiles it in full, like the Android SDK does for the app's main assembly.
+  -->
+  <Target Name="_ImpellerReadyToRunProfileInputs">
+    <ItemGroup>
+      <_ImpellerReadyToRunInput Include="@(ImpellerReadyToRunAssembly->'$(IntermediateLinkDir)%(Identity).dll')" />
+      <!-- An app profile turns off the SDK's own one for the main assembly (it only runs with no other profile). -->
+      <_ImpellerReadyToRunInput Include="$(IntermediateLinkDir)$(TargetName)$(TargetExt)" />
+      <_ImpellerReadyToRunInput Remove="@(_ImpellerReadyToRunInput)" Condition="!Exists('%(Identity)')" />
+      <_ImpellerReadyToRunProfile Include="@(_ImpellerReadyToRunInput->'$(IntermediateOutputPath)impeller-r2r/%(Filename).mibc')" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="_ImpellerGenerateReadyToRunProfiles"
+          AfterTargets="ILLink"
+          BeforeTargets="_PrepareForReadyToRunCompilation"
+          DependsOnTargets="_ImpellerReadyToRunProfileInputs"
+          Condition="'$(PublishReadyToRun)' == 'true' And '$(UseMonoRuntime)' != 'true' And '$(PublishTrimmed)' == 'true' And '$(RunILLink)' != 'false' And $(PublishReadyToRunCrossgen2ExtraArgs.Contains('--partial')) And '@(ImpellerReadyToRunAssembly)' != ''"
+          Inputs="@(_ImpellerReadyToRunInput)"
+          Outputs="@(_ImpellerReadyToRunProfile)">
+    <MakeDir Directories="$(IntermediateOutputPath)impeller-r2r" />
+    <GenerateMibcProfile MainAssembly="%(_ImpellerReadyToRunInput.Identity)" OutputFile="$(IntermediateOutputPath)impeller-r2r/%(_ImpellerReadyToRunInput.Filename).mibc" />
+    <!-- Item groups of a target skipped as up to date still run, so incremental builds keep the profiles. -->
+    <ItemGroup>
+      <PublishReadyToRunPgoFiles Include="@(_ImpellerReadyToRunProfile)" Condition="Exists('%(Identity)')" />
+      <FileWrites Include="@(_ImpellerReadyToRunProfile)" />
+    </ItemGroup>
+  </Target>
+  <!-- libimpeller.so for each ABI the app builds for (Android RIDs: android-arm64, android-x64, android-arm). -->
+  <Target Name="_ImpellerAddNativeLibrary" BeforeTargets="PrepareForBuild" Condition="'$(AndroidApplication)' == 'true'">
+    <PropertyGroup>
+      <!-- The native package (Platform.Maui.Impeller.Native.Android) sets ImpellerNativeRoot; this repo uses artifacts/impeller. -->
+      <ImpellerNativeRoot Condition="'$(ImpellerNativeRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../artifacts/impeller'))</ImpellerNativeRoot>
+    </PropertyGroup>
+    <ItemGroup>
+      <_ImpellerAndroidAbi Include="arm64-v8a" Rid="android-arm64" />
+      <_ImpellerAndroidAbi Include="x86_64" Rid="android-x64" />
+      <_ImpellerAndroidAbi Include="armeabi-v7a" Rid="android-arm" />
+      <AndroidNativeLibrary Include="$(ImpellerNativeRoot)/%(_ImpellerAndroidAbi.Rid)/lib/libimpeller.so" Abi="%(_ImpellerAndroidAbi.Identity)" Condition="Exists('$(ImpellerNativeRoot)/%(_ImpellerAndroidAbi.Rid)/lib/libimpeller.so')" />
+    </ItemGroup>
+    <Warning Condition="'@(AndroidNativeLibrary)' == ''" Text="libimpeller.so wasn't found under $(ImpellerNativeRoot): run eng/impeller/fetch-natives.sh android-arm64 android-x64 android-arm." />
+  </Target>
+</Project>

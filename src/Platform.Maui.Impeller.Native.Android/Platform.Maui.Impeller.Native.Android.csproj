@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <PackageId>Platform.Maui.Impeller.Native.Android</PackageId>
+        <Description>Flutter's Impeller (libimpeller.so for arm64-v8a, x86_64 and armeabi-v7a, OpenGL ES) for Platform.Maui.Impeller.Android, built from AvaloniaUI/flutter with the patches of shinyorg/impeller-builder.</Description>
+        <ImpellerNativeLicenseRid>android-arm64</ImpellerNativeLicenseRid>
+    </PropertyGroup>
+    <Import Project="../Platform.Maui.Impeller.Native/Platform.Maui.Impeller.Native.props" />
+
+    <ItemGroup>
+        <_ImpellerNative Include="$(ImpellerArtifacts)/android-arm64/lib/libimpeller.so" Condition="Exists('$(ImpellerArtifacts)/android-arm64/lib/libimpeller.so')" PackagePath="native/android-arm64/lib" />
+        <_ImpellerNative Include="$(ImpellerArtifacts)/android-x64/lib/libimpeller.so" Condition="Exists('$(ImpellerArtifacts)/android-x64/lib/libimpeller.so')" PackagePath="native/android-x64/lib" />
+        <_ImpellerNative Include="$(ImpellerArtifacts)/android-arm/lib/libimpeller.so" Condition="Exists('$(ImpellerArtifacts)/android-arm/lib/libimpeller.so')" PackagePath="native/android-arm/lib" />
+        <None Include="@(_ImpellerNative)" Pack="true" />
+    </ItemGroup>
+
+</Project>

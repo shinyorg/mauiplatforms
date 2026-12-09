@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="../../../src/Platform.Maui.Impeller.Android/buildTransitive/Platform.Maui.Impeller.Android.props" />
+
+    <!-- No UseMaui: MAUI's packages are referenced directly (through the shared gallery and the host), so none of the
+         native Android backend's build steps run. The host swaps MAUI's Android assemblies for its portable ones. -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-android</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+        <RootNamespace>SampleImpeller.Android</RootNamespace>
+        <ApplicationId>org.shiny.impeller.sample</ApplicationId>
+        <ApplicationTitle>MAUI Impeller</ApplicationTitle>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <!-- The gallery's fonts, images and raw assets, shared with the web sample, as Android assets. -->
+    <ItemGroup>
+        <AndroidAsset Include="..\..\SampleWeb\Resources\Fonts\*.ttf" Link="Assets\%(Filename)%(Extension)" />
+        <AndroidAsset Include="..\..\SampleWeb\Resources\Images\*" Link="Assets\%(Filename)%(Extension)" />
+        <AndroidAsset Include="..\..\SampleWeb\Resources\Raw\*.*" Link="Assets\%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <!-- The splash screen, as in a MAUI app: MainActivity's theme is Maui.SplashTheme, and MAUI's Resizetizer turns this
+         into its image and color. It shows until the gallery's first frame. -->
+    <ItemGroup>
+        <MauiSplashScreen Include="..\..\SampleWeb\Resources\Splash\splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Impeller.Android\Platform.Maui.Impeller.Android.csproj" />
+        <ProjectReference Include="..\SampleImpeller.Shared\SampleImpeller.Shared.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Impeller backend, enforced at build time (see NoReflection.props for samples). -->
+    <PropertyGroup>
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+    </PropertyGroup>
+    <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- Package consumers get these from the package's build folder; a project reference imports them. -->
+    <Import Project="../../../src/Platform.Maui.Impeller.Android/buildTransitive/Platform.Maui.Impeller.Android.targets" />
+
+</Project>
