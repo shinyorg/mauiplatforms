@@ -23,11 +23,7 @@
       "src\\Platform.Maui.Impeller.Linux.Essentials\\Platform.Maui.Impeller.Linux.Essentials.csproj",
       "src\\Platform.Maui.Impeller.Native.Linux\\Platform.Maui.Impeller.Native.Linux.csproj",
       "samples\\SampleImpeller\\SampleImpeller.Linux\\SampleImpeller.Linux.csproj",
-      "src\\Platform.Maui.Impeller.Windows\\Platform.Maui.Impeller.Windows.csproj",
-      "src\\Platform.Maui.Impeller.Windows.Essentials\\Platform.Maui.Impeller.Windows.Essentials.csproj",
-      "src\\Platform.Maui.Impeller.Native.Windows\\Platform.Maui.Impeller.Native.Windows.csproj",
-      "src\\Platform.Maui.Impeller.Native.Web\\Platform.Maui.Impeller.Native.Web.csproj",
-      "samples\\SampleImpeller\\SampleImpeller.Windows\\SampleImpeller.Windows.csproj"
+      "src\\Platform.Maui.Impeller.Native.Web\\Platform.Maui.Impeller.Native.Web.csproj"
     ]
   }
 }

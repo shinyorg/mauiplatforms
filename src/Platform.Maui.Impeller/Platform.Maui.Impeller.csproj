@@ -19,7 +19,6 @@
         <InternalsVisibleTo Include="Platform.Maui.Impeller.iOS" />
         <InternalsVisibleTo Include="Platform.Maui.Impeller.Android" />
         <InternalsVisibleTo Include="Platform.Maui.Impeller.Linux" />
-        <InternalsVisibleTo Include="Platform.Maui.Impeller.Windows" />
         <InternalsVisibleTo Include="Platform.Maui.Impeller.Web" />
         <InternalsVisibleTo Include="Platform.Maui.Impeller.Tests" />
     </ItemGroup>

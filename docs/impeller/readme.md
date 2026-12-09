@@ -14,10 +14,9 @@ Platform.Maui.Skia, which is unchanged. An Impeller app ships no libSkiaSharp.
 | `src/Platform.Maui.Impeller.MacOS` (+ `.Essentials`) | The AppKit host: an `MTKView` per window whose drawables Impeller wraps, with input, IME, menus and accessibility, plus macOS Essentials. |
 | `src/Platform.Maui.Impeller.Android` | The Android host: one process-wide EGL context (OpenGL ES 3) with Impeller's GLES context on it and an EGL window surface per activity. Fonts from the NDK's `AFontMatcher` (Android 10+, `fonts.xml` before), images through `BitmapFactory`, color emoji drawn by Android's text stack, and decoder/camera frames copied from their external OES texture into a 2D texture Impeller adopts. |
 | `src/Platform.Maui.Impeller.Linux` (+ `.Essentials`) | The GTK 4 host: a `GtkGLArea` asked for an OpenGL ES context. Fonts through fontconfig, images through GdkPixbuf. Noto Color Emoji draws directly. |
-| `src/Platform.Maui.Impeller.Windows` (+ `.Essentials`) | The Win32 host: Impeller's OpenGL ES backend on ANGLE over Direct3D 11 (`Avalonia.Angle.Windows.Natives`), as Flutter draws on Windows, so it also runs in VMs and RDP sessions without Vulkan. Fonts from the registry with Windows' font-link fallback chain, images through GDI+. |
 | `src/Platform.Maui.Impeller.Web` (+ `.Essentials`) | The browser host: WebGL2, with libimpeller.a linked into `dotnet.native.wasm` (built with .NET's own Emscripten). |
-| `src/Platform.Maui.Impeller.Native.*` | Impeller itself per platform (macOS, iOS, Android, Linux, Windows, Web), packed from `artifacts/impeller`. |
-| `samples/SampleImpeller` | The MAUI gallery's backend-neutral pages (40), copied from SampleSkia with Skia's names ported, and heads for macOS, iOS, Android, Linux, Windows and web. `ImpellerSmoke.MacOS` is a bare AppKit window drawing with the raw binding. No web views and no Skia-specific controls. |
+| `src/Platform.Maui.Impeller.Native.*` | Impeller itself per platform (macOS, iOS, Android, Linux, Web), packed from `artifacts/impeller`. |
+| `samples/SampleImpeller` | The MAUI gallery's backend-neutral pages (40), copied from SampleSkia with Skia's names ported, and heads for macOS, iOS, Android, Linux and web. `ImpellerSmoke.MacOS` is a bare AppKit window drawing with the raw binding. No web views and no Skia-specific controls. |
 | `tools/ImpellerBindingGen` | Regenerates the binding from a header. |
 | `eng/impeller` | `impeller.lock.json` pins one native build. `fetch-natives.sh [rid...]` downloads it into `artifacts/impeller/<rid>` and verifies its SHA-256 checksums and header hash. |
 
@@ -112,7 +111,7 @@ Where Impeller lacks a Skia feature, the canvas builds it from parts:
 ## Status
 
 All 40 gallery pages open and render with no backend errors on macOS, Android (emulator, API 37), Linux (Ubuntu 24.04
-container, Mesa llvmpipe over EGL) and Windows 11 (Parallels, ANGLE on Direct3D 11); the gallery also runs on the iOS
+container, Mesa llvmpipe over EGL); the gallery also runs on the iOS
 simulator and in Chrome over WebGL2. Side by side with the Skia gallery they match on these
 pages: controls, layouts, shapes, transforms, the Maui.Graphics canvas and charts, gradients, dashes, caps and joins,
 images (URI, PNG, SVG), CollectionView, Shell and FlyoutPage, Arabic and emoji.
@@ -147,6 +146,7 @@ at `/impeller/` on GitHub Pages. Between releases, builds are `$(ImpellerNextVer
    macOS jobs to runner capacity), then bump `impeller.lock.json` to that release. Until then the Android, Linux and
    Windows natives here come from that run's artifacts.
 2. **Media on Android:** the OES copy is written but no gallery page plays video yet.
-3. **Windows Essentials:** MediaPicker isn't implemented (also missing in the Skia Windows Essentials).
+3. **Windows:** left out for now (to come back to). When it returns: Impeller's OpenGL ES backend on Google's ANGLE
+   (Direct3D 11) built from Flutter's own tree, which also works in VMs without Vulkan.
 4. **Integrations for the fuller gallery** (Shiny Controls tabs), leaving out anything Skia-specific; never packed.
 5. **Tests:** a copied subset of `tests/Platform.Maui.Skia.Tests` (layout, text, damage, paths) that needs no GPU.

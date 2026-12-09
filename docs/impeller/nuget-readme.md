@@ -11,9 +11,8 @@ the whole UI into it, so you get the same pixels on every platform from MAUI's o
 | `Platform.Maui.Impeller.iOS` | iOS (UIKit) host, Metal |
 | `Platform.Maui.Impeller.Android` | Android host, OpenGL ES |
 | `Platform.Maui.Impeller.Linux` | Linux host, GTK 4 with OpenGL ES |
-| `Platform.Maui.Impeller.Windows` | Windows (Win32) host, OpenGL ES on ANGLE (Direct3D 11), as Flutter draws on Windows |
 | `Platform.Maui.Impeller.Web` | Browser (WebAssembly) host, WebGL2 |
-| `Platform.Maui.Impeller.*.Essentials` | MAUI Essentials for the macOS, Linux, Windows and web hosts |
+| `Platform.Maui.Impeller.*.Essentials` | MAUI Essentials for the macOS, Linux and web hosts |
 | `Platform.Maui.Impeller.Native.*` | Impeller itself for each platform (a dependency of the host packages) |
 
 ## Getting started
@@ -23,7 +22,7 @@ for your `App`:
 
 ```csharp
 var builder = MauiApp.CreateBuilder();
-builder.UseMauiAppImpellerMacOS(_ => new App());   // or UseMauiAppImpellerIos / ...Android / ...Linux / ...Windows / ...Web
+builder.UseMauiAppImpellerMacOS(_ => new App());   // or UseMauiAppImpellerIos / ...Android / ...Linux / ...Web
 return builder.Build();
 ```
 

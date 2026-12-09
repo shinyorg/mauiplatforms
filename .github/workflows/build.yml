@@ -402,7 +402,7 @@ jobs:
       # its SHA256SUMS and the pinned impeller.h, into artifacts/impeller for the native packages.
       env:
         GH_TOKEN: ${{ github.token }}
-      run: eng/impeller/fetch-natives.sh osx-arm64 osx-x64 ios linux-x64 linux-arm64 win-x64 win-arm64 android-arm64 android-arm android-x64 browser-wasm
+      run: eng/impeller/fetch-natives.sh osx-arm64 osx-x64 ios linux-x64 linux-arm64 android-arm64 android-arm android-x64 browser-wasm
 
     - name: Build and Pack
       run: dotnet build impeller-release.slnf -c Release -p:ImpellerReleaseVersion=${{ steps.version.outputs.version }}
