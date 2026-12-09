@@ -5,7 +5,10 @@
              owned-handle helpers the backend builds on. The native library comes from the host packages. -->
         <!-- The Apple mobile builds load impeller.framework by its path, the browser build calls into libimpeller.a linked into
              dotnet.native.wasm; the rest load libimpeller / impeller.dll by name. -->
-        <TargetFrameworks>$(BaseTargetFramework);$(BaseTargetFramework)-ios;$(WebTargetFramework)</TargetFrameworks>
+        <TargetFrameworks>$(BaseTargetFramework);$(WebTargetFramework)</TargetFrameworks>
+        <!-- The iOS build (its P/Invokes name the framework) needs the iOS workload, which Linux can't install: web-only
+             builds on Linux (the Web Samples workflow) leave it out. Packing runs on macOS and includes it. -->
+        <TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('Linux'))">$(BaseTargetFramework);$(BaseTargetFramework)-ios;$(WebTargetFramework)</TargetFrameworks>
         <SupportedOSPlatformVersion Condition="$(TargetFramework.Contains('-ios'))">15.0</SupportedOSPlatformVersion>
         <RootNamespace>Microsoft.Maui.Platform.Impeller.Interop</RootNamespace>
         <PackageId>Platform.Maui.Impeller.Interop</PackageId>
