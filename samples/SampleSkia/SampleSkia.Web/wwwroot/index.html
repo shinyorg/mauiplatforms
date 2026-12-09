@@ -31,6 +31,18 @@
         #backend-switch .renderers > a:hover { background: rgba(255, 255, 255, .14); }
         #backend-switch small { font-size: 10px; font-weight: 500; opacity: .72; }
         #backend-switch .renderers > span[aria-current="page"] { background: #9B87FF; color: #120F1E; }
+        #backend-switch .brand {
+            display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 14px;
+            background: rgba(27, 21, 48, .9); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 6px 24px rgba(27, 21, 48, .35), 0 0 0 1px rgba(155, 135, 255, .5);
+        }
+        #backend-switch .brand a {
+            display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px;
+            color: #EEEAFB; text-decoration: none; white-space: nowrap;
+        }
+        #backend-switch .brand a:hover { background: rgba(255, 255, 255, .14); }
+        #backend-switch .brand img { width: 22px; height: 22px; border-radius: 5px; }
+        #backend-switch .brand svg { width: 20px; height: 20px; fill: currentColor; }
         #backend-switch .runner {
             display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 14px; border-radius: 14px;
             background: linear-gradient(135deg, #5B3FE0, #9B87FF); color: #FFFFFF; text-decoration: none; white-space: nowrap;
@@ -48,6 +60,7 @@
         @media (max-width: 720px) {
             #backend-switch:not(.inline) { top: auto; bottom: 10px; right: 50%; transform: translateX(50%); }
             #backend-switch small, #backend-switch .label { display: none; }
+            #backend-switch .brand a { font-size: 0; gap: 0; }
         }
     </style>
     <!-- Filled at build time with the .NET runtime scripts' content-hashed names (OverrideHtmlAssetPlaceholders), and the
@@ -67,6 +80,10 @@
          (Platform.Maui.Graphics.Web) under graphics/. Runner links to the MAUI Web Runner under runner/
          (tools/MauiWebRunner), which runs a MAUI app's APK or IPA in the browser. -->
     <nav id="backend-switch" aria-label="The gallery's renderers, and the MAUI Web Runner">
+        <div class="brand" role="group" aria-label="Shiny">
+            <a href="https://shinylib.net/mauiplatforms/" title="Shiny MAUI Platforms documentation on shinylib.net"><img src="shiny-logo.png" alt="" />shinylib.net</a>
+            <a href="https://github.com/shinyorg/mauiplatforms" title="The source on GitHub (shinyorg/mauiplatforms)" aria-label="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+        </div>
         <div class="renderers" role="group" aria-label="The same gallery, rendered with">
             <span class="label">Rendered with</span>
             <a href="../" title="The MAUI gallery rendered as HTML elements (Platform.Maui.Web)">DOM<small>HTML elements</small></a>
