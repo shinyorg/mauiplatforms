@@ -41,6 +41,8 @@
 
         <!-- The Impeller-drawn backend (Platform.Maui.Impeller*): its own version, released by impeller-vX.Y.Z tags (none yet). -->
         <ImpellerNextVersion>0.1.0</ImpellerNextVersion>
+        <!-- ANGLE for the Impeller Windows host (Avalonia's build: EGL and OpenGL ES in av_libglesv2.dll, BSD). -->
+        <ImpellerAngleVersion>2.1.27548.20260419</ImpellerAngleVersion>
         <ImpellerPackageVersion Condition="'$(ImpellerReleaseVersion)' != ''">$(ImpellerReleaseVersion)</ImpellerPackageVersion>
         <ImpellerPackageVersion Condition="'$(ImpellerReleaseVersion)' == ''">$(ImpellerNextVersion)-$(PreviewLabel)</ImpellerPackageVersion>
         <Description>MAUI Platforms</Description>
