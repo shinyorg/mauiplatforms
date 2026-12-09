@@ -47,11 +47,11 @@ public partial class ChatTemplateViewModel : ObservableObject
 
     [RelayCommand]
     async Task Action(ChatMessage msg)
-        => await Shell.Current.DisplayAlert("Action", $"You accepted: \"{msg.Body}\"", "OK");
+        => await Shell.Current.DisplayAlertAsync("Action", $"You accepted: \"{msg.Body}\"", "OK");
 
     [RelayCommand]
     async Task Dismiss(ChatMessage msg)
-        => await Shell.Current.DisplayAlert("Dismissed", "Dismissed.", "OK");
+        => await Shell.Current.DisplayAlertAsync("Dismissed", "Dismissed.", "OK");
 }
 
 
