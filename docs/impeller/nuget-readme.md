@@ -1,0 +1,37 @@
+# Platform.Maui.Impeller (preview)
+
+A .NET MAUI backend drawn entirely by Flutter's Impeller renderer. Each window is one GPU surface, and Impeller draws
+the whole UI into it, so you get the same pixels on every platform from MAUI's own layout and your existing pages.
+
+| Package | What it is |
+|---|---|
+| `Platform.Maui.Impeller` | The platform-agnostic core: scene, input, text, drawn controls and handlers |
+| `Platform.Maui.Impeller.Interop` | The generated binding of Impeller's C API |
+| `Platform.Maui.Impeller.MacOS` | macOS (AppKit) host, Metal |
+| `Platform.Maui.Impeller.iOS` | iOS (UIKit) host, Metal |
+| `Platform.Maui.Impeller.Android` | Android host, OpenGL ES |
+| `Platform.Maui.Impeller.Linux` | Linux host, GTK 4 with OpenGL ES |
+| `Platform.Maui.Impeller.Windows` | Windows (Win32) host, OpenGL ES on ANGLE (Direct3D 11), as Flutter draws on Windows |
+| `Platform.Maui.Impeller.Web` | Browser (WebAssembly) host, WebGL2 |
+| `Platform.Maui.Impeller.*.Essentials` | MAUI Essentials for the macOS, Linux, Windows and web hosts |
+| `Platform.Maui.Impeller.Native.*` | Impeller itself for each platform (a dependency of the host packages) |
+
+## Getting started
+
+Reference the host package for your platform. Then start the app with the host's builder method, passing a factory
+for your `App`:
+
+```csharp
+var builder = MauiApp.CreateBuilder();
+builder.UseMauiAppImpellerMacOS(_ => new App());   // or UseMauiAppImpellerIos / ...Android / ...Linux / ...Windows / ...Web
+return builder.Build();
+```
+
+`OperatingSystem.IsImpeller()` returns true once a host's `UseMauiAppImpeller...` has run, so shared code can tell it
+is on the Impeller backend.
+
+There's no SkiaSharp in an Impeller app. The backend uses no reflection and is trim and AOT friendly. It doesn't
+include web views (WebView, HybridWebView), which show a placeholder.
+
+This is a preview, so expect gaps and changes between versions. You'll find the documentation and the status of each
+platform at https://github.com/shinyorg/mauiplatforms/tree/main/docs/impeller.

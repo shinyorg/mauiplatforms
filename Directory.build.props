@@ -72,8 +72,10 @@
 
     <ItemGroup>
         <None Include="$(MSBuildThisFileDirectory)nuget.png" Pack="true" PackagePath="icon.png" />
-        <None Include="$(MSBuildThisFileDirectory)readme.md" Pack="true" PackagePath="\" Condition="!$(MSBuildProjectName.StartsWith('Platform.Maui.Skia'))" />
+        <None Include="$(MSBuildThisFileDirectory)readme.md" Pack="true" PackagePath="\" Condition="!$(MSBuildProjectName.StartsWith('Platform.Maui.Skia')) And !$(MSBuildProjectName.StartsWith('Platform.Maui.Impeller'))" />
         <!-- The Skia packages get their own readme on nuget.org. -->
         <None Include="$(MSBuildThisFileDirectory)docs/skia/nuget-readme.md" Pack="true" PackagePath="\readme.md" Condition="$(MSBuildProjectName.StartsWith('Platform.Maui.Skia'))" />
+        <!-- And the Impeller packages theirs. -->
+        <None Include="$(MSBuildThisFileDirectory)docs/impeller/nuget-readme.md" Pack="true" PackagePath="\readme.md" Condition="$(MSBuildProjectName.StartsWith('Platform.Maui.Impeller'))" />
     </ItemGroup>
 </Project>

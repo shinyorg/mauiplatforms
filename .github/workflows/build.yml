@@ -12,7 +12,11 @@
 # - Pushing a tag skia-vX.Y.Z (e.g. skia-v0.1.0-beta.1) runs only the skia-release job: it publishes the Skia-drawn
 #   backend's packages (Platform.Maui.Skia*) at exactly X.Y.Z, and nothing of tvOS or web. A vX.Y.Z tag never
 #   publishes the Skia packages (build.slnf doesn't contain them).
-# NextVersion and SkiaNextVersion live in Directory.build.props.
+# - Pushing a tag impeller-vX.Y.Z (e.g. impeller-v0.1.0-beta.1) runs only the impeller-release job: it publishes the
+#   Impeller-drawn backend's packages (Platform.Maui.Impeller*, impeller-release.slnf) at exactly X.Y.Z, with the native
+#   packages built from the shinyorg/impeller-builder release pinned in eng/impeller/impeller.lock.json. Neither a v nor
+#   a skia-v tag publishes them. A successful Impeller release also deploys the Impeller web gallery at .../impeller/.
+# NextVersion, SkiaNextVersion and ImpellerNextVersion live in Directory.build.props.
 
 on:
   workflow_dispatch:
@@ -24,6 +28,7 @@ on:
     tags:
     - 'v*'
     - 'skia-v*'
+    - 'impeller-v*'
   pull_request:
     branches:
     - 'v*'
@@ -35,8 +40,8 @@ concurrency:
 
 jobs:
   build:
-    # A skia-v tag is the Skia packages' release alone (skia-release below).
-    if: ${{ !startsWith(github.ref, 'refs/tags/skia-v') }}
+    # A skia-v or impeller-v tag is that backend's release alone (skia-release / impeller-release below).
+    if: ${{ !startsWith(github.ref, 'refs/tags/skia-v') && !startsWith(github.ref, 'refs/tags/impeller-v') }}
     permissions:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create GitHub Releases for tags
@@ -198,8 +203,8 @@ jobs:
 
   # After a successful release (either tag), builds the web samples from the tagged commit for GitHub Pages.
   release-samples:
-    needs: [build, skia-release]
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && !contains(needs.*.result, 'failure') && (needs.build.result == 'success' || needs.skia-release.result == 'success') }}
+    needs: [build, skia-release, impeller-release]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && !contains(needs.*.result, 'failure') && (needs.build.result == 'success' || needs.skia-release.result == 'success' || needs.impeller-release.result == 'success') }}
     runs-on: xcode-27
 
     steps:
@@ -226,6 +231,20 @@ jobs:
       # AOT-compiled; the backend's targets leave SkiaSharp.dll to the interpreter (docs/skia/web-aot.md).
       run: dotnet publish samples/SampleSkia/SampleSkia.Web/SampleSkia.Web.csproj -c Release -o artifacts/SampleSkia -p:GeneratePackageOnBuild=false
 
+    - name: Fetch Impeller Web Native
+      # libimpeller.a for the Impeller gallery, from the pinned impeller-builder release. Without it (no release yet)
+      # the site is deployed without the Impeller gallery.
+      id: impeller-native
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: eng/impeller/fetch-natives.sh browser-wasm
+
+    - name: Publish Impeller Web Sample
+      if: ${{ steps.impeller-native.outcome == 'success' }}
+      # Interpreted (no AOT): verified that way; the web host links libimpeller.a into dotnet.native.wasm.
+      run: dotnet publish samples/SampleImpeller/SampleImpeller.Web/SampleImpeller.Web.csproj -c Release -o artifacts/SampleImpeller -p:GeneratePackageOnBuild=false -p:RunAOTCompilation=false
+
     - name: Prepare GitHub Pages Site
       # Pages can't serve the precompressed .br/.gz copies, so they're left out. Relative URLs in index.html and
       # main.js let the app run below the site root (/mauiplatforms/). The Skia gallery is its own app in skia/
@@ -234,6 +253,7 @@ jobs:
         mkdir -p artifacts/pages
         rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleWeb/wwwroot/ artifacts/pages/
         rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleSkia/wwwroot/ artifacts/pages/skia/
+        if [[ -d artifacts/SampleImpeller/wwwroot ]]; then rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleImpeller/wwwroot/ artifacts/pages/impeller/; fi
         touch artifacts/pages/.nojekyll
 
     - name: Post GitHub Pages Site
@@ -330,3 +350,83 @@ jobs:
         flags=(--title "$GITHUB_REF_NAME" --generate-notes)
         if [[ "${{ steps.version.outputs.prerelease }}" == "true" ]]; then flags+=(--prerelease); fi
         gh release create "$GITHUB_REF_NAME" "${flags[@]}" artifacts/nuget/*.nupkg artifacts/nuget/*.snupkg
+
+  # The Impeller-drawn backend's release: only for an impeller-vX.Y.Z tag, publishing exactly X.Y.Z of the packages in
+  # impeller-release.slnf (the hosts, Essentials, core, interop and Platform.Maui.Impeller.Native.* packages). Its
+  # version is separate from tvOS, web and Skia (ImpellerReleaseVersion). Integration libraries for custom renderers are
+  # never packed (IsPackable=false), so they never appear here.
+  impeller-release:
+    if: ${{ startsWith(github.ref, 'refs/tags/impeller-v') }}
+    permissions:
+      id-token: write   # required for NuGet trusted publishing (OIDC)
+      contents: write   # required to create the GitHub Release
+
+    runs-on: xcode-27
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+          fetch-depth: 0
+
+    - name: Select Xcode
+      run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
+
+    - name: Setup .NET 11.0
+      uses: actions/setup-dotnet@v6
+      with:
+          dotnet-version: '11.0.x'
+
+    - name: Setup Java (Android)
+      uses: actions/setup-java@v5
+      with:
+        distribution: 'microsoft'
+        java-version: '21'
+
+    - name: Add .NET Workloads
+      run: dotnet workload install maui macos wasm-tools
+
+    - name: Android SDK
+      run: dotnet build src/Platform.Maui.Impeller.Android/Platform.Maui.Impeller.Android.csproj -t:InstallAndroidDependencies -p:AcceptAndroidSDKLicenses=True -p:GeneratePackageOnBuild=false
+
+    - name: Version
+      id: version
+      run: |
+        version="${GITHUB_REF_NAME#impeller-v}"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        if [[ "$version" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
+        echo "Impeller release $version"
+
+    - name: Fetch Impeller Natives
+      # Every platform's build of the pinned impeller-builder release (eng/impeller/impeller.lock.json), checked against
+      # its SHA256SUMS and the pinned impeller.h, into artifacts/impeller for the native packages.
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: eng/impeller/fetch-natives.sh osx-arm64 osx-x64 ios linux-x64 linux-arm64 win-x64 win-arm64 android-arm64 android-arm android-x64 browser-wasm
+
+    - name: Build and Pack
+      run: dotnet build impeller-release.slnf -c Release -p:ImpellerReleaseVersion=${{ steps.version.outputs.version }}
+
+    - name: Check Package Versions
+      # Every package in artifacts/nuget must be an Impeller package at the tag's version.
+      run: |
+        ls artifacts/nuget
+        bad=$(ls artifacts/nuget/*.nupkg | grep -v -E "/Platform\.Maui\.Impeller(\.[A-Za-z]+)*\.${{ steps.version.outputs.version }}\.nupkg$" || true)
+        if [[ -n "$bad" ]]; then echo "Unexpected packages: $bad"; exit 1; fi
+
+    - name: NuGet Login (OIDC)
+      id: nuget-login
+      uses: NuGet/login@v1
+      with:
+        user: aritchie
+
+    - name: Publish NuGets
+      run: dotnet nuget push "artifacts/nuget/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }} --skip-duplicate
+
+    - name: Create GitHub Release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        flags=(--title "$GITHUB_REF_NAME" --generate-notes)
+        if [[ "${{ steps.version.outputs.prerelease }}" == "true" ]]; then flags+=(--prerelease); fi
+        gh release create "$GITHUB_REF_NAME" "${flags[@]}" artifacts/nuget/*.nupkg $(ls artifacts/nuget/*.snupkg 2>/dev/null)

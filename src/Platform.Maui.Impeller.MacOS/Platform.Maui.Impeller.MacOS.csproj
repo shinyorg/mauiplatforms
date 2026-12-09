@@ -16,7 +16,7 @@
     <ItemGroup>
         <ProjectReference Include="..\Platform.Maui.Impeller\Platform.Maui.Impeller.csproj" />
         <!-- The native library: a package dependency when packed (this repo's builds use artifacts/impeller). -->
-        <ProjectReference Include="..\Platform.Maui.Impeller.Native.macOS\Platform.Maui.Impeller.Native.macOS.csproj" ReferenceOutputAssembly="false" Private="false" />
+        <ProjectReference Include="..\Platform.Maui.Impeller.Native.macOS\Platform.Maui.Impeller.Native.macOS.csproj" />
     </ItemGroup>
 
     <!-- AVFoundation media and cameras shared by the Apple hosts (macOS and iOS): compiled into each, see
