@@ -18,7 +18,11 @@
       "samples\\SampleImpeller\\SampleImpeller.Web\\SampleImpeller.Web.csproj",
       "src\\Platform.Maui.Impeller.Android\\Platform.Maui.Impeller.Android.csproj",
       "src\\Platform.Maui.Impeller.Native.Android\\Platform.Maui.Impeller.Native.Android.csproj",
-      "samples\\SampleImpeller\\SampleImpeller.Android\\SampleImpeller.Android.csproj"
+      "samples\\SampleImpeller\\SampleImpeller.Android\\SampleImpeller.Android.csproj",
+      "src\\Platform.Maui.Impeller.Linux\\Platform.Maui.Impeller.Linux.csproj",
+      "src\\Platform.Maui.Impeller.Linux.Essentials\\Platform.Maui.Impeller.Linux.Essentials.csproj",
+      "src\\Platform.Maui.Impeller.Native.Linux\\Platform.Maui.Impeller.Native.Linux.csproj",
+      "samples\\SampleImpeller\\SampleImpeller.Linux\\SampleImpeller.Linux.csproj"
     ]
   }
 }

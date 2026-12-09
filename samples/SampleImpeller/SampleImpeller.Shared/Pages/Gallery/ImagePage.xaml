@@ -8,7 +8,7 @@
             <Label Text="🖼️ Image Showcase"
                    FontSize="28"
                    FontAttributes="Bold" />
-            <Label Text="This page demonstrates URI, file, font, stream, opacity, and animated image sources on the Skia backend."
+            <Label Text="This page demonstrates URI, file, font, stream, opacity, and animated image sources on the Impeller backend."
                    FontSize="14"
                    TextColor="Gray" />
 

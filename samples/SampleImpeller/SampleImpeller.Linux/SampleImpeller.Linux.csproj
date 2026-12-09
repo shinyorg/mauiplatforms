@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- Plain net11.0: there is no Linux target framework. Publish for a machine with a runtime identifier
+             (linux-x64 or linux-arm64), self-contained or not; see docs/impeller/readme.md. -->
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>SampleImpeller.Linux</RootNamespace>
+        <ApplicationId>org.shiny.impeller.sample</ApplicationId>
+        <ApplicationTitle>MAUI Impeller</ApplicationTitle>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <!-- The gallery's fonts, images and raw assets, shared with the web sample, next to the executable (where the
+         backend and FileSystem.OpenAppPackageFileAsync look for them). -->
+    <ItemGroup>
+        <Content Include="..\..\SampleWeb\Resources\Fonts\*.ttf" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleWeb\Resources\Images\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleWeb\Resources\Raw\*.*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Impeller.Linux\Platform.Maui.Impeller.Linux.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Impeller.Linux.Essentials\Platform.Maui.Impeller.Linux.Essentials.csproj" />
+        <ProjectReference Include="..\SampleImpeller.Shared\SampleImpeller.Shared.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Impeller backend, enforced at build time (see NoReflection.props for samples). -->
+    <PropertyGroup>
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+    </PropertyGroup>
+    <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- Package consumers get this from the package's build folder; a project reference imports it. -->
+    <Import Project="../../../src/Platform.Maui.Impeller.Linux/buildTransitive/Platform.Maui.Impeller.Linux.targets" />
+
+</Project>

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Essentials.Impeller.Linux</RootNamespace>
+        <PackageId>Platform.Maui.Impeller.Linux.Essentials</PackageId>
+        <PackageVersion>$(ImpellerPackageVersion)</PackageVersion>
+        <Description>MAUI Essentials for Platform.Maui.Impeller.Linux, the Impeller-drawn GTK 4 host: preferences, secure storage (Secret Service), device info, connectivity, clipboard, launcher, file and media pickers, geolocation (GeoClue), text to speech and more using GTK 4, freedesktop.org tools and APIs. Adapted from dotnet/maui-labs' Linux GTK 4 Essentials; no reflection.</Description>
+        <PackageTags>$(PackageTags) impeller linux gtk gtk4 essentials</PackageTags>
+        <IsTrimmable>true</IsTrimmable>
+        <Nullable>enable</Nullable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Essentials" Version="$(MauiVersion)" />
+        <PackageReference Include="GirCore.Gtk-4.0" Version="$(GirCoreVersion)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Impeller.Linux\Platform.Maui.Impeller.Linux.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Impeller backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>
