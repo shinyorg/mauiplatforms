@@ -259,7 +259,7 @@ public class SkiaNavigationBar : SkiaView
 
 	Color? _barTextColor;
 
-	/// <summary>Draws the hairline under the bar.</summary>
+	/// <summary>Draws the hairline under the bar (where the theme's <see cref="SkiaControlStyle.NavigationBarSeparator"/> asks for one).</summary>
 	public bool ShowSeparator { get; set; } = true;
 
 	protected override bool HitTestSelf(Point point) => true;
@@ -372,7 +372,8 @@ public class SkiaNavigationBar : SkiaView
 		if (Leading.IsVisible)
 		{
 			Leading.Frame = new Rect(Place(left, 48), top + (height - 48) / 2, 48, 48);
-			left += 52;
+			// Material's Toolbar starts the title 72 from the start after a navigation button (contentInsetStartWithNavigation).
+			left = Math.Max(left + 52, SkiaTheme.Current.Controls.NavigationBarTitleInsetWithButton);
 		}
 		else
 		{
@@ -414,7 +415,13 @@ public class SkiaNavigationBar : SkiaView
 		if (BarBackground is null && BarBackgroundColor is not null)
 			paint.Color = BarBackgroundColor.ToSK();
 		canvas.DrawRect(Bounds.ToSKRect(), paint);
-		if (ShowSeparator)
+		// The strip under the status bar, in the host's color (Android: colorPrimary, as MAUI's AppBarLayout draws it).
+		if (SafeInsets.Top > 0 && Root?.StatusBarColor is { } statusBar)
+		{
+			using var strip = new SKPaint { Color = statusBar };
+			canvas.DrawRect(0, 0, (float)Width, (float)SafeInsets.Top, strip);
+		}
+		if (ShowSeparator && theme.Controls.NavigationBarSeparator)
 		{
 			using var line = new SKPaint { Color = theme.Outline.WithOpacity(0.6) };
 			canvas.DrawRect(0, (float)Height - 1, (float)Width, 1, line);
