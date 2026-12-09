@@ -1,0 +1,45 @@
+<!-- The static web assets SDK ships wwwroot/maui-impeller-web.js to consumers under _content/Platform.Maui.Impeller.Web/. -->
+<Project Sdk="Microsoft.NET.Sdk.StaticWebAssets">
+
+    <PropertyGroup>
+        <TargetFramework>$(WebTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Platform.Impeller.Web</RootNamespace>
+        <PackageId>Platform.Maui.Impeller.Web</PackageId>
+        <PackageVersion>$(ImpellerPackageVersion)</PackageVersion>
+        <Description>The browser host for Platform.Maui.Impeller: a MAUI app on WebAssembly drawn by Flutter's Impeller into one canvas over WebGL2.</Description>
+        <PackageTags>$(PackageTags) impeller web wasm webassembly browser webgl canvas</PackageTags>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Impeller\Platform.Maui.Impeller.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- libImpellerSharp.a with Graphite and Dawn's emdawnwebgpu port, linked into the app's dotnet.native.wasm
+             (WasmBuildNative, which needs the wasm-tools workload). -->
+        <!-- libHarfBuzzSharp.a, linked into dotnet.native.wasm the same way (text shaping). -->
+        <PackageReference Include="HarfBuzzSharp" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+
+    </ItemGroup>
+
+    <PropertyGroup>
+        <StaticWebAssetsDisableProjectBuildPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>true</StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>
+    </PropertyGroup>
+    <ItemGroup>
+        <None Include="buildTransitive\Platform.Maui.Impeller.Web.targets" Pack="true" PackagePath="build;buildTransitive" />
+        <!-- Compiled into the app's dotnet.native.wasm with libimpeller.a (see buildTransitive). -->
+        <None Include="native\impeller-web.c;native\libHarfBuzzSharp.c" Pack="true" PackagePath="native" />
+    </ItemGroup>
+
+
+    <!-- ZERO reflection: an absolute rule for the Impeller backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- WebModuleVersion.Query: a content version on this library's JavaScript module URLs. -->
+    <Import Project="ImpellerWebModuleVersion.targets" />
+</Project>

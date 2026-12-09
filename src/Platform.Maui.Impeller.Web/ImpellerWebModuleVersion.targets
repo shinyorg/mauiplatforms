@@ -1,0 +1,57 @@
+<Project>
+  <!--
+    A version for a library's JavaScript modules, so browsers never pair a cached old module with a new build.
+
+    Static hosts (GitHub Pages: max-age=600) let browsers keep a module under the same URL for a while after a deploy;
+    a stale maui-impeller-web.js beside a new maui-impeller-media.js broke the media pages until a hard reload. This hashes the
+    project's wwwroot/*.js into an internal constant, WebModuleVersion.Query ("?v=<hash>"), which the library appends
+    to every module URL it imports or injects. It works in any app, with or without an import map, and changes only
+    when a module's content does.
+
+    Build-time only (imported by the web libraries' project files, not shipped in their packages).
+  -->
+  <PropertyGroup>
+    <ImpellerWebModuleVersionNamespace Condition="'$(ImpellerWebModuleVersionNamespace)' == ''">$(RootNamespace)</ImpellerWebModuleVersionNamespace>
+  </PropertyGroup>
+
+  <Target Name="_ImpellerWebModuleVersion" BeforeTargets="BeforeCompile;CoreCompile">
+    <!-- Inside the target: IntermediateOutputPath is set after project files are read. -->
+    <PropertyGroup>
+      <_ImpellerWebModuleVersionFile>$(IntermediateOutputPath)WebModuleVersion.g.cs</_ImpellerWebModuleVersionFile>
+      <_ImpellerWebModuleHashesFile>$(IntermediateOutputPath)WebModuleVersion.hashes.txt</_ImpellerWebModuleHashesFile>
+    </PropertyGroup>
+    <ItemGroup>
+      <_ImpellerWebModule Include="$(MSBuildProjectDirectory)/wwwroot/**/*.js" />
+    </ItemGroup>
+
+    <GetFileHash Files="@(_ImpellerWebModule)" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Items" ItemName="_ImpellerWebModuleHashed" />
+    </GetFileHash>
+    <!-- One hash over every module's: the modules import each other with one version. -->
+    <WriteLinesToFile File="$(_ImpellerWebModuleHashesFile)" Lines="@(_ImpellerWebModuleHashed->'%(RecursiveDir)%(Filename)%(Extension) %(FileHash)')"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <GetFileHash Files="$(_ImpellerWebModuleHashesFile)" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Hash" PropertyName="_ImpellerWebModuleHash" />
+    </GetFileHash>
+
+    <PropertyGroup>
+      <_ImpellerWebModuleVersionSource>
+// &lt;auto-generated/&gt; by ImpellerWebModuleVersion.targets from wwwroot/*.js.
+namespace $(ImpellerWebModuleVersionNamespace)%3B
+
+static class WebModuleVersion
+{
+	/// &lt;summary&gt;Appended to the library's module URLs: changes whenever one of its modules does.&lt;/summary&gt;
+	public const string Query = "?v=$(_ImpellerWebModuleHash.Substring(0, 12).ToLowerInvariant())"%3B
+}
+</_ImpellerWebModuleVersionSource>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_ImpellerWebModuleVersionFile)" Lines="$(_ImpellerWebModuleVersionSource)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+
+    <ItemGroup>
+      <Compile Remove="$(_ImpellerWebModuleVersionFile)" />
+      <Compile Include="$(_ImpellerWebModuleVersionFile)" />
+      <FileWrites Include="$(_ImpellerWebModuleVersionFile);$(_ImpellerWebModuleHashesFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -13,7 +13,7 @@ using Microsoft.Maui.Platform.Impeller.Media;
 namespace Microsoft.Maui.Platform.Impeller.MacOS;
 
 /// <summary>One MAUI window on macOS: an NSWindow whose content view is a Metal surface Impeller draws into.</summary>
-public sealed class MacImpellerWindowHost : IImpellerWindowHost, IImpellerPositionedWindowHost, IImpellerNativeViews, IImpellerNativeMenuBar, IImpellerFullScreenWindowHost
+public sealed class MacImpellerWindowHost : IImpellerWindowHost, IImpellerPositionedWindowHost, IImpellerNativeMenuBar, IImpellerFullScreenWindowHost
 {
 	readonly MacImpellerApplication _application;
 	readonly NSWindow _window;
@@ -81,9 +81,7 @@ public sealed class MacImpellerWindowHost : IImpellerWindowHost, IImpellerPositi
 
 	void ApplyMenuBar() => MacImpellerApplication.SetMainMenu(MacMenuBar.Items(_menuBar));
 
-	public IImpellerWebView? CreateWebView() => new MacWebView(Overlay);
 
-	public IImpellerHybridWebView? CreateHybridWebView() => MacHybridWebView.Create(Overlay);
 
 	/// <summary>The content area in top-left-origin screen coordinates (AppKit's are bottom-left).</summary>
 	public Rect WindowFrame

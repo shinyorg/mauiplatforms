@@ -1,0 +1,514 @@
+// Browser bridge for Platform.Maui.Impeller.Web: one full-page <canvas> the whole MAUI UI is drawn into, its input,
+// a hidden <textarea> that brings up the on-screen keyboard and receives input method and paste text, and the
+// WebGPU / WebGL2 surface setup. Every export is bound by Interop/SkiaWebJs.cs through [JSImport]; keep them in sync.
+
+let canvas = null;
+let input = null;
+let host = null;
+let module = null;
+let callbacks = null;
+let frameRequested = false;
+let composing = false;
+
+const isApple = /Mac|iPhone|iPad|iPod/.test(navigator.platform) || (navigator.userAgent.includes('Mac') && 'ontouchend' in document);
+
+// ── Setup ────────────────────────────────────────────────────────────────
+
+/// Sets up the page. `api` is the .NET runtime (JSHost.DotnetInstance): its Emscripten Module for WebGPU/WebGL, and
+/// the [JSExport] callbacks in ImpellerWebExports. Returns whether the system theme is dark.
+export async function init(hostSelector, api) {
+    module = api.Module;
+    const exports = await api.getAssemblyExports('Platform.Maui.Impeller.Web.dll');
+    const E = exports.Microsoft.Maui.Platform.Impeller.Web.Interop.ImpellerWebExports;
+    callbacks = {
+        onFrame: E.OnFrame, onResize: E.OnResize, onPointer: E.OnPointer, onWheel: E.OnWheel, onKey: E.OnKey,
+        onText: E.OnText, onComposition: E.OnComposition, onFocus: E.OnFocus, onTheme: E.OnTheme, onVisibility: E.OnVisibility,
+        onSemanticActivate: E.OnSemanticActivate, onSemanticAction: E.OnSemanticAction, onFullScreen: E.OnFullScreen,
+        onAccessibilityPreferences: E.OnAccessibilityPreferences,
+    };
+    host = (hostSelector && document.querySelector(hostSelector)) || document.body;
+    if (host === document.body) {
+        document.documentElement.style.cssText += ';height:100%;overflow:hidden;';
+        document.body.style.cssText += ';margin:0;height:100%;overflow:hidden;overscroll-behavior:none;';
+    }
+
+    input = document.createElement('textarea');
+    input.setAttribute('autocomplete', 'off');
+    input.setAttribute('autocorrect', 'off');
+    input.setAttribute('autocapitalize', 'off');
+    input.setAttribute('spellcheck', 'false');
+    input.setAttribute('aria-hidden', 'true');
+    input.tabIndex = -1;
+    // Invisible but focusable, and 16px so iOS doesn't zoom into it.
+    input.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:20px;opacity:0;padding:0;border:0;margin:0;resize:none;' +
+        'font-size:16px;color:transparent;background:transparent;caret-color:transparent;pointer-events:none;z-index:-1;overflow:hidden;white-space:pre;';
+    host.appendChild(input);
+    attachTextInput();
+
+    createCanvas();
+    attachKeyboard();
+
+    const dark = matchMedia('(prefers-color-scheme: dark)');
+    dark.addEventListener('change', () => callbacks.onTheme(dark.matches));
+    watchAccessibilityPreferences();
+    document.addEventListener('visibilitychange', () => callbacks.onVisibility(document.visibilityState === 'visible'));
+    const fullScreenChanged = () => callbacks.onFullScreen(isFullScreen());
+    document.addEventListener('fullscreenchange', fullScreenChanged);
+    document.addEventListener('webkitfullscreenchange', fullScreenChanged);
+    document.getElementById('maui-loading')?.remove();
+    return dark.matches;
+}
+
+export function isApplePlatform() { return isApple; }
+
+// The user's accessibility preferences, as media queries report them: reduced motion, more contrast (or forced
+// colors, Windows' contrast themes), reduced transparency, and the root font size against the 16px default (a
+// browser's own text size setting, where it exposes one).
+function watchAccessibilityPreferences() {
+    const queries = {
+        motion: matchMedia('(prefers-reduced-motion: reduce)'),
+        contrast: matchMedia('(prefers-contrast: more)'),
+        forced: matchMedia('(forced-colors: active)'),
+        transparency: matchMedia('(prefers-reduced-transparency: reduce)'),
+    };
+    const report = () => {
+        const rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        callbacks.onAccessibilityPreferences(queries.motion.matches, queries.contrast.matches || queries.forced.matches,
+            queries.transparency.matches, rootSize / 16);
+    };
+    for (const query of Object.values(queries))
+        query.addEventListener('change', report);
+    report();
+}
+
+function createCanvas() {
+    canvas?.remove();
+    canvas = document.createElement('canvas');
+    canvas.tabIndex = 0;
+    canvas.setAttribute('role', 'application');
+    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;';
+    if (getComputedStyle(host).position === 'static' && host !== document.body)
+        host.style.position = 'relative';
+    host.appendChild(canvas);
+    attachPointer();
+    observeSize();
+    canvas.focus({ preventScroll: true });
+    return canvas;
+}
+
+/// A fresh canvas (a canvas keeps the first context type it was asked for): used when WebGPU set up but then failed.
+export function resetCanvas() { createCanvas(); reportSize(); }
+
+export function getCanvas() { return canvas; }
+
+// For maui-impeller-media.js (the lazily loaded video/camera module), which imports these from this module.
+export function getHost() { return host; }
+export function getModule() { return module; }
+export function getGpuDevice() { return gpu?.device ?? null; }
+export function getGl() { return gl; }
+
+let resizeObserver = null;
+let ratioQuery = null;
+
+function observeSize() {
+    resizeObserver?.disconnect();
+    resizeObserver = new ResizeObserver(() => reportSize());
+    resizeObserver.observe(canvas);
+    watchRatio();
+}
+
+// Browser zoom or a move to another monitor changes the pixel ratio without resizing the canvas.
+function watchRatio() {
+    ratioQuery?.removeEventListener('change', onRatioChange);
+    ratioQuery = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    ratioQuery.addEventListener('change', onRatioChange, { once: true });
+}
+
+function onRatioChange() { watchRatio(); reportSize(); }
+
+function reportSize() {
+    const rect = canvas.getBoundingClientRect();
+    const ratio = window.devicePixelRatio || 1;
+    const width = Math.max(1, Math.round(rect.width * ratio));
+    const height = Math.max(1, Math.round(rect.height * ratio));
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    callbacks.onResize(rect.width, rect.height, ratio);
+}
+
+export function size() {
+    const rect = canvas.getBoundingClientRect();
+    return { width: rect.width, height: rect.height, ratio: window.devicePixelRatio || 1 };
+}
+
+export function requestFrame() {
+    if (frameRequested) return;
+    frameRequested = true;
+    requestAnimationFrame(() => {
+        frameRequested = false;
+        callbacks.onFrame();
+    });
+}
+
+export function setTitle(title) { if (title) document.title = title; }
+
+// ── Fullscreen (the Fullscreen API on the host element; it needs a recent user gesture) ──────
+
+export function isFullScreen() { return !!(document.fullscreenElement ?? document.webkitFullscreenElement); }
+
+export function setFullScreen(on) {
+    try {
+        if (on && !isFullScreen()) {
+            const target = host === document.body ? document.documentElement : host;
+            const request = target.requestFullscreen ?? target.webkitRequestFullscreen;
+            request?.call(target)?.catch?.(e => console.warn('[maui-impeller] fullscreen refused:', e?.message ?? e));
+        } else if (!on && isFullScreen()) {
+            const exit = document.exitFullscreen ?? document.webkitExitFullscreen;
+            exit?.call(document)?.catch?.(() => { });
+        }
+    } catch (e) {
+        console.warn('[maui-impeller] fullscreen failed:', e?.message ?? e);
+    }
+}
+
+export function setCursor(cursor) { canvas.style.cursor = cursor; }
+
+export function log(message) { console.log(message); }
+
+// ── Splash screen ────────────────────────────────────────────────────────
+
+// Fades out the #maui-splash element (shown by Platform.Maui.Impeller.Web.lib.module.js or the page itself) once the frame
+// just drawn is on screen, then removes it.
+export function hideSplashScreen() {
+    const splash = document.getElementById('maui-splash');
+    if (!splash || splash.classList.contains('maui-splash-hidden'))
+        return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        splash.classList.add('maui-splash-hidden');
+        const remove = () => splash.remove();
+        splash.addEventListener('transitionend', remove, { once: true });
+        // No transition (reduced motion, or an app style without one): remove it anyway.
+        setTimeout(remove, 1000);
+    }));
+}
+
+// ── Pointer ──────────────────────────────────────────────────────────────
+
+function modifiers(e) {
+    return (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0);
+}
+
+function attachPointer() {
+    const send = (kind, e) => {
+        const r = canvas.getBoundingClientRect();
+        const device = e.pointerType === 'touch' ? 1 : e.pointerType === 'pen' ? 2 : 0;
+        // Pressed/released report the button that changed; moves report the buttons held.
+        const button = kind === 0 || kind === 2
+            ? (e.button === 2 ? 2 : e.button === 1 ? 4 : 1)
+            : ((e.buttons & 1 ? 1 : 0) | (e.buttons & 2 ? 2 : 0) | (e.buttons & 4 ? 4 : 0));
+        return callbacks.onPointer(kind, e.pointerId ?? 1, e.clientX - r.left, e.clientY - r.top, device, button, modifiers(e));
+    };
+    canvas.addEventListener('pointerdown', e => {
+        // Focus the canvas first, so a text field the press focuses can move focus on to the text input.
+        if (document.activeElement !== input) canvas.focus({ preventScroll: true });
+        try { canvas.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
+        send(0, e);
+        // No compatibility mousedown: it would move focus back to the canvas from the text input a press just focused.
+        e.preventDefault();
+    });
+    canvas.addEventListener('pointermove', e => {
+        // Coalesced events would be finer, but one per frame is what the scene uses.
+        send(1, e);
+    });
+    canvas.addEventListener('pointerup', e => { send(2, e); });
+    canvas.addEventListener('pointercancel', e => { send(3, e); });
+    canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') send(4, e); });
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('wheel', e => {
+        const r = canvas.getBoundingClientRect();
+        // Lines and pages become pixels.
+        const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? r.height : 1;
+        if (callbacks.onWheel(e.clientX - r.left, e.clientY - r.top, e.deltaX * scale, e.deltaY * scale, modifiers(e)))
+            e.preventDefault();
+    }, { passive: false });
+}
+
+// ── Keyboard and text ────────────────────────────────────────────────────
+
+function attachKeyboard() {
+    const onKey = (down) => (e) => {
+        // The input method owns keys while it composes (Enter commits, Escape cancels).
+        if (e.isComposing || composing || e.keyCode === 229) return;
+        if (callbacks.onKey(down, e.key, e.code || '', modifiers(e), e.repeat)) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    };
+    window.addEventListener('keydown', onKey(true), true);
+    window.addEventListener('keyup', onKey(false), true);
+    window.addEventListener('blur', () => callbacks.onFocus(false));
+    window.addEventListener('focus', () => callbacks.onFocus(true));
+}
+
+function attachTextInput() {
+    input.addEventListener('compositionstart', () => { composing = true; });
+    input.addEventListener('compositionupdate', e => callbacks.onComposition(e.data || '', (e.data || '').length));
+    input.addEventListener('compositionend', e => {
+        composing = false;
+        callbacks.onComposition('', 0);
+        if (e.data) callbacks.onText(e.data);
+        input.value = '';
+    });
+    input.addEventListener('input', e => {
+        if (composing || e.isComposing) return;
+        const text = input.value;
+        input.value = '';
+        if (text) callbacks.onText(text);
+    });
+    input.addEventListener('paste', e => {
+        const text = e.clipboardData?.getData('text/plain');
+        e.preventDefault();
+        if (text) callbacks.onText(text);
+    });
+}
+
+const inputModes = { 0: 'text', 1: 'numeric', 2: 'decimal', 3: 'tel', 4: 'email', 5: 'url', 6: 'search' };
+
+/// A text field took focus or moved its caret: put the hidden textarea at the caret (so the input method's candidate
+/// window and the mobile keyboard's scroll-into-view line up) and focus it.
+export function showTextInput(x, y, height, inputMode, multiline) {
+    input.style.left = `${Math.round(x)}px`;
+    input.style.top = `${Math.round(y)}px`;
+    input.style.height = `${Math.max(16, Math.round(height))}px`;
+    input.inputMode = inputModes[inputMode] || 'text';
+    input.enterKeyHint = multiline ? 'enter' : 'done';
+    if (document.activeElement !== input) input.focus({ preventScroll: true });
+}
+
+export function hideTextInput() {
+    if (document.activeElement === input) {
+        input.blur();
+        canvas.focus({ preventScroll: true });
+    }
+    input.value = '';
+}
+
+export function writeClipboard(text) { navigator.clipboard?.writeText(text).catch(() => {}); }
+
+export async function readClipboard() {
+    try { return await navigator.clipboard.readText(); } catch { return null; }
+}
+
+// ── Assets ───────────────────────────────────────────────────────────────
+
+export async function fetchBytes(url) {
+    const response = await fetch(new URL(url, document.baseURI));
+    if (!response.ok) return null;
+    return new Uint8Array(await response.arrayBuffer());
+}
+
+// ── Glyphs the bundled fonts lack ────────────────────────────────────────
+
+let glyphCanvas = null;
+
+/// Draws a grapheme (an emoji, a script the app's fonts lack) with the browser's own fonts, at `px` device pixels,
+/// and returns its pixels (RGBA, unpremultiplied) with its metrics in the same pixels.
+export function rasterizeText(text, px, weight, italic, color) {
+    glyphCanvas ??= new OffscreenCanvas(1, 1);
+    const ctx = glyphCanvas.getContext('2d');
+    const font = `${italic ? 'italic ' : ''}${weight} ${px}px system-ui, -apple-system, "Segoe UI", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Noto Sans CJK JP", sans-serif`;
+    ctx.font = font;
+    const m = ctx.measureText(text);
+    const ascent = Math.ceil(m.fontBoundingBoxAscent ?? m.actualBoundingBoxAscent ?? px * 0.8);
+    const descent = Math.ceil(m.fontBoundingBoxDescent ?? m.actualBoundingBoxDescent ?? px * 0.25);
+    const width = Math.max(1, Math.ceil(Math.max(m.width, m.actualBoundingBoxRight ?? 0)));
+    const height = Math.max(1, ascent + descent);
+    glyphCanvas.width = width;
+    glyphCanvas.height = height;
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(text, 0, ascent);
+    const data = ctx.getImageData(0, 0, width, height).data;
+    return { width, height, ascent, advance: m.width, data: new Uint8Array(data.buffer) };
+}
+
+// ── WebGL2 (Impeller's OpenGL ES backend) ────────────────────────────────
+
+let gl = null;
+
+/// Creates a WebGL2 context through Emscripten's GL object and makes it current. Returns the framebuffer to draw
+/// into, or null.
+export function initWebGl() {
+    try {
+        const GL = module?.GL;
+        if (!GL) return null;
+        const handle = GL.createContext(canvas, {
+            alpha: 1, depth: 0, stencil: 8, antialias: 0, premultipliedAlpha: 1, preserveDrawingBuffer: 0,
+            majorVersion: 2, minorVersion: 0, enableExtensionsByDefault: 1,
+        });
+        if (!handle) return null;
+        GL.makeContextCurrent(handle);
+        const ctx = GL.currentContext.GLctx;
+        const fbo = ctx.getParameter(ctx.FRAMEBUFFER_BINDING);
+        gl = { GL, handle };
+        return { fbo: fbo ? fbo.id : 0, stencil: ctx.getParameter(ctx.STENCIL_BITS), samples: 0 };
+    } catch (e) {
+        console.warn('[maui-impeller] WebGL2 is unavailable:', e);
+        return null;
+    }
+}
+
+export function makeGlCurrent() { gl?.GL.makeContextCurrent(gl.handle); }
+
+// ── Timers for the dispatcher ────────────────────────────────────────────
+
+export function setTimer(callback, delay) { return setTimeout(() => callback(), delay); }
+
+export function clearTimer(id) { clearTimeout(id); }
+
+// ── Accessibility ────────────────────────────────────────────────────────
+// The canvas is pixels to a screen reader, so .NET sends the scene's accessibility tree and this keeps a transparent
+// element per item over the canvas, in reading order and at the item's bounds (so VoiceOver/NVDA outline the right
+// place). Activating one (a screen reader's click) taps the drawn control at its center.
+
+let semanticsLayer = null;
+const semanticElements = new Map();
+
+function ensureSemanticsLayer() {
+    if (semanticsLayer?.isConnected)
+        return semanticsLayer;
+    semanticsLayer = document.createElement('div');
+    semanticsLayer.id = 'maui-impeller-semantics';
+    semanticsLayer.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;color:transparent;';
+    host.appendChild(semanticsLayer);
+    return semanticsLayer;
+}
+
+const semanticActivatable = ['button', 'checkbox', 'radio', 'switch', 'tab', 'link', 'textbox', 'menuitem'];
+const semanticAdjustable = ['slider', 'spinbutton'];
+
+function createSemanticElement(node) {
+    const el = document.createElement('div');
+    el.dataset.role = node.role;
+    if (node.role !== 'text')
+        el.setAttribute('role', node.role);
+    if (semanticActivatable.includes(node.role)) {
+        el.addEventListener('click', e => {
+            e.preventDefault();
+            const b = el._bounds;
+            callbacks.onSemanticActivate(b.x + b.w / 2, b.y + b.h / 2);
+        });
+    }
+    if (semanticAdjustable.includes(node.role)) {
+        // Arrow keys reach the drawn control once it has the scene's focus (below); this covers a reader that sends
+        // them before focus followed.
+        el.addEventListener('keydown', e => {
+            const step = { ArrowUp: 'increment', ArrowRight: 'increment', ArrowDown: 'decrement', ArrowLeft: 'decrement' }[e.key];
+            if (step && callbacks.onSemanticAction(el._bounds.id, step)) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        });
+    }
+    if (semanticActivatable.includes(node.role) || semanticAdjustable.includes(node.role)) {
+        el.tabIndex = -1;
+        // A screen reader moving its focus here moves the scene's keyboard focus too (sliders then take arrow keys).
+        el.addEventListener('focus', () => callbacks.onSemanticAction(el._bounds.id, 'focus'));
+    }
+    return el;
+}
+
+function setAttr(el, name, value) {
+    if (value === undefined || value === null || value === false) {
+        if (el.hasAttribute(name))
+            el.removeAttribute(name);
+    } else if (el.getAttribute(name) !== String(value)) {
+        el.setAttribute(name, String(value));
+    }
+}
+
+function applySemantics(el, node) {
+    el._bounds = node;
+    el.style.cssText = `position:absolute;left:${node.x}px;top:${node.y}px;width:${node.w}px;height:${node.h}px;` +
+        'margin:0;padding:0;overflow:hidden;white-space:nowrap;font-size:1px;line-height:1px;outline:none;';
+    const textual = node.role === 'text' || node.role === 'heading';
+    const text = node.role === 'textbox' ? (node.value ?? '') : textual ? node.label : '';
+    if (el.textContent !== text)
+        el.textContent = text;
+    setAttr(el, 'aria-label', textual ? null : node.label || null);
+    setAttr(el, 'aria-level', node.role === 'heading' ? node.level || 2 : null);
+    setAttr(el, 'aria-description', node.hint);
+    setAttr(el, 'aria-placeholder', node.role === 'textbox' ? node.placeholder : null);
+    setAttr(el, 'aria-checked', node.checked === undefined ? null : node.checked ? 'true' : 'false');
+    setAttr(el, 'aria-selected', node.selected === undefined ? null : node.selected ? 'true' : 'false');
+    const ranged = node.role === 'slider' || node.role === 'progressbar' || node.role === 'spinbutton';
+    setAttr(el, 'aria-valuetext', ranged ? node.value : null);
+    setAttr(el, 'aria-valuenow', ranged && node.fraction !== undefined ? Math.round(node.fraction * 100) : null);
+    setAttr(el, 'aria-valuemin', ranged && node.fraction !== undefined ? 0 : null);
+    setAttr(el, 'aria-valuemax', ranged && node.fraction !== undefined ? 100 : null);
+    setAttr(el, 'aria-haspopup', node.menu ? 'menu' : null);
+    setAttr(el, 'aria-disabled', node.disabled ? 'true' : null);
+    // UI tests find items by the view's AutomationId (Playwright: page.locator('[data-automation-id=...]')).
+    setAttr(el, 'data-automation-id', node.automationId);
+}
+
+let liveRegions = null;
+
+/// Speaks `text` through a visually hidden aria-live region in the mirror (polite, or assertive to interrupt). The
+/// regions are appended after the items, and updateSemantics keeps the items in front of them.
+export function announceSemantics(text, assertive) {
+    const layer = ensureSemanticsLayer();
+    if (!liveRegions?.polite?.isConnected) {
+        const region = politeness => {
+            const el = document.createElement('div');
+            el.setAttribute('aria-live', politeness);
+            el.setAttribute('aria-atomic', 'true');
+            el.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;';
+            layer.appendChild(el);
+            return el;
+        };
+        liveRegions = { polite: region('polite'), assertive: region('assertive'), toggle: false };
+    }
+    // Screen readers ignore an unchanged region: vary it so a repeated message is spoken again.
+    liveRegions.toggle = !liveRegions.toggle;
+    const region = assertive ? liveRegions.assertive : liveRegions.polite;
+    region.textContent = liveRegions.toggle ? text : text + ' ';
+}
+
+/// Moves DOM focus to the mirror element of item `id` (SetSemanticFocus): the screen reader's cursor follows.
+export function focusSemantics(id) {
+    const el = semanticElements.get(id);
+    if (!el)
+        return false;
+    if (!el.hasAttribute('tabindex'))
+        el.tabIndex = -1;
+    el.focus({ preventScroll: true });
+    return document.activeElement === el;
+}
+
+/// Replaces the mirror with `json`: an array of { id, role, label, hint?, value?, placeholder?, checked?, selected?,
+/// level?, disabled?, fraction?, menu?, x, y, w, h } in reading order. Elements are kept by id, so a screen reader's place survives updates.
+export function updateSemantics(json) {
+    const layer = ensureSemanticsLayer();
+    const nodes = JSON.parse(json);
+    const seen = new Set();
+    nodes.forEach((node, index) => {
+        let el = semanticElements.get(node.id);
+        if (!el || el.dataset.role !== node.role) {
+            el?.remove();
+            el = createSemanticElement(node);
+            semanticElements.set(node.id, el);
+        }
+        applySemantics(el, node);
+        if (layer.children[index] !== el)
+            layer.insertBefore(el, layer.children[index] ?? null);
+        seen.add(node.id);
+    });
+    for (const [id, el] of semanticElements) {
+        if (!seen.has(id)) {
+            el.remove();
+            semanticElements.delete(id);
+        }
+    }
+}

@@ -18,7 +18,7 @@ namespace Microsoft.Maui.Platform.Impeller.iOS;
 /// covers the whole view above the on-screen keyboard; the safe area (status bar, notch, home indicator) is reported
 /// as <see cref="SafeAreaInsets"/> and applied by pages and layouts as their SafeAreaEdges ask.
 /// </summary>
-public sealed class IosImpellerWindowHost : IImpellerWindowHost, IImpellerNativeViews, IImpellerFullScreenWindowHost
+public sealed class IosImpellerWindowHost : IImpellerWindowHost, IImpellerFullScreenWindowHost
 {
 	readonly IosImpellerApplication _application;
 	readonly UIWindow _window;
@@ -153,9 +153,7 @@ public sealed class IosImpellerWindowHost : IImpellerWindowHost, IImpellerNative
 		_overlay.Frame = new CGRect(insets.Left, insets.Top, size.Width, size.Height);
 	}
 
-	public IImpellerWebView? CreateWebView() => new IosWebView(Overlay);
 
-	public IImpellerHybridWebView? CreateHybridWebView() => IosHybridWebView.Create(Overlay);
 
 	/// <summary>The view's size, safe area or keyboard changed.</summary>
 	internal void OnLayoutChanged()

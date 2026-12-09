@@ -1,0 +1,160 @@
+<Project>
+    <!--
+      The package's static web assets (maui-impeller-web.js, the HybridWebView bridge, the fallback fonts). Packing with our
+      own build/Platform.Maui.Impeller.Web.targets replaces the one the static web assets SDK would generate, so this file
+      imports the SDK's manifest itself. With a project reference (SampleImpeller.Web) the file doesn't exist and the assets
+      come from the referenced project.
+    -->
+    <Import Project="$(MSBuildThisFileDirectory)..\build\Microsoft.AspNetCore.StaticWebAssets.targets"
+            Condition="Exists('$(MSBuildThisFileDirectory)..\build\Microsoft.AspNetCore.StaticWebAssets.targets')" />
+
+    <!--
+      Impeller, linked into the app's dotnet.native.wasm (WasmBuildNative, which needs the wasm-tools workload):
+      libimpeller.a, built with .NET's own Emscripten by shinyorg/impeller-builder (browser-wasm), and impeller-web.c,
+      which gives Impeller's OpenGL ES backend Emscripten's WebGL2 functions. The host creates the WebGL2 context through
+      Emscripten's GL object, so it is exported on Module. The archive comes from the Platform.Maui.Impeller.Native.Web
+      package (ImpellerNativeRoot), or in this repo from artifacts/impeller (eng/impeller/fetch-natives.sh browser-wasm).
+    -->
+    <PropertyGroup Condition="'$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true'">
+        <WasmBuildNative>true</WasmBuildNative>
+        <ImpellerNativeRoot Condition="'$(ImpellerNativeRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../artifacts/impeller'))</ImpellerNativeRoot>
+        <_ImpellerWebArchive>$(ImpellerNativeRoot)/browser-wasm/lib/libimpeller.a</_ImpellerWebArchive>
+        <EmccExtraLDFlags>$(EmccExtraLDFlags) -sMAX_WEBGL_VERSION=2 -sMIN_WEBGL_VERSION=2 -sGL_ENABLE_GET_PROC_ADDRESS=1</EmccExtraLDFlags>
+        <!--
+          Functions the module references but the backend never calls, left as stubs that abort if called: ICU
+          initialization (only Impeller's typography paragraphs use it), the C++ demangler of Emscripten's debug
+          libc++abi (named by Flutter's backtrace code), and a few HarfBuzz functions HarfBuzzSharp declares that
+          libimpeller.a's HarfBuzz predates (hb_ot_fetch_*, hb_set_intersects).
+        -->
+        <WasmAllowUndefinedSymbols Condition="'$(WasmAllowUndefinedSymbols)' == ''">true</WasmAllowUndefinedSymbols>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true'">
+        <EmccExportedRuntimeMethod Include="GL" />
+        <NativeFileReference Include="$(_ImpellerWebArchive)" Condition="Exists('$(_ImpellerWebArchive)')" />
+        <NativeFileReference Include="$(MSBuildThisFileDirectory)../native/impeller-web.c" />
+        <!-- HarfBuzzSharp binds to the HarfBuzz inside libimpeller.a (see the file). -->
+        <NativeFileReference Include="$(MSBuildThisFileDirectory)../native/libHarfBuzzSharp.c" />
+    </ItemGroup>
+    <Target Name="_ImpellerCheckWebArchive" BeforeTargets="Build" Condition="('$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true') and !Exists('$(_ImpellerWebArchive)')">
+        <Warning Text="libimpeller.a wasn't found at $(_ImpellerWebArchive): run eng/impeller/fetch-natives.sh browser-wasm." />
+    </Target>
+
+    <!--
+      AOT (RunAOTCompilation=true): .NET 11's mono-aot-cross aborts on HarfBuzzSharp 15's HarfBuzzSharp.dll (an assertion
+      in sgen-alloc.c on its [UnmanagedCallConv(CallConvs = ...)] P/Invokes, as in the Skia web host), so it is left to the
+      interpreter while everything else is AOT-compiled. Set MauiImpellerWebAotInterpretHarfBuzz=false to AOT it once the
+      compiler is fixed.
+    -->
+    <ItemGroup Condition="'$(MauiImpellerWebAotInterpretHarfBuzz)' != 'false' and ('$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true')">
+        <_AOT_InternalForceInterpretAssemblies Include="HarfBuzzSharp.dll" />
+    </ItemGroup>
+
+    <!-- The app's identity for IAppInfo, through runtimeconfig.json (AppContext.GetData) rather than assembly attributes. -->
+    <ItemGroup Condition="'$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true'">
+        <RuntimeHostConfigurationOption Include="Platform.Maui.Impeller.ApplicationTitle" Value="$(ApplicationTitle)" Condition="'$(ApplicationTitle)' != ''" />
+        <RuntimeHostConfigurationOption Include="Platform.Maui.Impeller.ApplicationId" Value="$(ApplicationId)" Condition="'$(ApplicationId)' != ''" />
+        <RuntimeHostConfigurationOption Include="Platform.Maui.Impeller.ApplicationDisplayVersion" Value="$(ApplicationDisplayVersion)" Condition="'$(ApplicationDisplayVersion)' != ''" />
+        <RuntimeHostConfigurationOption Include="Platform.Maui.Impeller.ApplicationVersion" Value="$(ApplicationVersion)" Condition="'$(ApplicationVersion)' != ''" />
+    </ItemGroup>
+
+    <!--
+      MAUI resources: an app's MauiImage, MauiFont and MauiAsset items, as a MAUI single project lists them, are served
+      from the site root, where the backend loads them by name: fonts by file name (ConfigureFonts), images by name
+      ("logo.png" finds logo.svg: SVGs are drawn as SVG, not rasterized), raw assets by their LogicalName
+      (FileSystem.OpenAppPackageFileAsync). The MauiIcon is the favicon and the MauiSplashScreen is maui-splash.{ext}. A project that lists none gets nothing, so apps
+      that link their files as wwwroot Content (SampleImpeller.Web) are unaffected.
+      They are staged under obj/ at their final paths and registered with that folder as their content root, so both the
+      dev server and publish find the real files.
+    -->
+    <ItemGroup>
+        <AvailableItemName Include="MauiAsset" />
+        <AvailableItemName Include="MauiImage" />
+        <AvailableItemName Include="MauiIcon" />
+        <AvailableItemName Include="MauiFont" />
+        <AvailableItemName Include="MauiSplashScreen" />
+    </ItemGroup>
+
+    <!--
+      The splash screen, as in Platform.Maui.Web: the app's MauiSplashScreen (its image centred on its Color, DarkColor
+      when the browser prefers a dark color scheme, at its BaseSize) is served as maui-splash.{ext} and described in the
+      runtime config, which the WebAssembly runtime loads first. Platform.Maui.Impeller.Web.lib.module.js shows it from there,
+      before .NET downloads, and WebSplashScreen fades it out once the first frame is drawn. Set MauiWebSplashScreen to
+      false to leave it out.
+    -->
+    <Target Name="_MauiImpellerWebSplashScreenOptions" BeforeTargets="_GenerateRuntimeConfigurationFilesInputCache;GenerateBuildRuntimeConfigurationFiles"
+            Condition="'$(OutputType)' == 'Exe' and '$(UseMaui)' != 'true' and '$(MauiWebSplashScreen)' != 'false' and '@(MauiSplashScreen)' != ''">
+        <PropertyGroup>
+            <_MauiImpellerWebSplashExtension>@(MauiSplashScreen->'%(Extension)'->Distinct())</_MauiImpellerWebSplashExtension>
+            <_MauiImpellerWebSplashColor>@(MauiSplashScreen->'%(Color)'->Distinct())</_MauiImpellerWebSplashColor>
+            <_MauiImpellerWebSplashDarkColor>@(MauiSplashScreen->'%(DarkColor)'->Distinct())</_MauiImpellerWebSplashDarkColor>
+            <_MauiImpellerWebSplashBaseSize>@(MauiSplashScreen->'%(BaseSize)'->Distinct())</_MauiImpellerWebSplashBaseSize>
+        </PropertyGroup>
+        <ItemGroup>
+            <RuntimeHostConfigurationOption Include="Platform.Maui.Impeller.SplashScreen.Image" Value="maui-splash$(_MauiImpellerWebSplashExtension)" />
+            <RuntimeHostConfigurationOption Include="Platform.Maui.Impeller.SplashScreen.Color" Value="$(_MauiImpellerWebSplashColor)" Condition="'$(_MauiImpellerWebSplashColor)' != ''" />
+            <RuntimeHostConfigurationOption Include="Platform.Maui.Impeller.SplashScreen.DarkColor" Value="$(_MauiImpellerWebSplashDarkColor)" Condition="'$(_MauiImpellerWebSplashDarkColor)' != ''" />
+            <RuntimeHostConfigurationOption Include="Platform.Maui.Impeller.SplashScreen.BaseSize" Value="$(_MauiImpellerWebSplashBaseSize)" Condition="'$(_MauiImpellerWebSplashBaseSize)' != ''" />
+        </ItemGroup>
+    </Target>
+
+    <!-- The SVG MauiImages, by name, so the host asks for name.svg when the app says "name.png" (ImpellerImages.VectorImages). -->
+    <Target Name="_MauiImpellerVectorImages" BeforeTargets="_GenerateRuntimeConfigurationFilesInputCache;GenerateBuildRuntimeConfigurationFiles"
+            Condition="'$(OutputType)' == 'Exe' and '$(UseMaui)' != 'true' and '@(MauiImage)' != ''">
+        <ItemGroup>
+            <_MauiImpellerVectorImage Include="@(MauiImage->Distinct())" Condition="'%(Extension)' == '.svg'">
+                <ImageName Condition="'%(MauiImage.Link)' != ''">$([System.IO.Path]::GetFileNameWithoutExtension('%(MauiImage.Link)'))</ImageName>
+                <ImageName Condition="'%(MauiImage.Link)' == ''">%(MauiImage.Filename)</ImageName>
+            </_MauiImpellerVectorImage>
+            <RuntimeHostConfigurationOption Include="Platform.Maui.Impeller.VectorImages" Value="@(_MauiImpellerVectorImage->'%(ImageName)')" Condition="'@(_MauiImpellerVectorImage)' != ''" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="_MauiImpellerWebStaticWebAssets" AfterTargets="ResolveProjectStaticWebAssets"
+            Condition="'$(UsingMicrosoftNETSdkStaticWebAssets)' == 'true' and '$(OutputType)' == 'Exe' and '$(UseMaui)' != 'true'">
+        <PropertyGroup>
+            <_MauiImpellerWebStagingDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'mauiimpeller'))</_MauiImpellerWebStagingDir>
+        </PropertyGroup>
+
+        <ItemGroup>
+            <_MauiImpellerWebResource Include="@(MauiImage->Distinct())">
+                <MauiImpellerPath Condition="'%(MauiImage.Link)' != ''">$([System.IO.Path]::GetFileNameWithoutExtension('%(MauiImage.Link)'))%(MauiImage.Extension)</MauiImpellerPath>
+                <MauiImpellerPath Condition="'%(MauiImage.Link)' == ''">%(MauiImage.Filename)%(MauiImage.Extension)</MauiImpellerPath>
+            </_MauiImpellerWebResource>
+            <_MauiImpellerWebResource Include="@(MauiFont->Distinct())">
+                <MauiImpellerPath>%(Filename)%(Extension)</MauiImpellerPath>
+            </_MauiImpellerWebResource>
+            <_MauiImpellerWebResource Include="@(MauiAsset->Distinct())">
+                <MauiImpellerPath Condition="'%(MauiAsset.LogicalName)' != ''">%(MauiAsset.LogicalName)</MauiImpellerPath>
+                <MauiImpellerPath Condition="'%(MauiAsset.LogicalName)' == ''">%(MauiAsset.RecursiveDir)%(MauiAsset.Filename)%(MauiAsset.Extension)</MauiImpellerPath>
+            </_MauiImpellerWebResource>
+            <_MauiImpellerWebResource Include="@(MauiIcon)">
+                <MauiImpellerPath>favicon%(Extension)</MauiImpellerPath>
+            </_MauiImpellerWebResource>
+            <_MauiImpellerWebResource Include="@(MauiSplashScreen)" Condition="'$(MauiWebSplashScreen)' != 'false'">
+                <MauiImpellerPath>maui-splash%(Extension)</MauiImpellerPath>
+            </_MauiImpellerWebResource>
+        </ItemGroup>
+
+        <Copy SourceFiles="@(_MauiImpellerWebResource)" DestinationFiles="@(_MauiImpellerWebResource->'$(_MauiImpellerWebStagingDir)%(MauiImpellerPath)')" SkipUnchangedFiles="true" Condition="'@(_MauiImpellerWebResource)' != ''">
+            <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+        </Copy>
+
+        <ItemGroup>
+            <_MauiImpellerWebStaged Include="@(_MauiImpellerWebResource->'$(_MauiImpellerWebStagingDir)%(MauiImpellerPath)')">
+                <RelativePath>$([System.String]::Copy('%(_MauiImpellerWebResource.MauiImpellerPath)').Replace('\', '/'))</RelativePath>
+                <ContentRoot>$(_MauiImpellerWebStagingDir)</ContentRoot>
+            </_MauiImpellerWebStaged>
+            <FileWrites Include="@(_MauiImpellerWebStaged)" />
+        </ItemGroup>
+
+        <DefineStaticWebAssets CandidateAssets="@(_MauiImpellerWebStaged)" SourceType="Discovered" SourceId="$(PackageId)"
+                               ContentRoot="$(_MauiImpellerWebStagingDir)" BasePath="/" Condition="'@(_MauiImpellerWebStaged)' != ''">
+            <Output TaskParameter="Assets" ItemName="StaticWebAsset" />
+            <Output TaskParameter="Assets" ItemName="_MauiImpellerWebAsset" />
+        </DefineStaticWebAssets>
+
+        <DefineStaticWebAssetEndpoints CandidateAssets="@(_MauiImpellerWebAsset)" ContentTypeMappings="@(StaticWebAssetContentTypeMapping)" Condition="'@(_MauiImpellerWebAsset)' != ''">
+            <Output TaskParameter="Endpoints" ItemName="StaticWebAssetEndpoint" />
+        </DefineStaticWebAssetEndpoints>
+    </Target>
+</Project>

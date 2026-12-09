@@ -90,8 +90,9 @@ public static class ImpellerAppHostBuilderExtensions
 		handlers.AddHandler<IndicatorView>(static _ => new IndicatorViewHandler());
 		handlers.AddHandler<RefreshView>(static _ => new RefreshViewHandler());
 		handlers.AddHandler<SwipeView>(static _ => new SwipeViewHandler());
-		handlers.AddHandler<WebView>(static _ => new WebViewHandler());
-		handlers.AddHandler<HybridWebView>(static _ => new HybridWebViewHandler());
+		// No web views in the Impeller backend: they show the unsupported-view placeholder.
+		handlers.AddHandler<WebView>(static _ => new UnsupportedViewHandler());
+		handlers.AddHandler<HybridWebView>(static _ => new UnsupportedViewHandler());
 		handlers.AddHandler<TabbedPage>(static _ => new TabbedPageHandler());
 		handlers.AddHandler<FlyoutPage>(static _ => new FlyoutPageHandler());
 		handlers.AddHandler<Shell>(static _ => new ShellHandler());

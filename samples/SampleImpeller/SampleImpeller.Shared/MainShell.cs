@@ -76,16 +76,11 @@ public class MainShell : FlyoutPage
 			new("📂", "FlyoutPage", () => new FlyoutPageDemo()),
 			new("🐚", "Shell Navigation", () => new ShellDemoPage()),
 		]),
-		new("Desktop & Hybrid",
+		new("Desktop",
 		[
 			new("🍔", "Menus & Shortcuts", () => new MenusPage()),
 			new("🗔", "Multiple Windows", () => new WindowsPage()),
-			new("🧪", "HybridWebView", () => new HybridWebViewPage()),
 			new("🛟", "Error Handling", () => new ErrorHandlingPage()),
-		]),
-		new("Web",
-		[
-			new("🌐", "WebView", () => new WebViewPage()),
 		]),
 		new("Platform & Essentials",
 		[

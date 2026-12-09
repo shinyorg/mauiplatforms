@@ -4,49 +4,13 @@ using Microsoft.Maui.Platform.Impeller.Text;
 namespace Microsoft.Maui.Platform.Impeller;
 
 /// <summary>
-/// A real platform view shown over the drawn canvas (a web view: web content can't be drawn by Impeller). The host
+/// A real platform view shown over the drawn canvas (a video the app can't read the frames of). The host
 /// positions it each frame where its node is, clipped to what the node's ancestors show.
 /// </summary>
 public interface IImpellerNativeView : IDisposable
 {
 	/// <summary>Places the view at <paramref name="bounds"/>, showing only <paramref name="clip"/> (both in window units), or hides it.</summary>
 	void Place(Rect bounds, Rect clip, bool visible);
-}
-
-public interface IImpellerWebView : IImpellerNativeView
-{
-	/// <summary>A page finished loading (the URL when the host can tell, cross-origin pages hide it).</summary>
-	event EventHandler<string?>? Navigated;
-
-	void LoadUrl(string url);
-	void LoadHtml(string html, string? baseUrl);
-	void GoBack();
-	void GoForward();
-	void Reload();
-	Task<string?> EvaluateJavaScriptAsync(string script);
-}
-
-/// <summary>A web view showing the app's own page with .NET MAUI's window.HybridWebView bridge.</summary>
-public interface IImpellerHybridWebView : IImpellerNativeView
-{
-	event EventHandler<string>? RawMessageReceived;
-
-	/// <summary>window.HybridWebView.InvokeDotNet: a request id and its JSON body; answer with <see cref="InvokeResult"/>.</summary>
-	event EventHandler<(string Id, string Body)>? InvokeDotNetRequested;
-
-	Task LoadAsync(string pageUrl);
-	void InvokeResult(string id, string json);
-	void SendRawMessage(string message);
-	/// <summary>The script's value as JSON, or null when it throws or has none (as .NET MAUI's native platforms report it).</summary>
-	Task<string?> EvaluateAsync(string script);
-	Task<string?> InvokeAsync(string methodName, string argumentsJson);
-}
-
-/// <summary>Implemented by window hosts that can show platform views over the canvas.</summary>
-public interface IImpellerNativeViews
-{
-	IImpellerWebView? CreateWebView();
-	IImpellerHybridWebView? CreateHybridWebView();
 }
 
 /// <summary>

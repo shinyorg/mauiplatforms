@@ -32,7 +32,7 @@ public class HomePage : ContentPage
 		};
 
 		var intro = SpecimenPage.Muted(
-			"Every control in this gallery is a MAUI view drawn by Impeller into one GPU surface: WebGPU in the browser, Metal on the Mac. Same pages, same layout engine, same C#, the same pixels on every platform. The pages are ported from the maui-labs Linux GTK4 sample.",
+			"Every control in this gallery is a MAUI view drawn by Impeller into one GPU surface: WebGL2 in the browser, Metal on Apple devices. Same pages, same layout engine, same C#, the same pixels on every platform. The pages are ported from the maui-labs Linux GTK4 sample.",
 			18);
 		intro.MaximumWidthRequest = 600;
 		intro.HorizontalOptions = LayoutOptions.Start;

@@ -3,8 +3,9 @@
     <PropertyGroup>
         <!-- The raw Impeller interop binding (generated from impeller.h by tools/ImpellerBindingGen) and the small
              owned-handle helpers the backend builds on. The native library comes from the host packages. -->
-        <!-- The Apple mobile builds load impeller.framework by its path; the rest load libimpeller / impeller.dll by name. -->
-        <TargetFrameworks>$(BaseTargetFramework);$(BaseTargetFramework)-ios</TargetFrameworks>
+        <!-- The Apple mobile builds load impeller.framework by its path, the browser build calls into libimpeller.a linked into
+             dotnet.native.wasm; the rest load libimpeller / impeller.dll by name. -->
+        <TargetFrameworks>$(BaseTargetFramework);$(BaseTargetFramework)-ios;$(WebTargetFramework)</TargetFrameworks>
         <SupportedOSPlatformVersion Condition="$(TargetFramework.Contains('-ios'))">15.0</SupportedOSPlatformVersion>
         <RootNamespace>Microsoft.Maui.Platform.Impeller.Interop</RootNamespace>
         <PackageId>Platform.Maui.Impeller.Interop</PackageId>

@@ -5,10 +5,14 @@ public static class ImpellerLibrary
 {
 	/// <summary>
 	/// The library name for P/Invoke: libimpeller.dylib / libimpeller.so / impeller.dll next to the app, and on iOS the
-	/// binary of the impeller.framework the host bundles (the runtime doesn't look inside frameworks by name).
+	/// binary of the impeller.framework the host bundles (the runtime doesn't look inside frameworks by name), and in the
+	/// browser the static archive linked into dotnet.native.wasm.
 	/// </summary>
 #if IOS
 	public const string Name = "@rpath/impeller.framework/impeller";
+#elif BROWSER
+	// libimpeller.a, statically linked into dotnet.native.wasm: the module name is the archive's.
+	public const string Name = "libimpeller";
 #else
 	public const string Name = "impeller";
 #endif
