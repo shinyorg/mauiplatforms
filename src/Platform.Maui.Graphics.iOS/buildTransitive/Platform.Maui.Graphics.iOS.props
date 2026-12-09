@@ -1,0 +1,58 @@
+<Project>
+  <!--
+    Packages whose net11.0-ios build is written for MAUI's native UIKit backend (UIView handlers, native services) rather
+    than for a host that draws everything itself. The Mg iOS host uses their portable net11.0 builds instead (see
+    Platform.Maui.Graphics.iOS.targets). Unlike macOS, MAUI itself ships iOS assemblies, so its own Core, Controls and Maps
+    are on the list.
+
+    Kept native on purpose:
+    - Microsoft.Maui.Essentials and Microsoft.Maui.Graphics: Essentials doesn't depend on MAUI's handlers, so its iOS
+      build (preferences, secure storage, device info, sensors, ...) works under the drawn backend as it is.
+    - HarfBuzzSharp: its iOS build loads the native library linked into the app.
+
+    These are props so an app can change the list in its project file:
+
+      <ItemGroup>
+        <MgPortablePackage Include="Some.Other.Package" />
+        <MgPortablePackage Remove="Shiny.Gamepad" />
+      </ItemGroup>
+
+    Set MgUsePortablePackageAssets to false to turn the swap off entirely (the app then can't use the drawn backend).
+  -->
+  <PropertyGroup>
+    <MgUsePortablePackageAssets Condition="'$(MgUsePortablePackageAssets)' == ''">true</MgUsePortablePackageAssets>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(MgUsePortablePackageAssets)' == 'true'">
+    <!-- .NET MAUI -->
+    <MgPortablePackage Include="Microsoft.Maui.Core" />
+    <MgPortablePackage Include="Microsoft.Maui.Controls.Core" />
+    <MgPortablePackage Include="Microsoft.Maui.Controls.Xaml" />
+    <MgPortablePackage Include="Microsoft.Maui.Controls.Maps" />
+    <MgPortablePackage Include="Microsoft.Maui.Maps" />
+    <MgPortablePackage Include="Microsoft.Maui.Graphics.Skia" />
+    <MgPortablePackage Include="SkiaSharp.Views.Maui.Core" />
+    <MgPortablePackage Include="SkiaSharp.Views.Maui.Controls" />
+    <!-- Shiny -->
+    <MgPortablePackage Include="Shiny.Maui.Shell" />
+    <MgPortablePackage Include="Shiny.Maui.Controls" />
+    <MgPortablePackage Include="Shiny.Maui.Controls.Agents" />
+    <MgPortablePackage Include="Shiny.Maui.Controls.Desktop" />
+    <MgPortablePackage Include="Shiny.Maui.Controls.Diagram" />
+    <MgPortablePackage Include="Shiny.Maui.Controls.FloorPlan" />
+    <MgPortablePackage Include="Shiny.Maui.Controls.Foldables" />
+    <MgPortablePackage Include="Shiny.Maui.Controls.Gamepad" />
+    <MgPortablePackage Include="Shiny.Maui.Controls.Keyframe" />
+    <MgPortablePackage Include="Shiny.Maui.Controls.Markdown" />
+    <MgPortablePackage Include="Shiny.Maui.Controls.Office" />
+    <!-- Their iOS builds carry AVFoundation UIView handlers for MAUI's UIKit backend; the portable builds take the
+         backend's Mg adapters (Shiny.Maui.Controls.Camera.Mg / .MediaElement.Mg). -->
+    <MgPortablePackage Include="Shiny.Maui.Controls.Camera" />
+    <MgPortablePackage Include="Shiny.Maui.Controls.MediaElement" />
+    <MgPortablePackage Include="Shiny.Maui.Controls.Analysis" />
+    <!-- Its native builds use ML Kit / Vision; the portable one reads barcodes with ZXing from the luminance frames the
+         backend's camera adapter reads back. -->
+    <MgPortablePackage Include="Shiny.Maui.Controls.Analysis.Barcode" />
+    <MgPortablePackage Include="Shiny.Gamepad" />
+  </ItemGroup>
+</Project>

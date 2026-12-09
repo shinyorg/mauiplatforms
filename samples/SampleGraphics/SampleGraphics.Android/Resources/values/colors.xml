@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's theme colors, as in any MAUI Android app: colorPrimaryDark is the status bar's color. -->
+<resources>
+    <color name="colorPrimary">#5B3FE0</color>
+    <color name="colorPrimaryDark">#4529C2</color>
+    <color name="colorAccent">#5B3FE0</color>
+</resources>

@@ -38,6 +38,10 @@
         <SkiaNextVersion>0.2.0</SkiaNextVersion>
         <SkiaPackageVersion Condition="'$(SkiaReleaseVersion)' != ''">$(SkiaReleaseVersion)</SkiaPackageVersion>
         <SkiaPackageVersion Condition="'$(SkiaReleaseVersion)' == ''">$(SkiaNextVersion)-$(PreviewLabel)</SkiaPackageVersion>
+        <!-- The Microsoft.Maui.Graphics-drawn backend (Platform.Maui.Graphics*): never released to NuGet (IsPackable=false). -->
+        <MgNextVersion>0.1.0</MgNextVersion>
+        <MgPackageVersion Condition="'$(MgReleaseVersion)' != ''">$(MgReleaseVersion)</MgPackageVersion>
+        <MgPackageVersion Condition="'$(MgReleaseVersion)' == ''">$(MgNextVersion)-$(PreviewLabel)</MgPackageVersion>
         <Description>MAUI Platforms</Description>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <Copyright>Copyright (c) $([System.DateTime]::Now.Year) Allan Ritchie</Copyright>

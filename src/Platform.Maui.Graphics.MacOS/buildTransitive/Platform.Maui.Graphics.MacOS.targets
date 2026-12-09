@@ -1,0 +1,117 @@
+<Project>
+  <!--
+    Portable package assets for the Mg macOS host.
+
+    NuGet always resolves the asset folder closest to the project's framework, so a library that also ships a
+    net11.0-macos build for a native AppKit backend would be used in that form. For each MgPortablePackage (defaults
+    and how to change them: Platform.Maui.Graphics.MacOS.props) this swaps the resolved compile and runtime assemblies from
+    lib/netX-macos* to the same package's portable lib/netX. A platform-only assembly with no portable counterpart is
+    dropped.
+  -->
+  <Target Name="_MgUsePortablePackageAssets"
+          AfterTargets="ResolvePackageAssets"
+          Condition="'$(MgUsePortablePackageAssets)' == 'true' And '@(MgPortablePackage)' != ''">
+    <PropertyGroup>
+      <_MgPortableIds>;@(MgPortablePackage->'%(Identity)'->ToLowerInvariant());</_MgPortableIds>
+      <_MgMacLibPattern>lib[/\\]net(\d+\.\d+)-macos[^/\\]*</_MgMacLibPattern>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_MgMacCompile Include="@(ResolvedCompileFileDefinitions)"
+                       Condition="$(_MgPortableIds.Contains(';$([System.String]::Copy('%(ResolvedCompileFileDefinitions.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedCompileFileDefinitions.Identity)', '$(_MgMacLibPattern)'))" />
+      <_MgMacRuntime Include="@(RuntimeCopyLocalItems)"
+                       Condition="$(_MgPortableIds.Contains(';$([System.String]::Copy('%(RuntimeCopyLocalItems.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimeCopyLocalItems.Identity)', '$(_MgMacLibPattern)'))" />
+
+      <_MgMacCompile>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_MgMacLibPattern)', 'lib/net$1'))</PortablePath>
+      </_MgMacCompile>
+      <_MgMacRuntime>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_MgMacLibPattern)', 'lib/net$1'))</PortablePath>
+      </_MgMacRuntime>
+
+      <ResolvedCompileFileDefinitions Remove="@(_MgMacCompile)" />
+      <RuntimeCopyLocalItems Remove="@(_MgMacRuntime)" />
+      <!-- A transform keeps each item's metadata (NuGetPackageId, DestinationSubPath, ...), which copying needs. -->
+      <_MgPortableCompile Include="@(_MgMacCompile->'%(PortablePath)')" />
+      <_MgPortableRuntime Include="@(_MgMacRuntime->'%(PortablePath)')" />
+      <ResolvedCompileFileDefinitions Include="@(_MgPortableCompile)" Condition="Exists('%(_MgPortableCompile.Identity)')" />
+      <RuntimeCopyLocalItems Include="@(_MgPortableRuntime)" Condition="Exists('%(_MgPortableRuntime.Identity)')" />
+    </ItemGroup>
+
+    <Message Importance="normal" Text="Mg macOS host: portable assets for @(MgPortablePackage)" />
+  </Target>
+
+  <!--
+    Incremental builds. The macOS SDK copies assemblies into its post-processing folder and the app bundle only when
+    the source is newer than the copy already there, and a swapped assembly is usually the older file (both come from
+    the NuGet cache). So whenever the set of swapped assemblies changes, those copies are deleted and made again, and the
+    codesign stamps are cleared so the bundle is signed again (a bundle with re-copied files and an old signature is
+    killed by macOS at launch).
+  -->
+  <Target Name="_MgInvalidatePortablePackageCopies" AfterTargets="ResolvePackageAssets" DependsOnTargets="_MgUsePortablePackageAssets">
+    <PropertyGroup>
+      <_MgPortableMarker>$(IntermediateOutputPath)mg-portable-assets.txt</_MgPortableMarker>
+      <_MgPortablePrevious Condition="Exists('$(_MgPortableMarker)')">$([System.IO.File]::ReadAllText('$(_MgPortableMarker)').Trim())</_MgPortablePrevious>
+      <!-- One line ('|'-separated): WriteLinesToFile would split a ';' list into lines. -->
+      <_MgPortableCurrent>@(_MgPortableRuntime->'%(Identity)', '|')</_MgPortableCurrent>
+      <_MgPortableChanged Condition="'$(_MgPortablePrevious)' != '$(_MgPortableCurrent)'">true</_MgPortableChanged>
+      <_MgPostprocessedDir>$(DeviceSpecificIntermediateOutputPath)postprocessed-assemblies</_MgPostprocessedDir>
+    </PropertyGroup>
+
+    <RemoveDir Directories="$(_MgPostprocessedDir)" Condition="'$(_MgPortableChanged)' == 'true' And Exists('$(_MgPostprocessedDir)')" />
+    <!-- The bundle is re-signed only for files its codesign stamps say changed: forget them so it's signed again whole. -->
+    <RemoveDir Directories="$(DeviceSpecificIntermediateOutputPath)codesign" Condition="'$(_MgPortableChanged)' == 'true' And Exists('$(DeviceSpecificIntermediateOutputPath)codesign')" />
+    <WriteLinesToFile File="$(_MgPortableMarker)" Lines="$(_MgPortableCurrent)" Overwrite="true"
+                      Condition="'$(_MgPortableChanged)' == 'true'" />
+    <ItemGroup>
+      <FileWrites Include="$(_MgPortableMarker)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    MAUI resources: an app's MauiImage, MauiFont and MauiAsset items, as a MAUI single project lists them, go into the
+    app bundle's Resources folder, where the host loads them by name: fonts by file name (ConfigureFonts), images by name
+    ("logo.png" finds logo.svg: SVGs are drawn as SVG, not rasterized), raw assets by their LogicalName
+    (FileSystem.OpenAppPackageFileAsync). Nothing is resized: the drawn backend scales images itself. A project that
+    lists none gets nothing, so apps that list their files as BundleResource items (SampleGraphics.MacOS) are unaffected.
+  -->
+  <ItemGroup>
+    <AvailableItemName Include="MauiAsset" />
+    <AvailableItemName Include="MauiImage" />
+    <AvailableItemName Include="MauiFont" />
+  </ItemGroup>
+
+  <Target Name="_MgMacMauiResources" BeforeTargets="_CollectBundleResources" Condition="'$(UseMaui)' != 'true'">
+    <ItemGroup>
+      <_MgMacMauiResource Include="@(MauiImage->Distinct())">
+        <LogicalName Condition="'%(MauiImage.Link)' != ''">$([System.IO.Path]::GetFileNameWithoutExtension('%(MauiImage.Link)'))%(MauiImage.Extension)</LogicalName>
+        <LogicalName Condition="'%(MauiImage.Link)' == ''">%(MauiImage.Filename)%(MauiImage.Extension)</LogicalName>
+      </_MgMacMauiResource>
+      <_MgMacMauiResource Include="@(MauiFont->Distinct())">
+        <LogicalName>%(Filename)%(Extension)</LogicalName>
+      </_MgMacMauiResource>
+      <_MgMacMauiResource Include="@(MauiAsset->Distinct())">
+        <LogicalName Condition="'%(MauiAsset.LogicalName)' == ''">%(MauiAsset.RecursiveDir)%(MauiAsset.Filename)%(MauiAsset.Extension)</LogicalName>
+      </_MgMacMauiResource>
+      <BundleResource Include="@(_MgMacMauiResource)">
+        <LogicalName>$([System.String]::Copy('%(_MgMacMauiResource.LogicalName)').Replace('\', '/'))</LogicalName>
+      </BundleResource>
+    </ItemGroup>
+  </Target>
+
+  <!-- The app bundle's copies, once the SDK has worked out where the bundle is (_GenerateBundleName sets AppBundleDir). -->
+  <Target Name="_MgInvalidatePortableBundleCopies" AfterTargets="_GenerateBundleName" Condition="'$(_MgPortableChanged)' == 'true' And '$(AppBundleDir)' != ''">
+    <RemoveDir Directories="$(AppBundleDir)/Contents/MonoBundle" Condition="Exists('$(AppBundleDir)/Contents/MonoBundle')" />
+  </Target>
+  <!--
+    HarfBuzz (text shaping). The macOS SDK gives every bundled dylib a new install name
+    (@executable_path/../../Contents/MonoBundle/...), and libHarfBuzzSharp.dylib from HarfBuzzSharp.NativeAssets.macOS is
+    linked without room in its header for a name that long (install_name_tool fails: "larger updated load commands do
+    not fit"). So it is bundled as it ships, with its own @rpath name: .NET loads it by path and nothing links to it.
+  -->
+  <Target Name="_MgKeepHarfBuzzInstallName" AfterTargets="_ComputeDynamicLibrariesToReidentify">
+    <ItemGroup>
+      <_DynamicLibraryToReidentify Remove="@(_DynamicLibraryToReidentify)" Condition="'%(Filename)%(Extension)' == 'libHarfBuzzSharp.dylib'" />
+    </ItemGroup>
+  </Target>
+</Project>

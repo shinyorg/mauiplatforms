@@ -1,0 +1,883 @@
+using CoreAnimation;
+using CoreGraphics;
+using Foundation;
+using Microsoft.Maui.Graphics.Platform;
+using Microsoft.Maui.Graphics;
+using ObjCRuntime;
+using Microsoft.Maui.Platform.MauiGraphics.Apple.Media;
+using Microsoft.Maui.Platform.MauiGraphics.Media;
+using UIKit;
+
+namespace Microsoft.Maui.Platform.MauiGraphics.iOS;
+
+/// <summary>
+/// One MAUI window on iOS: a UIWindow in a window scene whose root view Microsoft.Maui.Graphics draws into with CoreGraphics. The scene
+/// covers the whole view above the on-screen keyboard; the safe area (status bar, notch, home indicator) is reported
+/// as <see cref="SafeAreaInsets"/> and applied by pages and layouts as their SafeAreaEdges ask.
+/// </summary>
+public sealed class IosMgWindowHost : IMgWindowHost, IMgNativeViews, IMgFullScreenWindowHost
+{
+	readonly IosMgApplication _application;
+	readonly UIWindow _window;
+	readonly MgViewController _controller;
+	readonly MgCanvasUIView _view;
+	readonly NSObject _keyboardObserver;
+	MgRoot? _root;
+	double _keyboardOverlap;
+	bool _closed;
+
+	internal IosMgWindowHost(IosMgApplication application, UIWindowScene scene, IWindow virtualWindow)
+	{
+		_application = application;
+		_view = new MgCanvasUIView(this);
+		_controller = new MgViewController(this, _view);
+		_window = new UIWindow(scene) { RootViewController = _controller };
+		if (scene.Delegate is MgSceneDelegate sceneDelegate)
+		{
+			sceneDelegate.Window = _window;
+			sceneDelegate.Host = this;
+		}
+		_keyboardObserver = UIKeyboard.Notifications.ObserveWillChangeFrame(OnKeyboardFrameChanged);
+		_window.MakeKeyAndVisible();
+		_controller.BecomeFirstResponder();
+		// Essentials (MAUI's own iOS build) presents its pickers and sheets from the current view controller.
+		Microsoft.Maui.ApplicationModel.WindowStateManager.Default.Init(() => _window.RootViewController);
+	}
+
+	internal MgRoot? Root => _root;
+
+	internal UIViewController ViewController => _controller;
+
+	public void Attach(MgRoot root)
+	{
+		_root = root;
+		_view.Accessibility?.Dispose();
+		_view.Accessibility = new IosAccessibility(_view, this, root);
+	}
+
+	/// <summary>
+	/// The scene's area in the view: all of it but what the docked keyboard covers. The status bar, notch and home
+	/// indicator are inside it (<see cref="SafeAreaInsets"/>): pages and layouts keep clear of them as their
+	/// SafeAreaEdges ask.
+	/// </summary>
+	internal UIEdgeInsets ContentInsets => new(0, 0, (nfloat)_keyboardOverlap, 0);
+
+	/// <summary>The safe area's insets in the scene; the home indicator's is gone while the keyboard covers it.</summary>
+	public Thickness SafeAreaInsets
+	{
+		get
+		{
+			var safe = _view.SafeAreaInsets;
+			return new Thickness(safe.Left, safe.Top, safe.Right, Math.Max(0, (double)safe.Bottom - _keyboardOverlap));
+		}
+	}
+
+	public Size Size
+	{
+		get
+		{
+			var bounds = _view.Bounds;
+			var insets = ContentInsets;
+			return new Size(Math.Max(0, bounds.Width - insets.Left - insets.Right), Math.Max(0, bounds.Height - insets.Top - insets.Bottom));
+		}
+	}
+
+	public double Scale => _view.ContentScaleFactor;
+
+	public void RequestFrame() => _view.ScheduleFrame();
+
+	public void SetCursor(MgCursor cursor)
+	{
+	}
+
+	public void SetTitle(string? title) => _window.WindowScene?.Title = title ?? string.Empty;
+
+	public void UpdateTextInput(MgTextInputState? state) => _view.SetTextInput(state);
+
+	public IMgClipboard Clipboard { get; } = new IosClipboard();
+
+	public void Close()
+	{
+		if (_closed)
+			return;
+		_closed = true;
+		if (_window.WindowScene?.Session is { } session)
+			UIApplication.SharedApplication.RequestSceneSessionDestruction(session, null, null);
+	}
+
+	// ── Fullscreen: the status bar and home indicator hidden, the strips around the safe area black ──
+
+	bool _fullScreen;
+
+	public bool IsFullScreen => _fullScreen;
+
+	public event EventHandler? FullScreenChanged;
+
+	public void SetFullScreen(bool fullScreen)
+	{
+		if (fullScreen == _fullScreen)
+			return;
+		_fullScreen = fullScreen;
+		_controller.SetNeedsStatusBarAppearanceUpdate();
+		_controller.SetNeedsUpdateOfHomeIndicatorAutoHidden();
+		_root?.InvalidateVisual();
+		FullScreenChanged?.Invoke(this, EventArgs.Empty);
+	}
+
+	UIView? _overlay;
+
+	/// <summary>The layer native views (web views) sit in: over the canvas view, in the scene's coordinates.</summary>
+	UIView Overlay
+	{
+		get
+		{
+			if (_overlay is null)
+			{
+				_overlay = new UIView(CGRect.Empty) { BackgroundColor = UIColor.Clear };
+				_view.AddSubview(_overlay);
+				LayoutOverlay();
+			}
+			return _overlay;
+		}
+	}
+
+	void LayoutOverlay()
+	{
+		if (_overlay is null)
+			return;
+		var insets = ContentInsets;
+		var size = Size;
+		_overlay.Frame = new CGRect(insets.Left, insets.Top, size.Width, size.Height);
+	}
+
+	public IMgWebView? CreateWebView() => new IosWebView(Overlay);
+
+	public IMgHybridWebView? CreateHybridWebView() => IosHybridWebView.Create(Overlay);
+
+	/// <summary>The view's size, safe area or keyboard changed.</summary>
+	internal void OnLayoutChanged()
+	{
+		LayoutOverlay();
+		_root?.OnHostResized();
+		_root?.InvalidateVisual();
+	}
+
+	void OnKeyboardFrameChanged(object? sender, UIKeyboardEventArgs e)
+	{
+		var end = _view.ConvertRectFromCoordinateSpace(e.FrameEnd, UIScreen.MainScreen.CoordinateSpace);
+		var overlap = Math.Max(0, _view.Bounds.Bottom - end.Top);
+		// A floating or undocked keyboard (iPad) doesn't reach the bottom edge: nothing to make room for.
+		if (end.Bottom < _view.Bounds.Bottom - 1)
+			overlap = 0;
+		if (Math.Abs(overlap - _keyboardOverlap) < 0.5)
+			return;
+		_keyboardOverlap = overlap;
+		OnLayoutChanged();
+		// The window got smaller: keep the field being edited above the keyboard.
+		if (overlap > 0)
+			_root?.RevealTextInput();
+	}
+
+	/// <summary>A text field gained focus while the keyboard was already up (its frame won't change): reveal it.</summary>
+	internal void OnTextInputTargetChanged()
+	{
+		if (_keyboardOverlap > 0)
+			CoreFoundation.DispatchQueue.MainQueue.DispatchAsync(() => _root?.RevealTextInput());
+	}
+
+	internal void OnThemeChanged(UITraitCollection traits) => _application.SetSystemTheme(IosTheme.Current(traits));
+
+	internal void OnSceneActivated()
+	{
+		if (_root is { } root)
+			_application.OnWindowActivated(root);
+	}
+
+	internal void OnSceneDeactivated()
+	{
+		if (_root is { } root)
+			_application.OnWindowDeactivated(root);
+	}
+
+	internal void OnSceneDisconnected()
+	{
+		_closed = true;
+		_keyboardObserver.Dispose();
+		_view.Accessibility?.Dispose();
+		_view.Accessibility = null;
+		if (_root is { } root)
+			_application.OnWindowClosed(root);
+	}
+
+	/// <summary>Where a point in the view is in the scene (which starts at the safe area's top-left corner).</summary>
+	internal Point ToScene(CGPoint p)
+	{
+		var insets = ContentInsets;
+		return new Point(p.X - insets.Left, p.Y - insets.Top);
+	}
+}
+
+sealed class IosClipboard : IMgClipboard
+{
+	public Task<string?> GetTextAsync() => Task.FromResult(UIPasteboard.General.String);
+
+	public Task SetTextAsync(string? text)
+	{
+		UIPasteboard.General.String = text ?? string.Empty;
+		return Task.CompletedTask;
+	}
+}
+
+/// <summary>
+/// The window's root view controller: hosts the Metal view, reports safe area, size and theme changes, follows the
+/// theme with the status bar, and takes hardware keyboard presses while no text field is being edited.
+/// </summary>
+sealed class MgViewController : UIViewController
+{
+	readonly IosMgWindowHost _host;
+	readonly MgCanvasUIView _skiaView;
+
+	public MgViewController(IosMgWindowHost host, MgCanvasUIView view)
+	{
+		_host = host;
+		_skiaView = view;
+		MgTheme.Changed += OnMgThemeChanged;
+	}
+
+	public override void LoadView() => View = _skiaView;
+
+	public override void ViewDidLayoutSubviews()
+	{
+		base.ViewDidLayoutSubviews();
+		_host.OnLayoutChanged();
+	}
+
+	public override void ViewSafeAreaInsetsDidChange()
+	{
+		base.ViewSafeAreaInsetsDidChange();
+		_host.OnLayoutChanged();
+	}
+
+#pragma warning disable CA1422 // TraitCollectionDidChange: deprecated in iOS 17 for registerForTraitChanges, which takes trait types.
+	public override void TraitCollectionDidChange(UITraitCollection? previousTraitCollection)
+	{
+		base.TraitCollectionDidChange(previousTraitCollection);
+		if (previousTraitCollection is null || previousTraitCollection.UserInterfaceStyle != TraitCollection.UserInterfaceStyle)
+			_host.OnThemeChanged(TraitCollection);
+	}
+#pragma warning restore CA1422
+
+	void OnMgThemeChanged(object? sender, EventArgs e) => SetNeedsStatusBarAppearanceUpdate();
+
+	public override bool PrefersStatusBarHidden() => _host.IsFullScreen;
+
+	public override bool PrefersHomeIndicatorAutoHidden => _host.IsFullScreen;
+
+	public override UIStatusBarStyle PreferredStatusBarStyle()
+		=> MgTheme.Current.Background.Red * 0.299 + MgTheme.Current.Background.Green * 0.587 + MgTheme.Current.Background.Blue * 0.114 < 128
+			? UIStatusBarStyle.LightContent
+			: UIStatusBarStyle.DarkContent;
+
+	public override bool CanBecomeFirstResponder => true;
+
+	public override void PressesBegan(NSSet<UIPress> presses, UIPressesEvent evt)
+	{
+		// While a field is edited the key input view offered these presses already; they reach this controller
+		// only because the scene didn't handle them, so they aren't offered twice.
+		if (_skiaView.IsEditingText || !IosKeys.Down(_host.Root, presses))
+			base.PressesBegan(presses, evt);
+	}
+
+	public override void PressesEnded(NSSet<UIPress> presses, UIPressesEvent evt)
+	{
+		if (!_skiaView.IsEditingText)
+			IosKeys.Up(_host.Root, presses);
+		base.PressesEnded(presses, evt);
+	}
+
+	protected override void Dispose(bool disposing)
+	{
+		if (disposing)
+			MgTheme.Changed -= OnMgThemeChanged;
+		base.Dispose(disposing);
+	}
+}
+
+/// <summary>Hardware keyboard presses (UIKey) as the scene's key names.</summary>
+static class IosKeys
+{
+	public static MgKeyModifiers Modifiers(UIKeyModifierFlags flags)
+	{
+		var m = MgKeyModifiers.None;
+		if (flags.HasFlag(UIKeyModifierFlags.Shift)) m |= MgKeyModifiers.Shift;
+		if (flags.HasFlag(UIKeyModifierFlags.Control)) m |= MgKeyModifiers.Control;
+		if (flags.HasFlag(UIKeyModifierFlags.Alternate)) m |= MgKeyModifiers.Alt;
+		if (flags.HasFlag(UIKeyModifierFlags.Command)) m |= MgKeyModifiers.Meta;
+		return m;
+	}
+
+	public static string Name(UIKey key) => key.KeyCode switch
+	{
+		UIKeyboardHidUsage.KeyboardReturnOrEnter or UIKeyboardHidUsage.KeypadEnter => "Enter",
+		UIKeyboardHidUsage.KeyboardTab => "Tab",
+		UIKeyboardHidUsage.KeyboardSpacebar => " ",
+		UIKeyboardHidUsage.KeyboardDeleteOrBackspace => "Backspace",
+		UIKeyboardHidUsage.KeyboardDeleteForward => "Delete",
+		UIKeyboardHidUsage.KeyboardEscape => "Escape",
+		UIKeyboardHidUsage.KeyboardHome => "Home",
+		UIKeyboardHidUsage.KeyboardEnd => "End",
+		UIKeyboardHidUsage.KeyboardPageUp => "PageUp",
+		UIKeyboardHidUsage.KeyboardPageDown => "PageDown",
+		UIKeyboardHidUsage.KeyboardLeftArrow => "ArrowLeft",
+		UIKeyboardHidUsage.KeyboardRightArrow => "ArrowRight",
+		UIKeyboardHidUsage.KeyboardUpArrow => "ArrowUp",
+		UIKeyboardHidUsage.KeyboardDownArrow => "ArrowDown",
+		UIKeyboardHidUsage.KeyboardF1 => "F1",
+		UIKeyboardHidUsage.KeyboardF2 => "F2",
+		UIKeyboardHidUsage.KeyboardF3 => "F3",
+		UIKeyboardHidUsage.KeyboardF4 => "F4",
+		UIKeyboardHidUsage.KeyboardF5 => "F5",
+		_ => key.CharactersIgnoringModifiers ?? "",
+	};
+
+	/// <summary>Offers each pressed key to the scene; true when it handled them all (UIKit then doesn't type them).</summary>
+	public static bool Down(MgRoot? root, NSSet<UIPress> presses)
+	{
+		if (root is null)
+			return false;
+		var handled = true;
+		foreach (var key in presses.ToArray().Select(p => p.Key).OfType<UIKey>())
+			handled &= root.OnKeyDown(Name(key), Modifiers(key.ModifierFlags));
+		return handled && presses.Count > 0;
+	}
+
+	public static void Up(MgRoot? root, NSSet<UIPress> presses)
+	{
+		if (root is null)
+			return;
+		foreach (var key in presses.ToArray().Select(p => p.Key).OfType<UIKey>())
+			root.OnKeyUp(Name(key), Modifiers(key.ModifierFlags));
+	}
+}
+
+/// <summary>
+/// The view a window's scene is drawn into (Microsoft.Maui.Graphics' CoreGraphics canvas), and where touches enter the
+/// scene (each touch its own pointer, so pinches and multi-finger gestures work). It draws on demand:
+/// <see cref="IosMgWindowHost.RequestFrame"/> draws at the next display refresh (a paused CADisplayLink), and UIKit's
+/// own redraws (resizes) come through setNeedsDisplay.
+/// </summary>
+sealed class MgCanvasUIView : UIView
+{
+	readonly IosMgWindowHost _host;
+	readonly PlatformCanvas _canvas;
+	// Tells video sources which view draws them (frame pacing, picture-in-picture).
+	readonly AppleMetalFrame _gpuFrame;
+	readonly Dictionary<IntPtr, long> _touchIds = new();
+	readonly MgKeyInputView _keyInput;
+	long _nextTouchId = 1;
+	CADisplayLink? _frameLink;
+	MgView? _textInputTarget;
+
+	public MgCanvasUIView(IosMgWindowHost host) : base(CGRect.Empty)
+	{
+		_host = host;
+		_gpuFrame = new AppleMetalFrame(this);
+		var colorSpace = CGColorSpace.CreateSrgb();
+		_canvas = new PlatformCanvas(() => colorSpace);
+		Opaque = true;
+		ContentMode = UIViewContentMode.Redraw;
+		MultipleTouchEnabled = true;
+		ContentScaleFactor = UIScreen.MainScreen.Scale;
+
+		_keyInput = new MgKeyInputView(host) { Frame = new CGRect(0, 0, 1, 1), Alpha = 0 };
+		AddSubview(_keyInput);
+
+		// The text edit menu (cut, copy, paste, select all) for the focused drawn field: on a long press in it, and
+		// when a touch in it leaves text selected (a double tap, a drag). The recognizer only watches: the touches
+		// still reach the scene.
+		if (OperatingSystem.IsIOSVersionAtLeast(16))
+		{
+			// On the key input view: the menu's standard actions come from the responder chain of the interaction's
+			// view, and that view is the first responder implementing them.
+			_editMenu = new UIEditMenuInteraction((IUIEditMenuInteractionDelegate?)null);
+			_keyInput.AddInteraction(_editMenu);
+			_keyInput.BeforeEdit = DismissEditMenu;
+			var longPress = new UILongPressGestureRecognizer(OnLongPress)
+			{
+				CancelsTouchesInView = false,
+				DelaysTouchesBegan = false,
+				DelaysTouchesEnded = false,
+				MinimumPressDuration = 0.5,
+			};
+			AddGestureRecognizer(longPress);
+		}
+	}
+
+	// ── Accessibility: the drawn scene's items as this container's elements (see IosAccessibility) ──
+
+	internal IosAccessibility? Accessibility { get; set; }
+
+	public override bool IsAccessibilityElement { get => false; set { } }
+
+	/// <summary>The scene's items, then the native views placed over it (web views).</summary>
+	[Export("accessibilityElements")]
+	public NSObject[]? SceneAccessibilityElements
+	{
+		get => Accessibility?.Elements(Subviews.Where(v => v != _keyInput && !v.Hidden && v.Subviews.Length > 0));
+	}
+
+	/// <summary>The container side of scroll-to-visible (see <see cref="IosAccessibilityElement.AccessibilityScrollToVisible"/>).</summary>
+	[Export("accessibilityScrollToVisibleWithChild:")]
+	public bool AccessibilityScrollToVisible(NSObject child) => child is IosAccessibilityElement element && element.AccessibilityScrollToVisible();
+
+	// ── Drawing ─────────────────────────────────────────────────────────────
+
+	/// <summary>
+	/// Marks the view for display at the next display refresh. Not setNeedsDisplay at once: a scene that asks for a
+	/// frame while drawing (animations) would keep Core Animation's commit busy and starve the main queue (dispatched
+	/// actions, timers).
+	/// </summary>
+	internal void ScheduleFrame()
+	{
+		if (_frameLink is null)
+		{
+			_frameLink = CADisplayLink.Create(OnFrameLink);
+			_frameLink.AddToRunLoop(NSRunLoop.Main, NSRunLoopMode.Common);
+		}
+		_frameLink.Paused = false;
+	}
+
+	void OnFrameLink()
+	{
+		_frameLink?.Paused = true;
+		SetNeedsDisplay();
+	}
+
+	protected override void Dispose(bool disposing)
+	{
+		if (disposing)
+		{
+			_frameLink?.Invalidate();
+			_frameLink = null;
+		}
+		base.Dispose(disposing);
+	}
+
+	public override void LayoutSubviews()
+	{
+		base.LayoutSubviews();
+		_host.Root?.InvalidateVisual();
+	}
+
+	public override void Draw(CGRect rect)
+	{
+		if (_host.Root is not { } root || UIGraphics.GetCurrentContext() is not { } context)
+			return;
+		var scale = (float)ContentScaleFactor;
+		var size = new CGSize(Bounds.Width * scale, Bounds.Height * scale);
+		if (size.Width <= 0 || size.Height <= 0)
+			return;
+		var started = System.Diagnostics.Stopwatch.GetTimestamp();
+		try
+		{
+			// The scene records the whole window in pixels, then Maui.Graphics' canvas draws it into the view's
+			// context (which is in points: scaled back down).
+			using var canvas = new MgCanvas(RenderRect.Create((float)size.Width, (float)size.Height));
+			DrawScene(root, canvas, size, false);
+			var picture = canvas.EndRecording();
+			context.SaveState();
+			context.ScaleCTM(1 / scale, 1 / scale);
+			_canvas.Context = context;
+			_canvas.DisplayScale = scale;
+			new MgCanvasPlayer(_canvas, MgGraphics.Platform).Play(picture);
+			context.RestoreState();
+		}
+		catch (Exception ex)
+		{
+			MgDiagnostics.ReportUnhandled("frame", ex);
+		}
+		finally
+		{
+			_canvas.Context = null;
+		}
+		MgFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+	}
+
+	MgFrameDamage DrawScene(MgRoot root, MgCanvas canvas, CGSize size, bool preserved)
+	{
+		try
+		{
+			// The scene starts at the view's corner (the safe area is the scene's to apply, see MgSafeArea).
+			var insets = _host.ContentInsets;
+			var scale = (float)ContentScaleFactor;
+			var save = canvas.Save();
+			canvas.Translate((float)insets.Left * scale, (float)insets.Top * scale);
+			MgFrameDamage damage;
+			using (MgGpuFrame.Enter(_gpuFrame))
+				damage = root.RenderFrameRetained(canvas, preserved);
+			canvas.RestoreToCount(save);
+			if (_host.IsFullScreen && damage.IsFull)
+			{
+				var safe = _host.SafeAreaInsets;
+				PaintStrips(canvas, new UIEdgeInsets((nfloat)safe.Top, (nfloat)safe.Left, (nfloat)Math.Max(safe.Bottom, (double)insets.Bottom), (nfloat)safe.Right), scale, size);
+			}
+			return damage;
+		}
+		catch (Exception ex)
+		{
+			MgDiagnostics.ReportUnhandled("frame", ex);
+			return default;
+		}
+	}
+
+	/// <summary>Fullscreen: the strips outside the scene black, as around a video, instead of the theme's background.</summary>
+	static void PaintStrips(MgCanvas canvas, UIEdgeInsets insets, float scale, CGSize size)
+	{
+		canvas.ResetMatrix();
+		var paint = new RenderPaint { Color = RenderColors.Black };
+		var width = (float)size.Width;
+		var height = (float)size.Height;
+		var left = (float)insets.Left * scale;
+		var top = (float)insets.Top * scale;
+		var right = width - (float)insets.Right * scale;
+		var bottom = height - (float)insets.Bottom * scale;
+		canvas.DrawRect(RenderRect.Create(0, 0, width, top), paint);
+		canvas.DrawRect(RenderRect.Create(0, bottom, width, height - bottom), paint);
+		canvas.DrawRect(RenderRect.Create(0, top, left, bottom - top), paint);
+		canvas.DrawRect(RenderRect.Create(right, top, width - right, bottom - top), paint);
+	}
+
+	// ── Touch ───────────────────────────────────────────────────────────────
+
+	long TouchId(UITouch touch)
+	{
+		if (!_touchIds.TryGetValue(touch.Handle, out var id))
+		{
+			id = _nextTouchId++;
+			_touchIds[touch.Handle] = id;
+		}
+		return id;
+	}
+
+	long EndTouch(UITouch touch)
+	{
+		var id = TouchId(touch);
+		_touchIds.Remove(touch.Handle);
+		return id;
+	}
+
+	static MgPointerDevice PointerDevice(UITouch touch) => touch.Type == UITouchType.Stylus ? MgPointerDevice.Pen : MgPointerDevice.Touch;
+
+	static MgKeyModifiers Modifiers(UIEvent? evt) => evt is null ? MgKeyModifiers.None : IosKeys.Modifiers(evt.ModifierFlags);
+
+	static IEnumerable<UITouch> Touches(NSSet touches) => touches.ToArray<UITouch>();
+
+	/// <summary>
+	/// Hands one touch to the scene. An exception from app code (a gesture handler) is reported, not thrown back
+	/// into UIKit, where it would end the app.
+	/// </summary>
+	void Safely(UITouch touch, Action<UITouch, MgRoot> deliver)
+	{
+		if (_host.Root is not { } root)
+			return;
+		try
+		{
+			deliver(touch, root);
+		}
+		catch (Exception ex)
+		{
+			MgDiagnostics.ReportUnhandled("touch", ex);
+		}
+	}
+
+	public override void TouchesBegan(NSSet touches, UIEvent? evt)
+	{
+		foreach (var touch in Touches(touches))
+			Safely(touch, (t, root) => root.OnPointerPressed(TouchId(t), _host.ToScene(t.LocationInView(this)), PointerDevice(t), MgPointerButtons.Primary, Modifiers(evt)));
+	}
+
+	public override void TouchesMoved(NSSet touches, UIEvent? evt)
+	{
+		foreach (var touch in Touches(touches))
+			Safely(touch, (t, root) => root.OnPointerMoved(TouchId(t), _host.ToScene(t.LocationInView(this)), PointerDevice(t), MgPointerButtons.Primary, Modifiers(evt)));
+	}
+
+	public override void TouchesEnded(NSSet touches, UIEvent? evt)
+	{
+		var all = Touches(touches).ToList();
+		foreach (var touch in all)
+			Safely(touch, (t, root) => root.OnPointerReleased(EndTouch(t), _host.ToScene(t.LocationInView(this)), PointerDevice(t), MgPointerButtons.Primary, Modifiers(evt)));
+		if (all.Count == 1 && _touchIds.Count == 0 && all[0].Type != UITouchType.Stylus)
+			OfferEditMenu(all[0].LocationInView(this), afterLongPress: false);
+	}
+
+	// ── Text edit menu ──────────────────────────────────────────────────────
+
+	readonly UIEditMenuInteraction? _editMenu;
+	bool _longPressInField;
+
+	void OnLongPress(UILongPressGestureRecognizer recognizer)
+	{
+		if (recognizer.State == UIGestureRecognizerState.Began)
+			_longPressInField = InFocusedField(recognizer.LocationInView(this));
+		else if (recognizer.State is UIGestureRecognizerState.Ended && _longPressInField)
+			OfferEditMenu(recognizer.LocationInView(this), afterLongPress: true);
+		if (recognizer.State is UIGestureRecognizerState.Ended or UIGestureRecognizerState.Cancelled or UIGestureRecognizerState.Failed)
+			_longPressInField = false;
+	}
+
+	bool InFocusedField(CGPoint point)
+		=> _host.Root is { IsTextInputFocused: true, FocusedView: { } field } && field.BoundsInRoot().Contains(_host.ToScene(point));
+
+	/// <summary>Shows the edit menu over a touch in the focused field after a long press, or when it left a selection.</summary>
+	void OfferEditMenu(CGPoint point, bool afterLongPress)
+	{
+		if (_editMenu is null || !OperatingSystem.IsIOSVersionAtLeast(16) || !InFocusedField(point))
+			return;
+		var state = _keyInput.State;
+		if (state is null || (!afterLongPress && state.SelectionLength == 0))
+			return;
+		_editMenu.PresentEditMenu(UIEditMenuConfiguration.Create(null, _keyInput.ConvertPointFromView(point, this)));
+	}
+
+	/// <summary>Hides the edit menu (typing, focus moving away).</summary>
+	internal void DismissEditMenu()
+	{
+		if (_editMenu is not null && OperatingSystem.IsIOSVersionAtLeast(16))
+			_editMenu.DismissMenu();
+	}
+
+	public override void TouchesCancelled(NSSet touches, UIEvent? evt)
+	{
+		foreach (var touch in Touches(touches))
+			Safely(touch, (t, root) => root.OnPointerCanceled(EndTouch(t)));
+	}
+
+	// ── Text input ──────────────────────────────────────────────────────────
+
+	/// <summary>True while the key input view (a focused text field) is the first responder.</summary>
+	internal bool IsEditingText => _keyInput.IsFirstResponder;
+
+	internal void SetTextInput(MgTextInputState? state)
+	{
+		var wasEditing = _keyInput.State is not null;
+		_keyInput.State = state;
+		var target = state is null ? null : _host.Root?.FocusedView;
+		if (target != _textInputTarget)
+		{
+			_textInputTarget = target;
+			if (target is not null)
+				_host.OnTextInputTargetChanged();
+		}
+		if (state is null)
+		{
+			if (wasEditing && _keyInput.IsFirstResponder)
+			{
+				_keyInput.ResignFirstResponder();
+				_host.ViewController.BecomeFirstResponder();
+			}
+			return;
+		}
+		var insets = _host.ContentInsets;
+		_keyInput.Frame = new CGRect(state.CaretBounds.X + insets.Left, state.CaretBounds.Y + insets.Top, 1, Math.Max(1, state.CaretBounds.Height));
+		if (!_keyInput.IsFirstResponder)
+			_keyInput.BecomeFirstResponder();
+		else if (_keyInput.TraitsChanged)
+			_keyInput.ReloadInputViews();
+	}
+}
+
+/// <summary>
+/// The responder the on-screen keyboard types into while a drawn text field is focused (UIKeyInput and its traits):
+/// typed text goes to the scene as text input, backspace and return as keys. Hardware keys are offered to the scene
+/// first, as on the Mac, and typed by UIKit only when nothing handled them.
+/// </summary>
+/// <remarks>
+/// The protocol and its members are declared explicitly ([Adopts], [Export]): implementing <see cref="IUIKeyInput"/>
+/// alone registered them only with the simulator's dynamic registrar. On a device (static registrar) the class didn't
+/// conform to UIKeyInput and had no insertText:, deleteBackward or hasText, so the keyboard came up for the traits but
+/// the first key press found no responder method and the keyboard went away.
+/// </remarks>
+[Adopts("UIKeyInput")]
+sealed class MgKeyInputView : UIView, IUIKeyInput
+{
+	readonly IosMgWindowHost _host;
+	MgTextInputState? _state;
+	(UIKeyboardType, bool, UIReturnKeyType, UITextAutocapitalizationType) _appliedTraits;
+
+	public MgKeyInputView(IosMgWindowHost host) => _host = host;
+
+	public MgTextInputState? State
+	{
+		get => _state;
+		set => _state = value;
+	}
+
+	/// <summary>Whether the focused field wants another keyboard than the one showing (reloadInputViews applies it).</summary>
+	public bool TraitsChanged => _appliedTraits != (KeyboardType, SecureTextEntry, ReturnKeyType, AutocapitalizationType);
+
+	public override bool CanBecomeFirstResponder => _state is not null;
+
+	public override bool BecomeFirstResponder()
+	{
+		_appliedTraits = (KeyboardType, SecureTextEntry, ReturnKeyType, AutocapitalizationType);
+		return base.BecomeFirstResponder();
+	}
+
+	public override void ReloadInputViews()
+	{
+		_appliedTraits = (KeyboardType, SecureTextEntry, ReturnKeyType, AutocapitalizationType);
+		base.ReloadInputViews();
+	}
+
+	UIToolbar? _doneBar;
+
+	/// <summary>
+	/// The number and phone pads have no return key: a Done bar above them ends editing, as MAUI's iOS Entry does
+	/// (MauiDoneAccessoryView).
+	/// </summary>
+	public override UIView? InputAccessoryView
+	{
+		get
+		{
+			if (_state is { IsMultiline: true } || KeyboardType is not (UIKeyboardType.DecimalPad or UIKeyboardType.PhonePad or UIKeyboardType.NumberPad))
+				return null;
+			if (_doneBar is null)
+			{
+				_doneBar = new UIToolbar(new CGRect(0, 0, 320, 44));
+				_doneBar.SetItems(
+				[
+					new UIBarButtonItem(UIBarButtonSystemItem.FlexibleSpace),
+					new UIBarButtonItem(UIBarButtonSystemItem.Done, (_, _) => InsertText("\n")),
+				], false);
+				_doneBar.SizeToFit();
+			}
+			return _doneBar;
+		}
+	}
+
+	[Export("hasText")]
+	public bool HasText => _state is { Text.Length: > 0 };
+
+	// UIResponderStandardEditActions: what the edit menu offers, run as the scene's own shortcuts (the field copies
+	// and pastes through the host clipboard, UIPasteboard).
+
+	public override bool CanPerform(Selector action, NSObject? withSender)
+	{
+		if (_state is not { } state)
+			return false;
+		return action.Name switch
+		{
+			"cut:" or "copy:" => state.SelectionLength > 0 && !state.IsPassword,
+			"paste:" => UIPasteboard.General.HasStrings,
+			"selectAll:" => state.Text.Length > 0 && state.SelectionLength < state.Text.Length,
+			_ => false,
+		};
+	}
+
+	public override void Cut(NSObject? sender) => Shortcut("x");
+
+	public override void Copy(NSObject? sender) => Shortcut("c");
+
+	public override void Paste(NSObject? sender) => Shortcut("v");
+
+	public override void SelectAll(NSObject? sender) => Shortcut("a");
+
+	void Shortcut(string key)
+	{
+		if (_host.Root is not { } root)
+			return;
+		root.OnKeyDown(key, MgKeyModifiers.Meta);
+		root.OnKeyUp(key, MgKeyModifiers.Meta);
+	}
+
+	/// <summary>Runs before typed text or a backspace is applied (the window hides its edit menu).</summary>
+	internal Action? BeforeEdit { get; set; }
+
+	[Export("insertText:")]
+	public void InsertText(string text)
+	{
+		BeforeEdit?.Invoke();
+		if (_host.Root is not { } root)
+			return;
+		if (text == "\n")
+		{
+			var field = root.FocusedView;
+			var multiline = _state is { IsMultiline: true };
+			if (!root.OnKeyDown("Enter", MgKeyModifiers.None) && multiline)
+				root.OnTextInput(text);
+			root.OnKeyUp("Enter", MgKeyModifiers.None);
+			// The Done key of a single-line field ends editing, as on a native iOS Entry: Completed has fired, and the
+			// keyboard goes away unless the app moved focus elsewhere from Completed.
+			if (!multiline && field is not null && root.FocusedView == field)
+				root.Focus(null);
+			return;
+		}
+		root.OnTextInput(text);
+	}
+
+	[Export("deleteBackward")]
+	public void DeleteBackward()
+	{
+		BeforeEdit?.Invoke();
+		if (_host.Root is not { } root)
+			return;
+		root.OnKeyDown("Backspace", MgKeyModifiers.None);
+		root.OnKeyUp("Backspace", MgKeyModifiers.None);
+	}
+
+	// UITextInputTraits: what keyboard the focused field asks for.
+
+	[Export("keyboardType")]
+	public UIKeyboardType KeyboardType
+	{
+		get
+		{
+			var keyboard = _state?.Keyboard;
+			if (keyboard == Keyboard.Numeric) return UIKeyboardType.DecimalPad;
+			if (keyboard == Keyboard.Telephone) return UIKeyboardType.PhonePad;
+			if (keyboard == Keyboard.Email) return UIKeyboardType.EmailAddress;
+			if (keyboard == Keyboard.Url) return UIKeyboardType.Url;
+			return UIKeyboardType.Default;
+		}
+	}
+
+	[Export("returnKeyType")]
+	public UIReturnKeyType ReturnKeyType => _state is { IsMultiline: true } ? UIReturnKeyType.Default : UIReturnKeyType.Done;
+
+	[Export("secureTextEntry")]
+	public bool SecureTextEntry => _state?.IsPassword == true;
+
+	// Without UITextInput the keyboard can't see the text around the caret, so its corrections can't be applied:
+	// keep them off rather than have them type over the field.
+	[Export("autocorrectionType")]
+	public UITextAutocorrectionType AutocorrectionType => UITextAutocorrectionType.No;
+
+	[Export("spellCheckingType")]
+	public UITextSpellCheckingType SpellCheckingType => UITextSpellCheckingType.No;
+
+	[Export("smartQuotesType")]
+	public UITextSmartQuotesType SmartQuotesType => UITextSmartQuotesType.No;
+
+	[Export("smartDashesType")]
+	public UITextSmartDashesType SmartDashesType => UITextSmartDashesType.No;
+
+	// As MAUI's iOS Entry: sentences for the default, chat and text keyboards, none for the others.
+	[Export("autocapitalizationType")]
+	public UITextAutocapitalizationType AutocapitalizationType
+		=> _state?.Keyboard is not { } keyboard || keyboard == Keyboard.Default || keyboard == Keyboard.Chat || keyboard == Keyboard.Text
+			? UITextAutocapitalizationType.Sentences
+			: UITextAutocapitalizationType.None;
+
+	public override void PressesBegan(NSSet<UIPress> presses, UIPressesEvent evt)
+	{
+		if (!IosKeys.Down(_host.Root, presses))
+			base.PressesBegan(presses, evt);
+	}
+
+	public override void PressesEnded(NSSet<UIPress> presses, UIPressesEvent evt)
+	{
+		IosKeys.Up(_host.Root, presses);
+		base.PressesEnded(presses, evt);
+	}
+}

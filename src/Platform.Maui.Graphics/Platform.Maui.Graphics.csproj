@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- Platform-agnostic: the drawn controls, scene tree, text layout and handlers, drawn through Microsoft.Maui.Graphics.
+             Each platform host (Platform.Maui.Graphics.MacOS, ...) adds the view and its ICanvas, input, a dispatcher and a ticker. -->
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Platform.MauiGraphics</RootNamespace>
+        <PackageId>Platform.Maui.Graphics</PackageId>
+        <PackageVersion>$(MgPackageVersion)</PackageVersion>
+        <!-- Not released: the custom renderer libraries never go to NuGet. -->
+        <IsPackable>false</IsPackable>
+        <Description>A .NET MAUI backend drawn entirely through Microsoft.Maui.Graphics on the platform's own 2D API (CoreGraphics on Apple), with no native graphics library. The platform-agnostic core; add a host package for each platform.</Description>
+        <PackageTags>$(PackageTags) maui-graphics microsoft.maui.graphics drawn canvas coregraphics</PackageTags>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Platform.Maui.Graphics.MacOS" />
+        <InternalsVisibleTo Include="Platform.Maui.Graphics.iOS" />
+        <InternalsVisibleTo Include="Platform.Maui.Graphics.Android" />
+        <InternalsVisibleTo Include="Platform.Maui.Graphics.Linux" />
+        <InternalsVisibleTo Include="Platform.Maui.Graphics.Windows" />
+        <InternalsVisibleTo Include="Platform.Maui.Graphics.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <!-- HarfBuzz text shaping, font tables and metrics. Each host adds its native assets. -->
+        <PackageReference Include="HarfBuzzSharp" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+        <!-- Path unions (SVG clip paths). Pure managed. -->
+        <PackageReference Include="Clipper2" Version="1.5.4" />
+    </ItemGroup>
+
+    <!-- ZERO reflection, as for the Skia backend. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

@@ -1,0 +1,132 @@
+<Project>
+    <!--
+      The package's static web assets (maui-mg-web.js, the HybridWebView bridge, the fallback fonts). Packing with our
+      own build/Platform.Maui.Graphics.Web.targets replaces the one the static web assets SDK would generate, so this file
+      imports the SDK's manifest itself. With a project reference (SampleGraphics.Web) the file doesn't exist and the assets
+      come from the referenced project.
+    -->
+    <Import Project="$(MSBuildThisFileDirectory)..\build\Microsoft.AspNetCore.StaticWebAssets.targets"
+            Condition="Exists('$(MSBuildThisFileDirectory)..\build\Microsoft.AspNetCore.StaticWebAssets.targets')" />
+
+    <!--
+      AOT (RunAOTCompilation=true): .NET 11's mono-aot-cross aborts on SkiaSharp 4.159's SkiaSharp.dll and HarfBuzzSharp
+      15's HarfBuzzSharp.dll (an assertion in sgen-alloc.c on their [UnmanagedCallConv(CallConvs = ...)] P/Invokes, see
+      docs/skia/web-aot.md), so those two assemblies are left to the interpreter while everything else is AOT-compiled. The WebAssembly SDK skips any assembly listed in _AOT_InternalForceInterpretAssemblies (matched by
+      file name) and bundles it as IL. A plain item, not a target, so it also exists in the SDK's nested publish build
+      (WasmNestedPublishApp, where _IsPublishing is cleared). Set MauiMgWebAotInterpretSkiaSharp=false to AOT it once
+      the compiler is fixed.
+    -->
+    <ItemGroup Condition="'$(MauiMgWebAotInterpretSkiaSharp)' != 'false' and ('$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true')">
+        <_AOT_InternalForceInterpretAssemblies Include="SkiaSharp.dll" />
+        <_AOT_InternalForceInterpretAssemblies Include="HarfBuzzSharp.dll" />
+    </ItemGroup>
+
+    <!-- The app's identity for IAppInfo, through runtimeconfig.json (AppContext.GetData) rather than assembly attributes. -->
+    <ItemGroup Condition="'$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true'">
+        <RuntimeHostConfigurationOption Include="Platform.Maui.Graphics.ApplicationTitle" Value="$(ApplicationTitle)" Condition="'$(ApplicationTitle)' != ''" />
+        <RuntimeHostConfigurationOption Include="Platform.Maui.Graphics.ApplicationId" Value="$(ApplicationId)" Condition="'$(ApplicationId)' != ''" />
+        <RuntimeHostConfigurationOption Include="Platform.Maui.Graphics.ApplicationDisplayVersion" Value="$(ApplicationDisplayVersion)" Condition="'$(ApplicationDisplayVersion)' != ''" />
+        <RuntimeHostConfigurationOption Include="Platform.Maui.Graphics.ApplicationVersion" Value="$(ApplicationVersion)" Condition="'$(ApplicationVersion)' != ''" />
+    </ItemGroup>
+
+    <!--
+      MAUI resources: an app's MauiImage, MauiFont and MauiAsset items, as a MAUI single project lists them, are served
+      from the site root, where the backend loads them by name: fonts by file name (ConfigureFonts), images by name
+      ("logo.png" finds logo.svg: SVGs are drawn as SVG, not rasterized), raw assets by their LogicalName
+      (FileSystem.OpenAppPackageFileAsync). The MauiIcon is the favicon and the MauiSplashScreen is maui-splash.{ext}. A project that lists none gets nothing, so apps
+      that link their files as wwwroot Content (SampleGraphics.Web) are unaffected.
+      They are staged under obj/ at their final paths and registered with that folder as their content root, so both the
+      dev server and publish find the real files.
+    -->
+    <ItemGroup>
+        <AvailableItemName Include="MauiAsset" />
+        <AvailableItemName Include="MauiImage" />
+        <AvailableItemName Include="MauiIcon" />
+        <AvailableItemName Include="MauiFont" />
+        <AvailableItemName Include="MauiSplashScreen" />
+    </ItemGroup>
+
+    <!--
+      The splash screen, as in Platform.Maui.Web: the app's MauiSplashScreen (its image centred on its Color, DarkColor
+      when the browser prefers a dark color scheme, at its BaseSize) is served as maui-splash.{ext} and described in the
+      runtime config, which the WebAssembly runtime loads first. Platform.Maui.Graphics.Web.lib.module.js shows it from there,
+      before .NET downloads, and WebSplashScreen fades it out once the first frame is drawn. Set MauiWebSplashScreen to
+      false to leave it out.
+    -->
+    <Target Name="_MauiMgWebSplashScreenOptions" BeforeTargets="_GenerateRuntimeConfigurationFilesInputCache;GenerateBuildRuntimeConfigurationFiles"
+            Condition="'$(OutputType)' == 'Exe' and '$(UseMaui)' != 'true' and '$(MauiWebSplashScreen)' != 'false' and '@(MauiSplashScreen)' != ''">
+        <PropertyGroup>
+            <_MauiMgWebSplashExtension>@(MauiSplashScreen->'%(Extension)'->Distinct())</_MauiMgWebSplashExtension>
+            <_MauiMgWebSplashColor>@(MauiSplashScreen->'%(Color)'->Distinct())</_MauiMgWebSplashColor>
+            <_MauiMgWebSplashDarkColor>@(MauiSplashScreen->'%(DarkColor)'->Distinct())</_MauiMgWebSplashDarkColor>
+            <_MauiMgWebSplashBaseSize>@(MauiSplashScreen->'%(BaseSize)'->Distinct())</_MauiMgWebSplashBaseSize>
+        </PropertyGroup>
+        <ItemGroup>
+            <RuntimeHostConfigurationOption Include="Platform.Maui.Graphics.SplashScreen.Image" Value="maui-splash$(_MauiMgWebSplashExtension)" />
+            <RuntimeHostConfigurationOption Include="Platform.Maui.Graphics.SplashScreen.Color" Value="$(_MauiMgWebSplashColor)" Condition="'$(_MauiMgWebSplashColor)' != ''" />
+            <RuntimeHostConfigurationOption Include="Platform.Maui.Graphics.SplashScreen.DarkColor" Value="$(_MauiMgWebSplashDarkColor)" Condition="'$(_MauiMgWebSplashDarkColor)' != ''" />
+            <RuntimeHostConfigurationOption Include="Platform.Maui.Graphics.SplashScreen.BaseSize" Value="$(_MauiMgWebSplashBaseSize)" Condition="'$(_MauiMgWebSplashBaseSize)' != ''" />
+        </ItemGroup>
+    </Target>
+
+    <!-- The SVG MauiImages, by name, so the host asks for name.svg when the app says "name.png" (MgImages.VectorImages). -->
+    <Target Name="_MauiMgVectorImages" BeforeTargets="_GenerateRuntimeConfigurationFilesInputCache;GenerateBuildRuntimeConfigurationFiles"
+            Condition="'$(OutputType)' == 'Exe' and '$(UseMaui)' != 'true' and '@(MauiImage)' != ''">
+        <ItemGroup>
+            <_MauiMgVectorImage Include="@(MauiImage->Distinct())" Condition="'%(Extension)' == '.svg'">
+                <ImageName Condition="'%(MauiImage.Link)' != ''">$([System.IO.Path]::GetFileNameWithoutExtension('%(MauiImage.Link)'))</ImageName>
+                <ImageName Condition="'%(MauiImage.Link)' == ''">%(MauiImage.Filename)</ImageName>
+            </_MauiMgVectorImage>
+            <RuntimeHostConfigurationOption Include="Platform.Maui.Graphics.VectorImages" Value="@(_MauiMgVectorImage->'%(ImageName)')" Condition="'@(_MauiMgVectorImage)' != ''" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="_MauiMgWebStaticWebAssets" AfterTargets="ResolveProjectStaticWebAssets"
+            Condition="'$(UsingMicrosoftNETSdkStaticWebAssets)' == 'true' and '$(OutputType)' == 'Exe' and '$(UseMaui)' != 'true'">
+        <PropertyGroup>
+            <_MauiMgWebStagingDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'mauiskia'))</_MauiMgWebStagingDir>
+        </PropertyGroup>
+
+        <ItemGroup>
+            <_MauiMgWebResource Include="@(MauiImage->Distinct())">
+                <MauiMgPath Condition="'%(MauiImage.Link)' != ''">$([System.IO.Path]::GetFileNameWithoutExtension('%(MauiImage.Link)'))%(MauiImage.Extension)</MauiMgPath>
+                <MauiMgPath Condition="'%(MauiImage.Link)' == ''">%(MauiImage.Filename)%(MauiImage.Extension)</MauiMgPath>
+            </_MauiMgWebResource>
+            <_MauiMgWebResource Include="@(MauiFont->Distinct())">
+                <MauiMgPath>%(Filename)%(Extension)</MauiMgPath>
+            </_MauiMgWebResource>
+            <_MauiMgWebResource Include="@(MauiAsset->Distinct())">
+                <MauiMgPath Condition="'%(MauiAsset.LogicalName)' != ''">%(MauiAsset.LogicalName)</MauiMgPath>
+                <MauiMgPath Condition="'%(MauiAsset.LogicalName)' == ''">%(MauiAsset.RecursiveDir)%(MauiAsset.Filename)%(MauiAsset.Extension)</MauiMgPath>
+            </_MauiMgWebResource>
+            <_MauiMgWebResource Include="@(MauiIcon)">
+                <MauiMgPath>favicon%(Extension)</MauiMgPath>
+            </_MauiMgWebResource>
+            <_MauiMgWebResource Include="@(MauiSplashScreen)" Condition="'$(MauiWebSplashScreen)' != 'false'">
+                <MauiMgPath>maui-splash%(Extension)</MauiMgPath>
+            </_MauiMgWebResource>
+        </ItemGroup>
+
+        <Copy SourceFiles="@(_MauiMgWebResource)" DestinationFiles="@(_MauiMgWebResource->'$(_MauiMgWebStagingDir)%(MauiMgPath)')" SkipUnchangedFiles="true" Condition="'@(_MauiMgWebResource)' != ''">
+            <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+        </Copy>
+
+        <ItemGroup>
+            <_MauiMgWebStaged Include="@(_MauiMgWebResource->'$(_MauiMgWebStagingDir)%(MauiMgPath)')">
+                <RelativePath>$([System.String]::Copy('%(_MauiMgWebResource.MauiMgPath)').Replace('\', '/'))</RelativePath>
+                <ContentRoot>$(_MauiMgWebStagingDir)</ContentRoot>
+            </_MauiMgWebStaged>
+            <FileWrites Include="@(_MauiMgWebStaged)" />
+        </ItemGroup>
+
+        <DefineStaticWebAssets CandidateAssets="@(_MauiMgWebStaged)" SourceType="Discovered" SourceId="$(PackageId)"
+                               ContentRoot="$(_MauiMgWebStagingDir)" BasePath="/" Condition="'@(_MauiMgWebStaged)' != ''">
+            <Output TaskParameter="Assets" ItemName="StaticWebAsset" />
+            <Output TaskParameter="Assets" ItemName="_MauiMgWebAsset" />
+        </DefineStaticWebAssets>
+
+        <DefineStaticWebAssetEndpoints CandidateAssets="@(_MauiMgWebAsset)" ContentTypeMappings="@(StaticWebAssetContentTypeMapping)" Condition="'@(_MauiMgWebAsset)' != ''">
+            <Output TaskParameter="Endpoints" ItemName="StaticWebAssetEndpoint" />
+        </DefineStaticWebAssetEndpoints>
+    </Target>
+</Project>

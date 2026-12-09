@@ -1,0 +1,33 @@
+<Project>
+  <!--
+    Libraries whose net11.0-macos build is written for a native AppKit MAUI backend (NSView handlers, native services)
+    rather than for a host that draws everything itself. The Mg macOS host uses their portable net11.0 builds instead
+    (see Platform.Maui.Graphics.MacOS.targets). These are props so an app can change the list in its project file:
+
+      <ItemGroup>
+        <MgPortablePackage Include="Some.Other.Package" />
+        <MgPortablePackage Remove="Shiny.Gamepad" />
+      </ItemGroup>
+
+    Set MgUsePortablePackageAssets to false to turn the swap off entirely.
+  -->
+  <PropertyGroup>
+    <MgUsePortablePackageAssets Condition="'$(MgUsePortablePackageAssets)' == ''">true</MgUsePortablePackageAssets>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(MgUsePortablePackageAssets)' == 'true'">
+    <MgPortablePackage Include="Shiny.Maui.Controls.Desktop" />
+    <MgPortablePackage Include="Shiny.Maui.Controls.Office" />
+    <MgPortablePackage Include="Shiny.Maui.Controls.FloorPlan" />
+    <MgPortablePackage Include="Shiny.Maui.Controls.Diagram" />
+    <MgPortablePackage Include="Shiny.Gamepad" />
+    <!-- Their macOS builds carry AVFoundation NSView handlers for the AppKit backend; the portable builds take the
+         backend's Mg adapters (Shiny.Maui.Controls.Camera.Mg / .MediaElement.Mg). -->
+    <MgPortablePackage Include="Shiny.Maui.Controls.Camera" />
+    <MgPortablePackage Include="Shiny.Maui.Controls.MediaElement" />
+    <MgPortablePackage Include="Shiny.Maui.Controls.Analysis" />
+    <!-- Its native builds use ML Kit / Vision; the portable one reads barcodes with ZXing from the luminance frames the
+         backend's camera adapter reads back. -->
+    <MgPortablePackage Include="Shiny.Maui.Controls.Analysis.Barcode" />
+  </ItemGroup>
+</Project>
