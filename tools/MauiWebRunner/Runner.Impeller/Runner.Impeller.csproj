@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+    <!--
+        MAUI Web Runner, Impeller renderer: runs the .NET MAUI app inside an APK or IPA in the browser on the
+        Platform.Maui.Impeller.Web backend (MAUI drawn by Flutter's Impeller into one HTML canvas, on WebGL2).
+        Deployed under impeller/. A build of its own: no SkiaSharp; libimpeller.a (the pinned impeller-natives build,
+        eng/impeller/fetch-natives.sh browser-wasm) is linked into dotnet.native.wasm.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net11.0-browser</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <RootNamespace>MauiApkRunner</RootNamespace>
+        <AssemblyName>Runner.Impeller</AssemblyName>
+
+        <ApplicationTitle>MAUI Web Runner (Impeller)</ApplicationTitle>
+        <ApplicationId>dev.shiny.webrunner.impeller</ApplicationId>
+        <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+
+        <!-- The app arrives at runtime: nothing is trimmed and nothing is compiled ahead of time (see Runner.Web). -->
+        <PublishTrimmed>false</PublishTrimmed>
+        <RunAOTCompilation>false</RunAOTCompilation>
+        <UseSystemResourceKeys>false</UseSystemResourceKeys>
+        <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+        <NoWarn>$(NoWarn);IL2026;IL2072;IL2075;IL2060</NoWarn>
+        <WasmFingerprintAssets>false</WasmFingerprintAssets>
+        <CompressionEnabled>false</CompressionEnabled>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <MauiPlatformsRoot Condition="'$(MauiPlatformsRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\</MauiPlatformsRoot>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Runner.Core\Runner.Core.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Impeller.Web\Platform.Maui.Impeller.Web.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Impeller.Web.Essentials\Platform.Maui.Impeller.Web.Essentials.csproj" />
+        <Content Include="..\shared\wwwroot\**" Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+    <ItemGroup>
+        <PackageReference Include="Shiny.Maui.Shell" Version="8.0.1" />
+        <PackageReference Include="Shiny.Core" Version="7.2.2" />
+        <PackageReference Include="Shiny.Hosting.Maui" Version="7.2.2" />
+    </ItemGroup>
+
+    <Import Project="$(MauiPlatformsRoot)src\Platform.Maui.Impeller.Web\buildTransitive\Platform.Maui.Impeller.Web.targets" />
+
+</Project>

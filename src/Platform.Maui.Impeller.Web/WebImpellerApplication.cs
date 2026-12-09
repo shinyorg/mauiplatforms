@@ -49,6 +49,8 @@ public abstract class WebImpellerApplication : ImpellerMauiApplication
 		ImpellerFonts.AssetLoader = FetchAsync;
 		ImpellerImages.AssetLoader = FetchAsync;
 		ImpellerFonts.GlyphRasterizer = RasterizeGlyph;
+		// Images are decoded by the browser (createImageBitmap): the wasm build carries no image codecs.
+		ImpellerImaging.AsyncDecoder = DecodeImageAsync;
 
 		var host = new WebImpellerWindowHost(this);
 		CurrentHost = host;
@@ -131,6 +133,20 @@ public abstract class WebImpellerApplication : ImpellerMauiApplication
 	}
 
 	/// <summary>Emoji and scripts the bundled fonts lack, drawn by the browser (which has the system's fonts).</summary>
+	/// <summary>An image decoded by the browser, premultiplied; null when the browser can't read it.</summary>
+	static async Task<RenderBitmap?> DecodeImageAsync(byte[] data)
+	{
+		if (await ImpellerWebJs.DecodeImage(new ArraySegment<byte>(data)) is not byte[] decoded || decoded.Length < 8)
+			return null;
+		var width = BitConverter.ToInt32(decoded, 0);
+		var height = BitConverter.ToInt32(decoded, 4);
+		if (width <= 0 || height <= 0 || decoded.Length < 8 + width * height * 4)
+			return null;
+		var pixels = decoded.AsSpan(8, width * height * 4).ToArray();
+		RenderBitmap.Premultiply(pixels);
+		return new RenderBitmap(width, height, pixels);
+	}
+
 	static ImpellerRasterGlyph? RasterizeGlyph(string text, Text.TextStyle style)
 	{
 		// At least twice the size, so the glyph stays crisp at the device pixel ratio and when zoomed.

@@ -150,6 +150,11 @@
                 <span>Platform.Maui.Graphics.Web: MAUI drawn through Microsoft.Maui.Graphics into one canvas, on Canvas 2D. No SkiaSharp, so no SkiaSharp views.</span>
             </label>
             <label>
+                <input type="radio" name="renderer" value="impeller" />
+                <strong>Impeller</strong>
+                <span>Platform.Maui.Impeller.Web: MAUI drawn by Flutter's Impeller into one canvas, on WebGL2. No SkiaSharp views, maps, Shiny controls or web views.</span>
+            </label>
+            <label>
                 <input type="radio" name="renderer" value="both" />
                 <strong>Both</strong>
                 <span>HTML and Skia side by side, to compare: two runtimes, one per renderer. Takes twice the download and memory.</span>
@@ -193,7 +198,7 @@ curl -fLo mauiwebrunner https://shinyorg.github.io/mauiplatforms/runner/cli/maui
         <footer>
             Built on <a href="https://github.com/shinyorg/mauiplatforms">Shiny mauiplatforms</a> (Platform.Maui.Web and
             Platform.Maui.Skia.Web). Source: <a href="https://github.com/shinyorg/mauiplatforms/tree/main/tools/MauiWebRunner">tools/MauiWebRunner</a>. <a href="../">Back to the gallery</a>.
-            Links can pick for you: <code>?apk=&lt;url&gt;&amp;renderer=dom|skia|graphics|both</code>.
+            Links can pick for you: <code>?apk=&lt;url&gt;&amp;renderer=dom|skia|graphics|impeller|both</code>.
         </footer>
     </main>
 </body>

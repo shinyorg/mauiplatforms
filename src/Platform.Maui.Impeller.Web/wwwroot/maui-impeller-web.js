@@ -307,6 +307,30 @@ export async function fetchBytes(url) {
     return new Uint8Array(await response.arrayBuffer());
 }
 
+/// Decodes an image (PNG, JPEG, GIF, WebP, AVIF... whatever the browser reads) with createImageBitmap and returns its
+/// pixels as a Uint8Array: width and height (uint32, little-endian) in the first 8 bytes, then unpremultiplied RGBA rows
+/// (what getImageData gives). Null when the browser can't decode it.
+export async function decodeImage(view) {
+    const bytes = view.slice();
+    let bitmap;
+    try {
+        bitmap = await createImageBitmap(new Blob([bytes]), { colorSpaceConversion: 'default' });
+    } catch {
+        return null;
+    }
+    const { width, height } = bitmap;
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const pixels = context.getImageData(0, 0, width, height).data;
+    const result = new Uint8Array(8 + pixels.length);
+    new DataView(result.buffer).setUint32(0, width, true);
+    new DataView(result.buffer).setUint32(4, height, true);
+    result.set(pixels, 8);
+    return result;
+}
+
 // ── Glyphs the bundled fonts lack ────────────────────────────────────────
 
 let glyphCanvas = null;

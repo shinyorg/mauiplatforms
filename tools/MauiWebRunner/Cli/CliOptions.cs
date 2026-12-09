@@ -16,7 +16,7 @@ sealed class CliOptions
 	public bool ShowHelp { get; private set; }
 	public List<string> BuildArgs { get; } = [];
 
-	static readonly string[] Renderers = ["dom", "skia", "graphics", "both"];
+	static readonly string[] Renderers = ["dom", "skia", "graphics", "impeller", "both"];
 	static readonly string[] Platforms = ["android", "ios"];
 
 	public static CliOptions Parse(string[] args)
@@ -91,7 +91,8 @@ sealed class CliOptions
 
 		Options:
 		  -r, --renderer <name>   dom (HTML elements, default), skia (drawn by Skia), graphics (drawn through
-		                          Microsoft.Maui.Graphics), or both (HTML and Skia side by side).
+		                          Microsoft.Maui.Graphics), impeller (drawn by Flutter's Impeller), or both
+		                          (HTML and Skia side by side).
 		  -p, --platform <name>   android or ios: which head to build when the project has both.
 		                          Default: android (builds anywhere); ios needs a Mac with Xcode.
 		  -f, --framework <tfm>   The exact target framework to build, e.g. net10.0-android.

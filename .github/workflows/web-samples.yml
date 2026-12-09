@@ -91,8 +91,14 @@ jobs:
     - name: Add .NET Workloads
       run: dotnet workload install wasm-tools
 
+    - name: Fetch Impeller Web Library
+      # For the runner's Impeller renderer (libimpeller.a, linked into its dotnet.native.wasm).
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: eng/impeller/fetch-natives.sh browser-wasm
+
     - name: Build Web Runner Site
-      # The MAUI Web Runner's static site (start page, dom/, skia/ and graphics/ renderers, cli/ executables) into its dist/.
+      # The MAUI Web Runner's static site (start page, dom/, skia/, graphics/ and impeller/ renderers, cli/ executables) into its dist/.
       run: tools/MauiWebRunner/build-site.sh
 
     - name: Post

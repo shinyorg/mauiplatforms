@@ -107,12 +107,12 @@ public static class ImpellerImages
 					return await LoadFileAsync(file.File);
 				case IUriImageSource uri:
 					var bytes = await Http.GetByteArrayAsync(uri.Uri, cancellationToken);
-					return (Decode(bytes), ScaleOf(bytes));
+					return (await DecodeAsync(bytes), ScaleOf(bytes));
 				case IStreamImageSource stream:
 					using (var s = await stream.GetStreamAsync(cancellationToken))
 					{
 						var data = s is null ? null : ReadAll(s);
-						return data is null ? (null, 1) : (Decode(data), ScaleOf(data));
+						return data is null ? (null, 1) : (await DecodeAsync(data), ScaleOf(data));
 					}
 				case IFontImageSource font:
 					// A font the browser is still fetching would draw a missing-glyph box.
@@ -143,7 +143,7 @@ public static class ImpellerImages
 		var bytes = await ReadAppFileAsync(vector ? Path.ChangeExtension(file, ".svg") : file);
 		if (bytes is null && raster)
 			bytes = await ReadAppFileAsync(vector ? file : Path.ChangeExtension(file, ".svg"));
-		var result = bytes is null ? (null, 1) : (Decode(bytes), ScaleOf(bytes));
+		var result = bytes is null ? (null, 1) : (await DecodeAsync(bytes), ScaleOf(bytes));
 		if (result.Item1 is not null)
 			FileCache[file] = result;
 		return result;
@@ -189,6 +189,15 @@ public static class ImpellerImages
 		using var memory = new MemoryStream();
 		stream.CopyTo(memory);
 		return Decode(memory.ToArray());
+	}
+
+	/// <summary>Like <see cref="Decode(byte[])"/>, and with the host's asynchronous decoder when its codec can't read the data.</summary>
+	public static async Task<RenderImage?> DecodeAsync(byte[] bytes)
+	{
+		if (LooksLikeSvg(bytes))
+			return DecodeSvg(bytes);
+		var bitmap = await ImpellerImaging.DecodeAsync(bytes);
+		return bitmap is null ? null : RenderImage.FromBitmap(bitmap);
 	}
 
 	public static RenderImage? Decode(byte[] bytes)

@@ -182,6 +182,21 @@ public static class ImpellerImaging
 	public static IImpellerImageCodec? Codec { get; set; }
 
 	public static RenderBitmap? Decode(ReadOnlySpan<byte> data) => Codec?.Decode(data, true, out _);
+
+	/// <summary>
+	/// An asynchronous decoder, for hosts whose platform decodes only asynchronously (the browser's createImageBitmap):
+	/// image loading, which is asynchronous anyway, uses it when <see cref="Codec"/> can't read the data.
+	/// </summary>
+	public static Func<byte[], Task<RenderBitmap?>>? AsyncDecoder { get; set; }
+
+	/// <summary>Decodes with <see cref="Codec"/>, else <see cref="AsyncDecoder"/>; null when neither reads the data.</summary>
+	public static async Task<RenderBitmap?> DecodeAsync(byte[] data)
+	{
+		var bitmap = Decode(data);
+		if (bitmap is null && AsyncDecoder is { } decoder)
+			bitmap = await decoder(data);
+		return bitmap;
+	}
 }
 
 /// <summary>

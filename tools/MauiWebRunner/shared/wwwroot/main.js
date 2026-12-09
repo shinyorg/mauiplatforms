@@ -1,4 +1,4 @@
-// The runner page, shared by the renderers (dom/ is Runner.Web, skia/ is Runner.Skia, graphics/ is Runner.Graphics). It starts .NET, then runs the
+// The runner page, shared by the renderers (dom/ is Runner.Web, skia/ is Runner.Skia, graphics/ is Runner.Graphics, impeller/ is Runner.Impeller). It starts .NET, then runs the
 // app the start page left for it (?pending=<key>), one from a URL (?apk=<url>), or one dropped on the page.
 import { dotnet } from './_framework/dotnet.js';
 
@@ -81,6 +81,7 @@ try {
     const renderer = {
         'Runner.Skia': 'Skia (Platform.Maui.Skia.Web)',
         'Runner.Graphics': 'Graphics (Platform.Maui.Graphics.Web)',
+        'Runner.Impeller': 'Impeller (Platform.Maui.Impeller.Web)',
     }[getConfig().mainAssemblyName] ?? 'HTML (Platform.Maui.Web)';
     title.textContent = `MAUI Web Runner: ${renderer}`;
     await runMain();

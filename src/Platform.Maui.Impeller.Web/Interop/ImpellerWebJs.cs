@@ -57,6 +57,11 @@ internal static partial class ImpellerWebJs
 	[JSImport("readClipboard", Module)]
 	public static partial Task<string?> ReadClipboard();
 
+	/// <summary>Width, height (8 bytes) and unpremultiplied RGBA of an image the browser decoded, or null.</summary>
+	[JSImport("decodeImage", Module)]
+	[return: JSMarshalAs<JSType.Promise<JSType.Any>>]
+	public static partial Task<object?> DecodeImage([JSMarshalAs<JSType.MemoryView>] ArraySegment<byte> data);
+
 	[JSImport("fetchBytes", Module)]
 	[return: JSMarshalAs<JSType.Promise<JSType.Any>>]
 	public static partial Task<object?> FetchBytes(string url);

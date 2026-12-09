@@ -13,6 +13,7 @@ Skia side by side.
 | **HTML** (`dom/`) | Platform.Maui.Web | Real HTML elements: browser text, selection and accessibility |
 | **Skia** (`skia/`) | Platform.Maui.Skia.Web | Skia, into one canvas: WebGPU, falling back to WebGL2, then the CPU |
 | **Graphics** (`graphics/`) | Platform.Maui.Graphics.Web | Microsoft.Maui.Graphics, into one canvas on Canvas 2D (no SkiaSharp views) |
+| **Impeller** (`impeller/`) | Platform.Maui.Impeller.Web | Flutter's Impeller, into one canvas on WebGL2 (no SkiaSharp views, maps, Shiny controls or web views) |
 | **Both** (`both.html`) | HTML and Skia, one iframe and one .NET runtime each | Side by side, to compare |
 
 Everything happens in the tab: the page is static files, and nothing is uploaded.
@@ -39,7 +40,7 @@ curl -fLo mauiwebrunner https://shinyorg.github.io/mauiplatforms/runner/cli/maui
 2. **Serve.** Shiny.Net.HttpServer serves the package at `/__app/` and the runner beside it on `localhost` (port
    5733, or a free one). The runner comes from GitHub Pages and is cached in `~/.mauiwebrunner/site/<build>` per
    deployed build (`version.txt`), so it works offline once cached. `--site dist` serves a local build instead.
-3. **Open.** The default browser opens on `?apk=__app/<package>&renderer=dom|skia|graphics|both`.
+3. **Open.** The default browser opens on `?apk=__app/<package>&renderer=dom|skia|graphics|impeller|both`.
 
 `./build-site.sh` builds the four executables (framework-dependent single files, about 2 MB each) into `dist/cli/`.
 
@@ -55,9 +56,9 @@ cd dist && python3 -m http.server 8000
 # open http://localhost:8000/, pick a renderer, drop an .apk or .ipa (or click a sample)
 ```
 
-`dotnet run --project Runner.Web` (or `Runner.Skia`, `Runner.Graphics`) serves one renderer on its own; open it with `?apk=<url>` or drop a file on it.
+`dotnet run --project Runner.Web` (or `Runner.Skia`, `Runner.Graphics`, `Runner.Impeller`) serves one renderer on its own; open it with `?apk=<url>` or drop a file on it.
 
-Links can choose for you: `?apk=<url>&renderer=dom|skia|graphics|both` on the start page.
+Links can choose for you: `?apk=<url>&renderer=dom|skia|graphics|impeller|both` on the start page.
 
 ### The sample app
 
@@ -81,6 +82,7 @@ dotnet build TestApp -f net11.0-ios -c Release -p:RuntimeIdentifier=ios-arm64 \
 | `Runner.Web/` | The HTML renderer: its application class and shim. |
 | `Runner.Skia/` | The Skia renderer: its application class and shim. |
 | `Runner.Graphics/` | The Microsoft.Maui.Graphics renderer: its application class and shim. |
+| `Runner.Impeller/` | The Impeller renderer: its application class and shim (needs `eng/impeller/fetch-natives.sh browser-wasm` first). |
 | `Cli/` | The `mauiwebrunner` CLI. |
 | `TestApp/` | The stock MAUI app the samples were built from. |
 
