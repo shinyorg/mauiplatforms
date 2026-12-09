@@ -15,11 +15,45 @@ public static class ImpellerGraphics
 	/// <summary>The context the host made, or null before it did.</summary>
 	public static ImpellerContext Context => s_context;
 
+	static Func<RenderPicture, int, int, RenderBitmap?>? s_rasterizer;
+
 	/// <summary>
 	/// Draws a picture into a bitmap of the given pixel size, off screen: what <see cref="ImpellerRoot.Snapshot"/>
-	/// uses. Set by hosts that can read GPU pixels back; null otherwise.
+	/// uses. By default an offscreen Impeller surface read back to the CPU (<see cref="RasterizeOffscreen"/>), once a
+	/// host has set the context; hosts may replace it.
 	/// </summary>
-	public static Func<RenderPicture, int, int, RenderBitmap?>? Rasterizer { get; set; }
+	public static Func<RenderPicture, int, int, RenderBitmap?>? Rasterizer
+	{
+		get => s_rasterizer ?? (HasContext ? RasterizeOffscreen : null);
+		set => s_rasterizer = value;
+	}
+
+	/// <summary>Draws <paramref name="picture"/> into an offscreen surface and reads it back (premultiplied RGBA).</summary>
+	public static unsafe RenderBitmap? RasterizeOffscreen(RenderPicture picture, int width, int height)
+	{
+		if (!HasContext || width <= 0 || height <= 0 || picture.DisplayList.IsNull)
+			return null;
+		var size = new ImpellerISize { width = width, height = height };
+		var surface = ImpellerSurfaceCreateOffscreenNew(s_context, &size, false);
+		if (surface.IsNull)
+			return null;
+		try
+		{
+			if (!ImpellerSurfaceDrawDisplayList(surface, picture.DisplayList))
+				return null;
+			var bitmap = new RenderBitmap(width, height);
+			fixed (byte* pixels = bitmap.Pixels)
+			{
+				if (!ImpellerSurfaceReadPixels(surface, pixels, (ulong)bitmap.Pixels.Length))
+					return null;
+			}
+			return bitmap;
+		}
+		finally
+		{
+			ImpellerSurfaceRelease(surface);
+		}
+	}
 
 	/// <summary>True once a host set the context.</summary>
 	public static bool HasContext => !s_context.IsNull;

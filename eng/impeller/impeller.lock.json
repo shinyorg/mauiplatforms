@@ -1,10 +1,16 @@
 {
-  "comment": "The one Impeller native build every Platform.Maui.Impeller project and the generated binding are pinned to. Bootstrap: AvaloniaUI/impeller-builder releases, until our own builder fork publishes. Bump with eng/impeller/fetch-natives.sh + tools/ImpellerBindingGen.",
-  "source": "AvaloniaUI/impeller-builder",
-  "tag": "3.50.0-76d5ee7045",
+  "comment": "The one Impeller native build every Platform.Maui.Impeller project and the generated binding are pinned to: a shinyorg/impeller-builder release (AvaloniaUI/flutter avalonia/3.50.0 plus that repository's patches/). Bump with eng/impeller/fetch-natives.sh + tools/ImpellerBindingGen.",
+  "source": "shinyorg/impeller-builder",
+  "tag": "3.50.0-76d5ee7045-p6020099c",
   "flutterRepository": "AvaloniaUI/flutter",
   "flutterRef": "avalonia/3.50.0",
   "flutterSha": "76d5ee70452d14a7c7fc8bbd1944cae549003ae9",
-  "impellerVersion": "1.4.0",
-  "headerSha256": "d76e3978d0d99fe57624ada9911b681df1b712ca5bd84772285b0712c9c8d6c7"
+  "patches": [
+    "0001-interop-typeface-variations.patch",
+    "0002-interop-offscreen-surface-readback.patch",
+    "0003-interop-metal-texture-import.patch",
+    "0004-impeller-load-preserved-root-target.patch"
+  ],
+  "impellerVersion": "1.4.1000",
+  "headerSha256": "51fa1935b2718229d47a15f71c7ec85eb18ded4b5e499894aadf6a5bc1c91f6c"
 }

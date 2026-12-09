@@ -26,7 +26,7 @@
     <!-- libHarfBuzzSharp.dylib has no header room for the SDK's longer install name (same as the Skia macOS host). -->
     <Target Name="_ImpellerKeepHarfBuzzInstallName" AfterTargets="_ComputeDynamicLibrariesToReidentify">
         <ItemGroup>
-            <_DynamicLibraryToReidentify Remove="@(_DynamicLibraryToReidentify)" Condition="'%(Filename)%(Extension)' == 'libHarfBuzzSharp.dylib'" />
+            <_DynamicLibraryToReidentify Remove="@(_DynamicLibraryToReidentify)" Condition="'%(Filename)%(Extension)' == 'libHarfBuzzSharp.dylib' Or '%(Filename)%(Extension)' == 'libimpeller.dylib'" />
         </ItemGroup>
     </Target>
 

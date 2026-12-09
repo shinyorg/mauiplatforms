@@ -185,11 +185,11 @@ public sealed unsafe class Typeface
 	public static Typeface? FromFile(string path, int index = 0) => File.Exists(path) ? FromData(File.ReadAllBytes(path), index) : null;
 
 	/// <summary>
-	/// Whether the renderer draws a variable font's instances. Impeller's interop typefaces take no variation
-	/// coordinates yet, so instances aren't made (<see cref="Clone"/> returns the typeface): text then shapes and draws
-	/// at the same default instance, and a missing weight is synthesized.
+	/// Whether the renderer draws a variable font's instances (the pinned native build takes variation coordinates:
+	/// ImpellerTypefaceNewWithVariations). When off, instances aren't made (<see cref="Clone"/> returns the typeface):
+	/// text shapes and draws at the default instance, and a missing weight is synthesized.
 	/// </summary>
-	public static bool RendererSupportsVariations { get; set; }
+	public static bool RendererSupportsVariations { get; set; } = true;
 
 	/// <summary>
 	/// The instance at <paramref name="position"/> (other axes keep this instance's values), sharing the bytes; this
@@ -292,25 +292,55 @@ public sealed unsafe class Typeface
 	{
 		get
 		{
-			if (!_native.IsNull)
+			if (!_native.IsNull || _nativeFailed)
 				return _native;
 			lock (_data)
 			{
-				if (_data.Native.IsNull && !_data.NativeFailed)
+				if (_native.IsNull && !_nativeFailed)
 				{
-					var mapping = new ImpellerMapping { data = _data.Pointer, length = (ulong)_data.Length };
-					_data.Native = ImpellerApi.ImpellerTypefaceNew(&mapping, 0, (uint)_data.Index);
-					if (_data.Native.IsNull)
-					{
-						// Drawn as nothing rather than crashing: text measures and lays out, its glyphs are skipped.
-						_data.NativeFailed = true;
-						Console.Error.WriteLine($"[maui-impeller] Impeller can't load the font '{FamilyName}' (face {_data.Index}, {_data.Length} bytes): its text isn't drawn.");
-					}
+					_native = _position.Length == 0 ? DefaultInstance() : VariationInstance();
+					_nativeFailed = _native.IsNull;
 				}
-				_native = _data.Native;
 			}
 			return _native;
 		}
+	}
+
+	ImpellerTypeface _nativeVariation;
+	bool _nativeFailed;
+
+	/// <summary>The default instance, shared by every typeface over the same bytes.</summary>
+	ImpellerTypeface DefaultInstance()
+	{
+		if (_data.Native.IsNull && !_data.NativeFailed)
+		{
+			var mapping = new ImpellerMapping { data = _data.Pointer, length = (ulong)_data.Length };
+			_data.Native = ImpellerApi.ImpellerTypefaceNew(&mapping, 0, (uint)_data.Index);
+			if (_data.Native.IsNull)
+			{
+				// Drawn as nothing rather than crashing: text measures and lays out, its glyphs are skipped.
+				_data.NativeFailed = true;
+				Console.Error.WriteLine($"[maui-impeller] Impeller can't load the font '{FamilyName}' (face {_data.Index}, {_data.Length} bytes): its text isn't drawn.");
+			}
+		}
+		return _data.Native;
+	}
+
+	/// <summary>This instance's own typeface at its variation coordinates (falls back to the default instance).</summary>
+	ImpellerTypeface VariationInstance()
+	{
+		var variations = stackalloc ImpellerFontVariation[_position.Length];
+		for (var i = 0; i < _position.Length; i++)
+			variations[i] = new ImpellerFontVariation { axis = _position[i].Axis, value = _position[i].Value };
+		var mapping = new ImpellerMapping { data = _data.Pointer, length = (ulong)_data.Length };
+		_nativeVariation = ImpellerApi.ImpellerTypefaceNewWithVariations(&mapping, 0, (uint)_data.Index, (uint)_position.Length, variations);
+		return _nativeVariation.IsNull ? DefaultInstance() : _nativeVariation;
+	}
+
+	~Typeface()
+	{
+		if (!_nativeVariation.IsNull)
+			ImpellerApi.ImpellerTypefaceRelease(_nativeVariation);
 	}
 
 	public override string ToString() => $"{FamilyName} {FontWeight}{(FontSlant != TypefaceSlant.Upright ? " italic" : "")}";

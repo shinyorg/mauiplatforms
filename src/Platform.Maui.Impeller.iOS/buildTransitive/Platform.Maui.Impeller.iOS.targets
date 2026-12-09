@@ -101,7 +101,9 @@
   -->
   <Target Name="_ImpellerAddNativeFramework" BeforeTargets="PrepareForBuild" Condition="'$(OutputType)' == 'Exe'">
     <PropertyGroup>
-      <ImpellerNativeDirectory Condition="'$(ImpellerNativeDirectory)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../artifacts/impeller/ios/frameworks'))</ImpellerNativeDirectory>
+      <!-- The native package (Platform.Maui.Impeller.Native.iOS) sets ImpellerNativeRoot; this repo uses artifacts/impeller. -->
+      <ImpellerNativeRoot Condition="'$(ImpellerNativeRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../artifacts/impeller'))</ImpellerNativeRoot>
+      <ImpellerNativeDirectory Condition="'$(ImpellerNativeDirectory)' == ''">$(ImpellerNativeRoot)/ios/frameworks</ImpellerNativeDirectory>
       <_ImpellerSlice>ios</_ImpellerSlice>
       <_ImpellerSlice Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">iossimulator</_ImpellerSlice>
       <_ImpellerFramework>$(ImpellerNativeDirectory)/$(_ImpellerSlice)/impeller.framework</_ImpellerFramework>

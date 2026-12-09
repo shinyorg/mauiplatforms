@@ -20,20 +20,42 @@ Platform.Maui.Skia, which is unchanged. An Impeller app ships no libSkiaSharp.
 
 Impeller's interop API has no ABI stability: a context is only created when the library's `ImpellerGetVersion()`
 equals the binding's `ImpellerApi.Version`, and `ImpellerGraphics.EnsureCompatibleLibrary()` checks this at startup.
-Everything is pinned to one build.
+Everything is pinned to one build (`eng/impeller/impeller.lock.json`).
 
-For now the build comes from AvaloniaUI/impeller-builder releases of their Flutter fork (`avalonia/3.50.0`). The fork
-adds positioned glyph runs, which our HarfBuzz text needs, and iOS/tvOS/Mac Catalyst frameworks. Our own builder fork,
-with the patches below, replaces it.
+The build comes from [shinyorg/impeller-builder](https://github.com/shinyorg/impeller-builder), a fork of
+AvaloniaUI/impeller-builder. It builds AvaloniaUI/flutter's `avalonia/3.50.0` branch, which adds positioned glyph runs
+(our HarfBuzz text needs them) and iOS/tvOS/Mac Catalyst frameworks, plus its own `patches/`. Those patches move
+`IMPELLER_VERSION` to 1.4.1000:
+
+| Patch | For |
+|---|---|
+| `ImpellerTypefaceNewWithVariations` | Variable-font instances: San Francisco's real weights, optical sizes |
+| `ImpellerSurfaceCreateOffscreenNew` / `GetTextureNew` / `ReadPixels` | `Snapshot()`, and the retained surface hosts repaint dirty regions into |
+| `ImpellerTextureCreateWithMetalTextureNew` + BGRA8888 | Zero-copy video and camera frames on Apple |
+| `InlinePassContext` honors `LoadAction::kLoad` on the root pass | Partial repaint of a preserved offscreen surface |
+
+Builder releases are tagged `<flutter version>-<sha10>-p<patch hash>`.
 
 ```bash
-eng/impeller/fetch-natives.sh osx-arm64          # or linux-x64, android-arm64, ios, ...
+eng/impeller/fetch-natives.sh osx-arm64          # or ios, linux-x64, android-arm64, ...: the pinned release
 dotnet run tools/ImpellerBindingGen/ImpellerBindingGen.cs -- \
     artifacts/impeller/osx-arm64/include/impeller.h src/Platform.Maui.Impeller.Interop/ImpellerApi.g.cs
 ```
 
-The macOS host's build targets bundle `artifacts/impeller/<rid>/lib/libimpeller.dylib` into the app. Set
-`ImpellerNativeDirectory` to use another build.
+To build the natives locally instead (about 5 minutes per RID on an M-series Mac, after a ~10 GB checkout):
+
+```bash
+cd ../impeller-builder
+python3 scripts/fetch-flutter.py --ref avalonia/3.50.0 --rid osx-arm64   # applies patches/
+python3 scripts/build.py osx-arm64 --no-lto                               # release/impeller-local-osx-arm64.tar.gz
+```
+
+Then extract the archive into `artifacts/impeller/osx-arm64`.
+
+**Packages.** `Platform.Maui.Impeller.Native.macOS` (osx-arm64, osx-x64) and `Platform.Maui.Impeller.Native.iOS`
+(device and simulator frameworks) carry the natives in the `artifacts/impeller` layout under `native/`. Their props
+set `ImpellerNativeRoot`, which the hosts' build targets read, and each host package depends on its native package.
+In this repo the hosts use `artifacts/impeller` directly. `ImpellerNativeDirectory` overrides both.
 
 ## Running
 
@@ -90,28 +112,23 @@ images (URI, PNG, SVG), CollectionView, Shell and FlyoutPage, Arabic, emoji and 
 
 Known differences, with their causes:
 
-1. **Variable fonts draw at their default instance.** Impeller's interop typefaces take no variation coordinates, so
-   `Typeface.RendererSupportsVariations` is off. Shaping and drawing both use the default instance, which keeps them
-   consistent, and bold is synthesized. San Francisco's bold is therefore synthetic, and the gallery's display font
-   draws as its 96pt optical-size cut at every size. **Fix:** native patch (c) below.
-2. **Lines holding emoji are a little shorter than in the Skia backend.** Fonts' vertical metrics come from CoreText
+1. **Lines holding emoji are a little shorter than in the Skia backend.** Fonts' vertical metrics come from CoreText
    (`IImpellerFontProvider.GetUnitMetrics`), like native text. CoreText's emoji font matches San Francisco's height,
    whereas the Skia backend used Apple Color Emoji's taller hhea metrics. Impeller matches native apps here.
-3. **PingFang (CJK) can't be loaded by Impeller.** Its text falls back to the CoreText rasterizer, so it shows, but as
+2. **PingFang (CJK) can't be loaded by Impeller.** Its text falls back to the CoreText rasterizer, so it shows, but as
    images.
-4. **Every frame redraws the whole window, and there's no `Snapshot()`.** Partial repaint and readback need an
-   offscreen target: native patch (a).
-5. **Video and camera frames are uploaded from the CPU**: BGRA buffers are swizzled to RGBA. **Fix:** zero-copy Metal
-   import, native patch (b).
+
+With the patched build:
+- Variable fonts draw at their real instances.
+- `Snapshot()` reads back an offscreen render, and the macOS tour uses it.
+- macOS repaints only dirty regions into a retained surface: an animation repaints about 20% of the window at
+  about 0.5 ms of host time per frame.
+- Video frames are imported as Metal textures without a copy.
 
 ## Next
 
-1. **Our own native build.** Fork AvaloniaUI/impeller-builder, add CI for every RID, and patch:
-   - (a) a surface over a caller-owned texture, plus readback (offscreen frames, `Snapshot`, retained repaint)
-   - (b) Metal texture import
-   - (c) variation coordinates on `ImpellerTypefaceNew`
-
-   Then publish `Shiny.Impeller.Native.<rid>` packages. Creating the repo and publishing need sign-off first.
+1. **Native release.** Push the builder fork's patches, run its Build Impeller workflow for every RID, and pack the
+   native packages from that release. The iOS host's retained repaint follows the macOS host's.
 2. **Hosts:**
    - Android: GLES on EGL, not Vulkan, whose swapchain is stuck at 1×1. Fonts from `fonts.xml`, images through `BitmapFactory`.
    - Linux: GtkGLArea FBO, fontconfig, gdk-pixbuf.

@@ -53,6 +53,7 @@ sealed unsafe class SmokeRenderer : MTKViewDelegate
 {
 	readonly ImpellerContext _context;
 	readonly ImpellerTexture _texture;
+	readonly ImpellerTexture _metalTexture;
 	readonly ImpellerTypeface _typeface;
 	readonly GCHandle _fontBytes;
 	readonly GCHandle _pixels;
@@ -85,6 +86,24 @@ sealed unsafe class SmokeRenderer : MTKViewDelegate
 		var descriptor = new ImpellerTextureDescriptor { pixel_format = ImpellerPixelFormat.RGBA8888, size = new ImpellerISize { width = size, height = size }, mip_count = 1 };
 		var mapping = new ImpellerMapping { data = (byte*)_pixels.AddrOfPinnedObject(), length = (ulong)rgba.Length };
 		_texture = ImpellerTextureCreateWithContentsNew(_context, &descriptor, &mapping, 0);
+
+		// A BGRA MTLTexture (as video frames arrive) imported without a copy: a teal square with an orange stripe.
+		var device = MTLDevice.SystemDefault!;
+		var metal = device.CreateTexture(MTLTextureDescriptor.CreateTexture2DDescriptor(MTLPixelFormat.BGRA8Unorm, 64, 64, false))!;
+		var bgra = new byte[64 * 64 * 4];
+		for (var i = 0; i < 64 * 64; i++)
+		{
+			var stripe = (i / 64) is >= 28 and < 36;
+			bgra[i * 4] = stripe ? (byte)30 : (byte)160;      // B
+			bgra[i * 4 + 1] = stripe ? (byte)140 : (byte)170; // G
+			bgra[i * 4 + 2] = stripe ? (byte)250 : (byte)20;  // R
+			bgra[i * 4 + 3] = 255;
+		}
+		fixed (byte* data = bgra)
+			metal.ReplaceRegion(new MTLRegion(new MTLOrigin(0, 0, 0), new MTLSize(64, 64, 1)), 0, (nint)data, 64 * 4);
+		var metalDescriptor = new ImpellerTextureDescriptor { pixel_format = ImpellerPixelFormat.BGRA8888, size = new ImpellerISize { width = 64, height = 64 }, mip_count = 1 };
+		_metalTexture = ImpellerTextureCreateWithMetalTextureNew(_context, &metalDescriptor, metal.Handle);
+		Console.WriteLine($"metal texture import: {(_metalTexture.IsNull ? "failed" : "ok")}");
 
 		// Text: HarfBuzz shapes, Impeller draws the positioned glyphs (the Avalonia fork's glyph runs).
 		var fontData = File.ReadAllBytes("/System/Library/Fonts/Supplemental/Arial.ttf");
@@ -172,6 +191,8 @@ sealed unsafe class SmokeRenderer : MTKViewDelegate
 		var src = new ImpellerRect { x = 0, y = 0, width = 64, height = 64 };
 		var dst = new ImpellerRect { x = 440, y = 90, width = 64, height = 64 };
 		ImpellerDisplayListBuilderDrawTextureRect(builder, _texture, &src, &dst, ImpellerTextureSampling.Linear, ImpellerPaint.Null);
+		var metalDst = new ImpellerRect { x = 560, y = 90, width = 64, height = 64 };
+		ImpellerDisplayListBuilderDrawTextureRect(builder, _metalTexture, &src, &metalDst, ImpellerTextureSampling.Linear, ImpellerPaint.Null);
 
 		// HarfBuzz-shaped text as a glyph run.
 		var options = new ImpellerGlyphRunOptions { edging = ImpellerFontEdging.AntiAlias, hinting = ImpellerFontHinting.Slight };

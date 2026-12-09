@@ -1,0 +1,6 @@
+<Project>
+  <!-- Where the Impeller hosts find the native library: this package's native/ folder, laid out as artifacts/impeller. -->
+  <PropertyGroup>
+    <ImpellerNativeRoot Condition="'$(ImpellerNativeRoot)' == ''">$(MSBuildThisFileDirectory)../native</ImpellerNativeRoot>
+  </PropertyGroup>
+</Project>

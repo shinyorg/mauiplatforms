@@ -9,9 +9,9 @@ namespace SampleImpeller.MacOS;
 /// <list type="bullet">
 /// <item>IMPELLER_PAGE="Page title": opens that gallery page at launch.</item>
 /// <item>IMPELLER_WINDOW_SHOT=/path/to.png: captures the app's window a few seconds in.</item>
-/// <item>IMPELLER_TOUR=/path/to/folder: opens every gallery page in turn, captures the window of each to a PNG there and
-/// logs backend errors to stderr after a "[tour] page" marker, then quits. (Window captures: Impeller's interop API
-/// can't read pixels back yet, so there is no offscreen snapshot.)</item>
+/// <item>IMPELLER_SNAPSHOT=/path/to.png: the first window, as Impeller drew it off screen, to a PNG.</item>
+/// <item>IMPELLER_TOUR=/path/to/folder: opens every gallery page in turn, writes each one's snapshot to a PNG there and
+/// logs backend errors to stderr after a "[tour] page" marker, then quits.</item>
 /// </list>
 /// </summary>
 public class SampleApp : MacImpellerApplication
@@ -27,6 +27,15 @@ public class SampleApp : MacImpellerApplication
 		await using var stream = await shot.OpenReadAsync(Microsoft.Maui.Media.ScreenshotFormat.Png);
 		await using var output = File.Create(file);
 		await stream.CopyToAsync(output);
+		return true;
+	}
+
+	/// <summary>The first window rendered off screen and read back, as a PNG.</summary>
+	bool WriteSnapshot(string file)
+	{
+		if (Windows.FirstOrDefault()?.Handler?.PlatformView is not Microsoft.Maui.Platform.Impeller.ImpellerRoot root || root.Snapshot() is not { } bitmap)
+			return false;
+		File.WriteAllBytes(file, bitmap.EncodePng());
 		return true;
 	}
 
@@ -56,10 +65,10 @@ public class SampleApp : MacImpellerApplication
 			{
 				Console.Error.WriteLine($"[tour] {title} failed to open: {ex}");
 			}
-			dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1.2), async () =>
+			dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1.2), () =>
 			{
-				if (!await CaptureWindow(file))
-					Console.Error.WriteLine($"[tour] {title}: window capture failed");
+				if (!WriteSnapshot(file))
+					Console.Error.WriteLine($"[tour] {title}: snapshot failed");
 				Next();
 			});
 		}
@@ -76,6 +85,8 @@ public class SampleApp : MacImpellerApplication
 		var dispatcher = Microsoft.Maui.Dispatching.Dispatcher.GetForCurrentThread()!;
 		if (Environment.GetEnvironmentVariable("IMPELLER_PAGE") is { Length: > 0 } page)
 			dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1), () => MainShell.Current?.Navigate(page));
+		if (Environment.GetEnvironmentVariable("IMPELLER_SNAPSHOT") is { Length: > 0 } snapshot)
+			dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1.5), () => Console.WriteLine(WriteSnapshot(snapshot) ? $"Snapshot written to {snapshot}" : "Snapshot failed"));
 		if (Environment.GetEnvironmentVariable("IMPELLER_WINDOW_SHOT") is { Length: > 0 } windowShot)
 		{
 			dispatcher.DispatchDelayed(TimeSpan.FromSeconds(4), async () =>

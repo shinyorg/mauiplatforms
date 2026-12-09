@@ -221,6 +221,8 @@ sealed class ImpellerMetalView : MTKView, IMTKViewDelegate, INSTextInputClient
 	readonly ImpellerContext _context;
 	// Tells video sources which view draws them (frame pacing, picture-in-picture).
 	readonly Apple.Media.AppleMetalFrame _gpuFrame;
+	// The last frame, kept for partial repaints (a drawable's contents are undefined).
+	readonly ImpellerRetainedSurface _retained = new();
 	NSTrackingArea? _tracking;
 	NSCursor _cursor = NSCursor.ArrowCursor;
 
@@ -293,8 +295,35 @@ sealed class ImpellerMetalView : MTKView, IMTKViewDelegate, INSTextInputClient
 			return;
 		var started = System.Diagnostics.Stopwatch.GetTimestamp();
 
-		// Impeller redraws the whole window into each drawable: the frame is recorded as a display list, then drawn
-		// and presented. (Partial repaints need an offscreen target the interop API doesn't offer yet.)
+		var width = (int)size.Width;
+		var height = (int)size.Height;
+		var bounds = RenderRect.Create(width, height);
+
+		// The scene repaints its damage into a surface that keeps the last frame, then the whole surface is copied to
+		// the drawable. Nothing damaged: nothing is presented.
+		var retained = _retained.Acquire(width, height, out var preserved);
+		var damage = default(ImpellerFrameDamage);
+		if (retained)
+		{
+			try
+			{
+				using var canvas = new ImpellerCanvas(bounds);
+				using (ImpellerGpuFrame.Enter(_gpuFrame))
+					damage = root.RenderFrameRetained(canvas, preserved);
+				_retained.Draw(canvas);
+			}
+			catch (Exception ex)
+			{
+				_retained.Invalidate();
+				ImpellerDiagnostics.ReportUnhandled("frame", ex);
+			}
+			if (damage.IsEmpty)
+			{
+				ImpellerFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+				return;
+			}
+		}
+
 		var drawable = CurrentDrawable;
 		if (drawable is null)
 			return;
@@ -304,11 +333,19 @@ sealed class ImpellerMetalView : MTKView, IMTKViewDelegate, INSTextInputClient
 		var displayList = default(ImpellerDisplayList);
 		try
 		{
-			using var canvas = new ImpellerCanvas(RenderRect.Create((float)size.Width, (float)size.Height));
-			using (ImpellerGpuFrame.Enter(_gpuFrame))
-				root.RenderFrame(canvas);
-			displayList = canvas.TakeDisplayList();
-			ImpellerSurfaceDrawDisplayList(surface, displayList);
+			if (retained)
+			{
+				_retained.Present(surface);
+			}
+			else
+			{
+				// No offscreen surface: the whole scene straight into the drawable.
+				using var canvas = new ImpellerCanvas(bounds);
+				using (ImpellerGpuFrame.Enter(_gpuFrame))
+					root.RenderFrame(canvas);
+				displayList = canvas.TakeDisplayList();
+				ImpellerSurfaceDrawDisplayList(surface, displayList);
+			}
 			ImpellerSurfacePresent(surface);
 		}
 		catch (Exception ex)

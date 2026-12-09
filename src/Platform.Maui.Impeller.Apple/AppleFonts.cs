@@ -12,7 +12,7 @@ public sealed unsafe class AppleFontProvider : IImpellerFontProvider
 {
 	readonly object _gate = new();
 	readonly Dictionary<(string Family, int Weight, bool Italic), Typeface?> _families = new();
-	readonly Dictionary<(string Path, string PostScript), Typeface?> _files = new();
+	readonly Dictionary<(string Path, string Instance), Typeface?> _files = new();
 	readonly Dictionary<(int Codepoint, int Weight, bool Italic), Typeface?> _characters = new();
 
 	/// <summary>The family name of the platform's UI font (San Francisco), for <see cref="ImpellerFonts.DefaultFamily"/>.</summary>
@@ -150,7 +150,9 @@ public sealed unsafe class AppleFontProvider : IImpellerFontProvider
 		if (descriptor.GetAttribute(CTFontDescriptorAttributeKey.Url) is not NSUrl { Path: { } path })
 			return null;
 		var postScript = font.PostScriptName ?? "";
-		if (_files.TryGetValue((path, postScript), out var cached))
+		var variations = Variations(font);
+		var key = (path, postScript + string.Concat(variations.Select(v => $"|{v.Axis:x}={v.Value}")));
+		if (_files.TryGetValue(key, out var cached))
 			return cached;
 
 		Typeface? result = null;
@@ -159,7 +161,24 @@ public sealed unsafe class AppleFontProvider : IImpellerFontProvider
 			var bytes = File.ReadAllBytes(path);
 			result = FaceIndex(bytes, postScript) is { } index ? Typeface.FromData(bytes, index) : Typeface.FromData(bytes);
 		}
-		_files[(path, postScript)] = result;
+		// A variable font (San Francisco) at the instance CoreText chose: its weight and optical size, drawn for real.
+		if (result is not null && variations.Count > 0)
+			result = result.Clone(variations);
+		_files[key] = result;
+		return result;
+	}
+
+	/// <summary>The variation coordinates of a CoreText font instance (empty for a static font).</summary>
+	static List<TypefaceCoordinate> Variations(CTFont font)
+	{
+		var result = new List<TypefaceCoordinate>();
+		if (font.GetVariation()?.Dictionary is not { } dictionary)
+			return result;
+		foreach (var (axis, value) in dictionary)
+		{
+			if (axis is NSNumber tag && value is NSNumber position)
+				result.Add(new TypefaceCoordinate(tag.UInt32Value, position.FloatValue));
+		}
 		return result;
 	}
 

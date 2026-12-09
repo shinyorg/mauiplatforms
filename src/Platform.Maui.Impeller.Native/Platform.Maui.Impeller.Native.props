@@ -1,0 +1,27 @@
+<Project>
+    <!--
+        Shared by the native packages (Platform.Maui.Impeller.Native.<platform>): no assembly, just the pinned Impeller
+        build (eng/impeller/impeller.lock.json) laid out as artifacts/impeller (eng/impeller/fetch-natives.sh), under
+        native/ in the package, and a props file that points the host at it (ImpellerNativeRoot).
+    -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <PackageVersion>$(ImpellerPackageVersion)</PackageVersion>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+        <IncludeSymbols>false</IncludeSymbols>
+        <IncludeSource>false</IncludeSource>
+        <NoWarn>$(NoWarn);NU5128;NU5100</NoWarn>
+        <PackageTags>$(PackageTags) impeller flutter native</PackageTags>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+        <ImpellerArtifacts>$(MSBuildThisFileDirectory)../../artifacts/impeller</ImpellerArtifacts>
+    </PropertyGroup>
+    <ItemGroup>
+        <None Include="$(MSBuildThisFileDirectory)buildTransitive/Platform.Maui.Impeller.Native.props" Pack="true" PackagePath="buildTransitive/$(PackageId).props;build/$(PackageId).props" />
+        <None Include="$(ImpellerArtifacts)/$(ImpellerNativeLicenseRid)/licenses/**" Pack="true" PackagePath="licenses" />
+    </ItemGroup>
+    <!-- A package can't be made from a missing build: fetch (or build) the natives first. -->
+    <Target Name="_ImpellerCheckNatives" BeforeTargets="GenerateNuspec">
+        <Error Condition="'@(_ImpellerNative)' == ''" Text="No Impeller natives for $(PackageId) in $(ImpellerArtifacts): run eng/impeller/fetch-natives.sh first." />
+    </Target>
+</Project>

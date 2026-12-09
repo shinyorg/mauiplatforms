@@ -6,7 +6,9 @@ namespace Microsoft.Maui.Platform.Impeller.Apple.Media;
 
 /// <summary>
 /// Frames from AVFoundation (an <c>AVPlayerItemVideoOutput</c> or an <c>AVCaptureVideoDataOutput</c>, both delivering
-/// BGRA <see cref="CVPixelBuffer"/>s) for <see cref="ImpellerVideoView"/>, uploaded as textures.
+/// Metal-compatible BGRA <see cref="CVPixelBuffer"/>s) for <see cref="ImpellerVideoView"/>. On a Metal frame the buffer is
+/// wrapped zero-copy: <see cref="CVMetalTextureCache"/> gives an MTLTexture over the buffer's IOSurface, which Impeller
+/// samples directly. Otherwise (snapshots) the pixels are copied and uploaded.
 /// </summary>
 internal sealed class AppleVideoSource : IImpellerVideoFrameSource, IDisposable
 {
@@ -14,8 +16,12 @@ internal sealed class AppleVideoSource : IImpellerVideoFrameSource, IDisposable
 	long _frame;
 	RenderSizeI _frameSize;
 
-	// Reserved for zero-copy textures: a buffer a drawn texture still refers to.
-	CVPixelBuffer? _gpuBuffer = null;
+	// The texture path: the cache, and the wrapped image of the frame last drawn with what keeps it valid.
+	CVMetalTextureCache? _cache;
+	RenderImage? _gpuImage;
+	CVMetalTexture? _gpuTexture;
+	CVPixelBuffer? _gpuBuffer;
+	long _gpuFrame = -1;
 
 	RenderImage? _cpuImage;
 	long _cpuFrame = -1;
@@ -69,16 +75,53 @@ internal sealed class AppleVideoSource : IImpellerVideoFrameSource, IDisposable
 		FrameAvailable?.Invoke(this, EventArgs.Empty);
 	}
 
-	/// <summary>
-	/// The newest frame as an image. Impeller's interop API can't import a Metal texture yet, so the BGRA pixels are
-	/// copied (swizzled to RGBA) and uploaded once per new frame; zero-copy CVMetalTextureCache import comes with the
-	/// native build's texture-import patch.
-	/// </summary>
 	public RenderImage? AcquireFrame(IImpellerGpuFrame? gpu, RenderSizeI targetPixels)
 	{
 		if (_buffer is not { } buffer || _disposed)
 			return null;
-		return AcquirePixels(buffer);
+		return gpu is AppleMetalFrame metal ? AcquireTexture(metal, buffer) : AcquirePixels(buffer);
+	}
+
+	RenderImage? AcquireTexture(AppleMetalFrame gpu, CVPixelBuffer buffer)
+	{
+		// Unchanged since the last draw (paused, or a redraw for something else): the wrapped image is still valid.
+		if (_gpuImage is not null && _gpuFrame == _frame)
+			return _gpuImage;
+		if (_cache is null && MTLDevice.SystemDefault is { } device)
+			_cache = CVMetalTextureCache.FromDevice(device);
+		if (_cache is null)
+			return AcquirePixels(buffer);
+
+		var width = (int)buffer.Width;
+		var height = (int)buffer.Height;
+		var texture = _cache.TextureFromImage(buffer, MTLPixelFormat.BGRA8Unorm, width, height, 0, out var status);
+		if (texture?.Texture is not { } mtl || status != CVReturn.Success)
+		{
+			texture?.Dispose();
+			Log($"Metal texture import failed ({status}), copying pixels");
+			return AcquirePixels(buffer);
+		}
+		var image = gpu.Wrap(new ImpellerExternalTexture(ImpellerExternalTextureKind.Metal, mtl.Handle, width, height, IsBgra: true));
+		if (image is null)
+		{
+			texture.Dispose();
+			Log("Metal texture wrap failed, copying pixels");
+			return AcquirePixels(buffer);
+		}
+		Log("Metal texture (zero-copy)");
+
+		// The previous frame's texture: Impeller retains the MTLTexture while command buffers sample it, so the cache
+		// entry and the buffer can go now (the buffer unless it's still the current one).
+		_gpuImage?.Dispose();
+		_gpuTexture?.Dispose();
+		if (_gpuBuffer is not null && !ReferenceEquals(_gpuBuffer, buffer) && !ReferenceEquals(_gpuBuffer, _buffer))
+			_gpuBuffer.Dispose();
+		_cache.Flush(CVOptionFlags.None);
+		_gpuImage = image;
+		_gpuTexture = texture;
+		_gpuBuffer = buffer;
+		_gpuFrame = _frame;
+		return image;
 	}
 
 	unsafe RenderImage? AcquirePixels(CVPixelBuffer buffer)
@@ -137,9 +180,15 @@ internal sealed class AppleVideoSource : IImpellerVideoFrameSource, IDisposable
 		if (_disposed)
 			return;
 		_disposed = true;
+		_gpuImage?.Dispose();
+		_gpuImage = null;
+		_gpuTexture?.Dispose();
+		_gpuTexture = null;
 		if (_gpuBuffer is not null && !ReferenceEquals(_gpuBuffer, _buffer))
 			_gpuBuffer.Dispose();
 		_gpuBuffer = null;
+		_cache?.Dispose();
+		_cache = null;
 		_buffer?.Dispose();
 		_buffer = null;
 		_cpuImage?.Dispose();

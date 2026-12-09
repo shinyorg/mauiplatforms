@@ -112,16 +112,21 @@
   <Target Name="_ImpellerKeepHarfBuzzInstallName" AfterTargets="_ComputeDynamicLibrariesToReidentify">
     <ItemGroup>
       <_DynamicLibraryToReidentify Remove="@(_DynamicLibraryToReidentify)" Condition="'%(Filename)%(Extension)' == 'libHarfBuzzSharp.dylib'" />
+      <!-- libimpeller.dylib already has an @rpath install name, and builds without header padding can't take a longer one. -->
+      <_DynamicLibraryToReidentify Remove="@(_DynamicLibraryToReidentify)" Condition="'%(Filename)%(Extension)' == 'libimpeller.dylib'" />
     </ItemGroup>
   </Target>
   <!--
-    The native Impeller library, pinned by eng/impeller/impeller.lock.json. Until the native packages exist it comes
-    from artifacts/impeller/<rid> (eng/impeller/fetch-natives.sh); set ImpellerNativeDirectory to use another build.
+    The native Impeller library, pinned by eng/impeller/impeller.lock.json: from the Platform.Maui.Impeller.Native.macOS
+    package, or in this repo from artifacts/impeller/<rid> (eng/impeller/fetch-natives.sh). Set ImpellerNativeDirectory
+    to use another build.
   -->
   <!-- In a target: RuntimeIdentifier isn't known yet when this file is evaluated. -->
   <Target Name="_ImpellerAddNativeLibrary" BeforeTargets="PrepareForBuild" Condition="'$(OutputType)' == 'Exe'">
     <PropertyGroup>
-      <ImpellerNativeDirectory Condition="'$(ImpellerNativeDirectory)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../artifacts/impeller/$(RuntimeIdentifier)/lib'))</ImpellerNativeDirectory>
+      <!-- The native package (Platform.Maui.Impeller.Native.macOS) sets ImpellerNativeRoot; this repo uses artifacts/impeller. -->
+      <ImpellerNativeRoot Condition="'$(ImpellerNativeRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../artifacts/impeller'))</ImpellerNativeRoot>
+      <ImpellerNativeDirectory Condition="'$(ImpellerNativeDirectory)' == ''">$(ImpellerNativeRoot)/$(RuntimeIdentifier)/lib</ImpellerNativeDirectory>
     </PropertyGroup>
     <ItemGroup Condition="Exists('$(ImpellerNativeDirectory)/libimpeller.dylib')">
       <NativeReference Include="$(ImpellerNativeDirectory)/libimpeller.dylib" Kind="Dynamic" />

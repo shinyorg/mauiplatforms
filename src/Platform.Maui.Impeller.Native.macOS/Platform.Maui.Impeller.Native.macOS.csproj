@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <PackageId>Platform.Maui.Impeller.Native.macOS</PackageId>
+        <Description>Flutter's Impeller (libimpeller.dylib, osx-arm64 and osx-x64) for Platform.Maui.Impeller.MacOS, built from AvaloniaUI/flutter with the patches of shinyorg/impeller-builder.</Description>
+        <ImpellerNativeLicenseRid>osx-arm64</ImpellerNativeLicenseRid>
+    </PropertyGroup>
+    <Import Project="../Platform.Maui.Impeller.Native/Platform.Maui.Impeller.Native.props" />
+
+    <ItemGroup>
+        <_ImpellerNative Include="$(ImpellerArtifacts)/osx-arm64/lib/libimpeller.dylib" Condition="Exists('$(ImpellerArtifacts)/osx-arm64/lib/libimpeller.dylib')" PackagePath="native/osx-arm64/lib" />
+        <_ImpellerNative Include="$(ImpellerArtifacts)/osx-x64/lib/libimpeller.dylib" Condition="Exists('$(ImpellerArtifacts)/osx-x64/lib/libimpeller.dylib')" PackagePath="native/osx-x64/lib" />
+        <None Include="@(_ImpellerNative)" Pack="true" />
+    </ItemGroup>
+
+</Project>

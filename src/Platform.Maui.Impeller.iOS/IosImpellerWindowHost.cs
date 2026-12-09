@@ -375,6 +375,8 @@ sealed class ImpellerMetalUIView : MTKView, IMTKViewDelegate
 	readonly ImpellerContext _context;
 	// Tells video sources which view draws them (frame pacing, picture-in-picture).
 	readonly AppleMetalFrame _gpuFrame;
+	// The last frame, kept for partial repaints (a drawable's contents are undefined).
+	readonly ImpellerRetainedSurface _retained = new();
 	readonly Dictionary<IntPtr, long> _touchIds = new();
 	readonly ImpellerKeyInputView _keyInput;
 	long _nextTouchId = 1;
@@ -484,7 +486,26 @@ sealed class ImpellerMetalUIView : MTKView, IMTKViewDelegate
 		if (size.Width <= 0 || size.Height <= 0)
 			return;
 		var started = System.Diagnostics.Stopwatch.GetTimestamp();
-		// Impeller redraws the whole window into each drawable: recorded as a display list, then drawn and presented.
+		var bounds = RenderRect.Create((float)size.Width, (float)size.Height);
+
+		// The scene repaints its damage into a surface that keeps the last frame, then the whole surface is copied to
+		// the drawable. Nothing damaged: nothing is presented.
+		var retained = _retained.Acquire((int)size.Width, (int)size.Height, out var preserved);
+		if (retained)
+		{
+			ImpellerFrameDamage damage;
+			using (var canvas = new ImpellerCanvas(bounds))
+			{
+				damage = DrawScene(root, canvas, size, preserved);
+				_retained.Draw(canvas);
+			}
+			if (damage.IsEmpty)
+			{
+				ImpellerFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+				return;
+			}
+		}
+
 		var drawable = CurrentDrawable;
 		if (drawable is null)
 			return;
@@ -494,10 +515,18 @@ sealed class ImpellerMetalUIView : MTKView, IMTKViewDelegate
 		var displayList = default(ImpellerDisplayList);
 		try
 		{
-			using var canvas = new ImpellerCanvas(RenderRect.Create((float)size.Width, (float)size.Height));
-			DrawScene(root, canvas, size, false);
-			displayList = canvas.TakeDisplayList();
-			ImpellerSurfaceDrawDisplayList(surface, displayList);
+			if (retained)
+			{
+				_retained.Present(surface);
+			}
+			else
+			{
+				// No offscreen surface: the whole scene straight into the drawable.
+				using var canvas = new ImpellerCanvas(bounds);
+				DrawScene(root, canvas, size, false);
+				displayList = canvas.TakeDisplayList();
+				ImpellerSurfaceDrawDisplayList(surface, displayList);
+			}
 			ImpellerSurfacePresent(surface);
 		}
 		finally
@@ -531,6 +560,7 @@ sealed class ImpellerMetalUIView : MTKView, IMTKViewDelegate
 		}
 		catch (Exception ex)
 		{
+			_retained.Invalidate();
 			ImpellerDiagnostics.ReportUnhandled("frame", ex);
 			return default;
 		}
