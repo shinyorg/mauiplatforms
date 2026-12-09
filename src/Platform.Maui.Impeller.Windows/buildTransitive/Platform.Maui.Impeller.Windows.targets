@@ -59,6 +59,8 @@
     </PropertyGroup>
     <ItemGroup Condition="Exists('$(_ImpellerWindowsLibrary)')">
       <None Include="$(_ImpellerWindowsLibrary)" Link="impeller.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <!-- ANGLE, which Impeller's OpenGL ES backend draws through on Windows. -->
+      <None Include="$(ImpellerNativeRoot)/$(_ImpellerWindowsRid)/lib/libEGL.dll;$(ImpellerNativeRoot)/$(_ImpellerWindowsRid)/lib/libGLESv2.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(ImpellerNativeRoot)/$(_ImpellerWindowsRid)/lib/libGLESv2.dll')" />
     </ItemGroup>
     <Warning Condition="!Exists('$(_ImpellerWindowsLibrary)') and $(_ImpellerWindowsRid.StartsWith('win'))" Text="impeller.dll wasn't found at $(_ImpellerWindowsLibrary): run eng/impeller/fetch-natives.sh $(_ImpellerWindowsRid)." />
   </Target>

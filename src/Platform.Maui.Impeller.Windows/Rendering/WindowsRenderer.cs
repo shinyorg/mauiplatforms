@@ -54,8 +54,8 @@ static class WindowsRenderers
 }
 
 /// <summary>
-/// ANGLE (av_libglesv2.dll: EGL and OpenGL ES in one library, from the Avalonia.Angle.Windows.Natives package) on its
-/// Direct3D 11 backend, and the process's Impeller context on it: one EGL context shared by every window, made current
+/// Google's ANGLE (libEGL.dll and libGLESv2.dll, built from Flutter's own source tree with Impeller and shipped in
+/// Platform.Maui.Impeller.Native.Windows) on its Direct3D 11 backend, and the process's Impeller context on it: one EGL context shared by every window, made current
 /// with a window's EGL surface while it draws and with a 1×1 pbuffer otherwise (snapshots, textures made between frames).
 /// </summary>
 static unsafe class Angle
@@ -71,7 +71,12 @@ static unsafe class Angle
 	const int EGL_CONTEXT_CLIENT_VERSION = 0x3098;
 	const int EGL_WIDTH = 0x3057, EGL_HEIGHT = 0x3056;
 
-	static nint s_library;
+	static nint s_library, s_gles;
+
+	static nint Load(string name)
+		=> NativeLibrary.TryLoad(Path.Combine(AppContext.BaseDirectory, name), out var handle) || NativeLibrary.TryLoad(name, out handle)
+			? handle
+			: throw new DllNotFoundException($"{name} (ANGLE) wasn't found next to the app.");
 	static nint s_display, s_config, s_context, s_pbuffer;
 
 	static delegate* unmanaged<int, nint, int*, nint> s_getPlatformDisplay;
@@ -94,21 +99,20 @@ static unsafe class Angle
 	{
 		if (s_context != 0)
 			return;
-		if (!NativeLibrary.TryLoad(Path.Combine(AppContext.BaseDirectory, "av_libglesv2.dll"), out s_library)
-			&& !NativeLibrary.TryLoad("av_libglesv2.dll", out s_library))
-			throw new DllNotFoundException("av_libglesv2.dll (ANGLE) wasn't found next to the app.");
-		s_getPlatformDisplay = (delegate* unmanaged<int, nint, int*, nint>)Export("EGL_GetPlatformDisplayEXT");
-		s_initialize = (delegate* unmanaged<nint, int*, int*, int>)Export("EGL_Initialize");
-		s_chooseConfig = (delegate* unmanaged<nint, int*, nint*, int, int*, int>)Export("EGL_ChooseConfig");
-		s_createContext = (delegate* unmanaged<nint, nint, nint, int*, nint>)Export("EGL_CreateContext");
-		s_createPbufferSurface = (delegate* unmanaged<nint, nint, int*, nint>)Export("EGL_CreatePbufferSurface");
-		s_createWindowSurface = (delegate* unmanaged<nint, nint, nint, int*, nint>)Export("EGL_CreateWindowSurface");
-		s_destroySurface = (delegate* unmanaged<nint, nint, int>)Export("EGL_DestroySurface");
-		s_makeCurrent = (delegate* unmanaged<nint, nint, nint, nint, int>)Export("EGL_MakeCurrent");
-		s_swapBuffers = (delegate* unmanaged<nint, nint, int>)Export("EGL_SwapBuffers");
-		s_swapInterval = (delegate* unmanaged<nint, int, int>)Export("EGL_SwapInterval");
-		s_getProcAddress = (delegate* unmanaged<byte*, nint>)Export("EGL_GetProcAddress");
-		s_getError = (delegate* unmanaged<int>)Export("EGL_GetError");
+		s_gles = Load("libGLESv2.dll");
+		s_library = Load("libEGL.dll");
+		s_getPlatformDisplay = (delegate* unmanaged<int, nint, int*, nint>)Export("eglGetPlatformDisplayEXT");
+		s_initialize = (delegate* unmanaged<nint, int*, int*, int>)Export("eglInitialize");
+		s_chooseConfig = (delegate* unmanaged<nint, int*, nint*, int, int*, int>)Export("eglChooseConfig");
+		s_createContext = (delegate* unmanaged<nint, nint, nint, int*, nint>)Export("eglCreateContext");
+		s_createPbufferSurface = (delegate* unmanaged<nint, nint, int*, nint>)Export("eglCreatePbufferSurface");
+		s_createWindowSurface = (delegate* unmanaged<nint, nint, nint, int*, nint>)Export("eglCreateWindowSurface");
+		s_destroySurface = (delegate* unmanaged<nint, nint, int>)Export("eglDestroySurface");
+		s_makeCurrent = (delegate* unmanaged<nint, nint, nint, nint, int>)Export("eglMakeCurrent");
+		s_swapBuffers = (delegate* unmanaged<nint, nint, int>)Export("eglSwapBuffers");
+		s_swapInterval = (delegate* unmanaged<nint, int, int>)Export("eglSwapInterval");
+		s_getProcAddress = (delegate* unmanaged<byte*, nint>)Export("eglGetProcAddress");
+		s_getError = (delegate* unmanaged<int>)Export("eglGetError");
 
 		int* displayAttributes = stackalloc int[] { EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_D3D11_ANGLE, EGL_NONE };
 		var display = s_getPlatformDisplay(EGL_PLATFORM_ANGLE_ANGLE, 0, displayAttributes);
@@ -156,7 +160,7 @@ static unsafe class Angle
 		var symbol = Marshal.PtrToStringUTF8((nint)name);
 		if (symbol is null)
 			return 0;
-		return NativeLibrary.TryGetExport(s_library, symbol, out var address) ? address : s_getProcAddress(name);
+		return NativeLibrary.TryGetExport(s_gles, symbol, out var address) ? address : s_getProcAddress(name);
 	}
 
 	public static nint CreateWindowSurface(nint hwnd)
@@ -178,7 +182,7 @@ static unsafe class Angle
 	/// <summary>"OpenGL ES 3.0.0 (ANGLE ...)" and the GPU, for the log.</summary>
 	public static string Describe()
 	{
-		var getString = (delegate* unmanaged<int, byte*>)(NativeLibrary.TryGetExport(s_library, "glGetString", out var address) ? address : 0);
+		var getString = (delegate* unmanaged<int, byte*>)(NativeLibrary.TryGetExport(s_gles, "glGetString", out var address) ? address : 0);
 		if (getString == null)
 			return "unknown";
 		return $"{Marshal.PtrToStringUTF8((nint)getString(0x1F02))} ({Marshal.PtrToStringUTF8((nint)getString(0x1F01))})";

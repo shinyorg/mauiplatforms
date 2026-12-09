@@ -26,8 +26,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <!-- ANGLE (OpenGL ES over Direct3D 11) for Impeller's OpenGL ES backend, as Flutter draws on Windows. -->
-        <PackageReference Include="Avalonia.Angle.Windows.Natives" Version="$(ImpellerAngleVersion)" />
         <!-- HarfBuzz text shaping in the core. -->
         <PackageReference Include="HarfBuzzSharp.NativeAssets.Win32" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
     </ItemGroup>

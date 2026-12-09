@@ -2,7 +2,7 @@
 
     <PropertyGroup>
         <PackageId>Platform.Maui.Impeller.Native.Windows</PackageId>
-        <Description>Flutter's Impeller (impeller.dll for win-x64 and win-arm64, OpenGL ES on ANGLE) for Platform.Maui.Impeller.Windows, built from AvaloniaUI/flutter with the patches of shinyorg/impeller-builder.</Description>
+        <Description>Flutter's Impeller (impeller.dll) and Google's ANGLE (libEGL.dll, libGLESv2.dll), built together from Flutter's source tree by shinyorg/impeller-builder, for Platform.Maui.Impeller.Windows (win-x64, win-arm64).</Description>
         <ImpellerNativeLicenseRid>win-x64</ImpellerNativeLicenseRid>
     </PropertyGroup>
     <Import Project="../Platform.Maui.Impeller.Native/Platform.Maui.Impeller.Native.props" />
@@ -10,6 +10,8 @@
     <ItemGroup>
         <_ImpellerNative Include="$(ImpellerArtifacts)/win-x64/lib/impeller.dll" Condition="Exists('$(ImpellerArtifacts)/win-x64/lib/impeller.dll')" PackagePath="native/win-x64/lib" />
         <_ImpellerNative Include="$(ImpellerArtifacts)/win-arm64/lib/impeller.dll" Condition="Exists('$(ImpellerArtifacts)/win-arm64/lib/impeller.dll')" PackagePath="native/win-arm64/lib" />
+        <_ImpellerNative Include="$(ImpellerArtifacts)/win-x64/lib/libEGL.dll;$(ImpellerArtifacts)/win-x64/lib/libGLESv2.dll" Condition="Exists('$(ImpellerArtifacts)/win-x64/lib/libGLESv2.dll')" PackagePath="native/win-x64/lib" />
+        <_ImpellerNative Include="$(ImpellerArtifacts)/win-arm64/lib/libEGL.dll;$(ImpellerArtifacts)/win-arm64/lib/libGLESv2.dll" Condition="Exists('$(ImpellerArtifacts)/win-arm64/lib/libGLESv2.dll')" PackagePath="native/win-arm64/lib" />
         <None Include="@(_ImpellerNative)" Pack="true" />
     </ItemGroup>
 
