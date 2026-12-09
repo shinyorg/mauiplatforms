@@ -32,7 +32,7 @@
             font: 15px system-ui, sans-serif; color: #6A6483;
         }
         @media (prefers-color-scheme: dark) { html, body { background: #121019; } #maui-loading { color: #A39DBB; } }
-        /* The switch shared by the galleries (SampleWeb, SampleSkia.Web, SampleGraphics.Web) and the MAUI Web Runner:
+        /* The switch shared by the galleries (SampleWeb, SampleSkia.Web, SampleGraphics.Web, SampleImpeller.Web) and the MAUI Web Runner:
            the same gallery on each renderer, and the runner on its own, off to the side. */
         #backend-switch {
             position: fixed; top: 10px; right: 10px; z-index: 2147483000; display: flex; align-items: stretch; gap: 8px;
@@ -87,6 +87,7 @@
             <span aria-current="page" title="The MAUI gallery rendered as HTML elements (Platform.Maui.Web)">DOM<small>HTML elements</small></span>
             <a href="skia/" title="The MAUI gallery drawn by Skia on WebGPU (Platform.Maui.Skia.Web)">Skia<small>WebGPU</small></a>
             <a href="graphics/" title="The MAUI gallery drawn through Microsoft.Maui.Graphics on Canvas 2D (Platform.Maui.Graphics.Web)">Graphics<small>Canvas 2D</small></a>
+            <a href="impeller/" title="The MAUI gallery drawn by Flutter's Impeller on WebGL2 (Platform.Maui.Impeller.Web)">Impeller<small>WebGL2</small></a>
         </div>
         <a class="runner" href="runner/" title="Run your own MAUI app's Android APK or iOS IPA in the browser">▶ Try your APK/IPA<small>MAUI Web Runner</small></a>
     </nav>

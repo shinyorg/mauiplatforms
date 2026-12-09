@@ -54,7 +54,7 @@
         #downloads a:hover { border-color: var(--accent); color: var(--accent); }
         #cli pre { margin: 0 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); overflow-x: auto; }
         #cli pre code { font-size: 12px; line-height: 1.6; }
-        /* The switch shared by the galleries (SampleWeb, SampleSkia.Web, SampleGraphics.Web) and the MAUI Web Runner:
+        /* The switch shared by the galleries (SampleWeb, SampleSkia.Web, SampleGraphics.Web, SampleImpeller.Web) and the MAUI Web Runner:
            the same gallery on each renderer, and the runner on its own, off to the side. */
         #backend-switch {
             position: fixed; top: 10px; right: 10px; z-index: 2147483000; display: flex; align-items: stretch; gap: 8px;
@@ -107,6 +107,7 @@
             <a href="https://shinyorg.github.io/mauiplatforms/" title="The MAUI gallery rendered as HTML elements (Platform.Maui.Web)">DOM<small>HTML elements</small></a>
             <a href="https://shinyorg.github.io/mauiplatforms/skia/" title="The MAUI gallery drawn by Skia on WebGPU (Platform.Maui.Skia.Web)">Skia<small>WebGPU</small></a>
             <a href="https://shinyorg.github.io/mauiplatforms/graphics/" title="The MAUI gallery drawn through Microsoft.Maui.Graphics on Canvas 2D (Platform.Maui.Graphics.Web)">Graphics<small>Canvas 2D</small></a>
+            <a href="https://shinyorg.github.io/mauiplatforms/impeller/" title="The MAUI gallery drawn by Flutter's Impeller on WebGL2 (Platform.Maui.Impeller.Web)">Impeller<small>WebGL2</small></a>
         </div>
         <span class="runner" aria-current="page" title="Run your own MAUI app's Android APK or iOS IPA in the browser">▶ Try your APK/IPA<small>MAUI Web Runner</small></span>
     </nav>
