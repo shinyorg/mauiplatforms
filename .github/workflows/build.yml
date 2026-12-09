@@ -7,7 +7,8 @@
 #   and no samples (the same commit was already tested on main), so a release takes minutes, not ~20.
 # - Only a successful release (a vX.Y.Z or skia-vX.Y.Z tag whose publish succeeded) deploys the web samples to GitHub
 #   Pages, built from the tagged commit: the MAUI web gallery (HTML elements) at https://shinyorg.github.io/mauiplatforms/
-#   and the same gallery drawn by Skia at .../mauiplatforms/skia/, two separate apps with a DOM | Skia switch in each.
+#   and the same gallery drawn by Skia at .../mauiplatforms/skia/, two separate apps with a DOM | Skia switch in each,
+#   plus the MAUI Web Runner (tools/MauiWebRunner: runs an APK or IPA in the browser, and its CLI) at .../mauiplatforms/runner/.
 #   Branch builds still build the samples (kept as build artifacts) but never deploy them.
 # - Pushing a tag skia-vX.Y.Z (e.g. skia-v0.1.0-beta.1) runs only the skia-release job: it publishes the Skia-drawn
 #   backend's packages (Platform.Maui.Skia*) at exactly X.Y.Z, and nothing of tvOS or web. A vX.Y.Z tag never
@@ -99,6 +100,14 @@ jobs:
       # AOT-compiled like the web sample (wasm-tools above); the backend's targets leave SkiaSharp.dll to the
       # interpreter, which .NET 11's AOT compiler can't compile (docs/skia/web-aot.md).
       run: dotnet publish samples/SampleSkia/SampleSkia.Web/SampleSkia.Web.csproj -c Release -o artifacts/SampleSkia -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
+
+    - name: Build Web Runner
+      if: steps.version.outputs.release != 'true'
+      # The MAUI Web Runner (tools/MauiWebRunner): both renderers and the CLI. Deployed to Pages under runner/ on a release.
+      run: |
+        dotnet build tools/MauiWebRunner/Runner.Web/Runner.Web.csproj -c Release -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
+        dotnet build tools/MauiWebRunner/Runner.Skia/Runner.Skia.csproj -c Release -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
+        dotnet build tools/MauiWebRunner/Cli/Cli.csproj -c Release -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
 
     - name: Web Smoke Test (headless Chrome)
       if: github.event_name == 'pull_request'
@@ -226,14 +235,19 @@ jobs:
       # AOT-compiled; the backend's targets leave SkiaSharp.dll to the interpreter (docs/skia/web-aot.md).
       run: dotnet publish samples/SampleSkia/SampleSkia.Web/SampleSkia.Web.csproj -c Release -o artifacts/SampleSkia -p:GeneratePackageOnBuild=false
 
+    - name: Build Web Runner Site
+      # The MAUI Web Runner's static site (start page, dom/ and skia/ renderers, cli/ executables) into its dist/.
+      run: tools/MauiWebRunner/build-site.sh
+
     - name: Prepare GitHub Pages Site
       # Pages can't serve the precompressed .br/.gz copies, so they're left out. Relative URLs in index.html and
       # main.js let the app run below the site root (/mauiplatforms/). The Skia gallery is its own app in skia/
-      # (its own _framework and assets), so the two never share files.
+      # (its own _framework and assets), and the web runner its own site in runner/, so none of them share files.
       run: |
         mkdir -p artifacts/pages
         rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleWeb/wwwroot/ artifacts/pages/
         rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleSkia/wwwroot/ artifacts/pages/skia/
+        rsync -a tools/MauiWebRunner/dist/ artifacts/pages/runner/
         touch artifacts/pages/.nojekyll
 
     - name: Post GitHub Pages Site

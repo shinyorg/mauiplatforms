@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>MAUI Web Runner: HTML and Skia side by side</title>
+    <style>
+        :root { color-scheme: light dark; --bg: #f7f7f9; --fg: #17171c; --muted: #6b6b76; --line: #d9d9e0; --accent: #512bd4; }
+        @media (prefers-color-scheme: dark) { :root { --bg: #121216; --fg: #ececf1; --muted: #9a9aa6; --line: #2c2c35; --accent: #9b87ff; } }
+        html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+        body { display: grid; grid-template-rows: auto 1fr; }
+        header { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+        header strong { font-size: 14px; }
+        header span { color: var(--muted); flex: 1; }
+        header a {
+            padding: 6px 12px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none;
+        }
+        #panes { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+        @media (max-width: 900px) { #panes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
+        section { display: grid; grid-template-rows: auto 1fr; min-height: 0; border-right: 1px solid var(--line); }
+        section:last-child { border-right: 0; }
+        h2 { margin: 0; padding: 6px 12px; font-size: 12px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); }
+        iframe { width: 100%; height: 100%; border: 0; background: var(--bg); }
+    </style>
+</head>
+<body>
+    <header>
+        <strong>MAUI Web Runner</strong>
+        <span>The same app on both renderers, each in its own .NET runtime</span>
+        <a href="./">Try another app</a>
+    </header>
+    <div id="panes">
+        <section>
+            <h2>HTML: Platform.Maui.Web</h2>
+            <iframe src="dom/?pending=dom" title="The app rendered as HTML elements"
+                    allow="camera; microphone; geolocation; clipboard-read; clipboard-write; fullscreen"></iframe>
+        </section>
+        <section>
+            <h2>Skia: Platform.Maui.Skia.Web</h2>
+            <iframe src="skia/?pending=skia" title="The app drawn by Skia"
+                    allow="camera; microphone; geolocation; clipboard-read; clipboard-write; fullscreen"></iframe>
+        </section>
+    </div>
+</body>
+</html>

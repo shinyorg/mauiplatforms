@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>MAUI Web Runner</title>
+    <meta name="description" content="Run the .NET MAUI app inside an Android APK or iOS IPA in your browser, rendered as HTML or drawn by Skia." />
+    <style>
+        :root { color-scheme: light dark; --bg: #f7f7f9; --fg: #17171c; --muted: #6b6b76; --line: #d9d9e0; --card: #fff; --accent: #512bd4; }
+        @media (prefers-color-scheme: dark) { :root { --bg: #121216; --fg: #ececf1; --muted: #9a9aa6; --line: #2c2c35; --card: #1a1a20; --accent: #9b87ff; } }
+        html, body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+        main { max-width: 680px; margin: 0 auto; padding: 48px 20px 32px; }
+        h1 { font-size: 24px; margin: 0 0 4px; }
+        h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 28px 0 10px; }
+        p { color: var(--muted); margin: 0 0 16px; }
+        a { color: var(--accent); }
+        code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+        #caveat { padding: 12px 14px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); border-radius: 4px; color: var(--muted); font-size: 13px; }
+        #caveat strong { color: var(--fg); }
+        #caveat p { margin: 0 0 8px; }
+        #caveat ul { margin: 0; padding-left: 18px; }
+        #caveat li { margin: 4px 0; }
+
+        #renderers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; border: 0; padding: 0; margin: 0; }
+        @media (max-width: 600px) { #renderers { grid-template-columns: 1fr; } }
+        #renderers label {
+            display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); cursor: pointer;
+            transition: border-color .15s, box-shadow .15s;
+        }
+        #renderers label:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+        #renderers label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+        #renderers input { position: absolute; opacity: 0; pointer-events: none; }
+        #renderers strong { font-size: 14px; }
+        #renderers span { color: var(--muted); font-size: 12px; }
+
+        #drop {
+            display: grid; place-items: center; gap: 8px; padding: 36px 20px; border: 2px dashed var(--line); border-radius: 12px;
+            text-align: center; cursor: pointer; background: var(--card); transition: border-color .15s, background .15s;
+        }
+        #drop.over, #drop:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
+        #drop strong { font-size: 15px; }
+        #drop span { color: var(--muted); }
+        #samples { margin-top: 12px; color: var(--muted); }
+        #samples button { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+        #status { min-height: 1.5em; margin-top: 12px; color: var(--muted); }
+        #status.error { color: #d4351c; }
+        #cli p { margin-bottom: 12px; }
+        #downloads { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+        #downloads a {
+            padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg);
+            text-decoration: none; font-weight: 600; font-size: 13px;
+        }
+        #downloads a:hover { border-color: var(--accent); color: var(--accent); }
+        #cli pre { margin: 0 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); overflow-x: auto; }
+        #cli pre code { font-size: 12px; line-height: 1.6; }
+        footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+    </style>
+    <script type="module" src="./landing.js"></script>
+</head>
+<body>
+    <main>
+        <h1>MAUI Web Runner</h1>
+        <p>Runs the .NET MAUI app inside an Android APK or iOS IPA, in this tab, on .NET for WebAssembly: no emulator, and
+        nothing is uploaded. Pick how MAUI is drawn, then drop the app.</p>
+
+        <section id="caveat" aria-label="What this can and can't do">
+            <p><strong>Best effort.</strong> This <em>tries</em> to create a web version of the MAUI app: it swaps the app's Android
+            or iOS build of .NET MAUI for a browser backend and runs the app's own code. It can't always account for custom handlers,
+            platform code (<code>#if ANDROID</code> / <code>#if IOS</code>), native libraries or third-party packages with platform
+            builds: those won't work, or will behave differently.</p>
+            <ul>
+                <li><strong>APK:</strong> a single, Release or Debug .apk (not .aab or split bundles).</li>
+                <li><strong>IPA:</strong> works if the Release build sets <code>-p:PublishReadyToRunStripILBodies=false</code>, which keeps
+                the IL. Release iOS builds strip the IL by default, and those can't run here.</li>
+                <li><strong>Bundled browser builds:</strong> Shiny.Maui.Controls (with Camera and MediaElement), Shiny.Maui.Shell,
+                Shiny.Core and Shiny.Hosting.Maui, SkiaSharp views and MAUI Maps, for both renderers. They replace the app's Android/iOS
+                builds of those libraries, and their registrations are added automatically.</li>
+            </ul>
+        </section>
+
+        <h2>Renderer</h2>
+        <fieldset id="renderers">
+            <legend hidden>Renderer</legend>
+            <label>
+                <input type="radio" name="renderer" value="dom" checked />
+                <strong>HTML</strong>
+                <span>Platform.Maui.Web: every control is a real HTML element. Browser text, selection and accessibility.</span>
+            </label>
+            <label>
+                <input type="radio" name="renderer" value="skia" />
+                <strong>Skia</strong>
+                <span>Platform.Maui.Skia.Web: MAUI drawn by Skia into one canvas, on WebGPU, WebGL2 or the CPU.</span>
+            </label>
+            <label>
+                <input type="radio" name="renderer" value="both" />
+                <strong>Both</strong>
+                <span>Side by side, to compare: two runtimes, one per renderer. Takes twice the download and memory.</span>
+            </label>
+        </fieldset>
+
+        <h2>App</h2>
+        <label id="drop">
+            <strong>Drop a MAUI .apk or .ipa here, or click to pick one</strong>
+            <span>Read in your browser: nothing leaves this tab</span>
+            <input id="file" type="file" accept=".apk,.ipa,application/vnd.android.package-archive" hidden />
+        </label>
+        <div id="samples">Or try the stock <code>dotnet new maui</code> app:
+            <button type="button" data-sample="samples/testapp.apk">Android APK</button> ·
+            <button type="button" data-sample="samples/testapp.ipa">iOS IPA</button> ·
+            <button type="button" data-sample="samples/testapp-stripped.ipa">IPA with stripped IL</button> (fails, with the fix)
+        </div>
+        <div id="status" role="status" aria-live="polite"></div>
+
+        <h2>Run your own project</h2>
+        <section id="cli">
+            <p><code>mauiwebrunner</code> builds your MAUI app's Android or iOS head (with the flags the runner needs), serves it
+            next to this runner on <code>localhost</code>, and opens your browser. Point it at the project, or at an
+            <code>.apk</code> / <code>.ipa</code> you already have. It needs the .NET 10 SDK or later; the iOS head needs a Mac with Xcode.</p>
+            <div id="downloads">
+                <a href="cli/mauiwebrunner-osx-arm64" download>macOS (Apple silicon)</a>
+                <a href="cli/mauiwebrunner-osx-x64" download>macOS (Intel)</a>
+                <a href="cli/mauiwebrunner-win-x64.exe" download>Windows (x64)</a>
+                <a href="cli/mauiwebrunner-linux-x64" download>Linux (x64)</a>
+            </div>
+            <pre><code># macOS: download from a terminal (no quarantine flag), then run it on your app
+curl -fLo mauiwebrunner https://shinyorg.github.io/mauiplatforms/runner/cli/mauiwebrunner-osx-arm64 &amp;&amp; chmod +x mauiwebrunner
+
+./mauiwebrunner src/MyApp                  # build the Android head, run it as HTML
+./mauiwebrunner src/MyApp -p ios -r both   # build the iOS head, both renderers side by side
+./mauiwebrunner MyApp-Signed.apk -r skia   # an APK you already have, drawn by Skia</code></pre>
+            <p>Downloaded with a browser on macOS, the file is quarantined and not executable:
+            <code>chmod +x</code> it and <code>xattr -d com.apple.quarantine</code> it first. <code>--help</code> lists every option.</p>
+        </section>
+
+        <footer>
+            Built on <a href="https://github.com/shinyorg/mauiplatforms">Shiny mauiplatforms</a> (Platform.Maui.Web and
+            Platform.Maui.Skia.Web). Source: <a href="https://github.com/shinyorg/mauiplatforms/tree/main/tools/MauiWebRunner">tools/MauiWebRunner</a>. <a href="../">Back to the gallery</a>.
+            Links can pick for you: <code>?apk=&lt;url&gt;&amp;renderer=dom|skia|both</code>.
+        </footer>
+    </main>
+</body>
+</html>

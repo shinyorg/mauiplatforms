@@ -1,0 +1,77 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+    <!--
+        MAUI Web Runner, HTML renderer: runs the .NET MAUI app inside an APK or IPA in the browser on the
+        Platform.Maui.Web backend (real DOM elements), without an emulator. Deployed under dom/.
+
+        The APK's own assemblies are loaded at runtime. Its Android builds of Microsoft.Maui*.dll,
+        Mono.Android.dll and the BCL are never loaded: the runner's net11.0 builds stand in for them.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net11.0-browser</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+        <RootNamespace>MauiApkRunner</RootNamespace>
+        <AssemblyName>Runner.Web</AssemblyName>
+        <ApplicationTitle>MAUI Web Runner (HTML)</ApplicationTitle>
+        <ApplicationId>dev.shiny.apkrunner</ApplicationId>
+        <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+
+        <!--
+            The app comes from an APK at runtime, so nothing can know ahead of time which parts of MAUI and the
+            BCL it uses: nothing is trimmed, and the whole shared framework ships.
+        -->
+        <PublishTrimmed>false</PublishTrimmed>
+        <RunAOTCompilation>false</RunAOTCompilation>
+        <UseSystemResourceKeys>false</UseSystemResourceKeys>
+        <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+        <!-- Loaded from the APK by name, never referenced at build time. -->
+        <NoWarn>$(NoWarn);IL2026;IL2072;IL2075;IL2060</NoWarn>
+        <!-- A static host (GitHub Pages): plain file names, no .br/.gz copies it would never serve. -->
+        <WasmFingerprintAssets>false</WasmFingerprintAssets>
+        <CompressionEnabled>false</CompressionEnabled>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Runner.Core\Runner.Core.csproj" />
+        <!-- The page, its script and service worker, shared with Runner.Skia. -->
+        <Content Include="..\shared\wwwroot\**" Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <PropertyGroup>
+        <MauiPlatformsRoot Condition="'$(MauiPlatformsRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\</MauiPlatformsRoot>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Web\Platform.Maui.Web.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Essentials.Web\Platform.Maui.Essentials.Web.csproj" />
+    </ItemGroup>
+
+    <!--
+        Web builds of libraries an app commonly brings. The runner's copy of an assembly always wins over the APK/IPA's
+        (Android or iOS) build of it, and MauiShim.Build adds each library's web registration when the app uses it.
+    -->
+    <ItemGroup>
+        <!-- SKCanvasView and Microsoft.Maui.Graphics.Skia (links Skia into dotnet.native.wasm). -->
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Web.SkiaSharp\Platform.Maui.Web.SkiaSharp.csproj" />
+        <!-- Microsoft.Maui.Controls.Maps, drawn by Leaflet. -->
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Web.Maps\Platform.Maui.Web.Maps.csproj" />
+        <!-- Shiny.Maui.Controls (+ Camera, MediaElement) and their browser handlers. -->
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Web\Shiny.Maui.Controls.Web.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Camera.Web\Shiny.Maui.Controls.Camera.Web.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.MediaElement.Web\Shiny.Maui.Controls.MediaElement.Web.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <!-- Their platform-neutral (net11.0) builds, in place of the app's Android/iOS ones. -->
+        <PackageReference Include="Shiny.Maui.Shell" Version="8.0.1" />
+        <PackageReference Include="Shiny.Core" Version="7.2.2" />
+        <PackageReference Include="Shiny.Hosting.Maui" Version="7.2.2" />
+    </ItemGroup>
+
+    <Import Project="$(MauiPlatformsRoot)src\Platform.Maui.Web\buildTransitive\Platform.Maui.Web.targets" />
+
+</Project>
