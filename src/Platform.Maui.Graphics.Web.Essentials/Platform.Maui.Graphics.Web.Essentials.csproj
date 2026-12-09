@@ -6,8 +6,6 @@
         <RootNamespace>Microsoft.Maui.Essentials.MauiGraphics.Web</RootNamespace>
         <PackageId>Platform.Maui.Graphics.Web.Essentials</PackageId>
         <PackageVersion>$(MgPackageVersion)</PackageVersion>
-        <!-- Not released: the custom renderer libraries never go to NuGet. -->
-        <IsPackable>false</IsPackable>
         <Description>MAUI Essentials for Platform.Maui.Graphics.Web, the Mg-drawn browser backend: preferences, device info, connectivity, clipboard, geolocation, sensors, sharing, file picking and more using Web APIs. No reflection.</Description>
         <PackageTags>$(PackageTags) maui-graphics web wasm webassembly browser essentials</PackageTags>
         <!-- The [JSImport] source generator emits unsafe code. -->

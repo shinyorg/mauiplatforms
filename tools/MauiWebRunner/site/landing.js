@@ -1,5 +1,6 @@
 // The start page: no .NET here. It hands the picked file to the renderer page(s) through the Cache API (shared by the
-// whole origin) and navigates there: dom/ (Runner.Web), skia/ (Runner.Skia), or both.html (one iframe per renderer).
+// whole origin) and navigates there: dom/ (Runner.Web), skia/ (Runner.Skia), graphics/ (Runner.Graphics), or both.html
+// (an iframe each for HTML and Skia).
 const drop = document.getElementById('drop');
 const fileInput = document.getElementById('file');
 const status = document.getElementById('status');
@@ -8,6 +9,7 @@ const radios = [...document.querySelectorAll('input[name="renderer"]')];
 const TARGETS = {
     dom: { keys: ['dom'], page: 'dom/?pending=dom' },
     skia: { keys: ['skia'], page: 'skia/?pending=skia' },
+    graphics: { keys: ['graphics'], page: 'graphics/?pending=graphics' },
     both: { keys: ['dom', 'skia'], page: 'both.html' },
 };
 
@@ -71,7 +73,7 @@ if (!('caches' in window) || !('serviceWorker' in navigator)) {
     setStatus('This browser lacks the Cache API or service workers, which the runner needs (a private window may turn them off).', true);
 }
 
-// ?apk=<url>&renderer=dom|skia|both opens an app straight away (a link to share).
+// ?apk=<url>&renderer=dom|skia|graphics|both opens an app straight away (a link to share).
 const query = new URLSearchParams(location.search);
 if (query.has('renderer')) {
     select(query.get('renderer'));

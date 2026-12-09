@@ -6,8 +6,6 @@
         <RootNamespace>Microsoft.Maui.Essentials.MauiGraphics.MacOS</RootNamespace>
         <PackageId>Platform.Maui.Graphics.MacOS.Essentials</PackageId>
         <PackageVersion>$(MgPackageVersion)</PackageVersion>
-        <!-- Not released: the custom renderer libraries never go to NuGet. -->
-        <IsPackable>false</IsPackable>
         <Description>MAUI Essentials for Platform.Maui.Graphics.MacOS, the Mg-drawn AppKit host: preferences, secure storage, device info, connectivity, clipboard, file and media pickers, geolocation, text to speech and more. Adapted from dotnet/maui-labs' macOS Essentials; no reflection.</Description>
         <PackageTags>$(PackageTags) maui-graphics macos appkit essentials</PackageTags>
         <IsTrimmable>true</IsTrimmable>

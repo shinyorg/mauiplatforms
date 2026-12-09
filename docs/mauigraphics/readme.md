@@ -15,8 +15,17 @@ It began as a copy of the Impeller backend, whose drawing layer (`RenderPaint`, 
 already free of SkiaSharp. The hosts are ports of the Skia backend's. It has the same scene tree, layout, input,
 focus, accessibility, HarfBuzz text and handlers as both. Skia and Impeller are untouched.
 
-None of these libraries is released to NuGet: every `Platform.Maui.Graphics*` and `Shiny.Maui.Controls.*Graphics*`
-project is `IsPackable=false`, and none is in `build.slnf` or a release job.
+## Releases
+
+The backend is versioned and released apart from tvOS, web and Skia, the same way Skia is. Pushing a tag
+`mg-vX.Y.Z` (for example `mg-v0.1.0-beta.1`) runs only the `mg-release` job in `.github/workflows/build.yml`:
+1. It builds and packs `graphics.slnf` (the 12 `Platform.Maui.Graphics*` libraries) at exactly X.Y.Z
+   (`MgReleaseVersion`).
+2. It checks that every package is a Graphics package at that version.
+3. It publishes them to nuget.org and creates a GitHub Release with the packages attached.
+
+Other builds are `$(MgNextVersion)-$(PreviewLabel)` (`Directory.build.props`). No `vX.Y.Z` or `skia-vX.Y.Z` tag
+publishes them. The Shiny bridges (`Shiny.Maui.Controls.*Graphics*`), the sample and the runner are never packed.
 
 ## Projects
 
@@ -30,6 +39,7 @@ project is `IsPackable=false`, and none is in `build.slnf` or a release job.
 | `src/Platform.Maui.Graphics.Windows` (+ `.Essentials`) | `GdiCanvas`, `GdiRenderer` (a retained bitmap, so frames repaint only their damage), `WindowsFontProvider` (the registry's font list), and `WindowsImageCodec` (GDI+). |
 | `src/Platform.Maui.Graphics.Maps` | MAUI's Map drawn from OpenStreetMap tiles. |
 | `src/Shiny.Maui.Controls.Graphics*` | The Shiny Controls bridges: keyboard shortcuts and borderless fields, handlers (StaggeredGrid, VirtualizedGrid, CarouselGallery, FrostedGlass, Gantt), MediaElement, CameraView, and the browser's file drop. |
+| `graphics.slnf` | The released packages (what an `mg-v` tag packs). Build a sample head by its project. |
 | `samples/SampleGraphics` | The full gallery: 149 pages over the MAUI, Shiny Controls and Shiny Shell tabs, with heads for every platform. It leaves out the SkiaSharp-drawn Shiny controls (Office, FloorPlan) and the web view pages. |
 
 Type names use the `Mg` prefix (`MgRoot`, `MgView`...). The namespace is `Microsoft.Maui.Platform.MauiGraphics`,

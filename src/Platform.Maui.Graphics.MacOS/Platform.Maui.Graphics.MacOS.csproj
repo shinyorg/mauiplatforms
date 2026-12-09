@@ -7,8 +7,6 @@
         <RootNamespace>Microsoft.Maui.Platform.MauiGraphics.MacOS</RootNamespace>
         <PackageId>Platform.Maui.Graphics.MacOS</PackageId>
         <PackageVersion>$(MgPackageVersion)</PackageVersion>
-        <!-- Not released: the custom renderer libraries never go to NuGet. -->
-        <IsPackable>false</IsPackable>
         <Description>The macOS (AppKit) host for Platform.Maui.Graphics: each MAUI window is one NSWindow whose whole UI Microsoft.Maui.Graphics draws with CoreGraphics.</Description>
         <PackageTags>$(PackageTags) maui-graphics macos appkit coregraphics</PackageTags>
         <NoWarn>$(NoWarn);CS1591</NoWarn>

@@ -7,8 +7,6 @@
         <RootNamespace>Microsoft.Maui.Platform.MauiGraphics</RootNamespace>
         <PackageId>Platform.Maui.Graphics</PackageId>
         <PackageVersion>$(MgPackageVersion)</PackageVersion>
-        <!-- Not released: the custom renderer libraries never go to NuGet. -->
-        <IsPackable>false</IsPackable>
         <Description>A .NET MAUI backend drawn entirely through Microsoft.Maui.Graphics on the platform's own 2D API (CoreGraphics on Apple), with no native graphics library. The platform-agnostic core; add a host package for each platform.</Description>
         <PackageTags>$(PackageTags) maui-graphics microsoft.maui.graphics drawn canvas coregraphics</PackageTags>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>MAUI Web Runner</title>
-    <meta name="description" content="Run the .NET MAUI app inside an Android APK or iOS IPA in your browser, rendered as HTML or drawn by Skia." />
+    <meta name="description" content="Run the .NET MAUI app inside an Android APK or iOS IPA in your browser, rendered as HTML, drawn by Skia, or drawn through Microsoft.Maui.Graphics." />
     <style>
         :root { color-scheme: light dark; --bg: #f7f7f9; --fg: #17171c; --muted: #6b6b76; --line: #d9d9e0; --card: #fff; --accent: #512bd4; }
         @media (prefers-color-scheme: dark) { :root { --bg: #121216; --fg: #ececf1; --muted: #9a9aa6; --line: #2c2c35; --card: #1a1a20; --accent: #9b87ff; } }
@@ -110,9 +110,14 @@
                 <span>Platform.Maui.Skia.Web: MAUI drawn by Skia into one canvas, on WebGPU, WebGL2 or the CPU.</span>
             </label>
             <label>
+                <input type="radio" name="renderer" value="graphics" />
+                <strong>Graphics</strong>
+                <span>Platform.Maui.Graphics.Web: MAUI drawn through Microsoft.Maui.Graphics into one canvas, on Canvas 2D. No SkiaSharp, so no SkiaSharp views.</span>
+            </label>
+            <label>
                 <input type="radio" name="renderer" value="both" />
                 <strong>Both</strong>
-                <span>Side by side, to compare: two runtimes, one per renderer. Takes twice the download and memory.</span>
+                <span>HTML and Skia side by side, to compare: two runtimes, one per renderer. Takes twice the download and memory.</span>
             </label>
         </fieldset>
 
@@ -153,7 +158,7 @@ curl -fLo mauiwebrunner https://shinyorg.github.io/mauiplatforms/runner/cli/maui
         <footer>
             Built on <a href="https://github.com/shinyorg/mauiplatforms">Shiny mauiplatforms</a> (Platform.Maui.Web and
             Platform.Maui.Skia.Web). Source: <a href="https://github.com/shinyorg/mauiplatforms/tree/main/tools/MauiWebRunner">tools/MauiWebRunner</a>. <a href="../">Back to the gallery</a>.
-            Links can pick for you: <code>?apk=&lt;url&gt;&amp;renderer=dom|skia|both</code>.
+            Links can pick for you: <code>?apk=&lt;url&gt;&amp;renderer=dom|skia|graphics|both</code>.
         </footer>
     </main>
 </body>

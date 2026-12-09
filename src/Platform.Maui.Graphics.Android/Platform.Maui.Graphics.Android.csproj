@@ -12,8 +12,6 @@
         <RootNamespace>Microsoft.Maui.Platform.MauiGraphics.Android</RootNamespace>
         <PackageId>Platform.Maui.Graphics.Android</PackageId>
         <PackageVersion>$(MgPackageVersion)</PackageVersion>
-        <!-- Not released: the custom renderer libraries never go to NuGet. -->
-        <IsPackable>false</IsPackable>
         <Description>The Android host for Platform.Maui.Graphics: each MAUI window is one Activity whose whole UI Microsoft.Maui.Graphics draws into a hardware-accelerated canvas.</Description>
         <PackageTags>$(PackageTags) maui-graphics android canvas</PackageTags>
         <NoWarn>$(NoWarn);CS1591</NoWarn>

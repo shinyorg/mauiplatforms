@@ -2,7 +2,7 @@
 
     <!--
         What both renderers share: reading the APK/IPA, retargeting the app assembly with Cecil, loading it, and the
-        run flow the page calls into. Each renderer (Runner.Web, Runner.Skia) adds its own application class and shim.
+        run flow the page calls into. Each renderer (Runner.Web, Runner.Skia, Runner.Graphics) adds its own application class and shim.
     -->
     <PropertyGroup>
         <TargetFramework>net11.0-browser</TargetFramework>

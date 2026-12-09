@@ -1,8 +1,8 @@
 # MAUI Web Runner
 
 Runs the .NET MAUI app inside an **Android APK** or **iOS IPA** in the browser, with no emulator. The app's own
-assemblies run on .NET for WebAssembly with the platform layer swapped for one of this repo's two browser backends,
-or both side by side.
+assemblies run on .NET for WebAssembly with the platform layer swapped for one of this repo's browser backends, or HTML and
+Skia side by side.
 
 **▶ Try it: [shinyorg.github.io/mauiplatforms/runner](https://shinyorg.github.io/mauiplatforms/runner/)** (also the
 *Runner* link on the web gallery). It's deployed with the gallery on each release.
@@ -12,7 +12,8 @@ or both side by side.
 |---|---|---|
 | **HTML** (`dom/`) | Platform.Maui.Web | Real HTML elements: browser text, selection and accessibility |
 | **Skia** (`skia/`) | Platform.Maui.Skia.Web | Skia, into one canvas: WebGPU, falling back to WebGL2, then the CPU |
-| **Both** (`both.html`) | Both, one iframe and one .NET runtime each | Side by side, to compare |
+| **Graphics** (`graphics/`) | Platform.Maui.Graphics.Web | Microsoft.Maui.Graphics, into one canvas on Canvas 2D (no SkiaSharp views) |
+| **Both** (`both.html`) | HTML and Skia, one iframe and one .NET runtime each | Side by side, to compare |
 
 Everything happens in the tab: the page is static files, and nothing is uploaded.
 
@@ -38,7 +39,7 @@ curl -fLo mauiwebrunner https://shinyorg.github.io/mauiplatforms/runner/cli/maui
 2. **Serve.** Shiny.Net.HttpServer serves the package at `/__app/` and the runner beside it on `localhost` (port
    5733, or a free one). The runner comes from GitHub Pages and is cached in `~/.mauiwebrunner/site/<build>` per
    deployed build (`version.txt`), so it works offline once cached. `--site dist` serves a local build instead.
-3. **Open.** The default browser opens on `?apk=__app/<package>&renderer=dom|skia|both`.
+3. **Open.** The default browser opens on `?apk=__app/<package>&renderer=dom|skia|graphics|both`.
 
 `./build-site.sh` builds the four executables (framework-dependent single files, about 2 MB each) into `dist/cli/`.
 
@@ -49,14 +50,14 @@ packed (`Directory.Build.props`). It needs the .NET 11 SDK and the `wasm-tools` 
 `dotnet.native.wasm`). CI builds it on every branch build, and a release deploys `dist/` to Pages under `runner/`.
 
 ```bash
-./build-site.sh                  # both renderers and the CLI into dist/
+./build-site.sh                  # the three renderers and the CLI into dist/
 cd dist && python3 -m http.server 8000
 # open http://localhost:8000/, pick a renderer, drop an .apk or .ipa (or click a sample)
 ```
 
-`dotnet run --project Runner.Web` (or `Runner.Skia`) serves one renderer on its own; open it with `?apk=<url>` or drop a file on it.
+`dotnet run --project Runner.Web` (or `Runner.Skia`, `Runner.Graphics`) serves one renderer on its own; open it with `?apk=<url>` or drop a file on it.
 
-Links can choose for you: `?apk=<url>&renderer=dom|skia|both` on the start page.
+Links can choose for you: `?apk=<url>&renderer=dom|skia|graphics|both` on the start page.
 
 ### The sample app
 
@@ -75,10 +76,11 @@ dotnet build TestApp -f net11.0-ios -c Release -p:RuntimeIdentifier=ios-arm64 \
 | Folder | What |
 |---|---|
 | `site/` | The start page (renderer choice, file drop, samples) and `both.html`. No .NET. |
-| `shared/wwwroot/` | The runner page, its script and service worker, linked into both renderers. |
-| `Runner.Core/` | What both share: reading the package, retargeting the app with Cecil, loading it, the run flow. |
+| `shared/wwwroot/` | The runner page, its script and service worker, linked into every renderer. |
+| `Runner.Core/` | What the renderers share: reading the package, retargeting the app with Cecil, loading it, the run flow. |
 | `Runner.Web/` | The HTML renderer: its application class and shim. |
 | `Runner.Skia/` | The Skia renderer: its application class and shim. |
+| `Runner.Graphics/` | The Microsoft.Maui.Graphics renderer: its application class and shim. |
 | `Cli/` | The `mauiwebrunner` CLI. |
 | `TestApp/` | The stock MAUI app the samples were built from. |
 

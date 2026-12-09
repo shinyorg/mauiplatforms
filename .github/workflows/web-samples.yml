@@ -84,7 +84,7 @@ jobs:
       run: dotnet workload install maui wasm-tools
 
     - name: Build Web Runner Site
-      # The MAUI Web Runner's static site (start page, dom/ and skia/ renderers, cli/ executables) into its dist/.
+      # The MAUI Web Runner's static site (start page, dom/, skia/ and graphics/ renderers, cli/ executables) into its dist/.
       run: tools/MauiWebRunner/build-site.sh
 
     - name: Post

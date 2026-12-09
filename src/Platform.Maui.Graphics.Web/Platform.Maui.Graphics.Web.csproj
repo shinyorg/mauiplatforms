@@ -6,8 +6,6 @@
         <RootNamespace>Microsoft.Maui.Platform.MauiGraphics.Web</RootNamespace>
         <PackageId>Platform.Maui.Graphics.Web</PackageId>
         <PackageVersion>$(MgPackageVersion)</PackageVersion>
-        <!-- Not released: the custom renderer libraries never go to NuGet. -->
-        <IsPackable>false</IsPackable>
         <Description>The browser host for Platform.Maui.Graphics: a MAUI app on WebAssembly drawn through Microsoft.Maui.Graphics into one HTML canvas (Canvas 2D, which browsers draw on the GPU).</Description>
         <PackageTags>$(PackageTags) maui-graphics web wasm webassembly browser canvas</PackageTags>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
