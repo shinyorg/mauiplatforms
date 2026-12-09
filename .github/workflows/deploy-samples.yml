@@ -5,6 +5,8 @@ name: Deploy Samples
 # - the same gallery drawn by Skia (Platform.Maui.Skia.Web) under skia/
 # - the same gallery drawn through Microsoft.Maui.Graphics (Platform.Maui.Graphics.Web) under graphics/
 # - the MAUI Web Runner (tools/MauiWebRunner: an APK or IPA in the browser, and its CLI) under runner/
+# The three galleries and the runner site are built in parallel jobs (each gallery's AOT publish takes a while), then
+# one job puts them together as the Pages site.
 # A successful release calls it from build.yml with the tagged commit. Run it by hand (Actions > Deploy Samples >
 # Run workflow, or `gh workflow run deploy-samples.yml --ref main`) to deploy main's samples without a release:
 # it publishes no packages. Needs Settings > Pages > Source: GitHub Actions; the github-pages environment allows
@@ -15,7 +17,52 @@ on:
   workflow_call:
 
 jobs:
-  build:
+  gallery:
+    name: Publish ${{ matrix.name }}
+    runs-on: xcode-27
+    strategy:
+      matrix:
+        include:
+        # The MAUI web gallery (HTML elements), at the site root.
+        - name: SampleWeb
+          project: samples/SampleWeb/SampleWeb.csproj
+        # Drawn by Skia, under skia/. AOT-compiled; the backend's targets leave SkiaSharp.dll to the interpreter
+        # (docs/skia/web-aot.md).
+        - name: SampleSkia
+          project: samples/SampleSkia/SampleSkia.Web/SampleSkia.Web.csproj
+        # Drawn through Microsoft.Maui.Graphics, under graphics/. AOT-compiled; HarfBuzzSharp.dll is left to the interpreter.
+        - name: SampleGraphics
+          project: samples/SampleGraphics/SampleGraphics.Web/SampleGraphics.Web.csproj
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+          fetch-depth: 0
+
+    - name: Select Xcode
+      run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
+
+    - name: Setup .NET 11.0
+      uses: actions/setup-dotnet@v6
+      with:
+          dotnet-version: '11.0.x'
+
+    - name: Add .NET Workloads
+      run: dotnet workload install maui wasm-tools
+
+    - name: Publish
+      run: dotnet publish ${{ matrix.project }} -c Release -o artifacts/${{ matrix.name }} -p:GeneratePackageOnBuild=false
+
+    - name: Post
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ matrix.name }}
+        path: artifacts/${{ matrix.name }}/wwwroot
+        retention-days: 1
+
+  runner:
+    name: Build Web Runner Site
     runs-on: xcode-27
 
     steps:
@@ -35,20 +82,28 @@ jobs:
     - name: Add .NET Workloads
       run: dotnet workload install maui wasm-tools
 
-    - name: Publish Web Sample
-      run: dotnet publish samples/SampleWeb/SampleWeb.csproj -c Release -o artifacts/SampleWeb -p:GeneratePackageOnBuild=false
-
-    - name: Publish Skia Web Sample
-      # AOT-compiled; the backend's targets leave SkiaSharp.dll to the interpreter (docs/skia/web-aot.md).
-      run: dotnet publish samples/SampleSkia/SampleSkia.Web/SampleSkia.Web.csproj -c Release -o artifacts/SampleSkia -p:GeneratePackageOnBuild=false
-
-    - name: Publish Graphics Web Sample
-      # AOT-compiled like the Skia gallery; the backend's targets leave HarfBuzzSharp.dll to the interpreter.
-      run: dotnet publish samples/SampleGraphics/SampleGraphics.Web/SampleGraphics.Web.csproj -c Release -o artifacts/SampleGraphics -p:GeneratePackageOnBuild=false
-
     - name: Build Web Runner Site
       # The MAUI Web Runner's static site (start page, dom/ and skia/ renderers, cli/ executables) into its dist/.
       run: tools/MauiWebRunner/build-site.sh
+
+    - name: Post
+      uses: actions/upload-artifact@v7
+      with:
+        name: WebRunner
+        path: tools/MauiWebRunner/dist
+        include-hidden-files: true
+        retention-days: 1
+
+  site:
+    name: Prepare GitHub Pages Site
+    needs: [gallery, runner]
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Download
+      uses: actions/download-artifact@v8
+      with:
+        path: artifacts
 
     - name: Prepare GitHub Pages Site
       # Pages can't serve the precompressed .br/.gz copies, so they're left out. Relative URLs in index.html and
@@ -57,10 +112,10 @@ jobs:
       # so none of them share files.
       run: |
         mkdir -p artifacts/pages
-        rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleWeb/wwwroot/ artifacts/pages/
-        rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleSkia/wwwroot/ artifacts/pages/skia/
-        rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleGraphics/wwwroot/ artifacts/pages/graphics/
-        rsync -a tools/MauiWebRunner/dist/ artifacts/pages/runner/
+        rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleWeb/ artifacts/pages/
+        rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleSkia/ artifacts/pages/skia/
+        rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleGraphics/ artifacts/pages/graphics/
+        rsync -a artifacts/WebRunner/ artifacts/pages/runner/
         touch artifacts/pages/.nojekyll
 
     - name: Post GitHub Pages Site
@@ -69,7 +124,7 @@ jobs:
         path: artifacts/pages
 
   pages:
-    needs: build
+    needs: site
     runs-on: ubuntu-latest
     permissions:
       pages: write
