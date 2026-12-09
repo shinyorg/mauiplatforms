@@ -296,14 +296,14 @@ public class SkiaMapView : SkiaView
 
 	void DrawElement(SKCanvas canvas, IMapElement element)
 	{
-		using var path = new SKPath();
+		using var builder = new SKPathBuilder();
 		switch (element)
 		{
 			case ICircleMapElement { Center: { } center } circle:
 			{
 				var c = ToView(center);
 				var edge = ToView(new Location(center.Latitude + circle.Radius.Kilometers / 111.32, center.Longitude));
-				path.AddCircle(c.X, c.Y, Math.Abs(edge.Y - c.Y));
+				builder.AddCircle(c.X, c.Y, Math.Abs(edge.Y - c.Y));
 				break;
 			}
 			case IGeoPathMapElement geo when geo.Count > 0:
@@ -313,18 +313,19 @@ public class SkiaMapView : SkiaView
 				{
 					var p = ToView(location);
 					if (first)
-						path.MoveTo(p);
+						builder.MoveTo(p);
 					else
-						path.LineTo(p);
+						builder.LineTo(p);
 					first = false;
 				}
 				if (element is IFilledMapElement)
-					path.Close();
+					builder.Close();
 				break;
 			}
 			default:
 				return;
 		}
+		using var path = builder.Detach();
 		using var paint = new SKPaint { IsAntialias = true };
 		if (element is IFilledMapElement filled && SkiaPaints.Apply(paint, filled.Fill, path.Bounds.ToRect()))
 			canvas.DrawPath(path, paint);
@@ -371,12 +372,13 @@ public class SkiaMapView : SkiaView
 			else
 			{
 				// The classic teardrop marker, its point on the location.
-				using var marker = new SKPath();
-				marker.MoveTo(at);
-				marker.CubicTo(at.X - 5, at.Y - 10, at.X - 12, at.Y - 16, at.X - 12, at.Y - 24);
-				marker.ArcTo(new SKRect(at.X - 12, at.Y - 36, at.X + 12, at.Y - 12), 180, 180, false);
-				marker.CubicTo(at.X + 12, at.Y - 16, at.X + 5, at.Y - 10, at.X, at.Y);
-				marker.Close();
+				using var markerBuilder = new SKPathBuilder();
+				markerBuilder.MoveTo(at);
+				markerBuilder.CubicTo(at.X - 5, at.Y - 10, at.X - 12, at.Y - 16, at.X - 12, at.Y - 24);
+				markerBuilder.ArcTo(new SKRect(at.X - 12, at.Y - 36, at.X + 12, at.Y - 12), 180, 180, false);
+				markerBuilder.CubicTo(at.X + 12, at.Y - 16, at.X + 5, at.Y - 10, at.X, at.Y);
+				markerBuilder.Close();
+				using var marker = markerBuilder.Detach();
 				paint.Color = new SKColor(0, 0, 0, 0x40);
 				paint.ImageFilter = SKImageFilter.CreateBlur(2, 2);
 				canvas.DrawOval(new SKRect(at.X - 6, at.Y - 2, at.X + 6, at.Y + 2), paint);
@@ -410,11 +412,12 @@ public class SkiaMapView : SkiaView
 		using var paint = new SKPaint { IsAntialias = true, Color = SKColors.White, ImageFilter = SKImageFilter.CreateDropShadow(0, 2, 6, 6, new SKColor(0, 0, 0, 0x50)) };
 		using var card = SkiaPaints.RoundRect(rect, 8);
 		canvas.DrawRoundRect(card, paint);
-		using var tail = new SKPath();
-		tail.MoveTo((float)rect.Center.X - 8, (float)rect.Bottom - 1);
-		tail.LineTo((float)rect.Center.X, (float)rect.Bottom + 8);
-		tail.LineTo((float)rect.Center.X + 8, (float)rect.Bottom - 1);
-		tail.Close();
+		using var tailBuilder = new SKPathBuilder();
+		tailBuilder.MoveTo((float)rect.Center.X - 8, (float)rect.Bottom - 1);
+		tailBuilder.LineTo((float)rect.Center.X, (float)rect.Bottom + 8);
+		tailBuilder.LineTo((float)rect.Center.X + 8, (float)rect.Bottom - 1);
+		tailBuilder.Close();
+		using var tail = tailBuilder.Detach();
 		paint.ImageFilter = null;
 		canvas.DrawPath(tail, paint);
 		title.Draw(canvas, (float)rect.X + 12, (float)rect.Y + 10, (float)rect.Width - 24);
@@ -519,8 +522,9 @@ public class SkiaMapView : SkiaView
 			}
 			case IGeoPathMapElement geo when geo.Count > 1:
 			{
-				using var path = new SKPath();
-				path.AddPoly(geo.Select(ToView).ToArray(), element is IFilledMapElement);
+				using var builder = new SKPathBuilder();
+				builder.AddPoly(geo.Select(ToView).ToArray(), element is IFilledMapElement);
+				using var path = builder.Detach();
 				if (element is IFilledMapElement && path.Contains(point.X, point.Y))
 					return true;
 				var points = geo.Select(ToView).ToList();

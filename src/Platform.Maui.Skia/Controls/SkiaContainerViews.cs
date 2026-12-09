@@ -103,10 +103,10 @@ public class SkiaBorderView : SkiaView
 
 	SKPath CreateRect()
 	{
-		var path = new SKPath();
+		using var builder = new SKPathBuilder();
 		var inset = (float)_strokeThickness / 2;
-		path.AddRect(Bounds.ToSKRect().Shrink(inset, inset));
-		return path;
+		builder.AddRect(Bounds.ToSKRect().Shrink(inset, inset));
+		return builder.Detach();
 	}
 }
 

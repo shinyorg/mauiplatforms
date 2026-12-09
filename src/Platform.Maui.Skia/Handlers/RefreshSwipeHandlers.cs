@@ -134,8 +134,9 @@ public class SkiaRefreshView : SkiaView
 		paint.Color = RefreshColor?.ToSK() ?? theme.Primary;
 		var progress = _isRefreshing ? 0.75 : Math.Min(1, _pull / Threshold) * 0.8;
 		var start = _isRefreshing ? (float)_angle : (float)(_pull * 3);
-		using var arc = new SKPath();
-		arc.AddArc(SKRect.Create(center.X - 10, center.Y - 10, 20, 20), start, (float)(progress * 360));
+		using var arcBuilder = new SKPathBuilder();
+		arcBuilder.AddArc(SKRect.Create(center.X - 10, center.Y - 10, 20, 20), start, (float)(progress * 360));
+		using var arc = arcBuilder.Detach();
 		canvas.DrawPath(arc, paint);
 	}
 }

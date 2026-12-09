@@ -126,11 +126,12 @@ public class SkiaPickerFieldView : SkiaView
 		using var paint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.6f, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round, Color = theme.OnSurfaceMuted.WithOpacity(opacity) };
 		var cx = (float)(rtl ? Padding + 8 : Width - Padding - 8);
 		var cy = (float)Height / 2;
-		using var chevron = new SKPath();
+		using var chevronBuilder = new SKPathBuilder();
 		var flip = IsOpen ? -1 : 1;
-		chevron.MoveTo(cx - 5, cy - 2.5f * flip);
-		chevron.LineTo(cx, cy + 2.5f * flip);
-		chevron.LineTo(cx + 5, cy - 2.5f * flip);
+		chevronBuilder.MoveTo(cx - 5, cy - 2.5f * flip);
+		chevronBuilder.LineTo(cx, cy + 2.5f * flip);
+		chevronBuilder.LineTo(cx + 5, cy - 2.5f * flip);
+		using var chevron = chevronBuilder.Detach();
 		canvas.DrawPath(chevron, paint);
 	}
 
@@ -454,11 +455,12 @@ public sealed class SkiaListPopupRows : SkiaScrollView
 				paint.Color = theme.Primary;
 				paint.Style = SKPaintStyle.Stroke;
 				paint.StrokeWidth = 1.8f;
-				using var check = new SKPath();
+				using var checkBuilder = new SKPathBuilder();
 				var cy = (float)(y + _rowHeight / 2);
-				check.MoveTo(14, cy);
-				check.LineTo(18, cy + 4);
-				check.LineTo(25, cy - 4);
+				checkBuilder.MoveTo(14, cy);
+				checkBuilder.LineTo(18, cy + 4);
+				checkBuilder.LineTo(25, cy - 4);
+				using var check = checkBuilder.Detach();
 				canvas.DrawPath(check, paint);
 				paint.Style = SKPaintStyle.Fill;
 			}

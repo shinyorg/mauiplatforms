@@ -304,10 +304,11 @@ public sealed class SkiaMenu : SkiaOverlay
 					paint.Color = theme.OnSurface;
 					paint.Style = SKPaintStyle.Stroke;
 					paint.StrokeWidth = 1.8f;
-					using var check = new SKPath();
-					check.MoveTo((float)HorizontalPadding + 2, (float)cy);
-					check.LineTo((float)HorizontalPadding + 6, (float)cy + 4);
-					check.LineTo((float)HorizontalPadding + 13, (float)cy - 4);
+					using var checkBuilder = new SKPathBuilder();
+					checkBuilder.MoveTo((float)HorizontalPadding + 2, (float)cy);
+					checkBuilder.LineTo((float)HorizontalPadding + 6, (float)cy + 4);
+					checkBuilder.LineTo((float)HorizontalPadding + 13, (float)cy - 4);
+					using var check = checkBuilder.Detach();
 					canvas.DrawPath(check, paint);
 					paint.Style = SKPaintStyle.Fill;
 				}
@@ -319,11 +320,12 @@ public sealed class SkiaMenu : SkiaOverlay
 					paint.Color = theme.OnSurfaceMuted;
 					paint.Style = SKPaintStyle.Stroke;
 					paint.StrokeWidth = 1.5f;
-					using var chevron = new SKPath();
+					using var chevronBuilder = new SKPathBuilder();
 					var cx = (float)(bounds.Right - HorizontalPadding);
-					chevron.MoveTo(cx - 4, (float)cy - 4);
-					chevron.LineTo(cx, (float)cy);
-					chevron.LineTo(cx - 4, (float)cy + 4);
+					chevronBuilder.MoveTo(cx - 4, (float)cy - 4);
+					chevronBuilder.LineTo(cx, (float)cy);
+					chevronBuilder.LineTo(cx - 4, (float)cy + 4);
+					using var chevron = chevronBuilder.Detach();
 					canvas.DrawPath(chevron, paint);
 					paint.Style = SKPaintStyle.Fill;
 				}

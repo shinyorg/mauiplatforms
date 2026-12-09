@@ -89,19 +89,19 @@ public class SkiaIconButton : SkiaView
 			paint.StrokeCap = SKStrokeCap.Round;
 			paint.StrokeJoin = SKStrokeJoin.Round;
 			var flip = IsRightToLeft ? -1 : 1;
-			using var path = new SKPath();
+			using var builder = new SKPathBuilder();
 			switch (_kind)
 			{
 				case SkiaBarButtonKind.Back:
-					path.MoveTo(c.X + 4 * flip, c.Y - 7);
-					path.LineTo(c.X - 3 * flip, c.Y);
-					path.LineTo(c.X + 4 * flip, c.Y + 7);
+					builder.MoveTo(c.X + 4 * flip, c.Y - 7);
+					builder.LineTo(c.X - 3 * flip, c.Y);
+					builder.LineTo(c.X + 4 * flip, c.Y + 7);
 					break;
 				case SkiaBarButtonKind.Menu:
 					for (var i = -1; i <= 1; i++)
 					{
-						path.MoveTo(c.X - 8, c.Y + i * 6);
-						path.LineTo(c.X + 8, c.Y + i * 6);
+						builder.MoveTo(c.X - 8, c.Y + i * 6);
+						builder.LineTo(c.X + 8, c.Y + i * 6);
 					}
 					break;
 				case SkiaBarButtonKind.More:
@@ -110,6 +110,7 @@ public class SkiaIconButton : SkiaView
 						canvas.DrawCircle(c.X, c.Y + i * 6, 2, paint);
 					break;
 			}
+			using var path = builder.Detach();
 			canvas.DrawPath(path, paint);
 		}
 

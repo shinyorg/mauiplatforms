@@ -296,10 +296,11 @@ internal sealed class SkiaMonthGrid
 	static void DrawChevron(SKCanvas canvas, Rect rect, int direction, SKPaint paint)
 	{
 		var c = new SKPoint((float)(rect.X + rect.Width / 2), (float)(rect.Y + rect.Height / 2));
-		using var path = new SKPath();
-		path.MoveTo(c.X - 3 * direction, c.Y - 6);
-		path.LineTo(c.X + 3 * direction, c.Y);
-		path.LineTo(c.X - 3 * direction, c.Y + 6);
+		using var builder = new SKPathBuilder();
+		builder.MoveTo(c.X - 3 * direction, c.Y - 6);
+		builder.LineTo(c.X + 3 * direction, c.Y);
+		builder.LineTo(c.X - 3 * direction, c.Y + 6);
+		using var path = builder.Detach();
 		canvas.DrawPath(path, paint);
 	}
 }

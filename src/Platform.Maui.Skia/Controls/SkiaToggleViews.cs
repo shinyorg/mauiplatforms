@@ -149,13 +149,15 @@ public class SkiaCheckBoxView : SkiaToggleBase
 		if (p > 0)
 		{
 			// The check draws itself in as the box fills.
-			using var check = new SKPath();
-			check.MoveTo(box.Left + 4, box.MidY);
-			check.LineTo(box.Left + 7.5f, box.MidY + 3.5f);
-			check.LineTo(box.Right - 4, box.Top + 5);
+			using var checkBuilder = new SKPathBuilder();
+			checkBuilder.MoveTo(box.Left + 4, box.MidY);
+			checkBuilder.LineTo(box.Left + 7.5f, box.MidY + 3.5f);
+			checkBuilder.LineTo(box.Right - 4, box.Top + 5);
+			using var check = checkBuilder.Detach();
 			using var measure = new SKPathMeasure(check);
-			using var partial = new SKPath();
-			measure.GetSegment(0, measure.Length * p, partial, true);
+			using var partialBuilder = new SKPathBuilder();
+			measure.GetSegment(0, measure.Length * p, partialBuilder, true);
+			using var partial = partialBuilder.Detach();
 			paint.Style = SKPaintStyle.Stroke;
 			paint.StrokeWidth = 2;
 			paint.StrokeCap = SKStrokeCap.Round;
@@ -500,8 +502,9 @@ public class SkiaActivityIndicatorView : SkiaView
 		};
 		// The arc grows and shrinks as it turns.
 		var sweep = 60 + 200 * (float)Math.Abs(Math.Sin(_angle * Math.PI / 360));
-		using var path = new SKPath();
-		path.AddArc(rect, (float)_angle * 2, sweep);
+		using var builder = new SKPathBuilder();
+		builder.AddArc(rect, (float)_angle * 2, sweep);
+		using var path = builder.Detach();
 		canvas.DrawPath(path, paint);
 	}
 }
