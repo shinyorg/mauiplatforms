@@ -9,7 +9,8 @@
 #   Pages, built from the tagged commit: the MAUI web gallery (HTML elements) at https://shinyorg.github.io/mauiplatforms/
 #   and the same gallery drawn by Skia at .../mauiplatforms/skia/, two separate apps with a DOM | Skia switch in each,
 #   plus the MAUI Web Runner (tools/MauiWebRunner: runs an APK or IPA in the browser, and its CLI) at .../mauiplatforms/runner/.
-#   Branch builds still build the samples (kept as build artifacts) but never deploy them.
+#   Branch builds still build the samples (kept as build artifacts) but never deploy them. To deploy main's samples
+#   without a release, run the Deploy Samples workflow (deploy-samples.yml) by hand.
 # - Pushing a tag skia-vX.Y.Z (e.g. skia-v0.1.0-beta.1) runs only the skia-release job: it publishes the Skia-drawn
 #   backend's packages (Platform.Maui.Skia*) at exactly X.Y.Z, and nothing of tvOS or web. A vX.Y.Z tag never
 #   publishes the Skia packages (build.slnf doesn't contain them).
@@ -205,74 +206,16 @@ jobs:
     - name: Test
       run: dotnet test tests/Platform.Maui.Skia.Windows.Tests/Platform.Maui.Skia.Windows.Tests.csproj -c Release -p:GeneratePackageOnBuild=false --logger "console;verbosity=normal"
 
-  # After a successful release (either tag), builds the web samples from the tagged commit for GitHub Pages.
+  # After a successful release (either tag), builds the web samples from the tagged commit and deploys them to GitHub
+  # Pages (deploy-samples.yml, which can also be run by hand from main).
   release-samples:
     needs: [build, skia-release]
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && !contains(needs.*.result, 'failure') && (needs.build.result == 'success' || needs.skia-release.result == 'success') }}
-    runs-on: xcode-27
-
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v7
-      with:
-          fetch-depth: 0
-
-    - name: Select Xcode
-      run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
-
-    - name: Setup .NET 11.0
-      uses: actions/setup-dotnet@v6
-      with:
-          dotnet-version: '11.0.x'
-
-    - name: Add .NET Workloads
-      run: dotnet workload install maui wasm-tools
-
-    - name: Publish Web Sample
-      run: dotnet publish samples/SampleWeb/SampleWeb.csproj -c Release -o artifacts/SampleWeb -p:GeneratePackageOnBuild=false
-
-    - name: Publish Skia Web Sample
-      # AOT-compiled; the backend's targets leave SkiaSharp.dll to the interpreter (docs/skia/web-aot.md).
-      run: dotnet publish samples/SampleSkia/SampleSkia.Web/SampleSkia.Web.csproj -c Release -o artifacts/SampleSkia -p:GeneratePackageOnBuild=false
-
-    - name: Build Web Runner Site
-      # The MAUI Web Runner's static site (start page, dom/ and skia/ renderers, cli/ executables) into its dist/.
-      run: tools/MauiWebRunner/build-site.sh
-
-    - name: Prepare GitHub Pages Site
-      # Pages can't serve the precompressed .br/.gz copies, so they're left out. Relative URLs in index.html and
-      # main.js let the app run below the site root (/mauiplatforms/). The Skia gallery is its own app in skia/
-      # (its own _framework and assets), and the web runner its own site in runner/, so none of them share files.
-      run: |
-        mkdir -p artifacts/pages
-        rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleWeb/wwwroot/ artifacts/pages/
-        rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleSkia/wwwroot/ artifacts/pages/skia/
-        rsync -a tools/MauiWebRunner/dist/ artifacts/pages/runner/
-        touch artifacts/pages/.nojekyll
-
-    - name: Post GitHub Pages Site
-      uses: actions/upload-pages-artifact@v5
-      with:
-        path: artifacts/pages
-
-  # Publishes the release's web samples. Needs Settings > Pages > Source: GitHub Actions.
-  pages:
-    needs: release-samples
-    if: ${{ startsWith(github.ref, 'refs/tags/') }}
-    runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    concurrency:
-      group: github-pages
-      cancel-in-progress: false
-    steps:
-    - name: Deploy to GitHub Pages
-      id: deploy
-      uses: actions/deploy-pages@v5
+    uses: ./.github/workflows/deploy-samples.yml
 
   # The Skia-drawn backend's release: only for a skia-vX.Y.Z tag, publishing exactly X.Y.Z of the packages in
   # skia.slnf. Its version is separate from tvOS and web (SkiaReleaseVersion, not ReleaseVersion).

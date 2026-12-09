@@ -1,0 +1,79 @@
+name: Deploy Samples
+
+# Builds the web samples and deploys them to GitHub Pages (https://shinyorg.github.io/mauiplatforms/):
+# - the MAUI web gallery (HTML elements, Platform.Maui.Web) at the site root
+# - the same gallery drawn by Skia (Platform.Maui.Skia.Web) under skia/
+# - the MAUI Web Runner (tools/MauiWebRunner: an APK or IPA in the browser, and its CLI) under runner/
+# A successful release calls it from build.yml with the tagged commit. Run it by hand (Actions > Deploy Samples >
+# Run workflow, or `gh workflow run deploy-samples.yml --ref main`) to deploy main's samples without a release:
+# it publishes no packages. Needs Settings > Pages > Source: GitHub Actions; the github-pages environment allows
+# main and the v*/skia-v* tags.
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+jobs:
+  build:
+    runs-on: xcode-27
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+          fetch-depth: 0
+
+    - name: Select Xcode
+      run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
+
+    - name: Setup .NET 11.0
+      uses: actions/setup-dotnet@v6
+      with:
+          dotnet-version: '11.0.x'
+
+    - name: Add .NET Workloads
+      run: dotnet workload install maui wasm-tools
+
+    - name: Publish Web Sample
+      run: dotnet publish samples/SampleWeb/SampleWeb.csproj -c Release -o artifacts/SampleWeb -p:GeneratePackageOnBuild=false
+
+    - name: Publish Skia Web Sample
+      # AOT-compiled; the backend's targets leave SkiaSharp.dll to the interpreter (docs/skia/web-aot.md).
+      run: dotnet publish samples/SampleSkia/SampleSkia.Web/SampleSkia.Web.csproj -c Release -o artifacts/SampleSkia -p:GeneratePackageOnBuild=false
+
+    - name: Build Web Runner Site
+      # The MAUI Web Runner's static site (start page, dom/ and skia/ renderers, cli/ executables) into its dist/.
+      run: tools/MauiWebRunner/build-site.sh
+
+    - name: Prepare GitHub Pages Site
+      # Pages can't serve the precompressed .br/.gz copies, so they're left out. Relative URLs in index.html and
+      # main.js let the app run below the site root (/mauiplatforms/). The Skia gallery is its own app in skia/
+      # (its own _framework and assets), and the web runner its own site in runner/, so none of them share files.
+      run: |
+        mkdir -p artifacts/pages
+        rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleWeb/wwwroot/ artifacts/pages/
+        rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleSkia/wwwroot/ artifacts/pages/skia/
+        rsync -a tools/MauiWebRunner/dist/ artifacts/pages/runner/
+        touch artifacts/pages/.nojekyll
+
+    - name: Post GitHub Pages Site
+      uses: actions/upload-pages-artifact@v5
+      with:
+        path: artifacts/pages
+
+  pages:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+    - name: Deploy to GitHub Pages
+      id: deploy
+      uses: actions/deploy-pages@v5
