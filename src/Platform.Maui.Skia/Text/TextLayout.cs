@@ -336,11 +336,15 @@ public sealed class TextLayout
 	static bool IsInvisibleFormat(int codepoint) => codepoint is 0x200C or 0x200D or >= 0xFE00 and <= 0xFE0F or >= 0xE0100 and <= 0xE01EF;
 
 	static bool Covers(SKTypeface typeface, string element)
-		=> CodePoints(element).Where(c => !IsInvisibleFormat(c)).All(typeface.ContainsGlyph);
+	{
+		using var font = new SKFont(typeface);
+		return CodePoints(element).Where(c => !IsInvisibleFormat(c)).All(font.ContainsGlyph);
+	}
 
 	static int? FirstMissing(SKTypeface typeface, string element)
 	{
-		foreach (var c in CodePoints(element).Where(c => !IsInvisibleFormat(c) && !typeface.ContainsGlyph(c)))
+		using var font = new SKFont(typeface);
+		foreach (var c in CodePoints(element).Where(c => !IsInvisibleFormat(c) && !font.ContainsGlyph(c)))
 			return c;
 		return null;
 	}

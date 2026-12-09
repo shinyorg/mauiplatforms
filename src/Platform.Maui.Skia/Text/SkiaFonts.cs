@@ -149,7 +149,7 @@ public static class SkiaFonts
 		if (CharacterFallbacks.TryGetValue(key, out var cached))
 			return cached;
 
-		SKTypeface? result = Fallbacks.FirstOrDefault(f => f.ContainsGlyph(codepoint));
+		SKTypeface? result = Fallbacks.FirstOrDefault(f => HasGlyph(f, codepoint));
 		if (result is null)
 		{
 			var style = new SKFontStyle(weight, (int)SKFontStyleWidth.Normal, italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
@@ -157,6 +157,13 @@ public static class SkiaFonts
 		}
 		CharacterFallbacks[key] = result;
 		return result;
+	}
+
+	/// <summary>Whether <paramref name="typeface"/> has a glyph for <paramref name="codepoint"/>.</summary>
+	internal static bool HasGlyph(SKTypeface typeface, int codepoint)
+	{
+		using var font = new SKFont(typeface);
+		return font.ContainsGlyph(codepoint);
 	}
 
 	/// <summary>The color emoji typeface, if one is loaded or on the system (null in the browser, where the host draws emoji).</summary>

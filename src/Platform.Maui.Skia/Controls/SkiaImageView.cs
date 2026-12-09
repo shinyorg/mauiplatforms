@@ -239,7 +239,7 @@ public static class SkiaImages
 			return null;
 		using var paint = new SKPaint { IsAntialias = true, Color = source.Color.ToSK(SkiaTheme.Current.OnSurface) };
 		surface.Canvas.Clear(SKColors.Transparent);
-		surface.Canvas.DrawText(source.Glyph, (side - width) / 2f, (side - height) / 2f - metrics.Ascent, font, paint);
+		surface.Canvas.DrawText(source.Glyph, (side - width) / 2f, (side - height) / 2f - metrics.Ascent, SKTextAlign.Left, font, paint);
 		return surface.Snapshot();
 	}
 }

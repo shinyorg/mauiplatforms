@@ -220,7 +220,7 @@ public class SkiaCameraViewHandler : SkiaViewHandler<CameraView, SkiaVideoView>,
 			return null;
 		using (var filter = SKColorFilter.CreateColorMatrix(matrix))
 		using (var paint = new SKPaint { ColorFilter = filter })
-			surface.Canvas.DrawBitmap(bitmap, 0, 0, paint);
+			surface.Canvas.DrawBitmap(bitmap, 0, 0, SKSamplingOptions.Default, paint);
 		using var image = surface.Snapshot();
 		using var data = image.Encode(SKEncodedImageFormat.Jpeg, (int)Math.Round(quality * 100));
 		return data?.ToArray();
