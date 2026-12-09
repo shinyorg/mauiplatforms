@@ -31,11 +31,14 @@
 </head>
 <body>
     <!-- Flips between the builds of the gallery deployed side by side: MAUI as HTML elements (Platform.Maui.Web) at the
-         site root, drawn by Skia under skia/, and drawn through Microsoft.Maui.Graphics (this one) under graphics/. -->
+         site root, drawn by Skia (Platform.Maui.Skia.Web) under skia/, and drawn through Microsoft.Maui.Graphics
+         (Platform.Maui.Graphics.Web, this one) under graphics/. Runner links to the MAUI Web Runner under runner/
+         (tools/MauiWebRunner), which runs a MAUI app's APK or IPA in the browser. -->
     <nav id="backend-switch" aria-label="Rendering backend">
         <a href="../" title="MAUI rendered as HTML elements">DOM</a>
         <a href="../skia/" title="MAUI drawn by Skia on WebGPU">Skia</a>
         <span aria-current="page" title="MAUI drawn through Microsoft.Maui.Graphics on Canvas 2D">Graphics</span>
+        <a href="../runner/" title="Run your own MAUI app's APK or IPA in the browser">Runner</a>
     </nav>
     <div id="maui-loading">Starting .NET…</div>
 </body>

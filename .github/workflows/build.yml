@@ -7,7 +7,8 @@
 #   and no samples (the same commit was already tested on main), so a release takes minutes, not ~20.
 # - Only a successful release (a vX.Y.Z or skia-vX.Y.Z tag whose publish succeeded) deploys the web samples to GitHub
 #   Pages, built from the tagged commit: the MAUI web gallery (HTML elements) at https://shinyorg.github.io/mauiplatforms/
-#   and the same gallery drawn by Skia at .../mauiplatforms/skia/, two separate apps with a DOM | Skia switch in each,
+#   and the same gallery drawn by Skia at .../mauiplatforms/skia/ and through Microsoft.Maui.Graphics at
+#   .../mauiplatforms/graphics/, separate apps with a DOM | Skia | Graphics | Runner switch in each,
 #   plus the MAUI Web Runner (tools/MauiWebRunner: runs an APK or IPA in the browser, and its CLI) at .../mauiplatforms/runner/.
 #   Branch builds still build the samples (kept as build artifacts) but never deploy them. To deploy main's samples
 #   without a release, run the Deploy Samples workflow (deploy-samples.yml) by hand.

@@ -3,6 +3,7 @@ name: Deploy Samples
 # Builds the web samples and deploys them to GitHub Pages (https://shinyorg.github.io/mauiplatforms/):
 # - the MAUI web gallery (HTML elements, Platform.Maui.Web) at the site root
 # - the same gallery drawn by Skia (Platform.Maui.Skia.Web) under skia/
+# - the same gallery drawn through Microsoft.Maui.Graphics (Platform.Maui.Graphics.Web) under graphics/
 # - the MAUI Web Runner (tools/MauiWebRunner: an APK or IPA in the browser, and its CLI) under runner/
 # A successful release calls it from build.yml with the tagged commit. Run it by hand (Actions > Deploy Samples >
 # Run workflow, or `gh workflow run deploy-samples.yml --ref main`) to deploy main's samples without a release:
@@ -41,18 +42,24 @@ jobs:
       # AOT-compiled; the backend's targets leave SkiaSharp.dll to the interpreter (docs/skia/web-aot.md).
       run: dotnet publish samples/SampleSkia/SampleSkia.Web/SampleSkia.Web.csproj -c Release -o artifacts/SampleSkia -p:GeneratePackageOnBuild=false
 
+    - name: Publish Graphics Web Sample
+      # AOT-compiled like the Skia gallery; the backend's targets leave HarfBuzzSharp.dll to the interpreter.
+      run: dotnet publish samples/SampleGraphics/SampleGraphics.Web/SampleGraphics.Web.csproj -c Release -o artifacts/SampleGraphics -p:GeneratePackageOnBuild=false
+
     - name: Build Web Runner Site
       # The MAUI Web Runner's static site (start page, dom/ and skia/ renderers, cli/ executables) into its dist/.
       run: tools/MauiWebRunner/build-site.sh
 
     - name: Prepare GitHub Pages Site
       # Pages can't serve the precompressed .br/.gz copies, so they're left out. Relative URLs in index.html and
-      # main.js let the app run below the site root (/mauiplatforms/). The Skia gallery is its own app in skia/
-      # (its own _framework and assets), and the web runner its own site in runner/, so none of them share files.
+      # main.js let the app run below the site root (/mauiplatforms/). The Skia and Graphics galleries are apps of their
+      # own in skia/ and graphics/ (each with its own _framework and assets), and the web runner its own site in runner/,
+      # so none of them share files.
       run: |
         mkdir -p artifacts/pages
         rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleWeb/wwwroot/ artifacts/pages/
         rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleSkia/wwwroot/ artifacts/pages/skia/
+        rsync -a --exclude '*.br' --exclude '*.gz' artifacts/SampleGraphics/wwwroot/ artifacts/pages/graphics/
         rsync -a tools/MauiWebRunner/dist/ artifacts/pages/runner/
         touch artifacts/pages/.nojekyll
 
