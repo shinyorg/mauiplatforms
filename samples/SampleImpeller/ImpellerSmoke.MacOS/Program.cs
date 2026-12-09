@@ -54,7 +54,7 @@ sealed unsafe class SmokeRenderer : MTKViewDelegate
 	readonly ImpellerContext _context;
 	readonly ImpellerTexture _texture;
 	readonly ImpellerTexture _metalTexture;
-	readonly ImpellerTypeface _typeface;
+	readonly ImpellerFontFace _typeface;
 	readonly GCHandle _fontBytes;
 	readonly GCHandle _pixels;
 	readonly ushort[] _glyphs;
@@ -105,11 +105,11 @@ sealed unsafe class SmokeRenderer : MTKViewDelegate
 		_metalTexture = ImpellerTextureCreateWithMetalTextureNew(_context, &metalDescriptor, metal.Handle);
 		Console.WriteLine($"metal texture import: {(_metalTexture.IsNull ? "failed" : "ok")}");
 
-		// Text: HarfBuzz shapes, Impeller draws the positioned glyphs (the Avalonia fork's glyph runs).
+		// Text: HarfBuzz shapes, Impeller draws the positioned glyphs (a glyph blob: Platform.Maui.Impeller's own interop API).
 		var fontData = File.ReadAllBytes("/System/Library/Fonts/Supplemental/Arial.ttf");
 		_fontBytes = GCHandle.Alloc(fontData, GCHandleType.Pinned);
 		var fontMapping = new ImpellerMapping { data = (byte*)_fontBytes.AddrOfPinnedObject(), length = (ulong)fontData.Length };
-		_typeface = ImpellerTypefaceNew(&fontMapping, 0, 0);
+		_typeface = ImpellerFontFaceCreateWithContentsNew(&fontMapping, 0, 0);
 		(_glyphs, _positions) = Shape(fontData, "Impeller draws MAUI. ffi ✓ AVATAR", 28);
 	}
 
@@ -194,18 +194,18 @@ sealed unsafe class SmokeRenderer : MTKViewDelegate
 		var metalDst = new ImpellerRect { x = 560, y = 90, width = 64, height = 64 };
 		ImpellerDisplayListBuilderDrawTextureRect(builder, _metalTexture, &src, &metalDst, ImpellerTextureSampling.Linear, ImpellerPaint.Null);
 
-		// HarfBuzz-shaped text as a glyph run.
-		var options = new ImpellerGlyphRunOptions { edging = ImpellerFontEdging.AntiAlias, hinting = ImpellerFontHinting.Slight };
+		// HarfBuzz-shaped text as a glyph blob.
+		var style = new ImpellerGlyphBlobStyle { font_size = 28, scale_x = 1 };
 		fixed (ushort* glyphs = _glyphs)
 		fixed (ImpellerPoint* positions = _positions)
 		{
-			var run = ImpellerGlyphRunNew(_typeface, 28, &options, (uint)_glyphs.Length, glyphs, positions);
+			var run = ImpellerGlyphBlobCreateNew(_typeface, &style, glyphs, positions, (uint)_glyphs.Length);
 			var origin = new ImpellerPoint { x = 40, y = 270 };
 			var text = ImpellerPaintNew();
 			SetColor(text, 0.1f, 0.1f, 0.15f, 1);
-			ImpellerDisplayListBuilderDrawGlyphRun(builder, run, &origin, text);
+			ImpellerDisplayListBuilderDrawGlyphBlob(builder, run, &origin, text);
 			ImpellerPaintRelease(text);
-			ImpellerGlyphRunRelease(run);
+			ImpellerGlyphBlobRelease(run);
 		}
 
 		var displayList = ImpellerDisplayListBuilderCreateDisplayListNew(builder);

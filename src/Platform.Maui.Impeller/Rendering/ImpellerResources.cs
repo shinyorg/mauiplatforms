@@ -169,36 +169,30 @@ static class NativePaths
 	}
 }
 
-/// <summary>Native glyph runs for a laid-out run of text, kept with the run (text layouts are reused frame to frame).</summary>
+/// <summary>The native glyph blob for a laid-out run of text, kept with the run (text layouts are reused frame to frame).</summary>
 sealed class NativeGlyphRun
 {
-	ImpellerGlyphRun _run;
+	ImpellerGlyphBlob _blob;
 
 	public unsafe NativeGlyphRun(TextFont font, ushort[] glyphs, RenderPoint[] positions)
 	{
-		var options = new ImpellerGlyphRunOptions
-		{
-			skew_x = font.SkewX,
-			edging = ImpellerFontEdging.AntiAlias,
-			hinting = ImpellerFontHinting.Slight,
-			embolden = font.Embolden,
-		};
-		var typeface = font.Typeface.NativeTypeface;
-		if (typeface.IsNull || glyphs.Length == 0)
+		var face = font.Typeface.NativeTypeface;
+		if (face.IsNull || glyphs.Length == 0)
 			return;
+		var style = new ImpellerGlyphBlobStyle { font_size = font.Size, scale_x = 1, skew_x = font.SkewX, embolden = font.Embolden };
 		var points = new ImpellerPoint[positions.Length];
 		for (var i = 0; i < positions.Length; i++)
 			points[i] = positions[i].ToImpeller();
 		fixed (ushort* g = glyphs)
 		fixed (ImpellerPoint* p = points)
-			_run = ImpellerGlyphRunNew(typeface, font.Size, &options, (uint)glyphs.Length, g, p);
+			_blob = ImpellerGlyphBlobCreateNew(face, &style, g, p, (uint)glyphs.Length);
 	}
 
-	public ImpellerGlyphRun Handle => _run;
+	public ImpellerGlyphBlob Handle => _blob;
 
 	~NativeGlyphRun()
 	{
-		if (!_run.IsNull)
-			ImpellerGlyphRunRelease(_run);
+		if (!_blob.IsNull)
+			ImpellerGlyphBlobRelease(_blob);
 	}
 }

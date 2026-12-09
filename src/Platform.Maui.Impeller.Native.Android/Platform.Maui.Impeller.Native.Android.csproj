@@ -2,7 +2,7 @@
 
     <PropertyGroup>
         <PackageId>Platform.Maui.Impeller.Native.Android</PackageId>
-        <Description>Flutter's Impeller (libimpeller.so for arm64-v8a, x86_64 and armeabi-v7a, OpenGL ES) for Platform.Maui.Impeller.Android, built from AvaloniaUI/flutter with the patches of shinyorg/impeller-builder.</Description>
+        <Description>Flutter's Impeller (libimpeller.so for arm64-v8a, x86_64 and armeabi-v7a, OpenGL ES) for Platform.Maui.Impeller.Android, built from upstream flutter/flutter with the Platform.Maui.Impeller patches.</Description>
         <ImpellerNativeLicenseRid>android-arm64</ImpellerNativeLicenseRid>
     </PropertyGroup>
     <Import Project="../Platform.Maui.Impeller.Native/Platform.Maui.Impeller.Native.props" />

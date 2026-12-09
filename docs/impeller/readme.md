@@ -26,32 +26,32 @@ Impeller's interop API has no ABI stability: a context is only created when the 
 equals the binding's `ImpellerApi.Version`, and `ImpellerGraphics.EnsureCompatibleLibrary()` checks this at startup.
 Everything is pinned to one build (`eng/impeller/impeller.lock.json`).
 
-The build comes from [shinyorg/impeller-builder](https://github.com/shinyorg/impeller-builder), a fork of
-AvaloniaUI/impeller-builder. It builds AvaloniaUI/flutter's `avalonia/3.50.0` branch, which adds positioned glyph runs
-(our HarfBuzz text needs them) and iOS/tvOS/Mac Catalyst frameworks, plus its own `patches/`. Those patches move
-`IMPELLER_VERSION` to 1.4.1000:
+The build comes from [shinyorg/impeller-natives](https://github.com/shinyorg/impeller-natives): **upstream
+[flutter/flutter](https://github.com/flutter/flutter)** (3.50.2 stable, pinned by commit) plus our own patches, which
+move `IMPELLER_VERSION` to 1.4.2000:
 
-| Patch | For |
+| Addition | For |
 |---|---|
-| `ImpellerTypefaceNewWithVariations` | Variable-font instances: San Francisco's real weights, optical sizes |
+| `ImpellerFontFace*` (font bytes, face index, variation instances) and `ImpellerGlyphBlob*` + `ImpellerDisplayListBuilderDrawGlyphBlob` | Drawing the core's HarfBuzz-shaped text as positioned glyphs, variable fonts at their real instances |
 | `ImpellerSurfaceCreateOffscreenNew` / `GetTextureNew` / `ReadPixels` | `Snapshot()`, and the retained surface hosts repaint dirty regions into |
 | `ImpellerTextureCreateWithMetalTextureNew` + BGRA8888 | Zero-copy video and camera frames on Apple |
 | `InlinePassContext` honors `LoadAction::kLoad` on the root pass | Partial repaint of a preserved offscreen surface |
+| A single-threaded wasm toolchain for a static interop library, GLES3 shaders | The web host (libimpeller.a in `dotnet.native.wasm`) |
 
-Builder releases are tagged `<flutter version>-<sha10>-p<patch hash>`.
+Releases are tagged `<flutter version>-<sha10>-p<patches hash8>`.
 
 ```bash
-eng/impeller/fetch-natives.sh osx-arm64          # or ios, linux-x64, android-arm64, ...: the pinned release
+eng/impeller/fetch-natives.sh osx-arm64          # or ios, linux-x64, android-arm64, browser-wasm: the pinned release
 dotnet run tools/ImpellerBindingGen/ImpellerBindingGen.cs -- \
     artifacts/impeller/osx-arm64/include/impeller.h src/Platform.Maui.Impeller.Interop/ImpellerApi.g.cs
 ```
 
-To build the natives locally instead (about 5 minutes per RID on an M-series Mac, after a ~10 GB checkout):
+To build the natives locally instead (a few minutes per target on an M-series Mac, after an ~18 GB checkout):
 
 ```bash
-cd ../impeller-builder
-python3 scripts/fetch-flutter.py --ref avalonia/3.50.0 --rid osx-arm64   # applies patches/
-python3 scripts/build.py osx-arm64 --no-lto                               # release/impeller-local-osx-arm64.tar.gz
+cd ../impeller-natives
+python3 scripts/checkout.py --target desktop     # android / ios / web for those targets
+python3 scripts/build.py osx-arm64               # release/impeller-local-osx-arm64.tar.gz
 ```
 
 Then extract the archive into `artifacts/impeller/osx-arm64`.
@@ -142,9 +142,8 @@ at `/impeller/` on GitHub Pages. Between releases, builds are `$(ImpellerNextVer
 
 ## Next
 
-1. **Native release.** Push the builder's browser-wasm work and run its workflow for every RID (the last run lost its
-   macOS jobs to runner capacity), then bump `impeller.lock.json` to that release. Until then the Android, Linux and
-   Windows natives here come from that run's artifacts.
+1. **Native release.** Create shinyorg/impeller-natives, push it and run its workflow for every target; the lock file
+   already names the tag that run produces. Until then only osx-arm64 has an upstream-based build locally.
 2. **Media on Android:** the OES copy is written but no gallery page plays video yet.
 3. **Windows:** left out for now (to come back to). When it returns: Impeller's OpenGL ES backend on Google's ANGLE
    (Direct3D 11) built from Flutter's own tree, which also works in VMs without Vulkan.

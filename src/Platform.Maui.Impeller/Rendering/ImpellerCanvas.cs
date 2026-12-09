@@ -529,7 +529,7 @@ public sealed unsafe class ImpellerCanvas : IDisposable
 	void DrawGlyphRunCore(NativeGlyphRun run, ImpellerPoint origin, RenderPaint paint)
 	{
 		var native = CreatePaint(paint, forLayer: false);
-		ImpellerDisplayListBuilderDrawGlyphRun(_builder, run.Handle, &origin, native);
+		ImpellerDisplayListBuilderDrawGlyphBlob(_builder, run.Handle, &origin, native);
 		ImpellerPaintRelease(native);
 	}
 

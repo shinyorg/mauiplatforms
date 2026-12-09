@@ -1,16 +1,15 @@
 {
-  "comment": "The one Impeller native build every Platform.Maui.Impeller project and the generated binding are pinned to: a shinyorg/impeller-builder release (AvaloniaUI/flutter avalonia/3.50.0 plus that repository's patches/). Bump with eng/impeller/fetch-natives.sh + tools/ImpellerBindingGen.",
-  "source": "shinyorg/impeller-builder",
-  "tag": "3.50.0-76d5ee7045-p6020099c",
-  "flutterRepository": "AvaloniaUI/flutter",
-  "flutterRef": "avalonia/3.50.0",
-  "flutterSha": "76d5ee70452d14a7c7fc8bbd1944cae549003ae9",
+  "comment": "The one Impeller native build every Platform.Maui.Impeller project and the generated binding are pinned to: a shinyorg/impeller-natives release (upstream flutter/flutter plus that repository's patches/). Bump with eng/impeller/fetch-natives.sh + tools/ImpellerBindingGen.",
+  "source": "shinyorg/impeller-natives",
+  "tag": "3.50.2-7ba05ddf9b-pad0e54e0",
+  "flutterRepository": "flutter/flutter",
+  "flutterRef": "stable",
+  "flutterVersion": "3.50.2",
+  "flutterSha": "7ba05ddf9b7af365a5d690bd7c42718d74a17a75",
   "patches": [
-    "0001-interop-typeface-variations.patch",
-    "0002-interop-offscreen-surface-readback.patch",
-    "0003-interop-metal-texture-import.patch",
-    "0004-impeller-load-preserved-root-target.patch"
+    "0001-interop-font-faces-glyph-blobs-offscreen-metal.patch",
+    "0002-wasm-static-interop-library.patch"
   ],
-  "impellerVersion": "1.4.1000",
-  "headerSha256": "51fa1935b2718229d47a15f71c7ec85eb18ded4b5e499894aadf6a5bc1c91f6c"
+  "impellerVersion": "1.4.2000",
+  "headerSha256": "046ca9c3a9e7eec150c98d9c25afb63e9e245a06e0b9e2b508f23b4862d74d62"
 }

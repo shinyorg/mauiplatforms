@@ -47,7 +47,7 @@ public sealed unsafe class Typeface
 	readonly TypefaceCoordinate[] _position;
 	readonly Face _face;
 	readonly HbFont _font;
-	ImpellerTypeface _native;
+	ImpellerFontFace _native;
 
 	Typeface(FontData data, TypefaceCoordinate[] position)
 	{
@@ -186,7 +186,7 @@ public sealed unsafe class Typeface
 
 	/// <summary>
 	/// Whether the renderer draws a variable font's instances (the pinned native build takes variation coordinates:
-	/// ImpellerTypefaceNewWithVariations). When off, instances aren't made (<see cref="Clone"/> returns the typeface):
+	/// ImpellerFontFaceCreateInstanceNew). When off, instances aren't made (<see cref="Clone"/> returns the typeface):
 	/// text shapes and draws at the default instance, and a missing weight is synthesized.
 	/// </summary>
 	public static bool RendererSupportsVariations { get; set; } = true;
@@ -285,10 +285,9 @@ public sealed unsafe class Typeface
 	public bool IsDrawable => !NativeTypeface.IsNull;
 
 	/// <summary>
-	/// The renderer's typeface for these bytes, made on first use. Impeller draws a variable font at its default
-	/// instance until the native build takes variation coordinates.
+	/// The renderer's font face for these bytes (at this typeface's variation instance), made on first use.
 	/// </summary>
-	public ImpellerTypeface NativeTypeface
+	public ImpellerFontFace NativeTypeface
 	{
 		get
 		{
@@ -306,16 +305,17 @@ public sealed unsafe class Typeface
 		}
 	}
 
-	ImpellerTypeface _nativeVariation;
+	ImpellerFontFace _nativeVariation;
 	bool _nativeFailed;
 
 	/// <summary>The default instance, shared by every typeface over the same bytes.</summary>
-	ImpellerTypeface DefaultInstance()
+	ImpellerFontFace DefaultInstance()
 	{
 		if (_data.Native.IsNull && !_data.NativeFailed)
 		{
 			var mapping = new ImpellerMapping { data = _data.Pointer, length = (ulong)_data.Length };
-			_data.Native = ImpellerApi.ImpellerTypefaceNew(&mapping, 0, (uint)_data.Index);
+			// The bytes live in native memory as long as the typeface data (which owns this face too): no release callback.
+			_data.Native = ImpellerApi.ImpellerFontFaceCreateWithContentsNew(&mapping, 0, (uint)_data.Index);
 			if (_data.Native.IsNull)
 			{
 				// Drawn as nothing rather than crashing: text measures and lays out, its glyphs are skipped.
@@ -327,20 +327,22 @@ public sealed unsafe class Typeface
 	}
 
 	/// <summary>This instance's own typeface at its variation coordinates (falls back to the default instance).</summary>
-	ImpellerTypeface VariationInstance()
+	ImpellerFontFace VariationInstance()
 	{
 		var variations = stackalloc ImpellerFontVariation[_position.Length];
 		for (var i = 0; i < _position.Length; i++)
-			variations[i] = new ImpellerFontVariation { axis = _position[i].Axis, value = _position[i].Value };
-		var mapping = new ImpellerMapping { data = _data.Pointer, length = (ulong)_data.Length };
-		_nativeVariation = ImpellerApi.ImpellerTypefaceNewWithVariations(&mapping, 0, (uint)_data.Index, (uint)_position.Length, variations);
-		return _nativeVariation.IsNull ? DefaultInstance() : _nativeVariation;
+			variations[i] = new ImpellerFontVariation { axis_tag = _position[i].Axis, value = _position[i].Value };
+		var face = DefaultInstance();
+		if (face.IsNull)
+			return face;
+		_nativeVariation = ImpellerApi.ImpellerFontFaceCreateInstanceNew(face, variations, (uint)_position.Length);
+		return _nativeVariation.IsNull ? face : _nativeVariation;
 	}
 
 	~Typeface()
 	{
 		if (!_nativeVariation.IsNull)
-			ImpellerApi.ImpellerTypefaceRelease(_nativeVariation);
+			ImpellerApi.ImpellerFontFaceRelease(_nativeVariation);
 	}
 
 	public override string ToString() => $"{FamilyName} {FontWeight}{(FontSlant != TypefaceSlant.Upright ? " italic" : "")}";
@@ -391,7 +393,7 @@ public sealed unsafe class Typeface
 		public required Face Face;
 		public TypefaceAxis[] Axes = [];
 		public VerticalMetrics Metrics;
-		public ImpellerTypeface Native;
+		public ImpellerFontFace Native;
 		public bool NativeFailed;
 
 		public static FontData? Create(ReadOnlySpan<byte> bytes, int index)
