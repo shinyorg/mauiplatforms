@@ -60,6 +60,12 @@ public class ControlsPage : ContentPage
 					new Label { Text = "Interactive Controls", FontSize = 24, FontAttributes = FontAttributes.Bold },
 					new BoxView { HeightRequest = 2, Color = Colors.DodgerBlue },
 
+					// The platform's look and placement of switches, check boxes and frameless fields
+					SectionHeader("Platform look"),
+					BuildPlatformLookDemo(),
+
+					Separator(),
+
 					// Button + Progress
 					SectionHeader("Button & ProgressBar"),
 					button,
@@ -155,6 +161,59 @@ public class ControlsPage : ContentPage
 	};
 
 	static BoxView Separator() => new() { HeightRequest = 1, Color = Colors.LightGray };
+
+	// A switch in a slot wider than itself (placed as the platform's switch places it: at the start on iOS, at the end
+	// on Android), check boxes and switches in both states, and a picker and an entry inside an outlined container that
+	// turn their own frame off (SkiaViewProperties.ShowFrame).
+	static View BuildPlatformLookDemo()
+	{
+		var grid = new Grid
+		{
+			ColumnDefinitions = { new ColumnDefinition(new GridLength(120)), new ColumnDefinition(GridLength.Star) },
+			RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto) },
+			ColumnSpacing = 12,
+			RowSpacing = 8,
+			BackgroundColor = Colors.Gray.WithAlpha(0.08f),
+		};
+		grid.Add(new Label { Text = "Switch (fills a wide slot)", FontSize = 12, VerticalOptions = LayoutOptions.Center }, 0, 0);
+		grid.Add(new Switch { IsToggled = true }, 1, 0);
+		grid.Add(new Label { Text = "Off / custom colors", FontSize = 12, VerticalOptions = LayoutOptions.Center }, 0, 1);
+		grid.Add(new HorizontalStackLayout
+		{
+			Spacing = 12,
+			Children =
+			{
+				new Switch(),
+				new Switch { IsToggled = true, OnColor = Colors.Orange, ThumbColor = Colors.Black },
+			},
+		}, 1, 1);
+		grid.Add(new Label { Text = "CheckBox", FontSize = 12, VerticalOptions = LayoutOptions.Center }, 0, 2);
+		grid.Add(new HorizontalStackLayout
+		{
+			Spacing = 4,
+			Children =
+			{
+				new CheckBox(),
+				new CheckBox { IsChecked = true },
+				new CheckBox { IsChecked = true, Color = Colors.Orange },
+			},
+		}, 1, 2);
+
+		var picker = new Picker { Title = "Frameless picker", ItemsSource = new[] { "Low", "Medium", "High" } };
+		Microsoft.Maui.Platform.Skia.SkiaViewProperties.SetShowFrame(picker, false);
+		var entry = new Entry { Placeholder = "Frameless entry" };
+		Microsoft.Maui.Platform.Skia.SkiaViewProperties.SetShowFrame(entry, false);
+		var outlined = new VerticalStackLayout
+		{
+			Spacing = 0,
+			Children =
+			{
+				new Border { Stroke = Colors.Gray, StrokeThickness = 1, Padding = new Thickness(4, 0), Content = picker },
+				new Border { Stroke = Colors.Gray, StrokeThickness = 1, Padding = new Thickness(4, 0), Margin = new Thickness(0, 8, 0, 0), Content = entry },
+			},
+		};
+		return new VerticalStackLayout { Spacing = 8, Children = { grid, outlined } };
+	}
 
 	static View BuildVsmDemo()
 	{

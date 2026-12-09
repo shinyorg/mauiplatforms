@@ -53,6 +53,8 @@ public static class SkiaViewHandler
 		// Keyboard Tab order (SkiaSemanticProperties.TabIndex / IsTabStop: MAUI 11 has no TabIndex of its own).
 		["SkiaTabIndex"] = MapTabOrder,
 		["SkiaIsTabStop"] = MapTabOrder,
+		// The drawn frame of a text field or picker (SkiaViewProperties.ShowFrame).
+		["SkiaShowFrame"] = MapShowFrame,
 		[nameof(IView.AutomationId)] = MapAutomationId,
 		[nameof(IView.Shadow)] = MapShadow,
 		[nameof(IView.InputTransparent)] = MapInputTransparent,
@@ -101,6 +103,12 @@ public static class SkiaViewHandler
 			return;
 		node.TabIndex = SkiaSemanticProperties.GetTabIndex(bindable);
 		node.IsTabStop = SkiaSemanticProperties.GetIsTabStop(bindable);
+	}
+
+	public static void MapShowFrame(IViewHandler handler, IView view)
+	{
+		if (Node(handler) is { } node && view is MauiControls.BindableObject bindable)
+			SkiaViewProperties.ApplyShowFrame(bindable, node);
 	}
 
 	static SkiaView? Node(IViewHandler handler) => (handler as ISkiaViewHandler)?.Node;

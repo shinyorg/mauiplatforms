@@ -57,6 +57,14 @@ public class SkiaPickerFieldView : SkiaView
 	public double CharacterSpacing { get => _characterSpacing; set { _characterSpacing = value; Changed(); } }
 	public TextAlignment HorizontalTextAlignment { get => _alignment; set { _alignment = value; Changed(); } }
 
+	bool _showFrame = true;
+
+	/// <summary>
+	/// Draws the field's own background and outline (and its focus ring). Off for a field inside a control that draws
+	/// its own frame (an outlined input layout); apps set it with <see cref="SkiaViewProperties.ShowFrameProperty"/>.
+	/// </summary>
+	public bool ShowFrame { get => _showFrame; set => Set(ref _showFrame, value); }
+
 	void Changed()
 	{
 		_layout = null;
@@ -93,6 +101,12 @@ public class SkiaPickerFieldView : SkiaView
 
 	protected override void DrawBackground(SKCanvas canvas)
 	{
+		if (!_showFrame)
+		{
+			base.DrawBackground(canvas);
+			return;
+		}
+
 		var theme = SkiaTheme.Current;
 		using var shape = SkiaPaints.RoundRect(Bounds.Inflate(-0.5, -0.5), theme.CornerRadius);
 		using var fill = new SKPaint { IsAntialias = true, Color = theme.Surface };
