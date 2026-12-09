@@ -12,9 +12,19 @@
         header { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
         header strong { font-size: 14px; }
         header span { color: var(--muted); flex: 1; }
-        header a {
+        header > a {
             padding: 6px 12px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none;
         }
+        /* The switch shared with the gallery (samples/SampleWeb, SampleSkia.Web): the two gallery builds and this runner. */
+        #backend-switch {
+            display: flex; padding: 2px; gap: 2px;
+            border-radius: 999px; background: rgba(27, 21, 48, .72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            font: 600 11px/1 system-ui, -apple-system, "Segoe UI", sans-serif; opacity: .85; transition: opacity .15s;
+        }
+        #backend-switch:hover, #backend-switch:focus-within { opacity: 1; }
+        #backend-switch a, #backend-switch span { padding: 5px 10px; border-radius: 999px; color: #EEEAFB; text-decoration: none; }
+        #backend-switch a:hover { background: rgba(255, 255, 255, .14); }
+        #backend-switch span { background: #9B87FF; color: #120F1E; }
         #panes { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
         @media (max-width: 900px) { #panes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
         section { display: grid; grid-template-rows: auto 1fr; min-height: 0; border-right: 1px solid var(--line); }
@@ -28,6 +38,12 @@
         <strong>MAUI Web Runner</strong>
         <span>The same app on both renderers, each in its own .NET runtime</span>
         <a href="./">Try another app</a>
+        <!-- Back to the gallery: absolute links, so they also work when the mauiwebrunner CLI serves this from localhost. -->
+        <nav id="backend-switch" aria-label="Gallery and runner">
+            <a href="https://shinyorg.github.io/mauiplatforms/" title="The MAUI gallery rendered as HTML elements">DOM</a>
+            <a href="https://shinyorg.github.io/mauiplatforms/skia/" title="The MAUI gallery drawn by Skia on WebGPU">Skia</a>
+            <span aria-current="page" title="Run your own MAUI app's APK or IPA in the browser">Runner</span>
+        </nav>
     </header>
     <div id="panes">
         <section>

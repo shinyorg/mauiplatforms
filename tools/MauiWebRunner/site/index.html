@@ -54,11 +54,27 @@
         #downloads a:hover { border-color: var(--accent); color: var(--accent); }
         #cli pre { margin: 0 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); overflow-x: auto; }
         #cli pre code { font-size: 12px; line-height: 1.6; }
+        /* The switch shared with the gallery (samples/SampleWeb, SampleSkia.Web): the two gallery builds and this runner. */
+        #backend-switch {
+            position: fixed; top: 8px; right: 8px; z-index: 2147483000; display: flex; padding: 2px; gap: 2px;
+            border-radius: 999px; background: rgba(27, 21, 48, .72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            font: 600 11px/1 system-ui, -apple-system, "Segoe UI", sans-serif; opacity: .85; transition: opacity .15s;
+        }
+        #backend-switch:hover, #backend-switch:focus-within { opacity: 1; }
+        #backend-switch a, #backend-switch span { padding: 5px 10px; border-radius: 999px; color: #EEEAFB; text-decoration: none; }
+        #backend-switch a:hover { background: rgba(255, 255, 255, .14); }
+        #backend-switch span { background: #9B87FF; color: #120F1E; }
         footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
     </style>
     <script type="module" src="./landing.js"></script>
 </head>
 <body>
+    <!-- Back to the gallery: absolute links, so they also work when the mauiwebrunner CLI serves this from localhost. -->
+    <nav id="backend-switch" aria-label="Gallery and runner">
+        <a href="https://shinyorg.github.io/mauiplatforms/" title="The MAUI gallery rendered as HTML elements">DOM</a>
+        <a href="https://shinyorg.github.io/mauiplatforms/skia/" title="The MAUI gallery drawn by Skia on WebGPU">Skia</a>
+        <span aria-current="page" title="Run your own MAUI app's APK or IPA in the browser">Runner</span>
+    </nav>
     <main>
         <h1>MAUI Web Runner</h1>
         <p>Runs the .NET MAUI app inside an Android APK or iOS IPA, in this tab, on .NET for WebAssembly: no emulator, and
