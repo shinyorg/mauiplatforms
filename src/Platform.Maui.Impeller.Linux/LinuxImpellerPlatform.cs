@@ -46,8 +46,17 @@ public abstract class LinuxImpellerApplication : ImpellerMauiApplication
 		var id = ApplicationId;
 		_gtk = Gtk.Application.New(Gio.Application.IdIsValid(id ?? "") ? id : null, Gio.ApplicationFlags.NonUnique);
 		_gtk.OnActivate += (_, _) => Launch();
-		// GirCore's GLib synchronization context: await continuations come back to the main loop.
-		Environment.ExitCode = _gtk.RunWithSynchronizationContext(args);
+		// Await continuations come back to the main loop, at the dispatcher's priority (see LinuxSynchronizationContext).
+		var previous = SynchronizationContext.Current;
+		SynchronizationContext.SetSynchronizationContext(new LinuxSynchronizationContext());
+		try
+		{
+			Environment.ExitCode = _gtk.Run(args);
+		}
+		finally
+		{
+			SynchronizationContext.SetSynchronizationContext(previous);
+		}
 	}
 
 	bool _launched;
@@ -218,6 +227,65 @@ sealed class LinuxDispatcher : IDispatcher
 		catch (Exception ex)
 		{
 			ImpellerDiagnostics.ReportUnhandled("dispatched action", ex);
+		}
+	}
+}
+
+/// <summary>
+/// Runs await continuations (and anything else posted to the UI thread's SynchronizationContext) on the GLib main loop
+/// at <c>G_PRIORITY_DEFAULT</c>, like <see cref="LinuxDispatcher"/>. GirCore's MainLoopSynchronizationContext
+/// (Application.RunWithSynchronizationContext) posts at <c>G_PRIORITY_DEFAULT_IDLE</c>, below GTK's redraw
+/// (<c>GDK_PRIORITY_REDRAW</c>): while an animation's frames take longer to draw than the display's refresh interval (a
+/// spinner on a busy page with software GL), the frame clock's paint source is always ready and its continuations
+/// never run, so Task.Delay and every other await on the UI thread stall while the page keeps animating.
+/// </summary>
+sealed class LinuxSynchronizationContext : SynchronizationContext
+{
+	public override SynchronizationContext CreateCopy() => new LinuxSynchronizationContext();
+
+	public override void Post(SendOrPostCallback d, object? state)
+	{
+		GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT, () =>
+		{
+			Invoke(d, state);
+			return false;
+		});
+	}
+
+	public override void Send(SendOrPostCallback d, object? state)
+	{
+		if (LinuxDispatcher.IsMainThread)
+		{
+			Invoke(d, state);
+			return;
+		}
+		using var done = new ManualResetEventSlim();
+		GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT, () =>
+		{
+			try
+			{
+				Invoke(d, state);
+			}
+			finally
+			{
+				done.Set();
+			}
+			return false;
+		});
+		done.Wait();
+	}
+
+	// As GirCore's context does: an exception escaping a continuation (an async void method) goes to GLib's handler,
+	// which ends the process unless the app set one.
+	static void Invoke(SendOrPostCallback d, object? state)
+	{
+		try
+		{
+			d(state);
+		}
+		catch (Exception ex)
+		{
+			GLib.UnhandledException.Raise(ex);
 		}
 	}
 }
