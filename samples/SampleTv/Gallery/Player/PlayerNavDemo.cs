@@ -83,11 +83,13 @@ static class PlayerNavDemo
     /// <summary>A row of posters that scrolls sideways.</summary>
     public static ScrollView PosterRow(IEnumerable<Show> shows, double width = 220)
     {
-        var row = new HorizontalStackLayout { Spacing = 36, Padding = new Thickness(0, 24) };
+        // room on every side for a focused poster to grow without the scroller cutting its edge off; the margin keeps
+        // the first poster lined up with the text above
+        var row = new HorizontalStackLayout { Spacing = 36, Padding = new Thickness(24) };
         foreach (var show in shows)
             row.Children.Add(Poster(show, width));
         // sized up front: a sideways scroller inside a vertical stack has no height of its own
-        return new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, HeightRequest = width * 1.5 + 48, Content = row };
+        return new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, HeightRequest = width * 1.5 + 48, Margin = new Thickness(-24, 0), Content = row };
     }
 
     /// <summary>Moves a transport bar along once a second while "playing", like a player would.</summary>

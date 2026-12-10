@@ -83,8 +83,9 @@ public sealed class TvSidebarSelectionChangedEventArgs(TvSidebarItem? oldItem, T
 /// The tvOS 18 sidebar. Collapsed it's a slim column of icons beside the content; when the focus moves into it, it
 /// widens over the dimmed content to show the titles, and folds back when the focus leaves. Focusing an item selects
 /// it and swaps the content, as Apple's apps do. Moving Left from anywhere in the content reaches the sidebar (on the
-/// selected item). <see cref="Header"/> sits at the top (a profile monogram) and <see cref="FooterItems"/> at the bottom
-/// (Settings).
+/// selected item), and Right from any item goes back to the content (where the focus was). <see cref="Header"/> sits
+/// at the top (a profile monogram) and <see cref="FooterItems"/> at the bottom (Settings). A page's first focus goes to
+/// the content; a move into the sidebar from a view outside it (a header row above it) stays in the sidebar.
 /// </summary>
 public class TvSidebar : Layout
 {
@@ -362,7 +363,10 @@ public class TvSidebarView : TvOSContainerView
     readonly UIVisualEffectView panel = new(UIBlurEffect.FromStyle(UIBlurEffectStyle.Dark)) { ClipsToBounds = true, UserInteractionEnabled = true };
     readonly UIView panelTint = new() { BackgroundColor = UIColor.Black.ColorWithAlpha(0.25f), UserInteractionEnabled = false };
     readonly UIFocusGuide guide = new();
+    readonly UIFocusGuide contentGuide = new() { Enabled = false };
     readonly NSLayoutConstraint? guideWidth;
+    readonly NSLayoutConstraint? contentGuideLeading;
+    WeakReference<UIView>? lastContentFocus;
     readonly List<TvSidebarRowView> rows = [];
     TvSidebarRowView? header;
     readonly List<TvSidebarRowView> footers = [];
@@ -380,7 +384,7 @@ public class TvSidebarView : TvOSContainerView
         panel.Layer.BorderColor = UIColor.White.ColorWithAlpha(0.08f).CGColor;
         panel.Layer.BorderWidth = 1.5f;
         panel.ContentView.AddSubview(panelTint);
-        rail.AddSubviews(dim, panel);
+        rail.AddSubview(panel);
 
         // the guide covers the folded sidebar's column, top to bottom
         AddLayoutGuide(guide);
@@ -389,6 +393,15 @@ public class TvSidebarView : TvOSContainerView
         guide.BottomAnchor.ConstraintEqualTo(BottomAnchor).Active = true;
         guideWidth = guide.WidthAnchor.ConstraintEqualTo(collapsedWidth);
         guideWidth.Active = true;
+
+        // and while the sidebar is open, everything right of it sends Right back to the content (to where the focus
+        // was there): the content's focusable views may be nowhere level with the item, such as a shelf at the bottom
+        AddLayoutGuide(contentGuide);
+        contentGuideLeading = contentGuide.LeadingAnchor.ConstraintEqualTo(LeadingAnchor, expandedWidth);
+        contentGuideLeading.Active = true;
+        contentGuide.TrailingAnchor.ConstraintEqualTo(TrailingAnchor).Active = true;
+        contentGuide.TopAnchor.ConstraintEqualTo(TopAnchor).Active = true;
+        contentGuide.BottomAnchor.ConstraintEqualTo(BottomAnchor).Active = true;
     }
 
     internal WeakReference<TvSidebar>? Sidebar { get; set; }
@@ -404,7 +417,7 @@ public class TvSidebarView : TvOSContainerView
     {
         get
         {
-            var content = Target?.ContentHost.Handler?.PlatformView as UIView;
+            var content = ContentView;
             var row = SelectedRow ?? rows.FirstOrDefault();
             return new IUIFocusEnvironment?[] { content, row }.OfType<IUIFocusEnvironment>().ToArray();
         }
@@ -412,7 +425,7 @@ public class TvSidebarView : TvOSContainerView
 
     /// <summary>Moves the focus into the content (its preferred or first focusable view).</summary>
     public bool FocusContent() =>
-        Target?.ContentHost.Handler?.PlatformView is UIView content && TvOSFocusSystem.RequestFocus(content);
+        (LastContentFocus ?? ContentView) is { } view && TvOSFocusSystem.RequestFocus(view);
 
     public bool FocusRail()
     {
@@ -430,6 +443,8 @@ public class TvSidebarView : TvOSContainerView
         expandedWidth = (nfloat)sidebar.ExpandedWidth;
         if (guideWidth != null)
             guideWidth.Constant = collapsedWidth;
+        if (contentGuideLeading != null)
+            contentGuideLeading.Constant = expandedWidth;
         var accent = TvTheme.ToUI(TvTheme.Current.Accent);
 
         header = Reconcile(header, sidebar.Header, accent);
@@ -486,27 +501,50 @@ public class TvSidebarView : TvOSContainerView
         var target = SelectedRow ?? rows.FirstOrDefault();
         guide.PreferredFocusEnvironments = target == null ? [] : [target];
         guide.Enabled = focusedRow == null && target != null;
+
+        var content = ContentView;
+        var back = LastContentFocus ?? content;
+        contentGuide.PreferredFocusEnvironments = back == null ? [] : [back];
+        contentGuide.Enabled = focusedRow != null && back != null;
+    }
+
+    UIView? ContentView => Target?.ContentHost.Handler?.PlatformView as UIView;
+
+    // the view last focused in the content, while it's still there (a new destination's content starts afresh)
+    UIView? LastContentFocus
+    {
+        get
+        {
+            var content = ContentView;
+            var view = lastContentFocus != null && lastContentFocus.TryGetTarget(out var last) ? last : null;
+            return content != null && view != null && view.IsDescendantOfView(content) && view.CanBecomeFocused ? view : null;
+        }
     }
 
     public override void LayoutSubviews()
     {
         base.LayoutSubviews();
-        if (rail.Superview != this)
+        // the dimming, then the rail, over the content
+        var count = Subviews.Length;
+        if (count < 2 || Subviews[count - 2] != dim || Subviews[count - 1] != rail)
+        {
+            AddSubview(dim);
             AddSubview(rail);
-        else if (Subviews.LastOrDefault() != rail)
-            BringSubviewToFront(rail);
+        }
         LayoutRail();
     }
 
     void LayoutRail()
     {
         var bounds = Bounds;
-        rail.Frame = bounds;
         dim.Frame = bounds;
         dim.Alpha = expanded ? 0.55f : 0;
 
         var top = (nfloat)TvTheme.Current.TopGutter - 20;
         var panelWidth = (expanded ? expandedWidth : collapsedWidth) - Margin - 14;
+        // the rail only spans the panel's column: a view laid over the content hides the content's views from the
+        // focus engine, so a full-width rail made the content unreachable from above or below the sidebar
+        rail.Frame = new CGRect(0, 0, Margin + panelWidth, bounds.Height);
         panel.Frame = new CGRect(Margin, top, panelWidth, bounds.Height - top * 2);
         panel.Alpha = expanded ? 1 : 0.7f;
         panelTint.Frame = panel.ContentView.Bounds;
@@ -537,6 +575,9 @@ public class TvSidebarView : TvOSContainerView
     public override void DidUpdateFocus(UIFocusUpdateContext context, UIFocusAnimationCoordinator coordinator)
     {
         base.DidUpdateFocus(context, coordinator);
+        var content = ContentView;
+        if (content != null && context.NextFocusedView is { } focusedView && focusedView.IsDescendantOfView(content))
+            lastContentFocus = new WeakReference<UIView>(focusedView);
         var next = context.NextFocusedView as TvSidebarRowView;
         var inRail = next != null && AllRows.Contains(next);
         var nextRow = inRail ? next : null;
@@ -546,9 +587,13 @@ public class TvSidebarView : TvOSContainerView
         focusedRow = nextRow;
         var sidebar = Target;
         // focusing an item selects it, as in Apple's apps - but not the focus engine's first pick on a new page (the
-        // top-left item, arriving from nowhere or from another page), which the sidebar hands to the content instead
+        // top-left item, arriving from nowhere or from another page with no direction pressed), which the sidebar hands
+        // to the content instead. A move the user made (a heading: from a header row, a button beside the sidebar)
+        // keeps the focus where it landed.
         var previous = context.PreviouslyFocusedView;
-        var firstFocus = !requested && (previous == null || !previous.IsDescendantOfView(this));
+        var firstFocus = !requested
+            && context.FocusHeading == UIFocusHeading.None
+            && (previous == null || !previous.IsDescendantOfView(this));
         requested = false;
         if (!firstFocus && nextRow?.Item is { HasContent: true } item && sidebar != null && sidebar.SelectedItem != item)
             sidebar.SelectedItem = item;

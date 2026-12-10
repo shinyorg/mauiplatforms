@@ -75,8 +75,8 @@ public sealed class PlayerOverlayOptionEventArgs(PlayerOverlayTab tab, int index
 /// <see cref="TransportBar"/>, and a tab row (Info / Subtitles / Audio / your own) whose body shows the description,
 /// a row of choices or your view. It hides itself after <see cref="AutoHideDelay"/> without a press.
 /// Lay it over the whole player. While it's hidden it holds the focus itself: Select, Down or a swipe bring it up,
-/// Left/Right skip back and forward (raising the transport bar's SeekRequested), Play/Pause raises
-/// <see cref="PlayPausePressed"/>. While it shows, Menu puts it away.
+/// Left/Right skip back and forward (raising the transport bar's SeekRequested). Play/Pause raises
+/// <see cref="PlayPausePressed"/> either way. While it shows, Menu puts it away.
 /// </summary>
 public class PlayerInfoOverlay : Layout
 {
@@ -188,7 +188,7 @@ public class PlayerInfoOverlay : Layout
         set => SetValue(AutoHideDelayProperty, value);
     }
 
-    /// <summary>Play/Pause was pressed while the panel was hidden (it still is).</summary>
+    /// <summary>Play/Pause was pressed (the panel stays as it is; during a scrub it commits the scrub instead).</summary>
     public event EventHandler? PlayPausePressed;
 
     /// <summary>An option of a Choices tab was picked.</summary>
@@ -380,13 +380,19 @@ public class PlayerInfoOverlay : Layout
     {
         if (IsShown)
         {
-            if (type == UIPressType.Menu)
-            {
-                Hide();
-                return true;
-            }
             RestartHideTimer();
-            return false;
+            switch (type)
+            {
+                case UIPressType.Menu:
+                    Hide();
+                    return true;
+                // play and pause work with the panel up too (a scrub's transport bar takes the press first, to commit)
+                case UIPressType.PlayPause:
+                    PlayPausePressed?.Invoke(this, EventArgs.Empty);
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         switch (type)

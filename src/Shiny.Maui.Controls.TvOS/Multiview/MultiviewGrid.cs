@@ -529,11 +529,12 @@ public class MultiviewGridView : TvOSContainerView
                 tile.ClipsToBounds = true;
                 // tiles move between slots as others come and go: each takes its slot's focus scale (not while
                 // it's fading in or out)
+                var scale = FocusScale(grid, i, frame.Focused);
                 if (tile.Alpha >= 0.99f)
-                    TvOSTransforms.SetFocusScale(tile, frame.Focused ? 1.05f : 1);
+                    TvOSTransforms.SetFocusScale(tile, scale);
                 frame.Bounds = new CGRect(CGPoint.Empty, tile.Bounds.Size);
                 frame.Center = new CGPoint(tile.Frame.GetMidX(), tile.Frame.GetMidY());
-                frame.Transform = frame.Focused ? CGAffineTransform.MakeScale(1.05f, 1.05f) : CGAffineTransform.MakeIdentity();
+                frame.Transform = CGAffineTransform.MakeScale(scale, scale);
             }
 
             var hasAudio = i == grid.FocusedIndex;
@@ -543,6 +544,10 @@ public class MultiviewGridView : TvOSContainerView
                 frame.Paint(hasAudio, accent, radius);
         }
     }
+
+    // a focused tile grows, except the one brought forward: it's big already, and growing would cover the row beneath
+    static nfloat FocusScale(MultiviewGrid grid, int index, bool focused) =>
+        focused && index != grid.ExpandedIndex ? 1.05f : 1;
 
     internal bool FocusTile(int index)
     {
@@ -569,7 +574,7 @@ public class MultiviewGridView : TvOSContainerView
         var radius = (nfloat)grid.TileCornerRadius;
         PlayerNavMotion.WithFocus(coordinator, () =>
         {
-            var scale = (nfloat)(focused ? 1.05 : 1);
+            var scale = FocusScale(grid, index, focused);
             if (tile != null)
                 TvOSTransforms.SetFocusScale(tile, scale);
             frame.Transform = CGAffineTransform.MakeScale(scale, scale);
