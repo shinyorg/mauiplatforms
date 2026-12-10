@@ -4,6 +4,7 @@
     "projects": [
       "src\\Platform.Maui.Impeller.Android\\Platform.Maui.Impeller.Android.csproj",
       "src\\Platform.Maui.Impeller.Interop\\Platform.Maui.Impeller.Interop.csproj",
+      "src\\Platform.Maui.Impeller.Maps\\Platform.Maui.Impeller.Maps.csproj",
       "src\\Platform.Maui.Impeller.MacOS.Essentials\\Platform.Maui.Impeller.MacOS.Essentials.csproj",
       "src\\Platform.Maui.Impeller.MacOS\\Platform.Maui.Impeller.MacOS.csproj",
       "src\\Platform.Maui.Impeller.Native.Android\\Platform.Maui.Impeller.Native.Android.csproj",

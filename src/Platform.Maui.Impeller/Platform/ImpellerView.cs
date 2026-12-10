@@ -327,6 +327,12 @@ public class ImpellerView
 	/// </summary>
 	public bool TakesOverDescendantDrags { get; set; }
 
+	/// <summary>
+	/// The node pans by itself (a map): no ancestor takes its press over (scroll views, swipes, edge swipes), as the pan
+	/// recognizer nearest the press wins on UIKit.
+	/// </summary>
+	public bool KeepsDrag { get; set; }
+
 	// ── Tree ────────────────────────────────────────────────────────────────
 
 	public void Add(ImpellerView child) => Insert(_children.Count, child);

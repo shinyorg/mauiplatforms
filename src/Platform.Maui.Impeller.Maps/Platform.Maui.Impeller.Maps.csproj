@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Platform.Impeller.Maps</RootNamespace>
+        <PackageId>Platform.Maui.Impeller.Maps</PackageId>
+        <PackageVersion>$(ImpellerPackageVersion)</PackageVersion>
+        <Description>.NET MAUI's Map control on the Impeller-drawn backend: raster tiles (OpenStreetMap, Esri imagery), pins, info windows, shapes and clustering, all drawn by Impeller. No API key, no SkiaSharp.</Description>
+        <PackageTags>$(PackageTags) impeller maps openstreetmap</PackageTags>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Impeller\Platform.Maui.Impeller.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls.Maps" Version="$(MauiVersion)" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Impeller backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

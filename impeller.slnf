@@ -4,6 +4,7 @@
     "projects": [
       "src\\Platform.Maui.Impeller\\Platform.Maui.Impeller.csproj",
       "src\\Platform.Maui.Impeller.Interop\\Platform.Maui.Impeller.Interop.csproj",
+      "src\\Platform.Maui.Impeller.Maps\\Platform.Maui.Impeller.Maps.csproj",
       "src\\Platform.Maui.Impeller.MacOS\\Platform.Maui.Impeller.MacOS.csproj",
       "src\\Platform.Maui.Impeller.MacOS.Essentials\\Platform.Maui.Impeller.MacOS.Essentials.csproj",
       "samples\\SampleImpeller\\SampleImpeller.Shared\\SampleImpeller.Shared.csproj",

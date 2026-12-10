@@ -23,6 +23,8 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <!-- MAUI's Map, drawn by Platform.Maui.Impeller.Maps. -->
+        <PackageReference Include="Microsoft.Maui.Controls.Maps" Version="$(MauiVersion)" />
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
         <PackageReference Include="Microsoft.Extensions.AI" Version="10.8.3" />
         <!-- The Shiny Shell tab: navigation, dialogs and the two dialog add-ons. -->
@@ -61,6 +63,8 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Platform.Maui.Impeller\Platform.Maui.Impeller.csproj" />
+        <!-- MAUI's Map, drawn from OpenStreetMap / Esri tiles. -->
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Impeller.Maps\Platform.Maui.Impeller.Maps.csproj" />
         <!-- Keyboard shortcut keys and borderless fields. -->
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Impeller\Shiny.Maui.Controls.Impeller.csproj" />
         <!-- The Shiny handlers: StaggeredGrid, VirtualizedGrid, CarouselGallery, FrostedGlassView's blur and the chat
