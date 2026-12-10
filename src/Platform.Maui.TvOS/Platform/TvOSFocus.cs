@@ -62,10 +62,8 @@ public static class TvOSFocusSystem
 
     static UIView? FirstFocusableDescendant(UIView view)
     {
-        foreach (var child in view.Subviews)
+        foreach (var child in view.Subviews.Where(c => !c.Hidden))
         {
-            if (child.Hidden)
-                continue;
             if (child.CanBecomeFocused)
                 return child;
             if (FirstFocusableDescendant(child) is { } found)

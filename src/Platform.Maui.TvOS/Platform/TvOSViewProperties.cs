@@ -189,11 +189,8 @@ public static class TvOSBackground
         if (sublayers == null)
             return;
 
-        foreach (var layer in sublayers)
+        foreach (var layer in sublayers.Where(l => l.Name == GradientLayerName))
         {
-            if (layer.Name != GradientLayerName)
-                continue;
-
             CATransaction.Begin();
             CATransaction.DisableActions = true;
             layer.Frame = view.Bounds;
