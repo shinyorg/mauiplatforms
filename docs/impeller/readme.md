@@ -180,16 +180,16 @@ All 40 gallery pages open and render with no backend errors on macOS and Android
 upstream-based natives; the gallery also runs on the iOS simulator and in Chrome over WebGL2.
 
 **Linux runs on Wayland and X11** with natives built from upstream (`linux-arm64` and `linux-x64`, built locally in
-Ubuntu 24.04 containers; not released yet). The gallery tour (149 pages across the MAUI,
+Ubuntu 24.04 containers; CI builds them on Ubuntu runners). The gallery tour (149 pages across the MAUI,
 Shiny Controls and Shiny Shell tabs) passes with no backend errors on headless weston (`GDK_BACKEND=wayland`) and on
 Xvfb (`GDK_BACKEND=x11`), Mesa llvmpipe over EGL; it also draws under headless mutter and sway, at output scale 2 and
 at sway's fractional 1.5. See [plans/linux-wayland.md](plans/linux-wayland.md) for what was checked and what's left.
-Linux isn't in the release yet (`impeller-release.slnf` and the release job leave it out) until that is approved.
+Linux is in the release (`impeller-release.slnf`, and the release job fetches `linux-x64` and `linux-arm64`).
 
 **Windows** (`src/Platform.Maui.Impeller.Windows`, `samples/SampleImpeller/SampleImpeller.Windows`): Impeller's
 OpenGL ES backend on ANGLE (Direct3D 11). The gallery tour (149 pages) passes with no backend errors in a Windows 11
 ARM64 VM with `win-arm64` natives built from upstream; input and the rest of the desktop behaviour aren't verified
-yet. Out of the release; see [plans/windows.md](plans/windows.md).
+yet. In the release (`win-x64` and `win-arm64` natives); see [plans/windows.md](plans/windows.md).
 
 Side by side with the Skia gallery they match on these
 pages: controls, layouts, shapes, transforms, the Maui.Graphics canvas and charts, gradients, dashes, caps and joins,
@@ -259,10 +259,9 @@ Other third-party libraries: see the plan in [../plans/third-party-libraries.md]
 
 ## Next
 
-1. **Native release.** Create shinyorg/impeller-natives, push it and run its workflow for every target; the lock file
-   already names the tag that run produces. Until then only osx-arm64 has an upstream-based build locally.
+1. **Linux and Windows verification:** input, IME and desktop behaviour on real Wayland desktops and Windows machines
+   (see the two plans). Their natives come from shinyorg/impeller-natives' CI, added to the pinned release.
 2. **Media on Android:** the OES copy is written; the Shiny Controls tab's MediaElement, VideoText and CameraView pages
    play video there now, untested on a device so far.
-3. **Linux and Windows in the release:** both wait for approval (and for the natives release): add their projects to
-   `impeller-release.slnf` and `linux-x64 linux-arm64 win-x64 win-arm64` to the release job's `fetch-natives.sh` list.
+3. **Third-party libraries without their handlers:** parked; see [../plans/third-party-libraries.md](../plans/third-party-libraries.md).
 4. **Tests:** `tests/Platform.Maui.Impeller.Tests` has the accessibility tests; the rest of `tests/Platform.Maui.Skia.Tests` that needs no GPU (layout, text, paths) is still to copy.

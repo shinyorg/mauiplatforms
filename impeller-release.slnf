@@ -4,16 +4,22 @@
     "projects": [
       "src\\Platform.Maui.Impeller.Android\\Platform.Maui.Impeller.Android.csproj",
       "src\\Platform.Maui.Impeller.Interop\\Platform.Maui.Impeller.Interop.csproj",
-      "src\\Platform.Maui.Impeller.Maps\\Platform.Maui.Impeller.Maps.csproj",
+      "src\\Platform.Maui.Impeller.iOS\\Platform.Maui.Impeller.iOS.csproj",
+      "src\\Platform.Maui.Impeller.Linux.Essentials\\Platform.Maui.Impeller.Linux.Essentials.csproj",
+      "src\\Platform.Maui.Impeller.Linux\\Platform.Maui.Impeller.Linux.csproj",
       "src\\Platform.Maui.Impeller.MacOS.Essentials\\Platform.Maui.Impeller.MacOS.Essentials.csproj",
       "src\\Platform.Maui.Impeller.MacOS\\Platform.Maui.Impeller.MacOS.csproj",
+      "src\\Platform.Maui.Impeller.Maps\\Platform.Maui.Impeller.Maps.csproj",
       "src\\Platform.Maui.Impeller.Native.Android\\Platform.Maui.Impeller.Native.Android.csproj",
-      "src\\Platform.Maui.Impeller.Native.Web\\Platform.Maui.Impeller.Native.Web.csproj",
       "src\\Platform.Maui.Impeller.Native.iOS\\Platform.Maui.Impeller.Native.iOS.csproj",
+      "src\\Platform.Maui.Impeller.Native.Linux\\Platform.Maui.Impeller.Native.Linux.csproj",
       "src\\Platform.Maui.Impeller.Native.macOS\\Platform.Maui.Impeller.Native.macOS.csproj",
+      "src\\Platform.Maui.Impeller.Native.Web\\Platform.Maui.Impeller.Native.Web.csproj",
+      "src\\Platform.Maui.Impeller.Native.Windows\\Platform.Maui.Impeller.Native.Windows.csproj",
       "src\\Platform.Maui.Impeller.Web.Essentials\\Platform.Maui.Impeller.Web.Essentials.csproj",
       "src\\Platform.Maui.Impeller.Web\\Platform.Maui.Impeller.Web.csproj",
-      "src\\Platform.Maui.Impeller.iOS\\Platform.Maui.Impeller.iOS.csproj",
+      "src\\Platform.Maui.Impeller.Windows.Essentials\\Platform.Maui.Impeller.Windows.Essentials.csproj",
+      "src\\Platform.Maui.Impeller.Windows\\Platform.Maui.Impeller.Windows.csproj",
       "src\\Platform.Maui.Impeller\\Platform.Maui.Impeller.csproj"
     ]
   }

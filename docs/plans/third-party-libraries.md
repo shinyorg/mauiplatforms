@@ -1,6 +1,7 @@
 # Third-party MAUI libraries on the drawn backends: plan
 
-Status: **plan only, nothing implemented.** Scope: apps on `Platform.Maui.Skia*` and `Platform.Maui.Impeller*`, with notes
+Status: **parked (2026-12-10), plan only, nothing implemented.** Decisions D1–D9 are still open; the recommendations
+below are proposals until they're settled. Pick up from the decisions section. Scope: apps on `Platform.Maui.Skia*` and `Platform.Maui.Impeller*`, with notes
 on `Platform.Maui.Graphics*`, using third-party .NET MAUI libraries (CommunityToolkit.Maui, Syncfusion, Telerik and
 DevExpress controls, SkiaSharp.Views.Maui, Lottie, Mapsui, LiveCharts, ZXing camera, MediaElement, Shiny controls)
 **without running any of those libraries' MAUI handlers**.
