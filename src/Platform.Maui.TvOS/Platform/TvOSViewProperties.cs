@@ -203,7 +203,7 @@ public static class TvOSBackground
         }
     }
 
-    static bool SupportsGradientLayer(UIView view) => view is TvOSContainerView or BorderUIView;
+    static bool SupportsGradientLayer(UIView view) => view is TvOSContainerView or BorderUIView or Handlers.TvOSShapeView;
 
     static void RemoveGradient(UIView view)
     {

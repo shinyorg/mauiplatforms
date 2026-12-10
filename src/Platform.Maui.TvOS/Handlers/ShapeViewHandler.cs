@@ -25,7 +25,7 @@ public partial class ShapeViewHandler : TvOSViewHandler<IShapeView, UIView>
 
     protected override UIView CreatePlatformView()
     {
-        return new UIView
+        return new TvOSShapeView
         {
             ClipsToBounds = true,
         };
@@ -45,7 +45,8 @@ public partial class ShapeViewHandler : TvOSViewHandler<IShapeView, UIView>
             if (shapeView.Fill is SolidPaint solidPaint && solidPaint.Color != null)
                 handler.PlatformView.BackgroundColor = solidPaint.Color.ToPlatformColor();
             else
-                handler.PlatformView.BackgroundColor = UIColor.Clear;
+                // no fill colour (a BoxView with only a Background brush): the background, gradients included
+                TvOSBackground.Apply(handler.PlatformView, shapeView.Background);
         }
     }
 
@@ -165,4 +166,9 @@ public partial class ShapeViewHandler : TvOSViewHandler<IShapeView, UIView>
         if (VirtualView != null && rect.Width > 0 && rect.Height > 0)
             UpdateShape(VirtualView);
     }
+}
+
+/// <summary>The platform view of a shape or BoxView: a gradient Background goes beneath the shape's own layer.</summary>
+public class TvOSShapeView : UIView
+{
 }
