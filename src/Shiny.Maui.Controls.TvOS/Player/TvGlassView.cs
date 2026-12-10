@@ -8,19 +8,6 @@ using UIKit;
 
 namespace Shiny.Maui.Controls.TvOS;
 
-/// <summary>The blur behind a <see cref="TvGlassView"/>.</summary>
-public enum TvGlassStyle
-{
-    /// <summary>The system's adaptive material.</summary>
-    Regular,
-    /// <summary>A dark frosted glass: the player's info panel.</summary>
-    Dark,
-    /// <summary>The darkest glass tvOS has, for text over bright video.</summary>
-    ExtraDark,
-    /// <summary>A light frosted glass.</summary>
-    Light,
-}
-
 /// <summary>
 /// A frosted-glass panel (a native UIVisualEffectView) to put behind content over video or artwork. Put it first in a
 /// Grid, under the content it backs.
@@ -77,13 +64,8 @@ public class TvGlassUIView : UIVisualEffectView
         ContentView.AddSubview(tint);
     }
 
-    public void SetStyle(TvGlassStyle style) => Effect = UIBlurEffect.FromStyle(style switch
-    {
-        TvGlassStyle.Regular => UIBlurEffectStyle.Regular,
-        TvGlassStyle.ExtraDark => UIBlurEffectStyle.ExtraDark,
-        TvGlassStyle.Light => UIBlurEffectStyle.Light,
-        _ => UIBlurEffectStyle.Dark,
-    });
+    // the same materials as TvGlass (Liquid Glass styles fall back to blur before tvOS 26)
+    public void SetStyle(TvGlassStyle style) => Effect = TvGlass.CreateEffect(style);
 
     public void SetTint(UIColor? color) => tint.BackgroundColor = color ?? UIColor.Clear;
 

@@ -33,9 +33,21 @@ xcrun simctl install "$device" "$app"
 IFS=',' read -ra keys <<< "$pages"
 for key in "${keys[@]}"; do
   xcrun simctl terminate "$device" "$bundle" 2>/dev/null || true
-  SIMCTL_CHILD_SAMPLETV_PAGE="$key" SIMCTL_CHILD_SAMPLETV_FOCUS="${TV_FOCUS:-}" \
-    xcrun simctl launch --terminate-running-process --stdout="$out/$key.log" --stderr="$out/$key.log" "$device" "$bundle" >/dev/null
-  sleep "$wait"
-  xcrun simctl io "$device" screenshot "$out/$key.png" >/dev/null 2>&1
-  echo "$out/$key.png"
+  # a launch right after an install can be refused while the system settles: try once more, then skip the page
+  launched=""
+  for attempt in 1 2; do
+    if SIMCTL_CHILD_SAMPLETV_PAGE="$key" SIMCTL_CHILD_SAMPLETV_FOCUS="${TV_FOCUS:-}" \
+        xcrun simctl launch --terminate-running-process --stdout="$out/$key.log" --stderr="$out/$key.log" "$device" "$bundle" >/dev/null 2>&1; then
+      launched=1
+      break
+    fi
+    sleep 3
+  done
+  if [ -n "$launched" ]; then
+    sleep "$wait"
+    xcrun simctl io "$device" screenshot "$out/$key.png" >/dev/null 2>&1
+    echo "$out/$key.png"
+  else
+    echo "launch failed: $key" >&2
+  fi
 done
