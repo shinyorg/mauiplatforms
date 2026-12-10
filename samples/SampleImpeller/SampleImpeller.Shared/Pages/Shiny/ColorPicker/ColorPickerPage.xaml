@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:shiny="http://shiny.net/maui/controls"
+    xmlns:local="clr-namespace:Sample.Features.ColorPicker"
+    x:Class="Sample.Features.ColorPicker.ColorPickerPage"
+    x:DataType="local:ColorPickerViewModel"
+    Title="Color Picker"
+    AutomationId="ColorPickerPage">
+
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Spacing="16" Padding="16">
+
+                <Label Text="Color Picker"
+                       FontSize="24"
+                       FontAttributes="Bold" />
+
+                <HorizontalStackLayout Spacing="16">
+                    <shiny:ColorPickerButton AutomationId="ColorPickerButton" SelectedColor="{Binding SelectedColor}"
+                                             Text="{Binding PickerButtonText}"
+                                             ShowOpacity="{Binding ShowOpacity}" />
+
+                    <Border AutomationId="ColorPreview" BackgroundColor="{Binding SelectedColor}"
+                            WidthRequest="60"
+                            HeightRequest="40"
+                            StrokeThickness="1"
+                            Stroke="LightGray"
+                            StrokeShape="{RoundRectangle CornerRadius=8}">
+                        <Label AutomationId="ColorDisplay" Text="{Binding ColorDisplay}"
+                               TextColor="White"
+                               FontSize="12"
+                               FontAttributes="Bold"
+                               HorizontalTextAlignment="Center"
+                               VerticalTextAlignment="Center" />
+                    </Border>
+                </HorizontalStackLayout>
+
+                <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                    <Label Text="Show Opacity" VerticalOptions="Center" />
+                    <Switch AutomationId="ShowOpacitySwitch" IsToggled="{Binding ShowOpacity}" />
+                </HorizontalStackLayout>
+
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+
+</ContentPage>

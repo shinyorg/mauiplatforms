@@ -23,7 +23,12 @@
       "src\\Platform.Maui.Impeller.Linux.Essentials\\Platform.Maui.Impeller.Linux.Essentials.csproj",
       "src\\Platform.Maui.Impeller.Native.Linux\\Platform.Maui.Impeller.Native.Linux.csproj",
       "samples\\SampleImpeller\\SampleImpeller.Linux\\SampleImpeller.Linux.csproj",
-      "src\\Platform.Maui.Impeller.Native.Web\\Platform.Maui.Impeller.Native.Web.csproj"
+      "src\\Platform.Maui.Impeller.Native.Web\\Platform.Maui.Impeller.Native.Web.csproj",
+      "src\\Shiny.Maui.Controls.Impeller\\Shiny.Maui.Controls.Impeller.csproj",
+      "src\\Shiny.Maui.Controls.Impeller.Handlers\\Shiny.Maui.Controls.Impeller.Handlers.csproj",
+      "src\\Shiny.Maui.Controls.Impeller.Web\\Shiny.Maui.Controls.Impeller.Web.csproj",
+      "src\\Shiny.Maui.Controls.Camera.Impeller\\Shiny.Maui.Controls.Camera.Impeller.csproj",
+      "src\\Shiny.Maui.Controls.MediaElement.Impeller\\Shiny.Maui.Controls.MediaElement.Impeller.csproj"
     ]
   }
 }
