@@ -63,14 +63,7 @@ public class TvOSContainerView : UIView, ITvOSFocusableView
         if (CrossPlatformMeasure == null)
             return base.SizeThatFits(size);
 
-        var width = double.IsNaN(size.Width) || double.IsInfinity(size.Width)
-            ? double.PositiveInfinity
-            : (double)size.Width;
-        var height = double.IsNaN(size.Height) || double.IsInfinity(size.Height)
-            ? double.PositiveInfinity
-            : (double)size.Height;
-
-        var result = CrossPlatformMeasure(width, height);
+        var result = CrossPlatformMeasure(TvOSMeasure.Constraint(size.Width), TvOSMeasure.Constraint(size.Height));
         return new CGSize(result.Width, result.Height);
     }
 
@@ -94,4 +87,16 @@ public class TvOSContainerView : UIView, ITvOSFocusableView
     }
 
     public override CGSize IntrinsicContentSize => CGSize.Empty;
+}
+
+/// <summary>Turns UIKit's "as big as you like" sizes back into MAUI's unconstrained (infinite) measure.</summary>
+public static class TvOSMeasure
+{
+    /// <summary>
+    /// <paramref name="value"/> as a MAUI measure constraint: NaN, infinity and nfloat.MaxValue (what SizeThatFits is
+    /// handed for an unconstrained axis) become infinity. Passed on as a finite number, a layout that fills its space,
+    /// such as a wrapping FlexLayout, measured itself as tall as double.MaxValue.
+    /// </summary>
+    public static double Constraint(nfloat value) =>
+        double.IsNaN(value) || double.IsInfinity(value) || value >= nfloat.MaxValue / 2 ? double.PositiveInfinity : (double)value;
 }

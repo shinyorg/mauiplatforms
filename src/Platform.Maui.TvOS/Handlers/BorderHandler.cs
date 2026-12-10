@@ -31,7 +31,7 @@ public class BorderUIView : UIView, ITvOSFocusableView
     {
         if (CrossPlatformMeasure is not null)
         {
-            var result = CrossPlatformMeasure((double)size.Width, (double)size.Height);
+            var result = CrossPlatformMeasure(TvOSMeasure.Constraint(size.Width), TvOSMeasure.Constraint(size.Height));
             return new CGSize(result.Width, result.Height);
         }
         return base.SizeThatFits(size);
