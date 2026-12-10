@@ -110,19 +110,25 @@ public sealed class TvToaster(IToaster inner) : IToaster
         };
         // there is no pointer to hover with
         config.PauseOnHover = false;
+        // nor to tap a toast away with: a tappable toast would be a focus stop the remote lands on by accident
+        if (config.TapCommand == null)
+            config.DismissOnTap = false;
     }
 }
 
 /// <summary>Walks the visible page's views (Shiny's overlays live inside its content).</summary>
 static class AdaptedTree
 {
+    /// <summary>
+    /// The topmost modal's views, then the window page's: Shiny puts its toasts and dialogs on the window page even
+    /// while a modal is up (TvModalOverlays draws them over the modal).
+    /// </summary>
     public static IEnumerable<Element> CurrentPageDescendants()
     {
         var page = Application.Current?.Windows.FirstOrDefault()?.Page;
         var modal = page?.Navigation.ModalStack.LastOrDefault();
-        var top = modal ?? page;
-        var leaf = top == null ? null : Leaf(top);
-        return leaf == null ? [] : Descendants(leaf);
+        var leaves = new[] { modal, page }.OfType<Page>().Select(Leaf).Distinct();
+        return leaves.SelectMany(Descendants);
     }
 
     static Page Leaf(Page page) => page switch

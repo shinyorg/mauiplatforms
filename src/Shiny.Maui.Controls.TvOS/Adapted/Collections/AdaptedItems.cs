@@ -48,13 +48,12 @@ static class AdaptedItems
     }
 
     /// <summary>
-    /// Select on an item: Shiny's <see cref="CollectionControlBase.ItemSelectedCommand"/>, then the template's own tap
-    /// commands. (Shiny raises its ItemSelected event from internal code, so on tvOS bind the command.)
+    /// Select on an item: Shiny's ItemSelected event and <see cref="CollectionControlBase.ItemSelectedCommand"/>, then
+    /// the template's own tap commands.
     /// </summary>
-    public static void Activate(CollectionControlBase control, object item, View? view)
+    public static void Activate(CollectionControlBase control, object item, int index, View? view)
     {
-        if (control.ItemSelectedCommand?.CanExecute(item) == true)
-            control.ItemSelectedCommand.Execute(item);
+        ShinyCollectionEvents.RaiseItemSelected(control, item, index);
 
         if (view == null)
             return;
@@ -62,14 +61,19 @@ static class AdaptedItems
             tap.Command!.Execute(tap.CommandParameter);
     }
 
-    /// <summary>Items within <see cref="CollectionControlBase.LoadMoreThreshold"/> of the end ask for more, once per count.</summary>
-    public static void CheckLoadMore(CollectionControlBase control, int index, int count, ref int requestedAt)
+    /// <summary>Items within <see cref="CollectionControlBase.LoadMoreThreshold"/> of the end ask for more (LoadMoreRequested and LoadMoreCommand), once per count.</summary>
+    public static void CheckLoadMore(CollectionControlBase control, int index, int count, ref int requestedAt, Func<int> currentCount)
     {
         if (count == 0 || index < count - control.LoadMoreThreshold || requestedAt == count)
             return;
         requestedAt = count;
-        if (control.LoadMoreCommand?.CanExecute(null) == true)
-            control.LoadMoreCommand.Execute(null);
+        // out of the collection view's display pass (the app usually adds the items right away), and only if no items
+        // arrived meanwhile: a page still being added one item at a time asks again once its end shows
+        CoreFoundation.DispatchQueue.MainQueue.DispatchAsync(() =>
+        {
+            if (currentCount() == count)
+                ShinyCollectionEvents.RaiseLoadMoreRequested(control);
+        });
     }
 
     /// <summary>What VoiceOver reads for an item: the view's description, else its labels, else the item.</summary>

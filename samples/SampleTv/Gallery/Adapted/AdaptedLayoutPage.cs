@@ -42,7 +42,7 @@ public class AdaptedLayoutPage : ContentPage
         var settings = new TableView
         {
             SeparatorColor = tv.Hairline,
-            HeightRequest = 640,
+            HeightRequest = 740,
             Root = new TableRoot
             {
                 Sections =
@@ -55,6 +55,8 @@ public class AdaptedLayoutPage : ContentPage
                             new SwitchCell { Title = "Autoplay Next Episode", On = true },
                             new SwitchCell { Title = "Autoplay Previews", Description = "Trailers play while you browse" },
                             new TextPickerCell { Title = "Video Quality", ItemsSource = new[] { "Automatic", "4K HDR", "1080p", "Data Saver" }, SelectedIndex = 1, PickerTitle = "Video Quality" },
+                            // DisplayMember: the picker lists each track by its Name (a record prints every field)
+                            new TextPickerCell { Title = "Audio", ItemsSource = AudioTracks, DisplayMember = nameof(AudioTrack.Name), SelectedIndex = 0, PickerTitle = "Audio Language" },
                         },
                     },
                     new TableSection
@@ -156,6 +158,10 @@ public class AdaptedLayoutPage : ContentPage
         Spacing = 20,
         Children = { AdaptedDemo.Section(title), content },
     };
+
+    internal record AudioTrack(string Name, string Code);
+
+    static readonly AudioTrack[] AudioTracks = [new("English (Dolby Atmos)", "en"), new("Español", "es"), new("Français", "fr"), new("Deutsch", "de")];
 
     static Expander Section(string title, string detail, View body) => new()
     {

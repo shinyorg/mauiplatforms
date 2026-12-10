@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using CoreFoundation;
 using CoreGraphics;
 using Foundation;
@@ -12,15 +13,15 @@ namespace Shiny.Maui.Controls.TvOS;
 /// <summary>
 /// Shiny's <see cref="CarouselGalleryView"/> on Apple TV, ported from its iOS handler: a horizontal UICollectionView
 /// whose items scale with their distance from the centre. Left and right move the remote's focus item by item, the
-/// focused item glides to the centre and grows by the theme's focus scale (CurrentPosition and PositionChangedCommand
-/// follow it), and Select runs ItemSelectedCommand.
+/// focused item glides to the centre and grows by the theme's focus scale (CurrentPosition, PositionChanged and
+/// PositionChangedCommand follow it), and Select raises ItemSelected (and runs ItemSelectedCommand).
 /// </summary>
 public class TvCarouselGalleryHandler() : TvOSViewHandler<CarouselGalleryView, UICollectionView>(Mapper)
 {
     public static readonly IPropertyMapper<CarouselGalleryView, TvCarouselGalleryHandler> Mapper =
         new PropertyMapper<CarouselGalleryView, TvCarouselGalleryHandler>(ViewMapper)
         {
-            [nameof(CarouselGalleryView.ItemsSource)] = (h, v) => h.Reload(),
+            [nameof(CarouselGalleryView.ItemsSource)] = (h, v) => h.TrackSource(),
             [nameof(CarouselGalleryView.ItemTemplate)] = (h, v) => h.Reload(),
             [nameof(CarouselGalleryView.ItemTemplateSelector)] = (h, v) => h.Reload(),
             [nameof(CarouselGalleryView.ItemWidth)] = (h, v) => h.UpdateItemSize(),
@@ -35,6 +36,7 @@ public class TvCarouselGalleryHandler() : TvOSViewHandler<CarouselGalleryView, U
     List<object> items = [];
     bool updatingPosition;
     int loadMoreAt = -1;
+    IDisposable? changes;
 
     CenteringLayout? Layout => PlatformView?.CollectionViewLayout as CenteringLayout;
 
@@ -63,6 +65,8 @@ public class TvCarouselGalleryHandler() : TvOSViewHandler<CarouselGalleryView, U
     {
         foreach (var cell in platformView.VisibleCells.OfType<TvAdaptedCell>())
             cell.Unbind(VirtualView);
+        changes?.Dispose();
+        changes = null;
         platformView.DataSource = null!;
         platformView.Delegate = null!;
         base.DisconnectHandler(platformView);
@@ -90,6 +94,29 @@ public class TvCarouselGalleryHandler() : TvOSViewHandler<CarouselGalleryView, U
         items = AdaptedItems.List(VirtualView);
         loadMoreAt = -1;
         PlatformView.ReloadData();
+    }
+
+    // Shiny's own ItemsSource subscription can't run on tvOS (see ShinyCollectionChanges)
+    void TrackSource()
+    {
+        changes?.Dispose();
+        changes = ShinyCollectionChanges.Track(VirtualView, OnItemsChanged);
+        Reload();
+    }
+
+    // an append keeps the focus where it is; anything else reloads
+    void OnItemsChanged(NotifyCollectionChangedEventArgs e)
+    {
+        var appended = e.Action == NotifyCollectionChangedAction.Add && e.NewItems != null && e.NewStartingIndex == items.Count;
+        if (!appended || PlatformView == null)
+        {
+            Reload();
+            return;
+        }
+        // the items this change reports (the source may already hold more, from adds still to be reported)
+        var start = items.Count;
+        items.AddRange(e.NewItems!.Cast<object>());
+        PlatformView.InsertItems(Enumerable.Range(start, items.Count - start).Select(i => NSIndexPath.FromItemSection(i, 0)).ToArray());
     }
 
     void UpdateItemSize()
@@ -142,14 +169,31 @@ public class TvCarouselGalleryHandler() : TvOSViewHandler<CarouselGalleryView, U
 
         if (index == VirtualView.CurrentPosition)
             return;
+        // Shiny's raiser sets CurrentPosition, raises PositionChanged and runs PositionChangedCommand
         updatingPosition = true;
-        VirtualView.CurrentPosition = index;
-        updatingPosition = false;
-        if (VirtualView.PositionChangedCommand?.CanExecute(index) == true)
-            VirtualView.PositionChangedCommand.Execute(index);
+        try
+        {
+            ShinyCollectionEvents.RaisePositionChanged(VirtualView, index);
+        }
+        finally
+        {
+            updatingPosition = false;
+        }
     }
 
-    internal void WillDisplay(int index) => AdaptedItems.CheckLoadMore(VirtualView, index, items.Count, ref loadMoreAt);
+    internal void WillDisplay(int index)
+    {
+        if (index >= items.Count)
+            return;
+        ShinyCollectionEvents.RaiseItemAppearing(VirtualView, items[index], index);
+        AdaptedItems.CheckLoadMore(VirtualView, index, items.Count, ref loadMoreAt, () => items.Count);
+    }
+
+    internal void EndDisplay(int index)
+    {
+        if (index < items.Count)
+            ShinyCollectionEvents.RaiseItemDisappearing(VirtualView, items[index], index);
+    }
 
     /// <summary>
     /// A flow layout that scrolls the focused item to the centre and scales every item by its distance from it (the
@@ -263,13 +307,19 @@ public class TvCarouselGalleryHandler() : TvOSViewHandler<CarouselGalleryView, U
         {
             collectionView.DeselectItem(indexPath, false);
             if (owner.TryGetTarget(out var h) && indexPath.Row < h.items.Count)
-                AdaptedItems.Activate(h.VirtualView, h.items[(int)indexPath.Row], (collectionView.CellForItem(indexPath) as TvAdaptedCell)?.MauiView);
+                AdaptedItems.Activate(h.VirtualView, h.items[(int)indexPath.Row], (int)indexPath.Row, (collectionView.CellForItem(indexPath) as TvAdaptedCell)?.MauiView);
         }
 
         public override void WillDisplayCell(UICollectionView collectionView, UICollectionViewCell cell, NSIndexPath indexPath)
         {
             if (owner.TryGetTarget(out var h))
                 h.WillDisplay((int)indexPath.Row);
+        }
+
+        public override void CellDisplayingEnded(UICollectionView collectionView, UICollectionViewCell cell, NSIndexPath indexPath)
+        {
+            if (owner.TryGetTarget(out var h))
+                h.EndDisplay((int)indexPath.Row);
         }
     }
 }

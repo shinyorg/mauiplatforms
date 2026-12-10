@@ -14,11 +14,27 @@ namespace Sample.Gallery.Adapted;
 public class AdaptedCollectionsPage : ContentPage
 {
     readonly Label status;
+    readonly Label counters;
+    readonly List<string> log = [];
+    readonly Dictionary<string, int> counts = new() { ["ItemAppearing"] = 0, ["ItemDisappearing"] = 0, ["ItemVisible"] = 0, ["ItemHidden"] = 0 };
+    readonly System.Collections.ObjectModel.ObservableCollection<Show> posters = new(Catalog.Shows.Take(9));
+    int pages;
 
     public AdaptedCollectionsPage()
     {
         Background = Theme.PageBackground;
-        status = new Label { FontSize = 24, TextColor = Theme.Cyan, HorizontalOptions = LayoutOptions.End, VerticalOptions = LayoutOptions.Start, Margin = new Thickness(0, 6, 0, 0) };
+
+        // Shiny's events (not only its commands) fire on tvOS: the newest few show here
+        status = new Label { FontSize = 22, TextColor = Theme.Cyan, HorizontalTextAlignment = TextAlignment.End, MaxLines = 3 };
+        counters = new Label { FontSize = 20, TextColor = Theme.TextSecondary, HorizontalTextAlignment = TextAlignment.End };
+        var eventLog = new VerticalStackLayout
+        {
+            Spacing = 4,
+            HorizontalOptions = LayoutOptions.End,
+            VerticalOptions = LayoutOptions.Start,
+            Children = { status, counters },
+        };
+        Log("Events show here.");
 
         var carousel = new CarouselGallery
         {
@@ -31,19 +47,25 @@ public class AdaptedCollectionsPage : ContentPage
             CurrentPosition = 1,
             HeightRequest = 360,
             ItemTemplate = new DataTemplate(Backdrop),
-            ItemSelectedCommand = new Command<Show>(s => status.Text = $"Selected {s.Title}"),
-            PositionChangedCommand = new Command<int>(i => status.Text = $"Carousel at {Catalog.Shows[i].Title}"),
         };
+        carousel.ItemSelected += (_, e) => Log($"Carousel ItemSelected: {((Show)e.Item).Title} (#{e.Index})");
+        carousel.PositionChanged += (_, i) => Log($"Carousel PositionChanged: {Catalog.Shows[i].Title} (#{i})");
+        carousel.ItemAppearing += (_, _) => Count("ItemAppearing");
+        carousel.ItemDisappearing += (_, _) => Count("ItemDisappearing");
 
         var staggered = new StaggeredGrid
         {
-            ItemsSource = Catalog.Shows,
+            ItemsSource = posters,
             ColumnCount = 3,
             ColumnSpacing = 28,
             RowSpacing = 28,
+            LoadMoreThreshold = 3,
             ItemTemplate = new DataTemplate(StaggeredPoster),
-            ItemSelectedCommand = new Command<Show>(s => status.Text = $"Selected {s.Title}"),
         };
+        staggered.ItemSelected += (_, e) => Log($"Staggered ItemSelected: {((Show)e.Item).Title} (#{e.Index})");
+        staggered.ItemAppearing += (_, _) => Count("ItemAppearing");
+        staggered.ItemDisappearing += (_, _) => Count("ItemDisappearing");
+        staggered.LoadMoreRequested += (_, _) => LoadMorePosters();
 
         var grid = new VirtualizedGrid
         {
@@ -53,8 +75,11 @@ public class AdaptedCollectionsPage : ContentPage
             ColumnCount = 2,
             ItemSpacing = 24,
             ItemTemplate = new DataTemplate(Tile),
-            ItemSelectedCommand = new Command<Show>(s => status.Text = $"Selected {s.Title}"),
         };
+        grid.ItemSelected += (_, e) => Log($"Grid ItemSelected: {((Show)e.Item).Title} (#{e.Index})");
+        grid.ItemVisible += (_, _) => Count("ItemVisible");
+        grid.ItemHidden += (_, _) => Count("ItemHidden");
+        grid.LoadMoreRequested += (_, _) => Log("Grid LoadMoreRequested: the end of the catalog");
 
         var lower = new Grid
         {
@@ -75,16 +100,16 @@ public class AdaptedCollectionsPage : ContentPage
             RowSpacing = 4,
             Padding = new Thickness(0, 48, 0, 0),
         };
-        root.Add(new Grid
+        var header = new Grid
         {
             Padding = new Thickness(Theme.Gutter, 0),
-            Children =
-            {
-                AdaptedDemo.Header("Adapted · Collections", "Carousel, staggered and virtualized grids",
-                    "Shiny's native collection handlers ported to tvOS: UICollectionView cells that lift under the focus; the carousel centres the focused item."),
-                status,
-            },
-        }, 0, 0);
+            ColumnDefinitions = { new(GridLength.Star), new(new GridLength(780)) },
+            ColumnSpacing = 40,
+        };
+        header.Add(AdaptedDemo.Header("Adapted · Collections", "Carousel, staggered and virtualized grids",
+            "UICollectionView ports of Shiny's handlers: cells lift under the focus, the carousel centres the focused item, and Shiny's events fire."), 0);
+        header.Add(eventLog, 1);
+        root.Add(header, 0, 0);
         root.Add(carousel, 0, 1);
         root.Add(lower, 0, 2);
         Content = root;
@@ -96,6 +121,33 @@ public class AdaptedCollectionsPage : ContentPage
             _ => carousel,
         };
         AdaptedDemo.FocusOnShown(this, start, 900);
+    }
+
+    void Log(string line)
+    {
+        log.Insert(0, line);
+        if (log.Count > 3)
+            log.RemoveAt(3);
+        status.Text = string.Join(Environment.NewLine, log);
+        Console.WriteLine($"[AdaptedEvents] {line}");
+    }
+
+    void Count(string name)
+    {
+        counts[name]++;
+        counters.Text = string.Join(" · ", counts.Select(c => $"{c.Key} {c.Value}"));
+    }
+
+    // LoadMoreRequested: the next page of posters (the catalog, a few times over)
+    void LoadMorePosters()
+    {
+        pages++;
+        Log($"Staggered LoadMoreRequested: page {pages + 1} ({posters.Count} posters so far)");
+        if (pages > 4)
+            return;
+        var next = Enumerable.Range(posters.Count, 9).Select(i => Catalog.Shows[i % Catalog.Shows.Count]).ToList();
+        foreach (var show in next)
+            posters.Add(show);
     }
 
     static Label Heading(string text) => new()
