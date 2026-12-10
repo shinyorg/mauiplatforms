@@ -32,7 +32,8 @@ public class RemoteCatcherPage : ContentPage
         AbsoluteLayout.SetLayoutBounds(catcher, new Rect(0, 0, 1, 1));
         PlaceBall();
 
-        var steer = Theme.PrimaryButton("Steer");
+        // both system buttons, so the focused one shows (white) and the other stays translucent
+        var steer = Theme.SecondaryButton("Steer");
         steer.Clicked += (_, _) =>
         {
             catcher.IsActive = true;

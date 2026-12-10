@@ -44,7 +44,12 @@ public class HeroBanner : ContentView
     readonly Label title = new() { FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 2 };
     readonly Label metadata = new();
     readonly Label description = new() { MaxLines = 3, LineBreakMode = LineBreakMode.TailTruncation };
-    readonly HorizontalStackLayout actions = new() { Spacing = 28, Margin = new Thickness(0, 18, 0, 0) };
+    readonly HorizontalStackLayout actions = new() { Spacing = 28, Margin = new Thickness(0, 18, 0, 0), IsVisible = false };
+    // a focus guide over the action row while the focus is elsewhere: coming back to the row lands on the action
+    // last used (the first at first) rather than whichever is nearest. A layout guide, so it never hides the
+    // buttons from the focus engine as a view over them would
+    UIFocusGuide? actionGuide;
+    View? lastAction;
     readonly HorizontalStackLayout dots = new() { Spacing = 12, HorizontalOptions = LayoutOptions.End, VerticalOptions = LayoutOptions.End, IsVisible = false };
     readonly VerticalStackLayout copy;
     readonly Grid root;
@@ -76,6 +81,7 @@ public class HeroBanner : ContentView
             VerticalOptions = LayoutOptions.End,
             Children = { eyebrow, logo, title, metadata, description, actions },
         };
+        actions.HandlerChanged += (_, _) => AttachActionGuide();
 
         Actions.CollectionChanged += (_, _) => SyncActions();
 
@@ -90,6 +96,15 @@ public class HeroBanner : ContentView
         UIView.Notifications.ObserveReduceMotionStatusDidChange((_, _) => Dispatcher.Dispatch(UpdateTimer));
         Loaded += (_, _) => UpdateTimer();
         Unloaded += (_, _) => StopTimer();
+        // by handler rather than Loaded: a hero hosted as a ShelfStack header lives in a collection cell and never
+        // raises Loaded
+        HandlerChanged += (_, _) =>
+        {
+            TvFocus.Moved -= OnFocusMoved;
+            if (Handler != null)
+                TvFocus.Moved += OnFocusMoved;
+            UpdateActionGuide();
+        };
         Apply(false);
     }
 
@@ -214,6 +229,61 @@ public class HeroBanner : ContentView
         foreach (var action in Actions)
             actions.Children.Add(action);
         actions.IsVisible = Actions.Count > 0;
+        if (lastAction != null && !Actions.Contains(lastAction))
+            lastAction = null;
+        UpdateActionGuide();
+    }
+
+    void OnFocusMoved()
+    {
+        var focused = Actions.FirstOrDefault(TvFocus.IsWithin);
+        if (focused != null)
+            lastAction = focused;
+        UpdateActionGuide(focused != null);
+    }
+
+    /// <summary>The action the focus comes back to: the one last used, or the first.</summary>
+    internal View? PreferredAction => lastAction ?? Actions.FirstOrDefault(a => a.IsVisible && a.IsEnabled);
+
+    /// <summary>Off when a ShelfStack hosts the hero as its header and brings the focus back to the action itself.</summary>
+    internal bool UsesActionGuide
+    {
+        get => usesActionGuide;
+        set
+        {
+            usesActionGuide = value;
+            UpdateActionGuide();
+        }
+    }
+
+    bool usesActionGuide = true;
+
+    void AttachActionGuide()
+    {
+        actionGuide?.OwningView?.RemoveLayoutGuide(actionGuide);
+        actionGuide = null;
+        if (actions.Handler?.PlatformView is UIView row)
+        {
+            actionGuide = new UIFocusGuide { Enabled = false };
+            row.AddLayoutGuide(actionGuide);
+            NSLayoutConstraint.ActivateConstraints(
+            [
+                actionGuide.LeadingAnchor.ConstraintEqualTo(row.LeadingAnchor),
+                actionGuide.TrailingAnchor.ConstraintEqualTo(row.TrailingAnchor),
+                actionGuide.TopAnchor.ConstraintEqualTo(row.TopAnchor),
+                actionGuide.BottomAnchor.ConstraintEqualTo(row.BottomAnchor),
+            ]);
+        }
+        UpdateActionGuide();
+    }
+
+    void UpdateActionGuide(bool focusInRow = false)
+    {
+        if (actionGuide == null)
+            return;
+        var target = focusInRow || !usesActionGuide ? null : PreferredAction?.Handler?.PlatformView as UIView;
+        actionGuide.PreferredFocusEnvironments = target == null ? [] : [target];
+        actionGuide.Enabled = target != null;
     }
 
     void UpdateArtworkVisibility()

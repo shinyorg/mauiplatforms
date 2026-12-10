@@ -145,8 +145,13 @@ public class ShelfStack : View
         var stack = (ShelfStack)bindable;
         if (oldValue is View old)
             stack.RemoveLogicalChild(old);
+        if (oldValue is HeroBanner oldHero)
+            oldHero.UsesActionGuide = true;
         if (newValue is View header)
             stack.AddLogicalChild(header);
+        // the stack brings the focus back to the hero's last used action itself (see ShouldMoveIntoHeader)
+        if (newValue is HeroBanner hero)
+            hero.UsesActionGuide = false;
         stack.ShelfChanged?.Invoke(stack, -1);
     }
 
@@ -519,11 +524,15 @@ public class ShelfStackHandler() : TvOSViewHandler<ShelfStack, TvShelfStackColle
         while (cell != null && cell is not UICollectionViewCell)
             cell = cell.Superview;
         var path = cell is UICollectionViewCell found ? PlatformView.IndexPathForCell(found) : null;
-        if (path == null || path.Section == 0)
+        if (path == null)
             return;
 
         settlePath = path;
-        ScheduleSettle();
+        // a focus guide's redirect (the hero's action row) lands with no scroll of its own: settle straight away
+        if (path.Section == 0)
+            SettleHeaderNow();
+        else
+            ScheduleSettle();
     }
 
     int settleVersion;
@@ -551,6 +560,14 @@ public class ShelfStackHandler() : TvOSViewHandler<ShelfStack, TvShelfStackColle
 
         var offset = view.ContentOffset.Y;
         var header = headerHeight;
+        // the header itself has the focus: all of it shows
+        if (path.Section == 0)
+        {
+            settlePath = null;
+            if (offset > 0.5)
+                view.SetContentOffset(new CGPoint(view.ContentOffset.X, 0), true);
+            return;
+        }
         if (offset <= 0.5 || offset >= header - 0.5)
             return;
 
@@ -601,6 +618,80 @@ public class ShelfStackHandler() : TvOSViewHandler<ShelfStack, TvShelfStackColle
             collection.ScrollRectToVisible(new CGRect(0, attributes.Frame.Y - ShelfMetrics.TitleHeight, 1, attributes.Frame.Height + ShelfMetrics.TitleHeight), false);
         collection.LayoutIfNeeded();
         rows[shelf].LastFocused = index;
+        var target = collection.CellForItem(path);
+        return target != null && TvOSFocusSystem.RequestFocus(target);
+    }
+
+    // The rows' focus guides need the remembered card's cell, which a row scrolled far off screen no longer has: the
+    // focus engine then picks the geometrically nearest card of the row coming in. Catch that move and send the focus
+    // to the remembered card instead, once its row has been scrolled in and its cell exists.
+    // the focus engine asks more than once per press: redirect once
+    bool redirecting;
+
+    internal bool ShouldMoveFocus(UICollectionViewFocusUpdateContext context)
+    {
+        var next = context.NextFocusedIndexPath;
+        var previous = context.PreviouslyFocusedIndexPath;
+        if (next == null || previous == null || next.Section == previous.Section)
+            return true;
+        if (HasHeader && next.Section == 0)
+            return ShouldMoveIntoHeader(context);
+        var rowIndex = (int)next.Section - HeaderSections;
+        if (rowIndex < 0 || rowIndex >= rows.Count)
+            return true;
+        var remembered = rows[rowIndex].LastFocused;
+        if (remembered < 0 || remembered >= rows[rowIndex].Items.Count || remembered == (int)next.Item)
+            return true;
+
+        var fallback = next;
+        if (redirecting)
+            return false;
+        redirecting = true;
+        CoreFoundation.DispatchQueue.MainQueue.DispatchAsync(() =>
+        {
+            redirecting = false;
+            if (!RevealAndFocus(rowIndex, remembered))
+                RevealAndFocus(rowIndex, (int)fallback.Item);
+        });
+        return false;
+    }
+
+    // Up into a hero header lands on the action last used there (Play at first), not whichever is nearest. The
+    // hero's own focus guide can't do it here: once the header has scrolled out of view the focus engine won't
+    // follow a guide to a control off screen, and the move goes nowhere.
+    bool ShouldMoveIntoHeader(UICollectionViewFocusUpdateContext context)
+    {
+        if (VirtualView?.Header is not HeroBanner hero || hero.PreferredAction?.Handler?.PlatformView is not UIView preferred)
+            return true;
+        var next = context.NextFocusedView;
+        if (next == null || next == preferred || next.IsDescendantOfView(preferred))
+            return true;
+        if (redirecting)
+            return false;
+        redirecting = true;
+        CoreFoundation.DispatchQueue.MainQueue.DispatchAsync(() =>
+        {
+            redirecting = false;
+            var collection = PlatformView;
+            if (collection == null)
+                return;
+            collection.SetContentOffset(new CGPoint(collection.ContentOffset.X, 0), true);
+            collection.LayoutIfNeeded();
+            if (!TvOSFocusSystem.RequestFocus(preferred) && next.Window != null)
+                TvOSFocusSystem.RequestFocus(next);
+        });
+        return false;
+    }
+
+    bool RevealAndFocus(int rowIndex, int index)
+    {
+        var collection = PlatformView;
+        if (collection == null)
+            return false;
+        var path = NSIndexPath.FromItemSection(index, rowIndex + HeaderSections);
+        if (collection.CollectionViewLayout.LayoutAttributesForItem(path) is { } attributes)
+            collection.ScrollRectToVisible(new CGRect(0, attributes.Frame.Y - ShelfMetrics.TitleHeight, 1, attributes.Frame.Height + ShelfMetrics.TitleHeight), true);
+        collection.LayoutIfNeeded();
         var target = collection.CellForItem(path);
         return target != null && TvOSFocusSystem.RequestFocus(target);
     }
@@ -720,6 +811,9 @@ public class ShelfStackHandler() : TvOSViewHandler<ShelfStack, TvShelfStackColle
             if (owner.TryGetTarget(out var h))
                 h.WillDisplay(indexPath);
         }
+
+        public override bool ShouldUpdateFocus(UICollectionView collectionView, UICollectionViewFocusUpdateContext context) =>
+            !owner.TryGetTarget(out var h) || h.ShouldMoveFocus(context);
 
         // the focus engine's scroll to the focused row (it raises no end event): settle once scrolling stops
         public override void Scrolled(UIScrollView scrollView)
