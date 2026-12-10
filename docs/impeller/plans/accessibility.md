@@ -129,10 +129,15 @@ See the commit history of `impeller-a11y` and the "Verified" list below.
   to the golden. `uiautomator dump` shows the classes and resource ids TalkBack gets (TextView headings, Button,
   CheckBox, Switch, RadioButton, SeekBar, NumberPicker for the stepper, ProgressBar, Spinner "Pro" for the picker,
   ScrollView).
+- **Web** (published AOT Release build, headless Chromium with WebGL2 via Playwright, `?maui-impeller-start-page=conformance`):
+  the ARIA snapshot of `#maui-impeller-semantics` lists the page's headings with levels, buttons (the disabled one
+  disabled), the checked check box, the switch, radios with the checked one, slider, spinbutton, progress bars,
+  pickers as "Plan: Pro" etc. and the text boxes. 28 on-screen elements carry `data-automation-id`, as on Skia.
+  Clicking the tap card's mirror element (after scrolling it into view) set the live status to "Card tapped 1".
 - **Builds:** the macOS, iOS (simulator), Android and web heads of `impeller.slnf` build.
 
 ### Left to verify
 
-- With a person at the device: VoiceOver on macOS and iOS and TalkBack on Android by ear (rotor, gestures,
+- With a person at the device: VoiceOver on macOS and iOS, TalkBack on Android and NVDA / VoiceOver in a browser by ear (rotor, gestures,
   announcements, live region), Voice Control, Full Keyboard Access, and the focus ring drawn on screen during Tab.
 - Pixel-exact focus-ring damage on a GPU (see 3).
