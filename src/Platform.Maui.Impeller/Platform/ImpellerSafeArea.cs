@@ -158,7 +158,28 @@ public static class ImpellerSafeArea
 		var overlap = Overlap(rect, root.Frame.Size, insets);
 		if (overlap == default || RegionsOf(view) is not { } regions)
 			return default;
+		if (view is IScrollView scroll && !OperatingSystem.IsAndroid())
+			regions = ScrollAxisRegions(regions, scroll.Orientation);
 		return Select(overlap, regions);
+	}
+
+	/// <summary>
+	/// A scroll view's Default edges along the axes it doesn't scroll, as None: on iOS MAUI leaves Default to UIKit's
+	/// automatic content inset adjustment, which insets only the scrolling axis (a vertical scroll view gets the top
+	/// and bottom bands, not the side rails). Edges set explicitly (Container, All...) keep their region; a scroll view
+	/// that scrolls neither way keeps all four. Android pads the scroll view itself (MAUI's SafeAreaExtensions).
+	/// </summary>
+	internal static SafeAreaEdges ScrollAxisRegions(SafeAreaEdges regions, ScrollOrientation orientation)
+	{
+		var vertical = orientation is ScrollOrientation.Vertical or ScrollOrientation.Both or ScrollOrientation.Neither;
+		var horizontal = orientation is ScrollOrientation.Horizontal or ScrollOrientation.Both or ScrollOrientation.Neither;
+		static SafeAreaRegions Keep(SafeAreaRegions region, bool scrolls)
+			=> scrolls || region != SafeAreaRegions.Default ? region : SafeAreaRegions.None;
+		return new SafeAreaEdges(
+			Keep(regions.Left, horizontal),
+			Keep(regions.Top, vertical),
+			Keep(regions.Right, horizontal),
+			Keep(regions.Bottom, vertical));
 	}
 
 	/// <summary>Shrinks a size by a padding (not below zero; infinite stays infinite).</summary>
