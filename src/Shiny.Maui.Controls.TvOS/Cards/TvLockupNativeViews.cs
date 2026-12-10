@@ -360,24 +360,95 @@ public class TvCardNativeView : TVCardView, ITvLockupNativeView
     }
 }
 
-// TVMonogramView.Image is marked obsolete in favour of TVMonogramContentConfiguration (a cell configuration, not a
-// focusable view)
-#pragma warning disable CA1422
-/// <summary>A <see cref="TVMonogramView"/> with Select and focus callbacks.</summary>
-public class TvMonogramNativeView : TVMonogramView, ITvLockupNativeView
+/// <summary>
+/// A focusable monogram built on TVUIKit's <see cref="TVMonogramContentConfiguration"/>: Apple's current way to show a
+/// person (TVMonogramView's properties are obsolete, and the view drew a stray platter on focus). The configuration's
+/// content view draws the circle, the initials or photo, and the name, and this control feeds it the focused state so
+/// it gets the system's own focus treatment.
+/// </summary>
+public class TvMonogramNativeView : UIControl, ITvLockupNativeView
 {
+    TVMonogramContentConfiguration configuration = TVMonogramContentConfiguration.CreateCellConfiguration();
+    readonly UIView content;
     int version;
+    CGSize contentSize = CGSize.Empty;
 
     public TvMonogramNativeView()
     {
         ClipsToBounds = false;
         IsAccessibilityElement = true;
         AccessibilityTraits = UIAccessibilityTrait.Button;
+        content = ObjCRuntime.Runtime.GetNSObject<UIView>(configuration.MakeContentView().Handle)!;
+        content.UserInteractionEnabled = false;
+        AddSubview(content);
         TvLockupBehavior.Wire(this, () => PrimaryAction);
     }
 
     public Action? PrimaryAction { get; set; }
     public Action<bool>? FocusChanged { get; set; }
+
+    public override bool CanBecomeFocused => Enabled;
+
+    public NSPersonNameComponents? PersonNameComponents
+    {
+        get => configuration.PersonNameComponents;
+        set { configuration.PersonNameComponents = value; Apply(); }
+    }
+
+    public string? Title
+    {
+        get => configuration.Text;
+        set { configuration.Text = value; Apply(); }
+    }
+
+    public string? Subtitle
+    {
+        get => configuration.SecondaryText;
+        set { configuration.SecondaryText = value; Apply(); }
+    }
+
+    public UIImage? Image
+    {
+        get => configuration.Image;
+        set { configuration.Image = value; Apply(); }
+    }
+
+    /// <summary>The circle's size; empty for the system's own.</summary>
+    public CGSize ContentSize
+    {
+        get => contentSize;
+        set
+        {
+            // the content view sizes the circle from the space it's given
+            contentSize = value;
+            InvalidateIntrinsicContentSize();
+        }
+    }
+
+    void Apply() => ((IUIContentView)content).Configuration = Updated(Focused);
+
+    TVMonogramContentConfiguration Updated(bool focused)
+    {
+        var state = new UICellConfigurationState(TraitCollection) { Focused = focused, Disabled = !Enabled };
+        // the binding hands the updated configuration back as an interface wrapper: resolve it as the concrete type
+        var updated = configuration.GetUpdatedConfiguration(state);
+        return ObjCRuntime.Runtime.GetNSObject<TVMonogramContentConfiguration>(updated.Handle) ?? configuration;
+    }
+
+    // the circle (the system's 250 points, or ContentSize) with room under it for the name and the subtitle
+    public override CGSize SizeThatFits(CGSize size)
+    {
+        var diameter = contentSize.Width > 0 ? contentSize.Width : 250;
+        return new CGSize(diameter, diameter + 100);
+    }
+
+    public override CGSize IntrinsicContentSize => SizeThatFits(CGSize.Empty);
+
+    public override void LayoutSubviews()
+    {
+        base.LayoutSubviews();
+        content.Frame = Bounds;
+    }
 
     /// <summary>Loads <paramref name="source"/> into the monogram (the initials show until then, or when it fails).</summary>
     public void LoadImage(string? source)
@@ -414,11 +485,12 @@ public class TvMonogramNativeView : TVMonogramView, ITvLockupNativeView
     public override void DidUpdateFocus(UIFocusUpdateContext context, UIFocusAnimationCoordinator coordinator)
     {
         base.DidUpdateFocus(context, coordinator);
+        var focused = context.NextFocusedView == this;
+        if (focused || context.PreviouslyFocusedView == this)
+            coordinator.AddCoordinatedAnimations(() => ((IUIContentView)content).Configuration = Updated(focused), null);
         TvLockupBehavior.Focus(this, context, FocusChanged);
     }
 }
-
-#pragma warning restore CA1422
 
 /// <summary>A <see cref="TVCaptionButtonView"/> with Select and focus callbacks.</summary>
 public class TvCaptionNativeView : TVCaptionButtonView, ITvLockupNativeView

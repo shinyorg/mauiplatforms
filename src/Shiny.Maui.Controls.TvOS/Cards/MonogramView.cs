@@ -61,7 +61,6 @@ public class MonogramView : TvLockupView
 
 // TVMonogramView's properties are marked obsolete in favour of TVMonogramContentConfiguration, which is a cell
 // content configuration rather than a focusable view; the view is what a standalone, focusable monogram needs
-#pragma warning disable CA1422
 public class MonogramViewHandler() : TvLockupHandler<MonogramView, TvMonogramNativeView>(Mapper)
 {
     public static readonly IPropertyMapper<MonogramView, MonogramViewHandler> Mapper = new PropertyMapper<MonogramView, MonogramViewHandler>(ViewMapper)
@@ -101,4 +100,3 @@ public class MonogramViewHandler() : TvLockupHandler<MonogramView, TvMonogramNat
         return new Size((double)fits.Width, (double)fits.Height);
     }
 }
-#pragma warning restore CA1422
