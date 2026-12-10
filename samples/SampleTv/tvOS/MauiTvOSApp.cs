@@ -1,4 +1,5 @@
 using Foundation;
+using Shiny;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.LifecycleEvents;
 using Microsoft.Maui.Platform.TvOS.Hosting;
@@ -15,6 +16,7 @@ public class MauiTvOSApp : TvOSMauiApplication
 
         var builder = MauiApp.CreateBuilder();
         builder.UseTvOSMauiApp<App>();
+        builder.UseShinyTvControls();
 
         builder.ConfigureLifecycleEvents(events =>
         {

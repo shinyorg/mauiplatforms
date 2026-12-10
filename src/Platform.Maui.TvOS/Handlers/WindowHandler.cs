@@ -26,6 +26,21 @@ class ThemeAwareViewController : UIViewController
         : TopContent?.Invoke() is { } top ? new IUIFocusEnvironment[] { top }
         : base.PreferredFocusEnvironments;
 
+    // Presses no view took: offered to TvOSRemote.Pressed before the system sees them.
+    public override void PressesBegan(Foundation.NSSet<UIPress> presses, UIPressesEvent evt)
+    {
+        var passed = presses.ToArray().Where(p => !TvOSRemote.RaiseBegan(p.Type)).ToArray();
+        if (passed.Length > 0)
+            base.PressesBegan(new Foundation.NSSet<UIPress>(passed), evt);
+    }
+
+    public override void PressesEnded(Foundation.NSSet<UIPress> presses, UIPressesEvent evt)
+    {
+        var passed = presses.ToArray().Where(p => !TvOSRemote.RaiseEnded(p.Type)).ToArray();
+        if (passed.Length > 0)
+            base.PressesEnded(new Foundation.NSSet<UIPress>(passed), evt);
+    }
+
     public override void TraitCollectionDidChange(UITraitCollection? previousTraitCollection)
     {
         base.TraitCollectionDidChange(previousTraitCollection);

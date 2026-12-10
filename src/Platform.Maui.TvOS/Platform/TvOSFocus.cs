@@ -104,7 +104,7 @@ static class TvOSFocusableBehavior
         if (primaryAction == null || !IsSelect(presses))
             return false;
 
-        UIView.Animate(0.1, () => TvOSTransforms.SetFocusScale(view, view.Focused ? TvOSFocusEffect.PressedScale : 0.97f));
+        UIView.Animate(0.1, () => TvOSTransforms.SetFocusScale(view, view.Focused ? TvOSFocusEffect.PressedScaleFor(view) : 0.97f));
         return true;
     }
 
@@ -113,7 +113,7 @@ static class TvOSFocusableBehavior
         if (primaryAction == null || !IsSelect(presses))
             return false;
 
-        UIView.Animate(0.15, () => TvOSTransforms.SetFocusScale(view, view.Focused ? TvOSFocusEffect.FocusedScale : 1));
+        UIView.Animate(0.15, () => TvOSTransforms.SetFocusScale(view, view.Focused ? TvOSFocusEffect.FocusedScaleFor(view) : 1));
         primaryAction();
         return true;
     }
@@ -123,7 +123,7 @@ static class TvOSFocusableBehavior
         if (primaryAction == null || !IsSelect(presses))
             return false;
 
-        UIView.Animate(0.15, () => TvOSTransforms.SetFocusScale(view, view.Focused ? TvOSFocusEffect.FocusedScale : 1));
+        UIView.Animate(0.15, () => TvOSTransforms.SetFocusScale(view, view.Focused ? TvOSFocusEffect.FocusedScaleFor(view) : 1));
         return true;
     }
 
@@ -138,9 +138,39 @@ static class TvOSFocusableBehavior
     }
 }
 
+/// <summary>How a focusable view reacts to the focus engine. The default is tvOS's lift: grow and cast a deeper shadow.</summary>
+public enum TvOSFocusKind
+{
+    /// <summary>Grow and cast a deeper shadow (the platform default).</summary>
+    Lift,
+    /// <summary>Grow only, no shadow.</summary>
+    Scale,
+    /// <summary>A coloured glow around the view, without growing.</summary>
+    Glow,
+    /// <summary>Grow and glow.</summary>
+    LiftGlow,
+    /// <summary>No built-in effect: the view's "Focused" visual state (or its own code) shows focus.</summary>
+    None,
+}
+
+/// <summary>A per-view override of the focus effect (see <see cref="TvOSFocusEffect.SetStyle"/>).</summary>
+public sealed class TvOSFocusStyle
+{
+    public TvOSFocusKind Kind { get; set; } = TvOSFocusKind.Lift;
+    public float FocusedScale { get; set; } = TvOSFocusEffect.FocusedScale;
+    public float PressedScale { get; set; } = TvOSFocusEffect.PressedScale;
+    public CGColor? GlowColor { get; set; }
+    public nfloat GlowRadius { get; set; } = 28;
+
+    internal bool Grows => Kind is TvOSFocusKind.Lift or TvOSFocusKind.Scale or TvOSFocusKind.LiftGlow;
+    internal bool Shadows => Kind is TvOSFocusKind.Lift;
+    internal bool Glows => Kind is TvOSFocusKind.Glow or TvOSFocusKind.LiftGlow;
+}
+
 /// <summary>
 /// The lift effect tvOS uses for focused content: the item grows and casts a deeper shadow,
-/// animated alongside the focus engine's own transition.
+/// animated alongside the focus engine's own transition. A view can choose another effect with
+/// <see cref="SetStyle"/>.
 /// </summary>
 public static class TvOSFocusEffect
 {
@@ -156,6 +186,24 @@ public static class TvOSFocusEffect
     }
 
     static readonly ConditionalWeakTable<UIView, SavedShadow> Shadows = new();
+    static readonly ConditionalWeakTable<UIView, TvOSFocusStyle> Styles = new();
+
+    /// <summary>Overrides the focus effect of <paramref name="view"/>; null goes back to the default lift.</summary>
+    public static void SetStyle(UIView view, TvOSFocusStyle? style)
+    {
+        Styles.Remove(view);
+        if (style != null)
+            Styles.Add(view, style);
+    }
+
+    /// <summary>The focus style of <paramref name="view"/>, or null for the default lift.</summary>
+    public static TvOSFocusStyle? GetStyle(UIView view) => Styles.TryGetValue(view, out var style) ? style : null;
+
+    /// <summary>The scale a focused view grows to (1 when its style doesn't grow).</summary>
+    public static float FocusedScaleFor(UIView view) => GetStyle(view) is { } style ? (style.Grows ? style.FocusedScale : 1) : FocusedScale;
+
+    /// <summary>The scale a focused view shrinks to while Select is held.</summary>
+    public static float PressedScaleFor(UIView view) => GetStyle(view) is { } style ? (style.Grows ? style.PressedScale : 0.98f) : PressedScale;
 
     /// <summary>Records the view's resting shadow so unfocusing restores it.</summary>
     public static void RememberShadow(UIView view)
@@ -183,26 +231,46 @@ public static class TvOSFocusEffect
 
     static void Set(UIView view, bool focused, bool shadow)
     {
-        TvOSTransforms.SetFocusScale(view, focused ? FocusedScale : 1);
+        var style = GetStyle(view);
+        TvOSTransforms.SetFocusScale(view, focused ? FocusedScaleFor(view) : 1);
 
-        if (!shadow)
+        if (!shadow || style is { Kind: TvOSFocusKind.None or TvOSFocusKind.Scale })
+        {
+            if (!focused)
+                Restore(view);
             return;
+        }
 
         var layer = view.Layer;
-        if (focused)
+        if (!focused)
+        {
+            Restore(view);
+        }
+        else if (style is { Glows: true })
+        {
+            layer.ShadowColor = style.GlowColor ?? UIColor.White.CGColor;
+            layer.ShadowOpacity = 0.9f;
+            layer.ShadowRadius = style.GlowRadius;
+            layer.ShadowOffset = CGSize.Empty;
+        }
+        else
         {
             layer.ShadowColor = UIColor.Black.CGColor;
             layer.ShadowOpacity = 0.55f;
             layer.ShadowRadius = 24;
             layer.ShadowOffset = new CGSize(0, 18);
         }
-        else if (Shadows.TryGetValue(view, out var saved))
-        {
-            layer.ShadowColor = saved.Color;
-            layer.ShadowOpacity = saved.Opacity;
-            layer.ShadowRadius = saved.Radius;
-            layer.ShadowOffset = saved.Offset;
-        }
+    }
+
+    static void Restore(UIView view)
+    {
+        if (!Shadows.TryGetValue(view, out var saved))
+            return;
+        var layer = view.Layer;
+        layer.ShadowColor = saved.Color;
+        layer.ShadowOpacity = saved.Opacity;
+        layer.ShadowRadius = saved.Radius;
+        layer.ShadowOffset = saved.Offset;
     }
 }
 

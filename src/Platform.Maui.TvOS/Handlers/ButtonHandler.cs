@@ -56,19 +56,19 @@ public class TvOSButton : UIButton
 
     public override void PressesBegan(Foundation.NSSet<UIPress> presses, UIPressesEvent evt)
     {
-        UIView.Animate(0.1, () => TvOSTransforms.SetFocusScale(this, TvOSFocusEffect.PressedScale));
+        UIView.Animate(0.1, () => TvOSTransforms.SetFocusScale(this, TvOSFocusEffect.PressedScaleFor(this)));
         base.PressesBegan(presses, evt);
     }
 
     public override void PressesEnded(Foundation.NSSet<UIPress> presses, UIPressesEvent evt)
     {
-        UIView.Animate(0.15, () => TvOSTransforms.SetFocusScale(this, Focused ? TvOSFocusEffect.FocusedScale : 1));
+        UIView.Animate(0.15, () => TvOSTransforms.SetFocusScale(this, Focused ? TvOSFocusEffect.FocusedScaleFor(this) : 1));
         base.PressesEnded(presses, evt);
     }
 
     public override void PressesCancelled(Foundation.NSSet<UIPress> presses, UIPressesEvent evt)
     {
-        UIView.Animate(0.15, () => TvOSTransforms.SetFocusScale(this, Focused ? TvOSFocusEffect.FocusedScale : 1));
+        UIView.Animate(0.15, () => TvOSTransforms.SetFocusScale(this, Focused ? TvOSFocusEffect.FocusedScaleFor(this) : 1));
         base.PressesCancelled(presses, evt);
     }
 

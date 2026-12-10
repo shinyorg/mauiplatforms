@@ -21,6 +21,7 @@
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)"/>
         <ProjectReference Include="..\..\src\Platform.Maui.TvOS\Platform.Maui.TvOS.csproj" />
         <ProjectReference Include="..\..\src\Platform.Maui.Essentials.TvOS\Platform.Maui.Essentials.TvOS.csproj" />
+        <ProjectReference Include="..\..\src\Shiny.Maui.Controls.TvOS\Shiny.Maui.Controls.TvOS.csproj" />
     </ItemGroup>
 
     <!-- tvOS/*.cs (the entry point) compile through the default globs; the plist is the app manifest -->

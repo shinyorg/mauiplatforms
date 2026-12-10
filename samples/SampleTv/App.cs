@@ -4,6 +4,10 @@ public class App : Microsoft.Maui.Controls.Application
 {
     protected override Window CreateWindow(IActivationState? activationState)
     {
+        // SAMPLETV_PAGE=<gallery key> opens one demo full screen: how the headless snapshots reach each control
+        if (Sample.Gallery.GalleryRegistry.Find(Environment.GetEnvironmentVariable("SAMPLETV_PAGE")) is { } entry)
+            return new Window(entry.Create());
+
         var browse = new BrowsePage();
         var controls = new ControlsPage();
 
@@ -26,6 +30,7 @@ public class App : Microsoft.Maui.Controls.Application
         tabs.Children.Add(controls);
         tabs.Children.Add(new DevicePage());
         tabs.Children.Add(new MapPage());
+        tabs.Children.Add(new Sample.Gallery.GalleryPage());
 
         var window = new Window(tabs);
         window.Activated += (s, e) => Console.WriteLine("[Lifecycle] Window Activated");

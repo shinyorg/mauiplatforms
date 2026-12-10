@@ -723,20 +723,20 @@ public class MauiCollectionCell : UICollectionViewCell
     public override void PressesBegan(NSSet<UIPress> presses, UIPressesEvent evt)
     {
         if (presses.ToArray().Any(p => p.Type == UIPressType.Select))
-            UIView.Animate(0.1, () => TvOSTransforms.SetFocusScale(this, TvOSFocusEffect.PressedScale));
+            UIView.Animate(0.1, () => TvOSTransforms.SetFocusScale(this, TvOSFocusEffect.PressedScaleFor(this)));
         base.PressesBegan(presses, evt);
     }
 
     public override void PressesEnded(NSSet<UIPress> presses, UIPressesEvent evt)
     {
         if (presses.ToArray().Any(p => p.Type == UIPressType.Select))
-            UIView.Animate(0.15, () => TvOSTransforms.SetFocusScale(this, Focused ? TvOSFocusEffect.FocusedScale : 1));
+            UIView.Animate(0.15, () => TvOSTransforms.SetFocusScale(this, Focused ? TvOSFocusEffect.FocusedScaleFor(this) : 1));
         base.PressesEnded(presses, evt);
     }
 
     public override void PressesCancelled(NSSet<UIPress> presses, UIPressesEvent evt)
     {
-        UIView.Animate(0.15, () => TvOSTransforms.SetFocusScale(this, Focused ? TvOSFocusEffect.FocusedScale : 1));
+        UIView.Animate(0.15, () => TvOSTransforms.SetFocusScale(this, Focused ? TvOSFocusEffect.FocusedScaleFor(this) : 1));
         base.PressesCancelled(presses, evt);
     }
 }

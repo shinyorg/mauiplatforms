@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Headless snapshots of SampleTv on an Apple TV simulator: boots the device without opening Simulator/DeviceHub,
+# installs the app, opens one gallery demo (SAMPLETV_PAGE) and saves a screenshot.
+#
+#   tools/tv-snapshot.sh <page-key>[,<page-key>...] [out-dir]
+#
+# Environment:
+#   TV_DEVICE   simulator UDID (default: the first available "Apple TV 4K ... (at 1080p)")
+#   TV_WAIT     seconds to wait after launch before the screenshot (default 6)
+#   TV_NOBUILD  set to skip the build
+#   TV_FOCUS    passed to the app as SAMPLETV_FOCUS (a demo may use it to focus a named element)
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+pages="${1:?page key(s), comma separated}"
+out="${2:-$root/artifacts/tv-snapshots}"
+wait="${TV_WAIT:-6}"
+mkdir -p "$out"
+
+device="${TV_DEVICE:-$(xcrun simctl list devices available | grep -m1 'Apple TV 4K.*at 1080p' | grep -oE '[0-9A-F-]{36}')}"
+[ -n "$device" ] || { echo "no Apple TV simulator found" >&2; exit 1; }
+
+if [ -z "${TV_NOBUILD:-}" ]; then
+  dotnet build "$root/samples/SampleTv/SampleTv.csproj" -c Debug -nologo -v q 2>&1 | grep -E " error |Error\(s\)" || true
+fi
+app="$(ls -d "$root"/samples/SampleTv/bin/Debug/net*-tvos/tvossimulator-*/SampleTv.app | sort -r | head -1)"
+bundle="$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$app/Info.plist")"
+
+xcrun simctl boot "$device" 2>/dev/null || true
+xcrun simctl bootstatus "$device" -b >/dev/null
+xcrun simctl install "$device" "$app"
+
+IFS=',' read -ra keys <<< "$pages"
+for key in "${keys[@]}"; do
+  xcrun simctl terminate "$device" "$bundle" 2>/dev/null || true
+  SIMCTL_CHILD_SAMPLETV_PAGE="$key" SIMCTL_CHILD_SAMPLETV_FOCUS="${TV_FOCUS:-}" \
+    xcrun simctl launch --terminate-running-process --stdout="$out/$key.log" --stderr="$out/$key.log" "$device" "$bundle" >/dev/null
+  sleep "$wait"
+  xcrun simctl io "$device" screenshot "$out/$key.png" >/dev/null 2>&1
+  echo "$out/$key.png"
+done
