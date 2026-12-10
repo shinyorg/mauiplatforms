@@ -548,20 +548,7 @@ public sealed class ImpellerRoot : ImpellerView
 		var width = Math.Max(1, (int)Math.Ceiling(Width * scale));
 		var height = Math.Max(1, (int)Math.Ceiling(Height * scale));
 
-		if (!contentPreserved || !ImpellerRenderDebug.DamageTracking || scale != _paintedScale || Frame.Size != _paintedSize || _paintedFontGeneration != ImpellerFonts.Generation)
-			_fullDamage = true;
-		_paintedScale = scale;
-		_paintedSize = Frame.Size;
-		_paintedFontGeneration = ImpellerFonts.Generation;
-
-		UpdatePaintRects();
-		_damage.Full |= _fullDamage;
-		_fullDamage = false;
-		if (_damage.Trace is not null)
-			Console.Error.WriteLine($"[impeller-damage-trace] {(_damage.Full ? "full" : _damage.Describe())}");
-		var nodes = _damage.NodeCount;
-		var rects = _damage.Resolve(scale, width, height);
-		_damage.Reset();
+		var rects = CollectDamage(scale, width, height, contentPreserved, out var nodes);
 
 		// IMPELLER_DEBUG_DAMAGE: the tints of earlier frames are repainted away along with this frame's damage (but only
 		// this frame's damage gets a new tint).
@@ -597,6 +584,29 @@ public sealed class ImpellerRoot : ImpellerView
 			ImpellerFrameStats.RecordFrame(this, Stopwatch.GetElapsedTime(started).TotalMilliseconds, drawn, nodes, result, coverage);
 		}
 		return result;
+	}
+
+	/// <summary>
+	/// The paint pass without the drawing: what the next frame repaints, in device pixels (null: the whole window), and
+	/// the nodes visited. Needs no canvas, so the damage a change causes (a focus ring moving) can be checked without a GPU.
+	/// </summary>
+	internal RenderRectI[]? CollectDamage(double scale, int width, int height, bool contentPreserved, out int nodes)
+	{
+		if (!contentPreserved || !ImpellerRenderDebug.DamageTracking || scale != _paintedScale || Frame.Size != _paintedSize || _paintedFontGeneration != ImpellerFonts.Generation)
+			_fullDamage = true;
+		_paintedScale = scale;
+		_paintedSize = Frame.Size;
+		_paintedFontGeneration = ImpellerFonts.Generation;
+
+		UpdatePaintRects();
+		_damage.Full |= _fullDamage;
+		_fullDamage = false;
+		if (_damage.Trace is not null)
+			Console.Error.WriteLine($"[impeller-damage-trace] {(_damage.Full ? "full" : _damage.Describe())}");
+		nodes = _damage.NodeCount;
+		var rects = _damage.Resolve(scale, width, height);
+		_damage.Reset();
+		return rects;
 	}
 
 	/// <summary>Draws the window (<paramref name="rects"/> null) or each damaged rectangle, clipped to it.</summary>

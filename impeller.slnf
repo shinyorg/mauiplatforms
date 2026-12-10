@@ -28,7 +28,8 @@
       "src\\Shiny.Maui.Controls.Impeller.Handlers\\Shiny.Maui.Controls.Impeller.Handlers.csproj",
       "src\\Shiny.Maui.Controls.Impeller.Web\\Shiny.Maui.Controls.Impeller.Web.csproj",
       "src\\Shiny.Maui.Controls.Camera.Impeller\\Shiny.Maui.Controls.Camera.Impeller.csproj",
-      "src\\Shiny.Maui.Controls.MediaElement.Impeller\\Shiny.Maui.Controls.MediaElement.Impeller.csproj"
+      "src\\Shiny.Maui.Controls.MediaElement.Impeller\\Shiny.Maui.Controls.MediaElement.Impeller.csproj",
+      "tests\\Platform.Maui.Impeller.Tests\\Platform.Maui.Impeller.Tests.csproj"
     ]
   }
 }

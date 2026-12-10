@@ -77,6 +77,7 @@
     </Folder>
     <Project Path="tests\Platform.Maui.Web.Tests\Platform.Maui.Web.Tests.csproj" />
     <Project Path="tests\Platform.Maui.Skia.Tests\Platform.Maui.Skia.Tests.csproj" />
+    <Project Path="tests\Platform.Maui.Impeller.Tests\Platform.Maui.Impeller.Tests.csproj" />
     <Folder Name="/src/">
         <Project Path="src/Platform.Maui.Skia/Platform.Maui.Skia.csproj" />
     </Folder>
