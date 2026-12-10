@@ -22,12 +22,15 @@ public class NowPlayingDemoPage : ContentPage
     readonly Label elapsedLabel = new() { FontSize = 22, FontFamily = SystemUi.Mono, TextColor = Colors.White.WithAlpha(0.85f) };
     readonly Label remainingLabel = new() { FontSize = 22, FontFamily = SystemUi.Mono, TextColor = Colors.White.WithAlpha(0.85f), HorizontalOptions = LayoutOptions.End };
     readonly Button playButton = Theme.PrimaryButton("❚❚  Pause");
+    readonly Button sessionButton = Theme.SecondaryButton("Audio session: on");
+    readonly Button mediaButton = Theme.SecondaryButton("Media: audio");
     readonly VerticalStackLayout systemInfo = new() { Spacing = 14 };
     readonly IDispatcherTimer clock;
     const double TrackWidth = 852;
 
     int index;
     bool playing = true;
+    NowPlayingMediaType mediaType = NowPlayingMediaType.Audio;
     TimeSpan elapsed = TimeSpan.FromMinutes(12) + TimeSpan.FromSeconds(4);
     TimeSpan duration = TimeSpan.FromMinutes(44);
 
@@ -42,6 +45,20 @@ public class NowPlayingDemoPage : ContentPage
 
         playButton.Clicked += (_, _) => Apply(new NowPlayingCommandEventArgs(NowPlayingCommand.TogglePlayPause), "App");
         Shiny.Maui.Controls.TvOS.TvFocus.SetIsPreferred(playButton, true);
+        mediaButton.Clicked += async (_, _) =>
+        {
+            // tvOS's Control Center shows the Now Playing tile for audio only: a video is expected to be on screen
+            mediaType = mediaType == NowPlayingMediaType.Audio ? NowPlayingMediaType.Video : NowPlayingMediaType.Audio;
+            log.Insert(0, LogEntry.Now("App", $"Media type {mediaType}", Theme.Violet));
+            await PublishAsync();
+        };
+        sessionButton.Clicked += (_, _) =>
+        {
+            // the demo has no player of its own: the silent session is what makes tvOS list it as Now Playing
+            nowPlaying.KeepsAudioSessionActive = !nowPlaying.KeepsAudioSessionActive;
+            log.Insert(0, LogEntry.Now("App", nowPlaying.KeepsAudioSessionActive ? "Audio session on" : "Audio session off", Theme.Violet));
+            RenderSystemInfo();
+        };
 
         var transport = new HorizontalStackLayout
         {
@@ -69,7 +86,7 @@ public class NowPlayingDemoPage : ContentPage
         {
             StrokeThickness = 0,
             StrokeShape = new RoundRectangle { CornerRadius = 28 },
-            HeightRequest = 520,
+            HeightRequest = 440,
             Content = new Grid
             {
                 Children =
@@ -98,10 +115,11 @@ public class NowPlayingDemoPage : ContentPage
             },
         };
 
+        var options = new HorizontalStackLayout { Spacing = 18, Children = { mediaButton, sessionButton } };
         var left = new VerticalStackLayout
         {
-            Spacing = 28,
-            Children = { player, transport },
+            Spacing = 24,
+            Children = { player, transport, options },
         };
 
         var right = new VerticalStackLayout
@@ -148,6 +166,7 @@ public class NowPlayingDemoPage : ContentPage
     {
         base.OnAppearing();
         nowPlaying.SkipInterval = TimeSpan.FromSeconds(10);
+        nowPlaying.KeepsAudioSessionActive = true;
         nowPlaying.CommandReceived += OnCommand;
         TvRemote.Pressed += OnRemote;
         clock.Start();
@@ -162,6 +181,7 @@ public class NowPlayingDemoPage : ContentPage
         TvRemote.Pressed -= OnRemote;
         clock.Stop();
         nowPlaying.Clear();
+        nowPlaying.KeepsAudioSessionActive = false;
     }
 
     void OnCommand(object? sender, NowPlayingCommandEventArgs e) => Apply(e, "Remote");
@@ -202,6 +222,7 @@ public class NowPlayingDemoPage : ContentPage
         this.playing = playing;
         nowPlaying.UpdatePlayback(elapsed, playing ? 1 : 0);
         Render();
+        RenderSystemInfo();
         return playing ? "▶ playing" : "❚❚ paused";
     }
 
@@ -211,6 +232,7 @@ public class NowPlayingDemoPage : ContentPage
         elapsed = TimeSpan.Zero;
         nowPlaying.UpdatePlayback(elapsed, 0);
         Render();
+        RenderSystemInfo();
         return "■ stopped";
     }
 
@@ -219,6 +241,7 @@ public class NowPlayingDemoPage : ContentPage
         elapsed = to < TimeSpan.Zero ? TimeSpan.Zero : to > duration ? duration : to;
         nowPlaying.UpdatePlayback(elapsed, playing ? 1 : 0);
         Render();
+        RenderSystemInfo();
         return $"→ {Format(elapsed)}";
     }
 
@@ -244,7 +267,7 @@ public class NowPlayingDemoPage : ContentPage
             Duration = duration,
             Elapsed = elapsed,
             Rate = playing ? 1 : 0,
-            MediaType = NowPlayingMediaType.Video,
+            MediaType = mediaType,
         });
         RenderSystemInfo();
     }
@@ -278,13 +301,18 @@ public class NowPlayingDemoPage : ContentPage
     // read back from the system: proves the info really reached MPNowPlayingInfoCenter
     void RenderSystemInfo()
     {
-        var info = MPNowPlayingInfoCenter.DefaultCenter.NowPlaying;
+        // the silent session's own center while it runs, the default one otherwise
+        var info = ((nowPlaying as NowPlayingService)?.InfoCenter ?? MPNowPlayingInfoCenter.DefaultCenter).NowPlaying;
         var artwork = info.Artwork?.Bounds.Size;
         systemInfo.Children.Clear();
         systemInfo.Children.Add(SystemUi.StatusRow("Title", info.Title ?? "–", info.Title == null ? StatusKind.Error : StatusKind.Ok));
         systemInfo.Children.Add(SystemUi.StatusRow("Artist · album", $"{info.Artist ?? "–"} · {info.AlbumTitle ?? "–"}", StatusKind.Ok));
         systemInfo.Children.Add(SystemUi.StatusRow("Position", $"{Format(TimeSpan.FromSeconds(info.ElapsedPlaybackTime ?? 0))} of {Format(TimeSpan.FromSeconds(info.PlaybackDuration ?? 0))} · rate {info.PlaybackRate ?? 0:0.#}", StatusKind.Ok));
         systemInfo.Children.Add(SystemUi.StatusRow("Artwork", artwork is { } size ? $"{size.Width:0} × {size.Height:0}" : "loading…", artwork == null ? StatusKind.Warning : StatusKind.Ok));
+        systemInfo.Children.Add(SystemUi.StatusRow("Audio session", nowPlaying.IsAudioSessionActive ? "active · silent player" : "off (no player: tvOS won't list the app)",
+            nowPlaying.IsAudioSessionActive ? StatusKind.Ok : StatusKind.Warning));
+        sessionButton.Text = nowPlaying.KeepsAudioSessionActive ? "Audio session: on" : "Audio session: off";
+        mediaButton.Text = mediaType == NowPlayingMediaType.Audio ? "Media: audio" : "Media: video";
         systemInfo.Children.Add(SystemUi.StatusRow("Media type", $"{info.MediaType?.ToString() ?? "–"} · live {(info.IsLiveStream == true ? "yes" : "no")}", StatusKind.Ok));
     }
 
