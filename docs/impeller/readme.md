@@ -142,12 +142,20 @@ with `ImpellerReleaseVersion=X.Y.Z`, checks that only `Platform.Maui.Impeller*` 
 publishes them to nuget.org and creates a GitHub Release. A successful Impeller release also deploys the web gallery
 at `/impeller/` on GitHub Pages. Between releases, builds are `$(ImpellerNextVersion)-<preview label>`.
 
+## Shiny Controls and Shiny Shell
+
+The gallery's Shiny Controls and Shiny Shell tabs are copied from the Skia gallery and run on integration libraries
+ported from the Skia ones, local to this repo and never packed: `Shiny.Maui.Controls.Impeller` (keyboard shortcut keys,
+borderless fields), `.Impeller.Handlers` (StaggeredGrid, VirtualizedGrid, CarouselGallery, FrostedGlassView's backdrop
+blur, the chat editor, Gantt drags), `.Impeller.Web` (browser file drop), `Shiny.Maui.Controls.Camera.Impeller` and
+`Shiny.Maui.Controls.MediaElement.Impeller`. The SkiaSharp-drawn controls (Office, FloorPlan) are left out.
+
 ## Next
 
 1. **Native release.** Create shinyorg/impeller-natives, push it and run its workflow for every target; the lock file
    already names the tag that run produces. Until then only osx-arm64 has an upstream-based build locally.
-2. **Media on Android:** the OES copy is written but no gallery page plays video yet.
+2. **Media on Android:** the OES copy is written; the Shiny Controls tab's MediaElement, VideoText and CameraView pages
+   play video there now, untested on a device so far.
 3. **Windows:** left out for now (to come back to). When it returns: Impeller's OpenGL ES backend on Google's ANGLE
    (Direct3D 11) built from Flutter's own tree, which also works in VMs without Vulkan.
-4. **Integrations for the fuller gallery** (Shiny Controls tabs), leaving out anything Skia-specific; never packed.
-5. **Tests:** a copied subset of `tests/Platform.Maui.Skia.Tests` (layout, text, damage, paths) that needs no GPU.
+4. **Tests:** a copied subset of `tests/Platform.Maui.Skia.Tests` (layout, text, damage, paths) that needs no GPU.

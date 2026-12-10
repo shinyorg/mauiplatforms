@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The Shiny MediaElement and VideoText on the Impeller-drawn backend, for every host: video frames are drawn as textures
+         inside the scene (ImpellerVideoView), so the package's drawn transport bar sits on top of the picture. The engines
+         (players, texture import) come from the host through IImpellerMediaPlatform. -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Shiny.Maui.Controls.Media.Impeller</RootNamespace>
+        <!-- Local to this repo: built as part of SampleImpeller, never published to NuGet. -->
+        <IsPackable>false</IsPackable>
+        <Description>Shiny .NET MAUI MediaElement and VideoText on the Impeller-drawn backend (Platform.Maui.Impeller).</Description>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Shiny.Maui.Controls.MediaElement" Version="$(ShinyControlsVersion)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Impeller\Platform.Maui.Impeller.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Impeller backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

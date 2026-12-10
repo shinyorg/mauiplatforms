@@ -3,6 +3,7 @@ using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Controls.Shapes;
 using SampleImpeller.Pages;
+using SampleImpeller.Pages.Shiny;
 
 namespace SampleImpeller;
 
@@ -106,6 +107,8 @@ public class MainShell : FlyoutPage
 	public static IReadOnlyList<(string Name, IReadOnlyList<GalleryGroup> Groups, IReadOnlyList<GalleryItem> Items)> Tabs { get; } =
 	[
 		("MAUI", Groups, Items),
+		("Shiny Controls", ShinyGallery.Groups, ShinyGallery.Items),
+		("Shiny Shell", Pages.ShinyShellDemo.ShinyShellGallery.Groups, Pages.ShinyShellDemo.ShinyShellGallery.Items),
 	];
 
 	readonly CollectionView _menu;

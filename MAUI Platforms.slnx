@@ -30,6 +30,11 @@
         <Project Path="src/Platform.Maui.Impeller.Web/Platform.Maui.Impeller.Web.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.Web.Essentials/Platform.Maui.Impeller.Web.Essentials.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.MacOS.Essentials/Platform.Maui.Impeller.MacOS.Essentials.csproj"/>
+        <Project Path="src/Shiny.Maui.Controls.Impeller/Shiny.Maui.Controls.Impeller.csproj"/>
+        <Project Path="src/Shiny.Maui.Controls.Impeller.Handlers/Shiny.Maui.Controls.Impeller.Handlers.csproj"/>
+        <Project Path="src/Shiny.Maui.Controls.Impeller.Web/Shiny.Maui.Controls.Impeller.Web.csproj"/>
+        <Project Path="src/Shiny.Maui.Controls.Camera.Impeller/Shiny.Maui.Controls.Camera.Impeller.csproj"/>
+        <Project Path="src/Shiny.Maui.Controls.MediaElement.Impeller/Shiny.Maui.Controls.MediaElement.Impeller.csproj"/>
     </Folder>
     <Folder Name="/samples/SampleGraphics/">
         <Project Path="samples/SampleGraphics/SampleGraphics.Android/SampleGraphics.Android.csproj"/>

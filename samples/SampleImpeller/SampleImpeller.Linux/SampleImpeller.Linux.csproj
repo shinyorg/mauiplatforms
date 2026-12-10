@@ -21,6 +21,8 @@
         <Content Include="..\..\SampleWeb\Resources\Fonts\*.ttf" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\..\SampleWeb\Resources\Images\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\..\SampleWeb\Resources\Raw\*.*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <!-- The agent page's AG-UI recordings, opened as app package files. -->
+        <Content Include="..\SampleImpeller.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="AgentRecordings\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>
