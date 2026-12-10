@@ -16,7 +16,7 @@ options: Impeller has no Direct3D backend, and Vulkan isn't there in VMs and on 
 | `src/Platform.Maui.Impeller.Windows.Essentials` | The Skia Windows Essentials, renamed: AppInfo, DeviceInfo, DeviceDisplay, Battery, Preferences, DPAPI SecureStorage, FileSystem, Clipboard, Connectivity, Launcher, Browser, Map, Email, PhoneDialer, Sms, VersionTracking. |
 | `src/Platform.Maui.Impeller.Native.Windows` | Packs `impeller.dll`, `libEGL.dll` and `libGLESv2.dll` for win-x64 and win-arm64 from `artifacts/impeller`. |
 | `samples/SampleImpeller/SampleImpeller.Windows` | Gallery head with `IMPELLER_TOUR`, `IMPELLER_SNAPSHOT`, `IMPELLER_PAGE`, `IMPELLER_QUIT_AFTER`. |
-| Natives | `shinyorg/impeller-natives` (branch `linux-windows`): `build.py win-x64` / `win-arm64` builds `impeller.dll` and ANGLE's `libEGL.dll` / `libGLESv2.dll` from the same tree on Windows (Visual Studio 2022 C++ tools, Windows SDK with Debugging Tools); CI builds both on `windows-2025`. |
+| Natives | `shinyorg/impeller-natives` (branch `linux-windows`): `build.py win-x64` / `win-arm64` builds `impeller.dll` and ANGLE's `libEGL.dll` / `libGLESv2.dll` from the same tree on Windows (Visual Studio 2022 C++ tools, Windows SDK 10.0.22621 with Debugging Tools); CI builds both on `windows-2022`. `win-arm64` built locally (in the VM); `win-x64` not built yet. |
 | Release | Left out of `impeller-release.slnf` and the release job. |
 
 Zero reflection as everywhere in the backend: `[LibraryImport]` P/Invoke, COM through vtable slots counted from the
@@ -25,7 +25,23 @@ registrations.
 
 ## Verification
 
-STATUS_PLACEHOLDER
+Run in a Windows 11 ARM64 Parallels VM (Parallels Display Adapter, Direct3D 11 hardware) with `win-arm64` natives
+built in that VM from impeller-natives (`build.py win-arm64`, about 1.5 hours under the x64 emulation of the engine's
+clang), the gallery published from the Mac (`dotnet publish -r win-arm64 --self-contained`):
+
+- The log: `Drawing with Impeller OpenGL ES on ANGLE (Direct3D 11, hardware): OpenGL ES 3.0 (ANGLE 2.1.1 ...)`.
+- `IMPELLER_SNAPSHOT` and an on-screen capture (`prlctl capture`): the gallery at 200% DPI, crisp, with Segoe UI
+  Variable text and Segoe UI Emoji's color glyphs (COLR) through DirectWrite fallback.
+- `IMPELLER_TOUR`: all 149 pages (MAUI, Shiny Controls, Shiny Shell) with no backend errors, after one fix: the
+  Essentials page threw from `MediaPicker.IsCaptureSupported` (MAUI's portable implementation) and left the shell
+  showing that page for the rest of the run; the Windows Essentials now register a MediaPicker that reports no capture.
+- `impeller.dll` imports only KERNEL32, USER32 and SHLWAPI (no C runtime DLLs to ship); `libGLESv2.dll` only system
+  DLLs. All of `impeller.h` is exported.
+
+Not verified (the VM ran headless, without input injection): mouse, touch, pen, wheel, keyboard, IME, clipboard, the
+HMENU menu bar, resizing, DPI changes between monitors, fullscreen, multiple windows, theme switching, WARP
+(`MAUI_IMPELLER_ANGLE=warp`), `win-x64` natives (CI builds them) and real hardware. The smoke test in
+`docs/skia/windows.md` lists what to try.
 
 ## Next
 

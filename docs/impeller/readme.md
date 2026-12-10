@@ -130,8 +130,10 @@ Xvfb (`GDK_BACKEND=x11`), Mesa llvmpipe over EGL; it also draws under headless m
 at sway's fractional 1.5. See [plans/linux-wayland.md](plans/linux-wayland.md) for what was checked and what's left.
 Linux isn't in the release yet (`impeller-release.slnf` and the release job leave it out) until that is approved.
 
-**Windows** (`src/Platform.Maui.Impeller.Windows`, `samples/SampleImpeller/SampleImpeller.Windows`) builds on any OS
-and is out of the release; see [plans/windows.md](plans/windows.md) for its status.
+**Windows** (`src/Platform.Maui.Impeller.Windows`, `samples/SampleImpeller/SampleImpeller.Windows`): Impeller's
+OpenGL ES backend on ANGLE (Direct3D 11). The gallery tour (149 pages) passes with no backend errors in a Windows 11
+ARM64 VM with `win-arm64` natives built from upstream; input and the rest of the desktop behaviour aren't verified
+yet. Out of the release; see [plans/windows.md](plans/windows.md).
 
 Side by side with the Skia gallery they match on these
 pages: controls, layouts, shapes, transforms, the Maui.Graphics canvas and charts, gradients, dashes, caps and joins,
