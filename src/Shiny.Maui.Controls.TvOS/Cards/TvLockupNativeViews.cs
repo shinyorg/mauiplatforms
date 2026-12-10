@@ -361,15 +361,23 @@ public class TvCardNativeView : TVCardView, ITvLockupNativeView
 }
 
 /// <summary>
-/// A focusable monogram built on TVUIKit's <see cref="TVMonogramContentConfiguration"/>: Apple's current way to show a
-/// person (TVMonogramView's properties are obsolete, and the view drew a stray platter on focus). The configuration's
-/// content view draws the circle, the initials or photo, and the name, and this control feeds it the focused state so
-/// it gets the system's own focus treatment.
+/// A person: their photo, or their initials on a white disc, with their name and a subtitle beneath. Drawn here rather
+/// than with TVUIKit: on tvOS 27 a focused TVMonogramView (and TVMonogramContentConfiguration) draws a grey platter
+/// with the circle shifted out of it, in a plain UIKit app too. The focus treatment follows Apple's: the disc lifts and
+/// casts a shadow, tilts with the remote's touch surface, and the text steps down out of its way.
 /// </summary>
 public class TvMonogramNativeView : UIControl, ITvLockupNativeView
 {
-    TVMonogramContentConfiguration configuration = TVMonogramContentConfiguration.CreateCellConfiguration();
-    readonly UIView content;
+    const float TextHeight = 120;
+    const float FocusedScale = 1.15f;
+
+    readonly UIView lift = new() { UserInteractionEnabled = false };
+    readonly UIView disc = new() { UserInteractionEnabled = false, ClipsToBounds = true, BackgroundColor = UIColor.FromWhiteAlpha(0.97f, 1) };
+    readonly UILabel initials = new() { TextAlignment = UITextAlignment.Center, TextColor = UIColor.FromWhiteAlpha(0.32f, 1), AdjustsFontSizeToFitWidth = true };
+    readonly UIImageView photo = new() { ContentMode = UIViewContentMode.ScaleAspectFill, ClipsToBounds = true };
+    readonly UILabel title = new() { TextAlignment = UITextAlignment.Center, Font = UIFont.SystemFontOfSize(29, UIFontWeight.Medium), TextColor = UIColor.FromWhiteAlpha(1, 0.85f) };
+    readonly UILabel subtitle = new() { TextAlignment = UITextAlignment.Center, Font = UIFont.SystemFontOfSize(23), TextColor = UIColor.FromWhiteAlpha(1, 0.55f) };
+    NSPersonNameComponents? name;
     int version;
     CGSize contentSize = CGSize.Empty;
 
@@ -378,9 +386,14 @@ public class TvMonogramNativeView : UIControl, ITvLockupNativeView
         ClipsToBounds = false;
         IsAccessibilityElement = true;
         AccessibilityTraits = UIAccessibilityTrait.Button;
-        content = ObjCRuntime.Runtime.GetNSObject<UIView>(configuration.MakeContentView().Handle)!;
-        content.UserInteractionEnabled = false;
-        AddSubview(content);
+        lift.Layer.ShadowColor = UIColor.Black.CGColor;
+        lift.Layer.ShadowOffset = new CGSize(0, 22);
+        lift.Layer.ShadowRadius = 26;
+        lift.Layer.ShadowOpacity = 0;
+        disc.AddSubviews(initials, photo);
+        lift.AddSubview(disc);
+        AddSubviews(lift, title, subtitle);
+        AddTilt();
         TvLockupBehavior.Wire(this, () => PrimaryAction);
     }
 
@@ -391,66 +404,94 @@ public class TvMonogramNativeView : UIControl, ITvLockupNativeView
 
     public NSPersonNameComponents? PersonNameComponents
     {
-        get => configuration.PersonNameComponents;
-        set { configuration.PersonNameComponents = value; Apply(); }
+        get => name;
+        set
+        {
+            name = value;
+            var formatter = new NSPersonNameComponentsFormatter { Style = NSPersonNameComponentsFormatterStyle.Abbreviated };
+            initials.Text = value == null ? null : formatter.GetString(value);
+        }
     }
 
     public string? Title
     {
-        get => configuration.Text;
-        set { configuration.Text = value; Apply(); }
+        get => title.Text;
+        set { title.Text = value; SetNeedsLayout(); }
     }
 
     public string? Subtitle
     {
-        get => configuration.SecondaryText;
-        set { configuration.SecondaryText = value; Apply(); }
+        get => subtitle.Text;
+        set { subtitle.Text = value; SetNeedsLayout(); }
     }
 
     public UIImage? Image
     {
-        get => configuration.Image;
-        set { configuration.Image = value; Apply(); }
+        get => photo.Image;
+        set
+        {
+            photo.Image = value;
+            photo.Hidden = value == null;
+            initials.Hidden = value != null;
+        }
     }
 
-    /// <summary>The circle's size; empty for the system's own.</summary>
+    /// <summary>The disc's size; empty for the system's 250 points.</summary>
     public CGSize ContentSize
     {
         get => contentSize;
         set
         {
-            // the content view sizes the circle from the space it's given
             contentSize = value;
             InvalidateIntrinsicContentSize();
+            SetNeedsLayout();
         }
     }
 
-    void Apply() => ((IUIContentView)content).Configuration = Updated(Focused);
+    nfloat Diameter => contentSize.Width > 0 ? contentSize.Width : 250;
 
-    TVMonogramContentConfiguration Updated(bool focused)
-    {
-        var state = new UICellConfigurationState(TraitCollection) { Focused = focused, Disabled = !Enabled };
-        // the binding hands the updated configuration back as an interface wrapper: resolve it as the concrete type
-        var updated = configuration.GetUpdatedConfiguration(state);
-        return ObjCRuntime.Runtime.GetNSObject<TVMonogramContentConfiguration>(updated.Handle) ?? configuration;
-    }
-
-    // the circle (the system's 250 points, or ContentSize) with room under it for the name and the subtitle
-    public override CGSize SizeThatFits(CGSize size)
-    {
-        var diameter = contentSize.Width > 0 ? contentSize.Width : 250;
-        return new CGSize(diameter, diameter + 100);
-    }
+    // the disc with room under it for the name and the subtitle (and the lift's step down)
+    public override CGSize SizeThatFits(CGSize size) => new(Diameter, Diameter + TextHeight);
 
     public override CGSize IntrinsicContentSize => SizeThatFits(CGSize.Empty);
 
     public override void LayoutSubviews()
     {
         base.LayoutSubviews();
-        content.Frame = Bounds;
+        var d = Diameter;
+        var x = (Bounds.Width - d) / 2;
+        lift.Bounds = new CGRect(0, 0, d, d);
+        lift.Center = new CGPoint(x + d / 2, d / 2);
+        lift.Layer.ShadowPath = UIBezierPath.FromOval(lift.Bounds).CGPath;
+        disc.Frame = lift.Bounds;
+        disc.Layer.CornerRadius = d / 2;
+        photo.Frame = disc.Bounds;
+        initials.Frame = disc.Bounds.Inset(d * 0.14f, d * 0.14f);
+        initials.Font = UIFont.SystemFontOfSize(d * 0.36f, UIFontWeight.Light);
+        title.Frame = new CGRect(-20, d + 18, Bounds.Width + 40, 36);
+        subtitle.Frame = new CGRect(-20, d + 54, Bounds.Width + 40, 30);
+        AccessibilityLabel = string.Join(", ", new[] { title.Text, subtitle.Text }.Where(t => !string.IsNullOrWhiteSpace(t)));
     }
 
-    /// <summary>Loads <paramref name="source"/> into the monogram (the initials show until then, or when it fails).</summary>
+    // tilts the disc a little as the thumb moves on the remote's touch surface, like the system's focused content
+    void AddTilt()
+    {
+        var horizontal = new UIInterpolatingMotionEffect("center.x", UIInterpolatingMotionEffectType.TiltAlongHorizontalAxis)
+        {
+            MinimumRelativeValue = NSNumber.FromFloat(-8),
+            MaximumRelativeValue = NSNumber.FromFloat(8),
+        };
+        var vertical = new UIInterpolatingMotionEffect("center.y", UIInterpolatingMotionEffectType.TiltAlongVerticalAxis)
+        {
+            MinimumRelativeValue = NSNumber.FromFloat(-8),
+            MaximumRelativeValue = NSNumber.FromFloat(8),
+        };
+        tilt = new UIMotionEffectGroup { MotionEffects = [horizontal, vertical] };
+    }
+
+    UIMotionEffectGroup? tilt;
+
+    /// <summary>Loads <paramref name="source"/> into the disc (the initials show until then, or when it fails).</summary>
     public void LoadImage(string? source)
     {
         var current = ++version;
@@ -478,7 +519,7 @@ public class TvMonogramNativeView : UIControl, ITvLockupNativeView
         BeginInvokeOnMainThread(() =>
         {
             if (current == version)
-                UIView.Transition(this, 0.25, UIViewAnimationOptions.TransitionCrossDissolve, () => Image = image, null!);
+                UIView.Transition(disc, 0.25, UIViewAnimationOptions.TransitionCrossDissolve, () => Image = image, null!);
         });
     }
 
@@ -487,8 +528,44 @@ public class TvMonogramNativeView : UIControl, ITvLockupNativeView
         base.DidUpdateFocus(context, coordinator);
         var focused = context.NextFocusedView == this;
         if (focused || context.PreviouslyFocusedView == this)
-            coordinator.AddCoordinatedAnimations(() => ((IUIContentView)content).Configuration = Updated(focused), null);
+        {
+            coordinator.AddCoordinatedAnimations(() => ApplyFocus(focused), null);
+            if (tilt != null && focused && !UIAccessibility.IsReduceMotionEnabled)
+                lift.AddMotionEffect(tilt);
+            else if (tilt != null)
+                lift.RemoveMotionEffect(tilt);
+        }
         TvLockupBehavior.Focus(this, context, FocusChanged);
+    }
+
+    void ApplyFocus(bool focused)
+    {
+        lift.Transform = focused ? CGAffineTransform.MakeScale(FocusedScale, FocusedScale) : CGAffineTransform.MakeIdentity();
+        lift.Layer.ShadowOpacity = focused ? 0.5f : 0;
+        var step = focused ? Diameter * (FocusedScale - 1) / 2 + 6 : 0;
+        title.Transform = CGAffineTransform.MakeTranslation(0, step);
+        subtitle.Transform = CGAffineTransform.MakeTranslation(0, step);
+        title.TextColor = UIColor.FromWhiteAlpha(1, focused ? 1 : 0.85f);
+    }
+
+    public override void PressesBegan(NSSet<UIPress> presses, UIPressesEvent evt)
+    {
+        if (Focused && presses.ToArray().Any(p => p.Type == UIPressType.Select))
+            UIView.Animate(0.12, () => lift.Transform = CGAffineTransform.MakeScale(1.05f, 1.05f));
+        base.PressesBegan(presses, evt);
+    }
+
+    public override void PressesEnded(NSSet<UIPress> presses, UIPressesEvent evt)
+    {
+        if (presses.ToArray().Any(p => p.Type == UIPressType.Select))
+            UIView.Animate(0.18, () => ApplyFocus(Focused));
+        base.PressesEnded(presses, evt);
+    }
+
+    public override void PressesCancelled(NSSet<UIPress> presses, UIPressesEvent evt)
+    {
+        UIView.Animate(0.18, () => ApplyFocus(Focused));
+        base.PressesCancelled(presses, evt);
     }
 }
 
