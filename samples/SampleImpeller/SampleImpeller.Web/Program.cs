@@ -29,6 +29,12 @@ public static class Program
 		try
 		{
 			await new SampleApp().RunAsync();
+			// ?maui-impeller-page=Page title (IMPELLER_PAGE): opens that gallery page, as on the native heads.
+			if (Environment.GetEnvironmentVariable("IMPELLER_PAGE") is { Length: > 0 } page)
+			{
+				await Task.Delay(TimeSpan.FromSeconds(1));
+				MainShell.Current?.Navigate(page);
+			}
 		}
 		catch (Exception ex)
 		{

@@ -44,6 +44,12 @@ public static class ImpellerRenderDebug
 	/// <summary>Whether frames drawn with <see cref="ImpellerRoot.RenderFrameRetained"/> repaint only their damage.</summary>
 	public static bool DamageTracking { get; set; } = Environment.GetEnvironmentVariable("IMPELLER_DAMAGE") is not ("0" or "false");
 
+	/// <summary>
+	/// Whether the scene is drawn inside a multisampled save layer so its edges are antialiased (on by default;
+	/// <c>IMPELLER_LAYER_AA=0</c> draws straight into the single-sampled surface, with stair-stepped path edges).
+	/// </summary>
+	public static bool LayerAntialiasing { get; set; } = Environment.GetEnvironmentVariable("IMPELLER_LAYER_AA") is not ("0" or "false");
+
 	/// <summary>Tints the repainted rectangles of each partial frame.</summary>
 	public static bool FlashDamage { get; set; } = s_debug is { Length: > 0 } and not ("0" or "false");
 
@@ -218,18 +224,31 @@ internal sealed class ImpellerDamage
 		return area > FullThreshold * width * height ? null : all.ToArray();
 	}
 
-	/// <summary>A node that reads its backdrop is repainted whole once anything under it changes.</summary>
+	/// <summary>
+	/// Window units repainted around a node that reads its backdrop. The frame is drawn in a save layer bounded by the
+	/// damage, so a blur sees only what was repainted: with this margin its edges sample the same pixels as in a whole frame.
+	/// </summary>
+	const float BackdropMargin = 24;
+
+	/// <summary>A node that reads its backdrop is repainted whole, with a margin, once anything under it changes.</summary>
 	void ExpandForBackdropReaders()
 	{
 		for (var pass = 0; pass < 3 && _backdropReaders.Count > 0; pass++)
 		{
-			var touched = _backdropReaders.Where(v => !_rects.Contains(v.PaintRect) && _rects.Any(r => Intersects(r, v.PaintRect))).ToList();
+			var touched = _backdropReaders
+				.Where(v => _rects.Any(r => Intersects(r, v.PaintRect)))
+				.Select(v => Inflate(v.PaintRect, BackdropMargin))
+				.Where(area => !_rects.Contains(area))
+				.ToList();
 			if (touched.Count == 0)
 				return;
-			foreach (var view in touched)
-				_rects.Add(view.PaintRect);
+			foreach (var area in touched)
+				_rects.Add(area);
 		}
 	}
+
+	static RenderRect Inflate(RenderRect rect, float margin)
+		=> new(rect.Left - margin, rect.Top - margin, rect.Right + margin, rect.Bottom + margin);
 
 	/// <summary>Window units to whole device pixels, a pixel wider on each side for antialiasing.</summary>
 	static RenderRectI ToDevice(RenderRect rect, double scale, RenderRectI window)

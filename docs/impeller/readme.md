@@ -118,6 +118,15 @@ Where Impeller lacks a Skia feature, the canvas builds it from parts:
   fonts.
 - **Color emoji**: Impeller can't load Apple Color Emoji's sbix bitmaps, so CoreText draws emoji as images through the
   core's glyph-rasterizer path. Faces Impeller declines are skipped in fallback, and their text goes the same way.
+- **Antialiasing**: Impeller antialiases paths only with MSAA. Circles and text are smooth anyway, but rotated
+  rectangles, polygons, paths and strokes stair-step on a single-sampled target. The root pass draws straight into the
+  surface it's given, and every host draws into a single-sampled retained surface (and snapshots into a single-sampled
+  offscreen one). So `ImpellerRoot` draws the scene inside a save layer bounded by the damage (`BeginAntialiasedLayer`),
+  composited with `Src` so it replaces what was there. Impeller renders save layers into 4x MSAA targets of their own,
+  memoryless on Metal and multisampled renderbuffers resolved with `glBlitFramebuffer` on OpenGL ES 3 and WebGL2, and
+  resolves them before compositing. A node that reads its backdrop (a blur) is repainted with a 24-unit margin, so
+  its edges sample the same pixels on a partial frame as on a whole one. `IMPELLER_LAYER_AA=0` (web:
+  `?maui-impeller-layer-aa=0`, Android: an intent extra) turns the layer off, to compare.
 
 ## Accessibility
 

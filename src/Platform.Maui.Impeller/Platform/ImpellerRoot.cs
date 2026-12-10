@@ -609,7 +609,10 @@ public sealed class ImpellerRoot : ImpellerView
 		return rects;
 	}
 
-	/// <summary>Draws the window (<paramref name="rects"/> null) or each damaged rectangle, clipped to it.</summary>
+	/// <summary>
+	/// Draws the window (<paramref name="rects"/> null) or each damaged rectangle, clipped to it. The scene is drawn
+	/// inside a save layer (<see cref="BeginAntialiasedLayer"/>) so that its edges are antialiased.
+	/// </summary>
 	internal void DrawDamage(ImpellerCanvas canvas, RenderRectI[]? rects, double scale, bool clearOutside)
 	{
 		var s = (float)scale;
@@ -621,6 +624,9 @@ public sealed class ImpellerRoot : ImpellerView
 			if (clearOutside)
 				canvas.Clear(background);
 			var save = canvas.Save();
+			var width = (float)Math.Ceiling(Width * s);
+			var height = (float)Math.Ceiling(Height * s);
+			BeginAntialiasedLayer(canvas, RenderRect.Create(width, height));
 			canvas.Scale(s);
 			canvas.DrawRect(Bounds.ToRenderRect(), new RenderPaint { Color = background });
 			foreach (var layer in Children)
@@ -636,6 +642,7 @@ public sealed class ImpellerRoot : ImpellerView
 			var device = RenderRect.Create(rect.Left, rect.Top, rect.Width, rect.Height);
 			canvas.ClipRect(device, RenderClipOperation.Intersect, antialias: false);
 			StartPass(canvas, device.Left, device.Top, background);
+			BeginAntialiasedLayer(canvas, device);
 			canvas.DrawRect(device, fill);
 			canvas.Scale(s);
 			var cull = new RenderRect(rect.Left / s, rect.Top / s, rect.Right / s, rect.Bottom / s);
@@ -643,6 +650,23 @@ public sealed class ImpellerRoot : ImpellerView
 				layer.Render(canvas, cull);
 			canvas.RestoreToCount(save);
 		}
+	}
+
+	static readonly RenderPaint s_layerReplace = new() { BlendMode = RenderBlendMode.Src };
+
+	/// <summary>
+	/// Opens a save layer over <paramref name="bounds"/> (device pixels) that replaces what's under it when restored.
+	/// Impeller antialiases paths only through MSAA, and only the render targets it makes for save layers are
+	/// multisampled (4x, on Metal and on OpenGL ES 3 / WebGL2): the root pass draws straight into the surface it's given,
+	/// and the surfaces the hosts draw into (the retained offscreen surface, snapshots) are single-sampled. Drawn there,
+	/// a rotated rectangle, a path or a stroke has stair-stepped edges. Drawn in a layer, the frame is rendered with
+	/// MSAA, resolved, and copied over the damaged area. Src keeps a translucent background from blending over the
+	/// pixels kept from the last frame.
+	/// </summary>
+	static void BeginAntialiasedLayer(ImpellerCanvas canvas, RenderRect bounds)
+	{
+		if (ImpellerRenderDebug.LayerAntialiasing)
+			canvas.SaveLayer(bounds, s_layerReplace);
 	}
 
 	/// <summary>
@@ -702,6 +726,9 @@ public sealed class ImpellerRoot : ImpellerView
 		var size = RenderRect.Create((float)Math.Ceiling(Width * s), (float)Math.Ceiling(Height * s));
 		using var canvas = new ImpellerCanvas(size);
 		canvas.Clear(ImpellerTheme.Current.Background);
+		// Antialiased like the frames hosts draw (the snapshot's offscreen surface is single-sampled too).
+		BeginAntialiasedLayer(canvas, size);
+		canvas.DrawRect(size, new RenderPaint { Color = ImpellerTheme.Current.Background });
 		canvas.Scale(s);
 		foreach (var layer in Children)
 			layer.Render(canvas, null);

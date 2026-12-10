@@ -73,13 +73,16 @@ public abstract class WebImpellerApplication : ImpellerMauiApplication
 
 	/// <summary>
 	/// The page's URL stands in for the environment variables of the native hosts: <c>?maui-impeller-damage=0</c> (redraw
-	/// whole frames), <c>?maui-impeller-debug-damage=1|verify</c> (tint repainted rectangles, or check every partial frame
+	/// whole frames), <c>?maui-impeller-layer-aa=0</c> (draw without the antialiasing layer, to compare),
+	/// <c>?maui-impeller-debug-damage=1|verify</c> (tint repainted rectangles, or check every partial frame
 	/// against a whole one) and <c>?maui-impeller-stats=1</c> (frame counters in the console).
 	/// </summary>
 	static void ApplyDebugQuery()
 	{
 		if (QueryValue("maui-impeller-damage") is "0" or "false")
 			ImpellerRenderDebug.DamageTracking = false;
+		if (QueryValue("maui-impeller-layer-aa") is "0" or "false")
+			ImpellerRenderDebug.LayerAntialiasing = false;
 		switch (QueryValue("maui-impeller-debug-damage"))
 		{
 			case "verify":
@@ -95,6 +98,19 @@ public abstract class WebImpellerApplication : ImpellerMauiApplication
 		// ?maui-impeller-start-page=conformance: IMPELLER_START_PAGE for apps that read it (the sample's accessibility fixture).
 		if (QueryValue("maui-impeller-start-page") is { Length: > 0 } startPage)
 			Environment.SetEnvironmentVariable("IMPELLER_START_PAGE", startPage);
+		// ?maui-impeller-page=Shapes: IMPELLER_PAGE for apps that read it (a page to open at launch; case kept).
+		if (RawQueryValue("maui-impeller-page") is { Length: > 0 } page)
+			Environment.SetEnvironmentVariable("IMPELLER_PAGE", page);
+	}
+
+	static string? RawQueryValue(string name)
+	{
+		var query = JSHost.GlobalThis.GetPropertyAsJSObject("location")?.GetPropertyAsString("search") ?? "";
+		return query.TrimStart('?').Split('&')
+			.Select(pair => pair.Split('=', 2))
+			.Where(pair => pair.Length == 2 && pair[0] == name)
+			.Select(pair => Uri.UnescapeDataString(pair[1].Replace('+', ' ')))
+			.FirstOrDefault();
 	}
 
 	protected override AppTheme InitialSystemTheme => _darkAtStart ? AppTheme.Dark : AppTheme.Light;
