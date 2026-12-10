@@ -142,14 +142,35 @@ public sealed class LinuxImpellerWindowHost : IImpellerWindowHost, IImpellerPosi
 		}
 	}
 
-	/// <summary>Device pixels per unit: the surface's (possibly fractional) scale, else GTK's integer scale factor.</summary>
+	/// <summary>
+	/// Device pixels per unit: the GLArea's framebuffer over its size in units once it has rendered (the scene must
+	/// fill the buffer GTK gives it, and whether that buffer follows a fractional scale, wp_fractional_scale_v1 on
+	/// Wayland, or the next integer one depends on the GTK version and backend), else the surface's (possibly
+	/// fractional) scale, else GTK's integer scale factor.
+	/// </summary>
 	public double Scale
 	{
 		get
 		{
+			var width = _surface.GetWidth();
+			if (_pixelWidth > 0 && width > 0)
+				return _pixelWidth / (double)width;
 			var surface = _window.GetSurface();
 			var scale = surface?.GetScale() ?? 0;
 			return scale > 0 ? scale : Math.Max(1, _surface.GetScaleFactor());
+		}
+	}
+
+	/// <summary>
+	/// "Wayland wayland-0" or "X11 :99": the display GDK opened (GDK_BACKEND, else WAYLAND_DISPLAY, else DISPLAY). X11
+	/// display names start with a colon or a host name and colon; Wayland's are socket names.
+	/// </summary>
+	internal string DisplayServer
+	{
+		get
+		{
+			var name = _window.GetDisplay().GetName();
+			return name.Contains(':') ? "X11 " + name : "Wayland " + name;
 		}
 	}
 
@@ -347,7 +368,7 @@ public sealed class LinuxImpellerWindowHost : IImpellerWindowHost, IImpellerPosi
 			if (!_loggedRenderer)
 			{
 				_loggedRenderer = true;
-				Console.WriteLine($"[maui-impeller] Drawing with Impeller OpenGL ES: {LinuxGl.Describe()}");
+				Console.WriteLine($"[maui-impeller] Drawing with Impeller OpenGL ES: {LinuxGl.Describe()} on {DisplayServer}, scale {Scale:0.###} ({width}x{height} px)");
 			}
 		}
 		catch (Exception ex)

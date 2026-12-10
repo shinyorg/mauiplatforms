@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- Plain Win32, no Windows App SDK: net11.0-windows (no OS version) makes NuGet pick MAUI's platform-agnostic
+             net11.0 assemblies over its WinUI net11.0-windows10.0.x ones, exactly what a drawn backend needs. -->
+        <TargetFramework>$(BaseTargetFramework)-windows</TargetFramework>
+        <!-- Builds on macOS and Linux too. -->
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <RootNamespace>Microsoft.Maui.Platform.Impeller.Windows</RootNamespace>
+        <PackageId>Platform.Maui.Impeller.Windows</PackageId>
+        <PackageVersion>$(ImpellerPackageVersion)</PackageVersion>
+        <Description>The Windows (Win32) host for Platform.Maui.Impeller: each MAUI window is one HWND that Impeller draws the whole UI into with its OpenGL ES backend on ANGLE (Direct3D 11). No Windows App SDK.</Description>
+        <PackageTags>$(PackageTags) impeller windows win32 angle opengles direct3d</PackageTags>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Platform.Maui.Impeller.Windows.Essentials" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Impeller\Platform.Maui.Impeller.csproj" />
+        <!-- The native libraries (impeller.dll and ANGLE's libEGL.dll / libGLESv2.dll): a package dependency when packed
+             (this repo's builds use artifacts/impeller). -->
+        <ProjectReference Include="..\Platform.Maui.Impeller.Native.Windows\Platform.Maui.Impeller.Native.Windows.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- HarfBuzz text shaping in the core. -->
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.Win32" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!-- App identity through runtimeconfig.json, MauiImage/MauiFont/MauiAsset items and the natives next to the executable. -->
+    <ItemGroup>
+        <None Include="buildTransitive\Platform.Maui.Impeller.Windows.targets" Pack="true" PackagePath="build;buildTransitive" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the Impeller backend, enforced at build time. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

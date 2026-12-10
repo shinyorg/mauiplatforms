@@ -2,7 +2,7 @@
 # Downloads the pinned Impeller SDK archives (eng/impeller/impeller.lock.json) into artifacts/impeller/<rid>/,
 # verifying each against the release's SHA256SUMS. Usage: eng/impeller/fetch-natives.sh [rid...]
 # (default: the host's RID). RIDs: osx-arm64 osx-x64 linux-x64 linux-arm64 android-arm64
-# android-arm android-x64, and the Apple frameworks ios tvos maccatalyst.
+# android-arm android-x64 win-x64 win-arm64, and the Apple frameworks ios tvos maccatalyst.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 lock="$root/eng/impeller/impeller.lock.json"

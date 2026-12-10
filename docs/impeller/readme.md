@@ -13,11 +13,12 @@ Platform.Maui.Skia, which is unchanged. An Impeller app ships no libSkiaSharp.
 | `src/Platform.Maui.Impeller.iOS` | The UIKit host: a `UIWindowScene` per window with an `MTKView`, touch and the keyboard, MAUI's iOS Essentials. It bundles `impeller.framework`, and the interop's iOS build imports `@rpath/impeller.framework/impeller`. |
 | `src/Platform.Maui.Impeller.MacOS` (+ `.Essentials`) | The AppKit host: an `MTKView` per window whose drawables Impeller wraps, with input, IME, menus and accessibility, plus macOS Essentials. |
 | `src/Platform.Maui.Impeller.Android` | The Android host: one process-wide EGL context (OpenGL ES 3) with Impeller's GLES context on it and an EGL window surface per activity. Fonts from the NDK's `AFontMatcher` (Android 10+, `fonts.xml` before), images through `BitmapFactory`, color emoji drawn by Android's text stack, and decoder/camera frames copied from their external OES texture into a 2D texture Impeller adopts. |
-| `src/Platform.Maui.Impeller.Linux` (+ `.Essentials`) | The GTK 4 host: a `GtkGLArea` asked for an OpenGL ES context. Fonts through fontconfig, images through GdkPixbuf. Noto Color Emoji draws directly. |
+| `src/Platform.Maui.Impeller.Linux` (+ `.Essentials`) | The GTK 4 host, on Wayland and X11: a `GtkGLArea` asked for an OpenGL ES context (EGL on both). Fonts through fontconfig, images through GdkPixbuf. Noto Color Emoji draws directly. |
+| `src/Platform.Maui.Impeller.Windows` (+ `.Essentials`) | The Win32 host (no Windows App SDK), ported from the Skia Windows host: an HWND per window with an EGL window surface on Google's ANGLE (Direct3D 11, WARP when there is no GPU), Impeller's OpenGL ES backend drawing through a retained surface. Fonts through DirectWrite, images through WIC. |
 | `src/Platform.Maui.Impeller.Web` (+ `.Essentials`) | The browser host: WebGL2, with libimpeller.a linked into `dotnet.native.wasm` (built with .NET's own Emscripten). |
 | `src/Platform.Maui.Impeller.Maps` (`net11.0`) | .NET MAUI's `Map` (Microsoft.Maui.Controls.Maps) drawn by Impeller: see [Maps](#maps). Packed and released with the other Impeller packages. |
-| `src/Platform.Maui.Impeller.Native.*` | Impeller itself per platform (macOS, iOS, Android, Linux, Web), packed from `artifacts/impeller`. |
-| `samples/SampleImpeller` | The MAUI gallery's backend-neutral pages (40), copied from SampleSkia with Skia's names ported, and heads for macOS, iOS, Android, Linux and web, plus Maps, WebView and HybridWebView pages. `ImpellerSmoke.MacOS` is a bare AppKit window drawing with the raw binding. No Skia-specific controls. |
+| `src/Platform.Maui.Impeller.Native.*` | Impeller itself per platform (macOS, iOS, Android, Linux, Windows with ANGLE, Web), packed from `artifacts/impeller`. |
+| `samples/SampleImpeller` | The MAUI gallery's backend-neutral pages (40), copied from SampleSkia with Skia's names ported, and heads for macOS, iOS, Android, Linux, Windows and web, plus Maps, WebView and HybridWebView pages. `ImpellerSmoke.MacOS` is a bare AppKit window drawing with the raw binding. No Skia-specific controls. |
 | `tools/ImpellerBindingGen` | Regenerates the binding from a header. |
 | `eng/impeller` | `impeller.lock.json` pins one native build. `fetch-natives.sh [rid...]` downloads it into `artifacts/impeller/<rid>` and verifies its SHA-256 checksums and header hash. |
 
@@ -50,12 +51,13 @@ optimization when the pass loads; the managed guard can go then. `IMPELLER_START
 on SampleImpeller open a window whose only page covers it (with a BackgroundColor, and with none).
 
 ```bash
-eng/impeller/fetch-natives.sh osx-arm64          # or ios, linux-x64, android-arm64, browser-wasm: the pinned release
+eng/impeller/fetch-natives.sh osx-arm64          # or ios, linux-x64, win-x64, android-arm64, browser-wasm: the pinned release
 dotnet run tools/ImpellerBindingGen/ImpellerBindingGen.cs -- \
     artifacts/impeller/osx-arm64/include/impeller.h src/Platform.Maui.Impeller.Interop/ImpellerApi.g.cs
 ```
 
-To build the natives locally instead (a few minutes per target on an M-series Mac, after an ~18 GB checkout):
+To build the natives locally instead (a few minutes per target on an M-series Mac, after an ~18 GB checkout; Linux
+targets build in a Linux container, `docker/linux.Dockerfile` in impeller-natives, and Windows targets on Windows):
 
 ```bash
 cd ../impeller-natives
@@ -138,7 +140,7 @@ an ARIA mirror (`#maui-impeller-semantics`) on the web. The audit against Skia, 
 
 Web content can't be drawn by Impeller, so MAUI's `WebView` and `HybridWebView` (not BlazorWebView) are real platform
 web views floated over the canvas: a `WKWebView` on macOS and iOS, an Android `WebView`, an `<iframe>` in the browser.
-Linux has none yet and shows a placeholder.
+Linux and Windows have none yet and show a placeholder.
 
 - **Core** (`Platform/ImpellerNativeViews.cs`): `IImpellerNativeView` (`Place(bounds, clip, visible)`),
   `IImpellerWebView`, `IImpellerHybridWebView`, and `IImpellerNativeViews`, implemented by window hosts that can show
@@ -177,8 +179,19 @@ the `Navigated` events) and **HybridWebView** page (the shared `SampleWeb/Resour
 All 40 gallery pages open and render with no backend errors on macOS and Android (emulator, API 37), on the
 upstream-based natives; the gallery also runs on the iOS simulator and in Chrome over WebGL2.
 
-**Linux is paused** until it supports Wayland: the projects stay in the repo but aren't released, and no Linux natives
-are built. See [plans/linux-wayland.md](plans/linux-wayland.md). (On X11 the earlier build passed the whole tour.) Side by side with the Skia gallery they match on these
+**Linux runs on Wayland and X11** with natives built from upstream (`linux-arm64` and `linux-x64`, built locally in
+Ubuntu 24.04 containers; not released yet). The gallery tour (149 pages across the MAUI,
+Shiny Controls and Shiny Shell tabs) passes with no backend errors on headless weston (`GDK_BACKEND=wayland`) and on
+Xvfb (`GDK_BACKEND=x11`), Mesa llvmpipe over EGL; it also draws under headless mutter and sway, at output scale 2 and
+at sway's fractional 1.5. See [plans/linux-wayland.md](plans/linux-wayland.md) for what was checked and what's left.
+Linux isn't in the release yet (`impeller-release.slnf` and the release job leave it out) until that is approved.
+
+**Windows** (`src/Platform.Maui.Impeller.Windows`, `samples/SampleImpeller/SampleImpeller.Windows`): Impeller's
+OpenGL ES backend on ANGLE (Direct3D 11). The gallery tour (149 pages) passes with no backend errors in a Windows 11
+ARM64 VM with `win-arm64` natives built from upstream; input and the rest of the desktop behaviour aren't verified
+yet. Out of the release; see [plans/windows.md](plans/windows.md).
+
+Side by side with the Skia gallery they match on these
 pages: controls, layouts, shapes, transforms, the Maui.Graphics canvas and charts, gradients, dashes, caps and joins,
 images (URI, PNG, SVG), CollectionView, Shell and FlyoutPage, Arabic and emoji.
 
@@ -250,6 +263,6 @@ Other third-party libraries: see the plan in [../plans/third-party-libraries.md]
    already names the tag that run produces. Until then only osx-arm64 has an upstream-based build locally.
 2. **Media on Android:** the OES copy is written; the Shiny Controls tab's MediaElement, VideoText and CameraView pages
    play video there now, untested on a device so far.
-3. **Windows:** left out for now (to come back to). When it returns: Impeller's OpenGL ES backend on Google's ANGLE
-   (Direct3D 11) built from Flutter's own tree, which also works in VMs without Vulkan.
+3. **Linux and Windows in the release:** both wait for approval (and for the natives release): add their projects to
+   `impeller-release.slnf` and `linux-x64 linux-arm64 win-x64 win-arm64` to the release job's `fetch-natives.sh` list.
 4. **Tests:** `tests/Platform.Maui.Impeller.Tests` has the accessibility tests; the rest of `tests/Platform.Maui.Skia.Tests` that needs no GPU (layout, text, paths) is still to copy.
