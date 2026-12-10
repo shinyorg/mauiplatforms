@@ -84,7 +84,15 @@ public class TvImageLoader : ITvImageLoader
     static UIImage? Decode(NSData data)
     {
         var image = UIImage.LoadFromData(data);
-        return image?.GetImageByPreparingForDisplay() ?? image;
+        try
+        {
+            return image?.GetImageByPreparingForDisplay() ?? image;
+        }
+        catch (UIKitThreadAccessException)
+        {
+            // the binding's debug-build UI thread check rejects this thread-safe call off the main thread
+            return image;
+        }
     }
 }
 
