@@ -224,6 +224,10 @@ function attachPointer() {
     canvas.addEventListener('pointercancel', e => { send(3, e); });
     canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') send(4, e); });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
+    // iOS Safari still sends the compatibility mousedown after a tap (preventDefault on pointerdown doesn't stop it),
+    // and its default action focuses the canvas: that blurred the text input the press had just focused, so the
+    // keyboard closed as soon as it opened. The pointerdown handler does the focusing.
+    canvas.addEventListener('mousedown', e => e.preventDefault());
     canvas.addEventListener('wheel', e => {
         const r = canvas.getBoundingClientRect();
         // Lines and pages become pixels.
