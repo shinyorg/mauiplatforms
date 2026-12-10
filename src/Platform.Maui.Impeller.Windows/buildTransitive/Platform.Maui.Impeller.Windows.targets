@@ -1,0 +1,81 @@
+<Project>
+  <!--
+    The Impeller Windows (Win32) host's build support for apps.
+
+    The app's identity for IAppInfo goes through runtimeconfig.json (AppContext.GetData) rather than assembly
+    attributes, which only reflection could read.
+  -->
+  <ItemGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
+    <RuntimeHostConfigurationOption Include="Platform.Maui.Impeller.ApplicationTitle" Value="$(ApplicationTitle)" Condition="'$(ApplicationTitle)' != ''" />
+    <RuntimeHostConfigurationOption Include="Platform.Maui.Impeller.ApplicationId" Value="$(ApplicationId)" Condition="'$(ApplicationId)' != ''" />
+    <RuntimeHostConfigurationOption Include="Platform.Maui.Impeller.ApplicationDisplayVersion" Value="$(ApplicationDisplayVersion)" Condition="'$(ApplicationDisplayVersion)' != ''" />
+    <RuntimeHostConfigurationOption Include="Platform.Maui.Impeller.ApplicationVersion" Value="$(ApplicationVersion)" Condition="'$(ApplicationVersion)' != ''" />
+  </ItemGroup>
+
+  <!--
+    MAUI resources: an app's MauiImage, MauiFont and MauiAsset items, as a MAUI single project lists them, are copied next
+    to the executable, where the host loads them by name: fonts by file name (ConfigureFonts), images by name ("logo.png"
+    finds logo.svg: SVGs are drawn as SVG, not rasterized), raw assets by their LogicalName
+    (FileSystem.OpenAppPackageFileAsync). A project that lists none gets nothing.
+  -->
+  <ItemGroup>
+    <AvailableItemName Include="MauiAsset" />
+    <AvailableItemName Include="MauiImage" />
+    <AvailableItemName Include="MauiFont" />
+  </ItemGroup>
+
+  <Target Name="_MauiImpellerWindowsResources" BeforeTargets="AssignTargetPaths"
+          Condition="'$(UseMaui)' != 'true' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
+    <ItemGroup>
+      <_MauiImpellerWindowsResource Include="@(MauiImage->Distinct())">
+        <MauiImpellerPath Condition="'%(MauiImage.Link)' != ''">$([System.IO.Path]::GetFileNameWithoutExtension('%(MauiImage.Link)'))%(MauiImage.Extension)</MauiImpellerPath>
+        <MauiImpellerPath Condition="'%(MauiImage.Link)' == ''">%(MauiImage.Filename)%(MauiImage.Extension)</MauiImpellerPath>
+      </_MauiImpellerWindowsResource>
+      <_MauiImpellerWindowsResource Include="@(MauiFont->Distinct())">
+        <MauiImpellerPath>%(Filename)%(Extension)</MauiImpellerPath>
+      </_MauiImpellerWindowsResource>
+      <_MauiImpellerWindowsResource Include="@(MauiAsset->Distinct())">
+        <MauiImpellerPath Condition="'%(MauiAsset.LogicalName)' != ''">%(MauiAsset.LogicalName)</MauiImpellerPath>
+        <MauiImpellerPath Condition="'%(MauiAsset.LogicalName)' == ''">%(MauiAsset.RecursiveDir)%(MauiAsset.Filename)%(MauiAsset.Extension)</MauiImpellerPath>
+      </_MauiImpellerWindowsResource>
+      <None Include="@(_MauiImpellerWindowsResource)">
+        <Link>%(_MauiImpellerWindowsResource.MauiImpellerPath)</Link>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </None>
+    </ItemGroup>
+  </Target>
+
+  <!-- The SVG MauiImages, by name, so the backend asks for name.svg when the app says "name.png" (ImpellerImages.VectorImages). -->
+  <Target Name="_MauiImpellerWindowsVectorImages" BeforeTargets="_GenerateRuntimeConfigurationFilesInputCache;GenerateBuildRuntimeConfigurationFiles"
+          Condition="('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and '$(UseMaui)' != 'true' and '@(MauiImage)' != ''">
+    <ItemGroup>
+      <_MauiImpellerWindowsVectorImage Include="@(MauiImage->Distinct())" Condition="'%(Extension)' == '.svg'">
+        <ImageName Condition="'%(MauiImage.Link)' != ''">$([System.IO.Path]::GetFileNameWithoutExtension('%(MauiImage.Link)'))</ImageName>
+        <ImageName Condition="'%(MauiImage.Link)' == ''">%(MauiImage.Filename)</ImageName>
+      </_MauiImpellerWindowsVectorImage>
+      <RuntimeHostConfigurationOption Include="Platform.Maui.Impeller.VectorImages" Value="@(_MauiImpellerWindowsVectorImage->'%(ImageName)')" Condition="'@(_MauiImpellerWindowsVectorImage)' != ''" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    impeller.dll and ANGLE (libEGL.dll, libGLESv2.dll) next to the executable: the app's RuntimeIdentifier's (win-x64 or
+    win-arm64), else the build machine's architecture.
+  -->
+  <Target Name="_ImpellerAddWindowsNatives" BeforeTargets="AssignTargetPaths"
+          Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
+    <PropertyGroup>
+      <!-- The native package (Platform.Maui.Impeller.Native.Windows) sets ImpellerNativeRoot; this repo uses artifacts/impeller. -->
+      <ImpellerNativeRoot Condition="'$(ImpellerNativeRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../artifacts/impeller'))</ImpellerNativeRoot>
+      <_ImpellerWindowsRid>$(RuntimeIdentifier)</_ImpellerWindowsRid>
+      <_ImpellerWindowsRid Condition="'$(_ImpellerWindowsRid)' == '' and '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64'">win-arm64</_ImpellerWindowsRid>
+      <_ImpellerWindowsRid Condition="'$(_ImpellerWindowsRid)' == ''">win-x64</_ImpellerWindowsRid>
+      <_ImpellerWindowsLib>$(ImpellerNativeRoot)/$(_ImpellerWindowsRid)/lib</_ImpellerWindowsLib>
+    </PropertyGroup>
+    <ItemGroup>
+      <_ImpellerWindowsNative Include="$(_ImpellerWindowsLib)/impeller.dll;$(_ImpellerWindowsLib)/libEGL.dll;$(_ImpellerWindowsLib)/libGLESv2.dll" />
+      <None Include="@(_ImpellerWindowsNative)" Condition="Exists('%(FullPath)')" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+    <Warning Condition="!Exists('$(_ImpellerWindowsLib)/impeller.dll') and $(_ImpellerWindowsRid.StartsWith('win'))" Text="impeller.dll wasn't found at $(_ImpellerWindowsLib): run eng/impeller/fetch-natives.sh $(_ImpellerWindowsRid)." />
+  </Target>
+</Project>

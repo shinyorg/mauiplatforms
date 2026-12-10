@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <PackageId>Platform.Maui.Impeller.Native.Windows</PackageId>
+        <Description>Flutter's Impeller (impeller.dll, OpenGL ES) and Google's ANGLE (libEGL.dll, libGLESv2.dll: OpenGL ES on Direct3D 11) for win-x64 and win-arm64, for Platform.Maui.Impeller.Windows, built from upstream flutter/flutter with the Platform.Maui.Impeller patches.</Description>
+        <ImpellerNativeLicenseRid>win-x64</ImpellerNativeLicenseRid>
+    </PropertyGroup>
+    <Import Project="../Platform.Maui.Impeller.Native/Platform.Maui.Impeller.Native.props" />
+
+    <ItemGroup>
+        <_ImpellerNative Include="$(ImpellerArtifacts)/win-x64/lib/*.dll" PackagePath="native/win-x64/lib" />
+        <_ImpellerNative Include="$(ImpellerArtifacts)/win-arm64/lib/*.dll" PackagePath="native/win-arm64/lib" />
+        <None Include="@(_ImpellerNative)" Pack="true" />
+    </ItemGroup>
+
+</Project>
