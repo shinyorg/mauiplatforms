@@ -146,8 +146,6 @@ static class TvOSImageDecoder
 
     public static CGImage? ToCGImage(IImage image)
     {
-        if (image is TvOSImage tvImage)
-            return tvImage.PlatformRepresentation.CGImage;
         return Images.GetValue(image, static key => new Decoded(Decode(key))).Image;
     }
 
@@ -155,14 +153,31 @@ static class TvOSImageDecoder
     {
         try
         {
+            if (image is TvOSImage tvImage)
+                return Upright(tvImage.PlatformRepresentation);
             var bytes = image is Microsoft.Maui.Graphics.Platform.PlatformImage platform ? platform.Bytes : Encode(image);
-            return TvOSImage.FromBytes(bytes)?.PlatformRepresentation.CGImage;
+            var decoded = TvOSImage.FromBytes(bytes)?.PlatformRepresentation;
+            return decoded == null ? null : Upright(decoded);
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"[maui-tvos] GraphicsView image could not be decoded: {ex.Message}");
             return null;
         }
+    }
+
+    /// <summary>
+    /// The image's pixels turned the way it's meant to be seen. A CGImage is the pixels as stored; a photo's EXIF
+    /// orientation lives on the UIImage, so it's applied here (once, as the decoded image is cached).
+    /// </summary>
+    static CGImage? Upright(UIImage image)
+    {
+        if (image.Orientation == UIImageOrientation.Up || image.CGImage == null)
+            return image.CGImage;
+        var format = new UIGraphicsImageRendererFormat { Scale = image.CurrentScale, Opaque = false };
+        using var renderer = new UIGraphicsImageRenderer(image.Size, format);
+        var upright = renderer.CreateImage(_ => image.Draw(CGPoint.Empty));
+        return upright.CGImage;
     }
 
     static byte[] Encode(IImage image)

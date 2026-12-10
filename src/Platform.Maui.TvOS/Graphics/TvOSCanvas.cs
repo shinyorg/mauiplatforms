@@ -257,11 +257,10 @@ public sealed class TvOSCanvas : ICanvas
 
     /// <summary>
     /// A drop shadow under everything drawn after it, until the state is restored or the shadow is cleared with a
-    /// null or transparent colour. The offset and blur are in the canvas' user space, so they follow the drawable's
-    /// transforms as on MAUI's other platforms. CoreGraphics takes them in the context's base space, which ignores the
-    /// transform, so they are converted: through the transforms applied since <see cref="Begin"/>, then into base
-    /// space, which UIKit sets up in points with y growing downwards like the user space (so a positive height casts
-    /// the shadow down, as on MAUI's other platforms, at 1x and 2x alike).
+    /// null or transparent colour. As on MAUI's iOS canvas, the offset and blur grow and shrink with the drawable's
+    /// scale but don't turn with its rotation: a shadow always falls the same way on screen. CoreGraphics takes them in
+    /// the context's base space, which UIKit sets up in points with y growing downwards like the user space, so a
+    /// positive height casts the shadow down at 1x and 2x alike.
     /// </summary>
     public void SetShadow(SizeF offset, float blur, Color color)
     {
@@ -272,14 +271,13 @@ public sealed class TvOSCanvas : ICanvas
             return;
         }
 
-        // The drawable's own transform: the CTM now, relative to the CTM drawing began with.
+        // The drawable's own transform (the CTM now, relative to the CTM drawing began with): only its scale applies.
         var transform = CGAffineTransform.Multiply(_context.GetCTM(), _beginTransform.Invert());
-        var userOffset = transform.TransformSize(new CGSize(offset.Width, offset.Height));
-        var scale = Math.Sqrt(Math.Abs(transform.A * transform.D - transform.B * transform.C));
+        var scale = (nfloat)Math.Sqrt(Math.Abs(transform.A * transform.D - transform.B * transform.C));
 
         _state.HasShadow = true;
         using var cgColor = ToCGColor(color);
-        _context.SetShadow(new CGSize(userOffset.Width, userOffset.Height), (nfloat)(blur * scale), cgColor);
+        _context.SetShadow(new CGSize(offset.Width * scale, offset.Height * scale), blur * scale, cgColor);
     }
 
     // The CTM when drawing began (UIKit's y-down flip at the screen scale, plus wherever the context was translated
@@ -477,11 +475,10 @@ public sealed class TvOSCanvas : ICanvas
         var font = TvOSGraphicsFonts.Get(_state.Font, _state.FontSize);
         using var paragraph = Paragraph(HorizontalAlignment.Left, 0);
         using var text = new NSMutableAttributedString(value.Text, TextAttributes(font, paragraph));
-        if (value.Runs != null)
-        {
-            foreach (var run in value.Runs.Where(r => r.Length > 0 && r.Start >= 0 && r.Start + r.Length <= value.Text.Length))
-                ApplyRun(text, run);
-        }
+        var runs = (value.Runs ?? []).Where(r => r.Length > 0 && r.Start >= 0 && r.Start + r.Length <= value.Text.Length).ToList();
+        foreach (var run in runs)
+            ApplyRun(text, run);
+        AddListMarkers(text, value.Text, runs, font);
         DrawInRect(text, new CGRect(x, y, width, height), VerticalAlignment.Top, TextFlow.ClipBounds);
     }
 
@@ -518,6 +515,61 @@ public sealed class TvOSCanvas : ICanvas
             text.AddAttribute(UIStringAttributeKey.UnderlineStyle, NSNumber.FromInt32((int)NSUnderlineStyle.Single), range);
         if (Flag(Microsoft.Maui.Graphics.Text.TextAttribute.Strikethrough))
             text.AddAttribute(UIStringAttributeKey.StrikethroughStyle, NSNumber.FromInt32((int)NSUnderlineStyle.Single), range);
+
+        // superscript and subscript: smaller, raised or lowered off the baseline
+        var superscript = Flag(Microsoft.Maui.Graphics.Text.TextAttribute.Superscript);
+        var subscript = Flag(Microsoft.Maui.Graphics.Text.TextAttribute.Subscript);
+        if (superscript || subscript)
+        {
+            var size = (float.TryParse(sizeText, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s2) ? s2 : _state.FontSize);
+            var runFont = TvOSGraphicsFonts.Get(_state.Font, size * 0.7f);
+            text.AddAttribute(UIStringAttributeKey.Font, runFont, range);
+            text.AddAttribute(UIStringAttributeKey.BaselineOffset, NSNumber.FromFloat(superscript ? size * 0.35f : -size * 0.15f), range);
+        }
+    }
+
+    /// <summary>
+    /// Bulleted lists: each line of an UnorderedList run starts with its marker (the run's Marker attribute, or a
+    /// bullet) and wraps under its text rather than under the marker. Inserted last to first, so the runs' positions
+    /// stay valid while the text grows.
+    /// </summary>
+    static void AddListMarkers(NSMutableAttributedString text, string source, IReadOnlyList<Microsoft.Maui.Graphics.Text.IAttributedTextRun> runs, UIFont font)
+    {
+        var inserts = new List<(int At, string Marker)>();
+        foreach (var run in runs.Where(r => r.Attributes != null && r.Attributes.TryGetValue(Microsoft.Maui.Graphics.Text.TextAttribute.UnorderedList, out var on) && bool.TryParse(on, out var isOn) && isOn))
+        {
+            var marker = run.Attributes!.TryGetValue(Microsoft.Maui.Graphics.Text.TextAttribute.Marker, out var m) && !string.IsNullOrEmpty(m) ? m : "•";
+            var end = run.Start + run.Length;
+            var lineStarts = Enumerable.Range(run.Start, run.Length)
+                .Where(i => i == 0 || source[i - 1] == '\n')
+                .Where(i => i < end && source[i] != '\n');
+            inserts.AddRange(lineStarts.Select(i => (i, marker)));
+        }
+        if (inserts.Count == 0)
+            return;
+
+        var indent = (nfloat)Math.Ceiling(new NSString("• ").GetSizeUsingAttributes(new UIStringAttributes { Font = font }).Width * 1.6);
+        foreach (var (at, marker) in inserts.Distinct().OrderByDescending(i => i.At))
+        {
+            var range = new NSRange(at, 0);
+            var attributes = text.GetAttributes(Math.Min(at, Math.Max(0, (nint)text.Length - 1)), out _);
+            using var prefix = new NSAttributedString($"{marker}\t", attributes);
+            text.Replace(range, prefix);
+        }
+
+        foreach (var (at, _) in inserts)
+        {
+            // the paragraph (in the grown text) of each list line: a hanging indent and a tab stop at the text
+            var paragraph = new NSMutableParagraphStyle
+            {
+                HeadIndent = indent,
+                FirstLineHeadIndent = 0,
+                TabStops = [new NSTextTab(UITextAlignment.Left, indent, new NSDictionary())],
+            };
+            var shifted = at + inserts.Distinct().Where(i => i.At < at).Sum(i => i.Marker.Length + 1);
+            var paragraphRange = new NSString(text.Value).GetParagraphRange(new NSRange(Math.Min(shifted, Math.Max(0, (nint)text.Length - 1)), 0));
+            text.AddAttribute(UIStringAttributeKey.ParagraphStyle, paragraph, paragraphRange);
+        }
     }
 
     void DrawInRect(NSAttributedString text, CGRect rect, VerticalAlignment verticalAlignment, TextFlow textFlow)

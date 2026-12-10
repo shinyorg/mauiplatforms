@@ -42,6 +42,16 @@ public class TvOSGraphicsView : UIView, ITvOSFocusableView
 
     public Action<bool>? FocusChanged { get; set; }
 
+    /// <summary>
+    /// The touch interaction a Select press stands for: StartInteraction when Select goes down, EndInteraction when it
+    /// comes up, at the view's centre (the remote has no pointer). Set by the handler.
+    /// </summary>
+    public Action<Graphics.PointF, bool>? SelectInteraction { get; set; }
+
+    static bool IsSelect(NSSet<UIPress> presses) => presses.ToArray().Any(p => p.Type == UIPressType.Select);
+
+    Graphics.PointF Centre => new((float)(Bounds.Width / 2), (float)(Bounds.Height / 2));
+
     /// <summary>What the view draws.</summary>
     public IDrawable? Drawable
     {
@@ -144,12 +154,16 @@ public class TvOSGraphicsView : UIView, ITvOSFocusableView
 
     public override void PressesBegan(NSSet<UIPress> presses, UIPressesEvent evt)
     {
+        if (Focused && IsSelect(presses))
+            SelectInteraction?.Invoke(Centre, true);
         if (!TvOSFocusableBehavior.HandlePressesBegan(this, presses, PrimaryAction))
             base.PressesBegan(presses, evt);
     }
 
     public override void PressesEnded(NSSet<UIPress> presses, UIPressesEvent evt)
     {
+        if (Focused && IsSelect(presses))
+            SelectInteraction?.Invoke(Centre, false);
         if (!TvOSFocusableBehavior.HandlePressesEnded(this, presses, PrimaryAction))
             base.PressesEnded(presses, evt);
     }

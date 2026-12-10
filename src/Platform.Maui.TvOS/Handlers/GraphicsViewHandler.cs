@@ -8,8 +8,10 @@ namespace Microsoft.Maui.Platform.TvOS.Handlers;
 /// CoreGraphics through <see cref="TvOSCanvas"/>. The background is painted by the canvas, under the drawable, so
 /// gradients and other paints work and nothing is layered over the drawing.
 /// <para>
-/// The remote has no pointer, so the touch and hover interactions (<c>StartInteraction</c>...) never fire. A
-/// GraphicsView with a TapGestureRecognizer is focusable and raises the tap on Select, like any other tvOS view.
+/// The remote has no pointer. A GraphicsView with a TapGestureRecognizer is focusable and raises the tap on Select,
+/// like any other tvOS view, and Select also stands in for a touch at its centre: <c>StartInteraction</c> when it goes
+/// down, <c>EndInteraction</c> when it comes up, so drawables that react to touches react to the remote. Hover has no
+/// equivalent on a TV.
 /// </para>
 /// </summary>
 public partial class GraphicsViewHandler : TvOSViewHandler<IGraphicsView, TvOSGraphicsView>
@@ -35,6 +37,26 @@ public partial class GraphicsViewHandler : TvOSViewHandler<IGraphicsView, TvOSGr
     // No natural size: TvOSGraphicsView.SizeThatFits is zero, so the view measures as its Width/HeightRequest (or
     // zero) and layout gives it the rest.
     protected override TvOSGraphicsView CreatePlatformView() => new();
+
+    protected override void ConnectHandler(TvOSGraphicsView platformView)
+    {
+        base.ConnectHandler(platformView);
+        platformView.SelectInteraction = (point, down) =>
+        {
+            if (VirtualView is not { } view)
+                return;
+            if (down)
+                view.StartInteraction([point]);
+            else
+                view.EndInteraction([point], true);
+        };
+    }
+
+    protected override void DisconnectHandler(TvOSGraphicsView platformView)
+    {
+        platformView.SelectInteraction = null;
+        base.DisconnectHandler(platformView);
+    }
 
     public static void MapDrawable(GraphicsViewHandler handler, IGraphicsView graphicsView) =>
         handler.PlatformView.Drawable = graphicsView.Drawable;

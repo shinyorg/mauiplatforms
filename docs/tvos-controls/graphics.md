@@ -76,10 +76,11 @@ new Animation(v => { ring.Progress = (float)v; view.Invalidate(); }).Commit(view
 | Transforms | `Translate`, `Scale`, `Rotate` (with or without a centre), `ConcatenateTransform` |
 | State | `SaveState`, `RestoreState`, `ResetState` |
 | Compositing | `Alpha`, `Antialias`, every `BlendMode` (CoreGraphics has all of them) |
-| Shadows | `SetShadow`: a positive offset casts down and right. The offset and blur follow the canvas transform |
-| Text | `DrawString` on a baseline (left, centre, right), `DrawString` in a rectangle (9 alignments, word wrap, clip or overflow, line spacing), `DrawText` with attributed runs (bold, italic, underline, strikethrough, colour, background, font, size) |
+| Shadows | `SetShadow`: a positive offset casts down and right. As on MAUI's iOS canvas, the offset and blur scale with the canvas transform but don't rotate with it, so a shadow falls the same way on screen |
+| Text | `DrawString` on a baseline (left, centre, right), `DrawString` in a rectangle (9 alignments, word wrap, clip or overflow, line spacing), `DrawText` with attributed runs (bold, italic, underline, strikethrough, colour, background, font, size, superscript, subscript, bulleted lists with the run's marker and a hanging indent) |
 | Fonts | The default font ("Arial"), "System", "sans-serif" and no name all map to the system font (SF Pro) at the `IFont` weight and style. Other names go through `UIFont.FromName` |
-| Images | `DrawImage` of a `TvOSImage`, of Microsoft.Maui.Graphics' byte-backed `PlatformImage`, or of any `IImage` that can `Save` itself. Each is decoded once |
+| Images | `DrawImage` of a `TvOSImage`, of Microsoft.Maui.Graphics' byte-backed `PlatformImage`, or of any `IImage` that can `Save` itself. Each is decoded once, turned upright by its EXIF orientation |
+| Input | Select on a focused GraphicsView (one with a TapGestureRecognizer) stands in for a touch at its centre: `StartInteraction` on press, `EndInteraction` on release, as well as the tap |
 | Measuring | `GetStringSize` and `IStringSizeService` |
 
 The canvas test sheet (`graphics-canvas` in SampleTv) was compared with the same drawable on MAUI's iOS
@@ -131,15 +132,17 @@ These are verified in SampleTv's `shiny-drawn` demo, with Shiny.Maui.Controls 3.
   the demo fires from one of its own elements.
 - **Taps and drags.** Controls driven by touch input inside a GraphicsView (`SignaturePad`, `ScratchCard`, the
   `ColorPicker` spectrum, `ImageEditor` gestures) draw, but can't be used with the Siri Remote.
-- **Confetti triggers.** `Confetti.Trigger="Tap"` adds a TapGestureRecognizer, which makes the view focusable, and
-  Select raises the tap with no touch point. This isn't verified in the demo, which fires through `IConfettiService`.
+## Platform limits
 
-## Gaps
+These follow from tvOS or from Microsoft.Maui.Graphics itself, not from this canvas:
 
-- **Text.** `DrawText` lays out from the top-left of its rectangle; lists, superscript and subscript runs are not
-  styled. `GetStringSize` ignores the alignment arguments, as on iOS.
-- **Images.** An image's EXIF orientation is ignored by `DrawImage`: images are drawn as their pixels are stored.
-- **Shadows.** The offset and blur follow the whole canvas transform, rotation included. MAUI on iOS scales them but
-  doesn't rotate them.
-- **Right-to-left.** `FlowDirection` doesn't mirror a drawable, as on MAUI's other platforms.
-- **Input.** GraphicsView pointer interactions (`StartInteraction`, hover) never fire: there's no pointer on Apple TV.
+- **`PlatformImage.Resize` / `Downsize`.** Microsoft.Maui.Graphics ships no tvOS build. Its platform-neutral
+  `PlatformImage` throws `PlatformNotSupportedException` for these, and it's MAUI's own type. Load images through
+  `IImageLoadingService` (above) to get a `TvOSImage`, which resizes.
+- **Hover.** There's no pointer on Apple TV, so `StartHoverInteraction` and the other hover events have nothing to
+  come from. Select stands in for touches; see Input above.
+- **Right-to-left.** `FlowDirection` doesn't mirror a drawable, which is MAUI's behaviour on every platform.
+- **`GetStringSize`** ignores the alignment arguments, as on iOS.
+
+`backend-canvas` in SampleTv checks the text, shadows, orientation and Select interactions, driven with the remote by
+`tools/tv-remote.sh backend-canvas "select;shot:after"`.
