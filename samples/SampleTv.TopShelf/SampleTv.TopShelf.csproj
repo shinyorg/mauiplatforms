@@ -19,6 +19,15 @@
     </PropertyGroup>
 
     <!--
+        Trim the extension fully. A CoreCLR simulator build doesn't trim by default, which put the whole BCL and an
+        untrimmed Microsoft.tvOS.dll (15 MB) in the appex: 43 MB for an extension that reads one JSON file. The code
+        here and in Shiny.Maui.Controls.TvOS.TopShelf is trim-safe (source-generated JSON, no reflection).
+    -->
+    <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+        <MtouchLink>Full</MtouchLink>
+    </PropertyGroup>
+
+    <!--
         The App Group entitlement makes the build look for a provisioning profile, which the simulator doesn't need
         (it signs ad hoc and takes the entitlements as they are). A device build needs a profile with the App Group, as usual.
         A target, because RuntimeIdentifier isn't known yet when the project body is evaluated.
