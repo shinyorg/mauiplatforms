@@ -175,7 +175,7 @@ public abstract class WebImpellerApplication : ImpellerMauiApplication
 
 /// <summary>The page as the app's one window: the canvas, its renderer, and the input it receives.</summary>
 [SupportedOSPlatform("browser")]
-public sealed class WebImpellerWindowHost : IImpellerWindowHost, IImpellerFullScreenWindowHost
+public sealed class WebImpellerWindowHost : IImpellerWindowHost, IImpellerNativeViews, IImpellerFullScreenWindowHost
 {
 	readonly WebImpellerApplication _application;
 	IWebRenderer? _renderer;
@@ -482,7 +482,13 @@ public sealed class WebImpellerWindowHost : IImpellerWindowHost, IImpellerFullSc
 	public IImpellerClipboard Clipboard { get; } = new WebClipboard();
 
 	/// <summary>Web content in iframes over the canvas.</summary>
+	public IImpellerWebView? CreateWebView() => new WebViewFrame();
 
+	public IImpellerHybridWebView? CreateHybridWebView() => new WebHybridFrame();
+
+	/// <summary>An HTML element (a JSObject) floated over the canvas where its node is.</summary>
+	public IImpellerNativeView? CreatePlatformView(object platformView)
+		=> platformView is JSObject element ? new WebAdoptedElement(element) : null;
 
 	/// <summary>The page can't close itself.</summary>
 	public void Close()

@@ -23,6 +23,7 @@
         <AndroidAsset Include="..\..\SampleWeb\Resources\Fonts\*.ttf" Link="Assets\%(Filename)%(Extension)" />
         <AndroidAsset Include="..\..\SampleWeb\Resources\Images\*" Link="Assets\%(Filename)%(Extension)" />
         <AndroidAsset Include="..\..\SampleWeb\Resources\Raw\*.*" Link="Assets\%(Filename)%(Extension)" />
+        <AndroidAsset Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="Assets\hybrid\%(Filename)%(Extension)" />
         <!-- The agent page's AG-UI recordings, opened as app package files. -->
         <AndroidAsset Include="..\SampleImpeller.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="Assets\AgentRecordings\%(Filename)%(Extension)" />
     </ItemGroup>
