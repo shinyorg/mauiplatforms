@@ -202,3 +202,27 @@ sealed class SemanticScreenReaderImplementation : ISemanticScreenReader
 {
 	public void Announce(string text) => System.Diagnostics.Debug.WriteLine("[maui-impeller] Announce: " + text);
 }
+
+/// <summary>
+/// No media picker yet (IFileOpenDialog is to come): capture isn't supported and picking throws
+/// <see cref="FeatureNotSupportedException"/>, which apps can catch, instead of .NET MAUI's portable implementation,
+/// which throws even from <see cref="IsCaptureSupported"/>.
+/// </summary>
+sealed class MediaPickerImplementation : Microsoft.Maui.Media.IMediaPicker
+{
+	public bool IsCaptureSupported => false;
+
+	static Task<T> NotSupported<T>() => Task.FromException<T>(new FeatureNotSupportedException("The media picker isn't implemented on the Impeller Windows host yet."));
+
+	public Task<Microsoft.Maui.Storage.FileResult?> PickPhotoAsync(Microsoft.Maui.Media.MediaPickerOptions? options = null) => NotSupported<Microsoft.Maui.Storage.FileResult?>();
+
+	public Task<List<Microsoft.Maui.Storage.FileResult>> PickPhotosAsync(Microsoft.Maui.Media.MediaPickerOptions? options = null) => NotSupported<List<Microsoft.Maui.Storage.FileResult>>();
+
+	public Task<Microsoft.Maui.Storage.FileResult?> CapturePhotoAsync(Microsoft.Maui.Media.MediaPickerOptions? options = null) => NotSupported<Microsoft.Maui.Storage.FileResult?>();
+
+	public Task<Microsoft.Maui.Storage.FileResult?> PickVideoAsync(Microsoft.Maui.Media.MediaPickerOptions? options = null) => NotSupported<Microsoft.Maui.Storage.FileResult?>();
+
+	public Task<List<Microsoft.Maui.Storage.FileResult>> PickVideosAsync(Microsoft.Maui.Media.MediaPickerOptions? options = null) => NotSupported<List<Microsoft.Maui.Storage.FileResult>>();
+
+	public Task<Microsoft.Maui.Storage.FileResult?> CaptureVideoAsync(Microsoft.Maui.Media.MediaPickerOptions? options = null) => NotSupported<Microsoft.Maui.Storage.FileResult?>();
+}

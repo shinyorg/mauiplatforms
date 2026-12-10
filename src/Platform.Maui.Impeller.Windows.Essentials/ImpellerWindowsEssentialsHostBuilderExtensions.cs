@@ -20,8 +20,9 @@ public static class ImpellerWindowsEssentialsHostBuilderExtensions
 	/// </summary>
 	/// <remarks>
 	/// Every service is registered with a factory, so nothing is activated by reflection. <see cref="IAppInfo"/> comes
-	/// from the host. Services without an implementation here (sensors, geolocation, pickers, text to speech, share)
-	/// keep .NET MAUI's platform-neutral one, which throws when used.
+	/// from the host. MediaPicker reports no capture and throws FeatureNotSupportedException when asked to pick.
+	/// Services without an implementation here (sensors, geolocation, file picker, text to speech, share) keep .NET
+	/// MAUI's platform-neutral one, which throws when used.
 	/// </remarks>
 	public static MauiAppBuilder UseImpellerWindowsEssentials(this MauiAppBuilder builder)
 	{
@@ -39,6 +40,7 @@ public static class ImpellerWindowsEssentialsHostBuilderExtensions
 		services.TryAddSingleton<IBattery>(static _ => new BatteryImplementation());
 		services.TryAddSingleton<IVibration>(static _ => new VibrationImplementation());
 		services.TryAddSingleton<IHapticFeedback>(static _ => new HapticFeedbackImplementation());
+		services.TryAddSingleton<Microsoft.Maui.Media.IMediaPicker>(static _ => new MediaPickerImplementation());
 
 		// Storage
 		services.TryAddSingleton<IPreferences>(static sp => new PreferencesImplementation(WindowsAppPaths.Data(sp.GetRequiredService<IAppInfo>())));
