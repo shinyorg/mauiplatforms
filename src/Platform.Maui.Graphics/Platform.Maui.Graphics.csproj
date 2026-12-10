@@ -34,4 +34,9 @@
     <!-- ZERO reflection, as for the Skia backend. -->
     <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
 
+    <!-- The MAUIGRAPHICS and DRAWN compilation symbols for the apps that use this backend (and its host packages). -->
+    <ItemGroup>
+        <None Include="buildTransitive\Platform.Maui.Graphics.props" Pack="true" PackagePath="build;buildTransitive" />
+    </ItemGroup>
+
 </Project>

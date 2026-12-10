@@ -35,4 +35,9 @@
     <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
     <Import Project="build/NoReflection.props" />
 
+    <!-- The SKIA and DRAWN compilation symbols for the apps that use this backend (and its host packages). -->
+    <ItemGroup>
+        <None Include="buildTransitive\Platform.Maui.Skia.props" Pack="true" PackagePath="build;buildTransitive" />
+    </ItemGroup>
+
 </Project>

@@ -128,3 +128,16 @@ Notes:
 2. Make PingFang's CTFont from the system font (by name) instead of the extracted face.
 3. Partial repaints on Apple (setNeedsDisplayInRect with the damage) and Android (a retained bitmap).
 4. Native glyph runs on Linux (cairo_show_glyphs with a FreeType face) and Windows (DirectWrite), for hinted text.
+
+## Compilation symbols
+
+Apps that reference a Platform.Maui.Graphics package get two compilation symbols: `MAUIGRAPHICS` for code specific to this backend, and
+`DRAWN` for code shared by the drawn backends (Skia, Impeller and Microsoft.Maui.Graphics each define it):
+
+```csharp
+#if MAUIGRAPHICS
+    // only on the Platform.Maui.Graphics backend
+#elif DRAWN
+    // on another drawn backend
+#endif
+```

@@ -54,5 +54,18 @@ your own for those views (`builder.ConfigureMauiHandlers(h => h.AddHandler<TheVi
 `SkiaView.Invalidate()` redraws a node on the next frame, and the input rules for a control that draws itself
 (`HandlesInput`, `Handled` on the press, `YieldsDragToAncestors`) are in the backend's readme.
 
+## Compilation symbols
+
+Apps that reference a Platform.Maui.Skia package get two compilation symbols: `SKIA` for code specific to this backend, and
+`DRAWN` for code shared by the drawn backends (Skia, Impeller and Microsoft.Maui.Graphics each define it):
+
+```csharp
+#if SKIA
+    // only on the Platform.Maui.Skia backend
+#elif DRAWN
+    // on another drawn backend
+#endif
+```
+
 This is a beta release, so expect gaps and changes between versions. You'll find the full documentation, the sample
 gallery and the status of each feature at https://github.com/shinyorg/mauiplatforms/tree/main/docs/skia.

@@ -1,0 +1,10 @@
+<Project>
+  <!--
+    Compilation symbols for apps on the Skia-drawn backend: `#if SKIA` for code specific to it, and `#if DRAWN` for code
+    shared by the drawn backends (Skia, Impeller, Microsoft.Maui.Graphics). Every host package depends on this package,
+    so an app gets them from whichever host it references.
+  -->
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);SKIA;DRAWN</DefineConstants>
+  </PropertyGroup>
+</Project>

@@ -85,4 +85,15 @@
         <!-- And the Impeller packages theirs. -->
         <None Include="$(MSBuildThisFileDirectory)docs/impeller/nuget-readme.md" Pack="true" PackagePath="\readme.md" Condition="$(MSBuildProjectName.StartsWith('Platform.Maui.Impeller'))" />
     </ItemGroup>
+    <!--
+        The drawn backends' compilation symbols for this repository's own projects (apps on the packages get them from
+        each backend's buildTransitive props): SKIA, IMPELLER or MAUIGRAPHICS, plus DRAWN for all three. Their libraries,
+        integration libraries, samples and web runner renderers.
+    -->
+    <PropertyGroup>
+        <_DrawnBackendSymbol Condition="$(MSBuildProjectName.StartsWith('Platform.Maui.Skia')) Or $(MSBuildProjectName.StartsWith('SampleSkia')) Or ($(MSBuildProjectName.StartsWith('Shiny.Maui.Controls')) And $(MSBuildProjectName.Contains('.Skia'))) Or '$(MSBuildProjectName)' == 'Runner.Skia'">SKIA</_DrawnBackendSymbol>
+        <_DrawnBackendSymbol Condition="$(MSBuildProjectName.StartsWith('Platform.Maui.Impeller')) Or $(MSBuildProjectName.StartsWith('SampleImpeller')) Or $(MSBuildProjectName.StartsWith('ImpellerSmoke')) Or ($(MSBuildProjectName.StartsWith('Shiny.Maui.Controls')) And $(MSBuildProjectName.Contains('.Impeller'))) Or '$(MSBuildProjectName)' == 'Runner.Impeller'">IMPELLER</_DrawnBackendSymbol>
+        <_DrawnBackendSymbol Condition="$(MSBuildProjectName.StartsWith('Platform.Maui.Graphics')) Or $(MSBuildProjectName.StartsWith('SampleGraphics')) Or ($(MSBuildProjectName.StartsWith('Shiny.Maui.Controls')) And $(MSBuildProjectName.Contains('.Graphics'))) Or '$(MSBuildProjectName)' == 'Runner.Graphics'">MAUIGRAPHICS</_DrawnBackendSymbol>
+        <DefineConstants Condition="'$(_DrawnBackendSymbol)' != ''">$(DefineConstants);$(_DrawnBackendSymbol);DRAWN</DefineConstants>
+    </PropertyGroup>
 </Project>

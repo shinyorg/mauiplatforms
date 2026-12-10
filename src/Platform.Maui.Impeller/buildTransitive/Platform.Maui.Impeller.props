@@ -1,0 +1,10 @@
+<Project>
+  <!--
+    Compilation symbols for apps on the Impeller-drawn backend: `#if IMPELLER` for code specific to it, and `#if DRAWN` for code
+    shared by the drawn backends (Skia, Impeller, Microsoft.Maui.Graphics). Every host package depends on this package,
+    so an app gets them from whichever host it references.
+  -->
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);IMPELLER;DRAWN</DefineConstants>
+  </PropertyGroup>
+</Project>

@@ -28,6 +28,19 @@ return builder.Build();
 `OperatingSystem.IsImpeller()` returns true once a host's `UseMauiAppImpeller...` has run, so shared code can tell it
 is on the Impeller backend.
 
+## Compilation symbols
+
+Apps that reference a Platform.Maui.Impeller package get two compilation symbols: `IMPELLER` for code specific to this backend, and
+`DRAWN` for code shared by the drawn backends (Skia, Impeller and Microsoft.Maui.Graphics each define it):
+
+```csharp
+#if IMPELLER
+    // only on the Platform.Maui.Impeller backend
+#elif DRAWN
+    // on another drawn backend
+#endif
+```
+
 There's no SkiaSharp in an Impeller app. The backend uses no reflection and is trim and AOT friendly. It doesn't
 include web views (WebView, HybridWebView), which show a placeholder.
 
