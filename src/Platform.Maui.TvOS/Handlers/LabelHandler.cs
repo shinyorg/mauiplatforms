@@ -104,8 +104,8 @@ public partial class LabelHandler : TvOSViewHandler<ILabel, TvOSLabel>
 
     public static void MapTextColor(LabelHandler handler, ILabel label)
     {
-        if (label.TextColor != null)
-            handler.PlatformView.TextColor = label.TextColor.ToPlatformColor();
+        // a cleared colour goes back to the label's default, not the last colour it was given
+        handler.PlatformView.TextColor = label.TextColor?.ToPlatformColor() ?? UIColor.White;
         if (handler.PlatformView.AttributedText != null)
             MapText(handler, label);
     }

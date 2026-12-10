@@ -76,7 +76,8 @@ public class AdaptedGlassPage : ContentPage
             "The Quiet Hour and the Lighthouse at the End of the World",
             "Big Little Kitchen: Holiday Special",
         ];
-        var row = new HorizontalStackLayout { Spacing = 40 };
+        // no side padding: a tvOS scroll view already insets its content by the title-safe margin (80)
+        var row = new HorizontalStackLayout { Spacing = 40, Padding = new Thickness(0, 24) };
         View? focusCard = null;
         for (var i = 0; i < titles.Length; i++)
         {
@@ -95,11 +96,17 @@ public class AdaptedGlassPage : ContentPage
         {
             Spacing = 20,
             VerticalOptions = LayoutOptions.End,
-            Padding = new Thickness(Theme.Gutter, 0, 0, 56),
+            Padding = new Thickness(0, 0, 0, 32),
             Children =
             {
-                new Label { Text = "Titles scroll only while their card has the focus", FontSize = 28, FontAttributes = FontAttributes.Bold, TextColor = Colors.White },
-                row,
+                new Label { Text = "Titles scroll only while their card has the focus", FontSize = 28, FontAttributes = FontAttributes.Bold, TextColor = Colors.White, Margin = new Thickness(Theme.Gutter, 0, 0, 0) },
+                // wider than the screen: the focus engine scrolls the row to the focused card
+                new ScrollView
+                {
+                    Orientation = ScrollOrientation.Horizontal,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Never,
+                    Content = row,
+                },
             },
         };
 

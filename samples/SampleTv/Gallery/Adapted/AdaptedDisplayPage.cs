@@ -133,7 +133,6 @@ public class AdaptedDisplayPage : ContentPage
             RailSpacing = 28,
             ActiveColor = tv.Accent,
             PendingColor = tv.Hairline,
-            IsScrollable = false,
             ItemsSource = new[]
             {
                 new Watched("Episode 1 · Launch", "Watched Monday"),
@@ -150,46 +149,35 @@ public class AdaptedDisplayPage : ContentPage
             }),
         };
 
-        var left = new VerticalStackLayout
-        {
-            Spacing = 18,
-            Children =
-            {
-                AdaptedDemo.Section("Badges"), badges,
-                AdaptedDemo.Section("Pills"), pills,
-                AdaptedDemo.Section("Avatars"), new HorizontalStackLayout { Spacing = 56, Children = { avatars, group } },
-                AdaptedDemo.Section("Chips"), chips,
-            },
-        };
-        var right = new VerticalStackLayout
-        {
-            Spacing = 18,
-            Children =
-            {
-                AdaptedDemo.Section("Button group & state view"), segments, state,
-                AdaptedDemo.Section("Skeleton"), skeleton,
-                AdaptedDemo.Section("Timeline"), timeline,
-            },
-        };
-
+        // two rows, so the chips and the segments share a row: Left and Right move between them
         var columns = new Grid
         {
             ColumnDefinitions = { new(new GridLength(1.1, GridUnitType.Star)), new(GridLength.Star) },
+            RowDefinitions = { new(GridLength.Auto), new(GridLength.Auto) },
             ColumnSpacing = 80,
+            RowSpacing = 18,
         };
-        columns.Add(left, 0);
-        columns.Add(right, 1);
+        columns.Add(Column(
+            AdaptedDemo.Section("Badges"), badges,
+            AdaptedDemo.Section("Pills"), pills,
+            AdaptedDemo.Section("Avatars"), new HorizontalStackLayout { Spacing = 56, Children = { avatars, group } }), 0, 0);
+        columns.Add(Column(
+            AdaptedDemo.Section("Timeline"), timeline,
+            AdaptedDemo.Section("Skeleton"), skeleton), 1, 0);
+        columns.Add(Column(AdaptedDemo.Section("Chips"), chips), 0, 1);
+        columns.Add(Column(AdaptedDemo.Section("Button group & state view"), segments, state), 1, 1);
 
         // SAMPLETV_FOCUS=avatar or chip moves the starting focus there (for snapshots of their focus looks)
         VisualElement start = AdaptedDemo.Mode switch
         {
             "avatar" => (VisualElement)((Layout)avatars.Children[1]).Children[0],
             "chip" => chips,
-            _ => (VisualElement)segments.Children[0],
+            _ => segments.Children.OfType<ShinyButton>().First(),
         };
         AdaptedDemo.FocusOnShown(this, start);
 
-        Content = new VerticalStackLayout
+        // a page ScrollView around a TimelineView left scrollable (its own ScrollView nests inside)
+        Content = Theme.PageScroll(new VerticalStackLayout
         {
             Spacing = 28,
             Padding = new Thickness(Theme.Gutter, 60, Theme.Gutter, 40),
@@ -199,10 +187,18 @@ public class AdaptedDisplayPage : ContentPage
                     "Shiny's display controls with the TV Shiny theme. Chips, segments and avatars take the remote's focus; Select toggles them."),
                 columns,
             },
-        };
+        });
     }
 
     internal record Watched(string Title, string When);
+
+    static VerticalStackLayout Column(params View[] views)
+    {
+        var column = new VerticalStackLayout { Spacing = 18 };
+        foreach (var view in views)
+            column.Children.Add(view);
+        return column;
+    }
 
     static View Icon(string glyph) => new Border
     {

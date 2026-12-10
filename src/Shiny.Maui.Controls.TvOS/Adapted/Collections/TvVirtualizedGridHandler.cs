@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.Collections;
 using CoreGraphics;
 using Foundation;
@@ -13,15 +14,15 @@ namespace Shiny.Maui.Controls.TvOS;
 /// <summary>
 /// Shiny's <c>VirtualizedGrid</c> on Apple TV, ported from its iOS handler: a compositional UICollectionView layout with
 /// self-sizing rows, optional groups with (sticky) headers, and a Load More footer. Cells are recycled, focusable and
-/// lift; the footer's button is reachable with the remote. Select runs ItemSelectedCommand, and ItemVisibleCommand /
-/// ItemHiddenCommand / LoadMoreCommand follow the scrolling.
+/// lift; the footer's button is reachable with the remote. Select raises ItemSelected, and ItemVisible / ItemHidden /
+/// LoadMoreRequested follow the scrolling (each with its command).
 /// </summary>
 public class TvVirtualizedGridHandler() : TvOSViewHandler<VirtualizedGridView, UICollectionView>(Mapper)
 {
     public static readonly IPropertyMapper<VirtualizedGridView, TvVirtualizedGridHandler> Mapper =
         new PropertyMapper<VirtualizedGridView, TvVirtualizedGridHandler>(ViewMapper)
         {
-            [nameof(VirtualizedGridView.ItemsSource)] = (h, v) => h.Reload(),
+            [nameof(VirtualizedGridView.ItemsSource)] = (h, v) => h.TrackSource(),
             [nameof(VirtualizedGridView.ItemTemplate)] = (h, v) => h.Reload(),
             [nameof(VirtualizedGridView.ItemTemplateSelector)] = (h, v) => h.Reload(),
             [nameof(VirtualizedGridView.ColumnCount)] = (h, v) => h.Relayout(),
@@ -41,6 +42,7 @@ public class TvVirtualizedGridHandler() : TvOSViewHandler<VirtualizedGridView, U
 
     List<Section> sections = [];
     int loadMoreAt = -1;
+    IDisposable? changes;
 
     sealed record Section(object? Key, List<object> Items);
 
@@ -70,6 +72,8 @@ public class TvVirtualizedGridHandler() : TvOSViewHandler<VirtualizedGridView, U
     {
         foreach (var cell in platformView.VisibleCells.OfType<TvAdaptedCell>())
             cell.Unbind(VirtualView);
+        changes?.Dispose();
+        changes = null;
         platformView.DataSource = null!;
         platformView.Delegate = null!;
         base.DisconnectHandler(platformView);
@@ -134,6 +138,14 @@ public class TvVirtualizedGridHandler() : TvOSViewHandler<VirtualizedGridView, U
         sections = BuildSections();
         loadMoreAt = -1;
         PlatformView.ReloadData();
+    }
+
+    // Shiny's own ItemsSource subscription can't run on tvOS (see ShinyCollectionChanges); groups rebuild on any change
+    void TrackSource()
+    {
+        changes?.Dispose();
+        changes = ShinyCollectionChanges.Track(VirtualView, _ => Reload());
+        Reload();
     }
 
     void Relayout()
@@ -211,8 +223,7 @@ public class TvVirtualizedGridHandler() : TvOSViewHandler<VirtualizedGridView, U
         button.Clicked += (_, _) =>
         {
             grid.IsLoadingMore = true;
-            if (grid.LoadMoreCommand?.CanExecute(null) == true)
-                grid.LoadMoreCommand.Execute(null);
+            ShinyCollectionEvents.RaiseLoadMoreRequested(grid);
             grid.IsLoadingMore = false;
         };
         return button;
@@ -235,8 +246,7 @@ public class TvVirtualizedGridHandler() : TvOSViewHandler<VirtualizedGridView, U
             if (owner.TryGetTarget(out var h) && h.ItemAt(indexPath) is { } item && h.MauiContext != null)
             {
                 cell.Bind(h.VirtualView, h.MauiContext, item);
-                if (h.VirtualView.ItemVisibleCommand?.CanExecute(item) == true)
-                    h.VirtualView.ItemVisibleCommand.Execute(item);
+                ShinyCollectionEvents.RaiseItemVisible(h.VirtualView, item, h.FlatIndex(indexPath));
             }
             return cell;
         }
@@ -282,13 +292,13 @@ public class TvVirtualizedGridHandler() : TvOSViewHandler<VirtualizedGridView, U
         {
             collectionView.DeselectItem(indexPath, false);
             if (owner.TryGetTarget(out var h) && h.ItemAt(indexPath) is { } item)
-                AdaptedItems.Activate(h.VirtualView, item, (collectionView.CellForItem(indexPath) as TvAdaptedCell)?.MauiView);
+                AdaptedItems.Activate(h.VirtualView, item, h.FlatIndex(indexPath), (collectionView.CellForItem(indexPath) as TvAdaptedCell)?.MauiView);
         }
 
         public override void CellDisplayingEnded(UICollectionView collectionView, UICollectionViewCell cell, NSIndexPath indexPath)
         {
-            if (owner.TryGetTarget(out var h) && h.ItemAt(indexPath) is { } item && h.VirtualView.ItemHiddenCommand?.CanExecute(item) == true)
-                h.VirtualView.ItemHiddenCommand.Execute(item);
+            if (owner.TryGetTarget(out var h) && h.ItemAt(indexPath) is { } item)
+                ShinyCollectionEvents.RaiseItemHidden(h.VirtualView, item, h.FlatIndex(indexPath));
         }
 
         public override void WillDisplayCell(UICollectionView collectionView, UICollectionViewCell cell, NSIndexPath indexPath)
@@ -297,7 +307,7 @@ public class TvVirtualizedGridHandler() : TvOSViewHandler<VirtualizedGridView, U
             if (!owner.TryGetTarget(out var h) || h.VirtualView.ShowLoadMoreButton)
                 return;
             var total = h.sections.Sum(s => s.Items.Count);
-            AdaptedItems.CheckLoadMore(h.VirtualView, h.FlatIndex(indexPath), total, ref h.loadMoreAt);
+            AdaptedItems.CheckLoadMore(h.VirtualView, h.FlatIndex(indexPath), total, ref h.loadMoreAt, () => h.sections.Sum(s => s.Items.Count));
         }
     }
 }

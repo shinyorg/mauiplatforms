@@ -16,11 +16,14 @@ Everything below is on by default; nothing to call beyond `UseShinyTvControls()`
 |--------|-----|
 | `TvShinyTheme` replaces Shiny's default theme (only when the app is still on it). | Shiny's controls read their colours, type sizes, spacing and corner radii from theme tokens. Phone sizes (14 pt body) are unreadable from a sofa. The TV theme uses the `TvTheme` palette, roughly doubles the type ramp, and makes the inverse surface a dark panel with white text (snackbars, the loading overlay's message). |
 | `DialogOptions.ContentTemplate` is set to `TvDialogCard.Template` (unless the app set its own template). | It replaces the phone card with the tvOS alert style: a frosted panel, 10-foot type, and full-width system buttons stacked under the message that turn white under the focus. It traps the focus in the dialog, puts the focus on the default button and makes Menu cancel. The defaults also turn off `DismissOnBackdrop`, so the backdrop can't take the focus, and turn off haptics. |
-| `IToaster` becomes `TvToaster` (wrapping Shiny's `Toaster`). | Toasts move into the title-safe area (80/60 pt) with rounder shapes, and hover pause is off. A snackbar with an action is the one toast the remote can reach: its action becomes a system button, takes the focus while it is up, gives the focus back when it closes, and Menu dismisses it. |
+| `IToaster` becomes `TvToaster` (wrapping Shiny's `Toaster`). | Toasts move into the title-safe area (80/60 pt) with rounder shapes, and hover pause and tap-to-dismiss are off (there is no pointer, and a tappable toast would be a stray focus stop). A snackbar with an action is the one toast the remote can reach: its action becomes a system button, takes the focus while it is up, gives the focus back when it closes, and Menu dismisses it. |
+| Toasts, dialogs, confetti and the progress line show over modal pages. | Shiny 3.1.1's services (`ToastManager`, `DialogManager`, `ConfettiHost`, `ProgressLineService`) take `Windows[0].Page` and walk it down to a leaf page; none reads the modal stack, and none takes a host. With a modal up they drew on the page underneath, which the backend shows below the modal with input off. While a modal is up, the native views of Shiny's service layers on that page are drawn in the modal's container, above the modal page, and go back when it closes. Shiny's own bookkeeping is untouched. |
+| Shiny's page layers stop hiding the page from the focus engine. | Toasts, dialogs, confetti, the progress line and tooltips live in full-page layers above the content. The backend keeps an input-transparent layout hit-testable (so its children get input), and the focus engine treats a hit-testable view on top as covering everything under it: with a confetti layer on the page (any `Confetti.Trigger` prepares one) or a toast up, the remote couldn't move the focus. A layer now takes input only while something in it does (a dialog's buttons, a snackbar's action). |
 | Overlay and LoadingOverlay keep the focus while `IsShown`. | Without this the focus wanders under the scrim. With nothing focusable inside (a loading overlay), an invisible stand-in holds the focus. Menu closes the overlay when `CloseOnBackdropTap` is set. |
 | Focus looks for composed controls. | The backend only lifts a tappable view, which barely shows on small or outlined parts. Avatars grow and glow white. Chips, ShinyButtons (and ButtonGroup segments), TableView rows and Expander headers turn white with dark text, like tvOS's own controls. ShinyTabBar tabs grow and their titles turn white. The colours are visual states, so Shiny's own selection colours come back afterwards. |
 | TableView at 10-foot sizes. | Shiny's cells default to phone type: the table gets TV title, value and description sizes and roomier padding (only for the properties the app didn't set). In a SwitchCell the row is the focus stop and toggles; its switch is only the indicator. |
-| TextPickerCell opens the TV dialog. | Shiny opens a hidden Picker, which a TV can't show. Select now offers the items in an action sheet and sets `SelectedIndex`. |
+| TextPickerCell opens the TV dialog. | Shiny opens a hidden Picker, which a TV can't show. Select now offers the items in an action sheet and sets `SelectedIndex`, then puts the focus back on the row. Items are labelled with `DisplayMember` (read through a MAUI binding, no reflection of ours), else `ToString()`. |
+| TimelineView rows get a soft focus platter. | Shiny gives each row the tap that raises `NodeTapped`, so each row is a focus stop. A lift would be clipped by the timeline's own scroller; the row gets a translucent platter instead. |
 
 ## Ported handlers
 
@@ -40,10 +43,16 @@ that lifts, presses down with Select and reads its labels to VoiceOver.
   grouped sections with sticky headers (`IGrouping` or nested lists), and a Load More footer the remote can reach.
   It takes `LandscapeColumnCount ?? ColumnCount`, because a TV is always landscape.
 
-One difference from the phone: Shiny raises `ItemSelected`, `ItemAppearing`, `ItemDisappearing`, `LoadMoreRequested`,
-`ItemVisible`, `ItemHidden` and `PositionChanged` from internal code, so the ports can't raise them. Bind the commands
-instead: `ItemSelectedCommand`, `LoadMoreCommand`, `ItemVisibleCommand`, `ItemHiddenCommand` and
-`PositionChangedCommand` all fire.
+Shiny's events fire as on iOS, each with its command: `ItemSelected`, `ItemAppearing`, `ItemDisappearing` and
+`LoadMoreRequested` on all three, `PositionChanged` on CarouselGallery, and `ItemVisible` / `ItemHidden` on
+VirtualizedGrid. Shiny raises them only from `internal` methods (`CollectionControlBase.RaiseItemSelected` and the rest)
+and has no public or protected path to them in 3.1.1, so the ports call those methods through `UnsafeAccessor`, which
+is bound at compile time and is trim- and AOT-safe (no System.Reflection).
+
+An `ObservableCollection` (or any `INotifyCollectionChanged`) ItemsSource updates the grid in place: an append inserts
+the new items and keeps the focus where it is. Shiny's own subscription calls Essentials' `MainThread.IsMainThread`,
+which has no tvOS implementation and threw on the first change, so the ports replace it with one that runs on the
+control's dispatcher. Load more is raised after the collection view's display pass, and only once per page.
 
 ```csharp
 var carousel = new CarouselGallery
@@ -121,48 +130,51 @@ second) and `IsScrolling`.
 Statuses:
 - **Works**: renders and behaves with no TV changes beyond the theme.
 - **Adapted**: changed as described above.
-- **Needs GraphicsView**: the control (or a part of it) draws with `GraphicsView`, which the tvOS backend is getting
-  separately. Without it the page fails to build its native views.
-- **Not on TV**: the control has no use on Apple TV.
-- **Not checked**: not tried on tvOS.
+- **Drawn**: drawn with `GraphicsView`, which the backend renders through its CoreGraphics canvas
+  (see [graphics](graphics.md)).
+- **Touch only**: the control's whole job is a touch gesture the Siri Remote doesn't have. This is the one thing on
+  Apple TV that can't work.
+- **Not in the demos**: not exercised by the adapted demos; nothing known to be wrong.
 
 | Control | tvOS status | Notes |
 |---------|-------------|-------|
-| Toast / Snackbar (`IToaster`) | Adapted | `TvToaster`: title-safe placement; snackbar action takes the focus; Menu dismisses. Needs the backend's animation ticker. |
-| Dialogs (`IDialogService`) | Adapted | `TvDialogCard`: alert, confirm, prompt (the text field opens the TV keyboard) and action sheet. Focus is trapped; Menu cancels. Needs the animation ticker. |
+| Toast / Snackbar (`IToaster`) | Adapted | `TvToaster`: title-safe placement; snackbar action takes the focus, Select runs it, Menu dismisses. Shows over modal pages. |
+| Dialogs (`IDialogService`) | Adapted | `TvDialogCard`: alert, confirm, prompt (the text field opens the TV keyboard) and action sheet. Focus is trapped; Menu cancels, over a modal page too. |
 | LoadingOverlay / Overlay | Adapted | Focus is held while shown. Menu closes it with `CloseOnBackdropTap`. Lives in an `OverlayHost` or `ShinyContentPage`. |
+| Confetti (`IConfettiService`, `Confetti.Trigger`) | Adapted | `FireAsync` shows over modal pages; `Trigger="Tap"` on a button fires from Select. Its layer no longer blocks the focus. |
+| ProgressLine (`IProgressLineService`) | Adapted | Shows over modal pages. |
 | FrostedGlassView | Adapted | Native handler: blur or Liquid Glass. |
-| CarouselGallery, StaggeredGrid, VirtualizedGrid | Adapted | Ported handlers; bind the commands, not the events. |
-| ShinyButton, ButtonGroup | Adapted | White focused state. Segments with motion icons need GraphicsView. |
-| ChipGroup | Adapted, needs GraphicsView | White focused chip. The chips' check and remove icons are GraphicsViews. |
-| Avatar, AvatarGroup | Adapted, needs GraphicsView | Glow focus on a tappable avatar. The image is a ShinyImage, whose loading ring is a GraphicsView. |
-| ShinyTabBar | Adapted, needs GraphicsView | Tabs grow and turn white under the focus. Tab icons are motion icons (GraphicsView); text tabs work best on TV. |
-| TableView + cells | Adapted | Bigger type and white focused rows. SwitchCell toggles on the row. TextPickerCell opens an action sheet (items show their `ToString()`; `DisplayMember` isn't read). PickerCell pushes its page (put the page in a NavigationPage). NumberPickerCell uses the TV prompt. EntryCell opens the TV keyboard. TimePickerCell and DatePickerCell: the backend has no Time or DatePicker. |
-| Expander, Accordion | Adapted | The header turns white under the focus; Select expands. |
+| CarouselGallery, StaggeredGrid, VirtualizedGrid | Adapted | Ported handlers. Events and commands fire; observable sources update in place. |
+| ShinyButton, ButtonGroup | Adapted | White focused state; Select picks a segment. |
+| ChipGroup | Adapted | White focused chip; Select toggles. The check and remove icons are drawn. |
+| Avatar, AvatarGroup | Adapted | Glow focus on a tappable avatar. |
+| ShinyTabBar | Adapted | Tabs grow and turn white under the focus; Select switches. Text tabs read best on TV. |
+| TableView + cells | Adapted | Bigger type and white focused rows. SwitchCell toggles on the row (one focus stop). TextPickerCell opens an action sheet labelled by `DisplayMember`. PickerCell pushes its page (put the page in a NavigationPage). NumberPickerCell uses the TV prompt. EntryCell opens the TV keyboard. |
+| Expander, Accordion | Adapted | The header turns white under the focus; Select expands and collapses. |
 | Marquee | Adapted (opt-in) | Works as is. `TvMarquee.ScrollOnFocusOf` and `TvMarqueeLabel` give the focus-only behaviour. |
-| BadgeView, PillView | Works | |
-| StateView | Works | |
-| SkeletonView | Works | Checked with `ShimmerEnabled = false`. The shimmer is a MAUI animation, so it needs the ticker. |
-| TimelineView | Works | Set `IsScrollable = false` inside a page ScrollView, or the inner ScrollView measures to nothing. |
-| Wizard | Works | Back, Next and Finish buttons get the ShinyButton focus state. |
-| ProgressBar, Slider, RangeSlider, ShinyFlexLayout, Notch, Tooltip | Not checked | Not drawn with GraphicsView, except Tooltip. Slider needs a swipe or arrow mode that Shiny doesn't have. |
-| AnimatedBackgrounds, Gauge, Confetti, BorderBeam, ShineBorder, AnimatedBorder | Needs GraphicsView | Drawn controls. |
-| ShinyImage, MotionIconView, SignaturePad, ColorPicker, ImageEditor, ScratchCard, Gantt, Kanban, Ribbon, TagEntry, Walkthrough, DataGrid | Needs GraphicsView | Drawn, or have drawn parts. Several (SignaturePad, ScratchCard, ImageEditor, Kanban drag) are also touch-first. |
-| FloatingPanel / OverlayHost, Flyout, FloatingToolbar, ShinyNavBar / ShinyNavigationPage, ShinyTabbedPage | Not checked | Panels and flyouts are gesture-driven. On TV, prefer the backend's TabbedPage and NavigationPage. |
-| DurationPicker, DateRangePicker, TimeRangePicker, Scheduler / calendars | Not checked | Calendar grids are touch-sized and need date pickers the backend doesn't have. |
-| TextEntry, AutoCompleteEntry, AddressEntry, SecurityPin, PasswordStrength | Not checked | Entry-based. Typing on a TV goes through the system keyboard; for a PIN prefer `TVDigitEntryViewController`. |
-| ChatView, QuickEntry, KeyboardShortcuts, KeyboardAccessory | Not on TV | Built around a hardware or on-screen keyboard and touch. |
-| MediaPicker, Fab / FabMenu, ZoomPan, Resizable panels, ParallaxCollectionView, CoverFlow, TreeView | Not checked | Touch-first; CoverFlow is a candidate for a later TV port. |
-| Haptic feedback (`IFeedbackService`) | Not on TV | No haptics on Apple TV: `UseShinyTvControls()` registers a no-op. |
+| TimelineView | Adapted | Works inside a page ScrollView with `IsScrollable` left on. Rows take the focus with a platter. |
+| Wizard | Works | Back, Next and Finish get the ShinyButton focus state; Select steps both ways. |
+| BadgeView, PillView, StateView | Works | |
+| SkeletonView | Works | The shimmer runs on the backend's animation ticker. |
+| AnimatedBackgrounds, Gauge, BorderBeam, ShineBorder | Drawn | Verified in the `shiny-drawn` demo. |
+| SignaturePad, ScratchCard, ImageEditor gestures, ColorPicker spectrum, Kanban drag, ZoomPan, Resizable panels | Touch only | They draw, but drawing a signature, scratching, pinching, dragging a card or a splitter needs a touch screen or a pointer. |
+| ChatView, QuickEntry, KeyboardShortcuts, KeyboardAccessory | Touch only | Built around a hardware or on-screen keyboard and touch. |
+| Haptic feedback (`IFeedbackService`) | Touch only | No haptics on Apple TV: `UseShinyTvControls()` registers a no-op. |
+| ProgressBar, Slider, RangeSlider, ShinyFlexLayout, Notch, Tooltip, ShinyImage, MotionIconView, Gantt, Ribbon, TagEntry, Walkthrough, DataGrid, TextEntry, AutoCompleteEntry, AddressEntry, SecurityPin, PasswordStrength, DurationPicker, DateRangePicker, TimeRangePicker, Scheduler, FloatingPanel, Flyout, FloatingToolbar, ShinyNavBar, ShinyTabbedPage, MediaPicker, Fab, FabMenu, ParallaxCollectionView, CoverFlow, TreeView | Not in the demos | On TV prefer the backend's TabbedPage and NavigationPage to Shiny's page chrome, and `TVDigitEntryViewController` (`ITvDigitEntry`) to a PIN field. |
 
 ## Demos
 
 The Shiny TV gallery tab ("Adapted Shiny controls") has these demos. `SAMPLETV_PAGE=<key>` opens one directly.
 
-- `adapted-feedback`: toasts, a snackbar, dialogs and the loading overlay. `SAMPLETV_FOCUS` picks what opens on load:
-  dialog, sheet, prompt, snackbar, overlay, toasts or loading.
-- `adapted-display`: badges, pills, avatars, chips, a button group, a state view, a skeleton and a timeline.
-- `adapted-layout`: an accordion, a TableView settings screen, an onboarding wizard and a ShinyTabBar.
-- `adapted-collections`: CarouselGallery, StaggeredGrid and a grouped VirtualizedGrid with catalog artwork.
+- `adapted-feedback`: toasts, a snackbar, dialogs, the loading overlay, confetti (the service and `Trigger="Tap"`)
+  and the progress line. `SAMPLETV_FOCUS` picks what opens on load: dialog (the default), sheet, prompt, snackbar,
+  overlay, toasts, loading, confetti, progress or none. Opened from the gallery it is a modal page, which is how the
+  services are shown working over modals.
+- `adapted-display`: badges, pills, avatars, chips, a button group, a state view, a skeleton and a timeline, in a page
+  ScrollView.
+- `adapted-layout`: an accordion, a TableView settings screen (with a `DisplayMember` picker), an onboarding wizard and
+  a ShinyTabBar.
+- `adapted-collections`: CarouselGallery, StaggeredGrid (an ObservableCollection that loads more pages) and a grouped
+  VirtualizedGrid with catalog artwork, and a log of Shiny's events.
 - `adapted-glass`: FrostedGlassView and TvGlass over artwork, and titles that scroll only on focus
   (`SAMPLETV_FOCUS=blur` shows the pre-tvOS 26 blur).

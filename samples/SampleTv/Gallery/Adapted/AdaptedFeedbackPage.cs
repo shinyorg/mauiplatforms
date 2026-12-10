@@ -15,6 +15,8 @@ public class AdaptedFeedbackPage : ContentPage
 {
     readonly IToaster toaster = AdaptedDemo.Service<IToaster>();
     readonly IDialogService dialogs = AdaptedDemo.Service<IDialogService>();
+    readonly IConfettiService confetti = AdaptedDemo.Service<IConfettiService>();
+    readonly IProgressLineService progress = AdaptedDemo.Service<IProgressLineService>();
     readonly LoadingOverlay overlay;
     readonly Label result;
 
@@ -29,7 +31,7 @@ public class AdaptedFeedbackPage : ContentPage
 
         var buttons = new Grid
         {
-            ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star), new(GridLength.Star) },
+            ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star), new(GridLength.Star), new(GridLength.Star) },
             ColumnSpacing = 32,
             RowSpacing = 32,
         };
@@ -45,12 +47,15 @@ public class AdaptedFeedbackPage : ContentPage
             AdaptedDemo.Action("Confirm", ShowConfirm),
             AdaptedDemo.Action("Prompt", ShowPrompt),
             AdaptedDemo.Action("Action sheet", ShowSheet),
+            AdaptedDemo.Action("Confetti", ShowConfetti),
+            AdaptedDemo.Action("Progress line", ShowProgressLine),
+            TapConfetti(),
         ];
         for (var i = 0; i < actions.Length; i++)
         {
-            if (i % 3 == 0)
+            if (i % 4 == 0)
                 buttons.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            buttons.Add(actions[i], i % 3, i / 3);
+            buttons.Add(actions[i], i % 4, i / 4);
         }
 
         overlay = new LoadingOverlay
@@ -85,6 +90,9 @@ public class AdaptedFeedbackPage : ContentPage
         "overlay" => ShowOverlay(),
         "toasts" => ShowToasts(),
         "loading" => ShowLoadingSnackbar(),
+        "none" => Task.CompletedTask,
+        "confetti" => ShowConfetti(),
+        "progress" => ShowProgressLine(),
         _ => ShowDialogWithToast(),
     };
 
@@ -138,6 +146,38 @@ public class AdaptedFeedbackPage : ContentPage
             await Task.Delay(AdaptedDemo.Mode == "loading" ? 2000 : 300);
             loading.Progress = i / 10d;
         }
+    }
+
+    // IConfettiService: no anchor, so Shiny picks the page itself (over a modal too, with UseShinyTvControls)
+    async Task ShowConfetti()
+    {
+        result.Text = "Confetti!";
+        await confetti.FireAsync(ConfettiPreset.Fireworks);
+    }
+
+    // Confetti.Trigger="Tap" on a button: Select is its tap
+    View TapConfetti()
+    {
+        var button = Theme.SecondaryButton("Confetti on Select");
+        Confetti.SetTrigger(button, ConfettiTrigger.Tap);
+        Confetti.SetPreset(button, ConfettiPreset.Burst);
+        button.Clicked += (_, _) => result.Text = "Confetti from the button.";
+        return button;
+    }
+
+    async Task ShowProgressLine()
+    {
+        using var run = progress.Start(c =>
+        {
+            c.Position = ProgressLinePosition.Top;
+            c.LineHeight = 8;
+        });
+        for (var i = 1; i <= 10; i++)
+        {
+            await Task.Delay(AdaptedDemo.Mode == "progress" ? 1500 : 300);
+            run.SetProgress(i / 10d);
+        }
+        result.Text = "Progress line done.";
     }
 
     async Task ShowOverlay()

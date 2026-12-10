@@ -50,6 +50,30 @@ public partial class ScrollViewHandler : TvOSViewHandler<IScrollView, UIScrollVi
         VirtualView?.ScrollFinished();
     }
 
+    // UIScrollView.SizeThatFits answers with its current bounds, so a ScrollView measured without a height (one nested
+    // in a stack, like TimelineView's own scroller) came back 0 x 0 and was never laid out again. Measure the content
+    // instead, unconstrained along the scroll axis, and take as much of the constraint as it needs.
+    public override Size GetDesiredSize(double widthConstraint, double heightConstraint)
+    {
+        if (VirtualView?.PresentedContent is not IView content || content.Handler == null)
+            return base.GetDesiredSize(widthConstraint, heightConstraint);
+
+        var orientation = VirtualView.Orientation;
+        var scrollsHorizontally = orientation is ScrollOrientation.Horizontal or ScrollOrientation.Both;
+        var scrollsVertically = orientation is ScrollOrientation.Vertical or ScrollOrientation.Both;
+        var contentSize = content.Measure(
+            scrollsHorizontally ? double.PositiveInfinity : widthConstraint,
+            scrollsVertically ? double.PositiveInfinity : heightConstraint);
+
+        var width = Explicit(VirtualView.Width) ? VirtualView.Width : Math.Min(contentSize.Width, widthConstraint);
+        var height = Explicit(VirtualView.Height) ? VirtualView.Height : Math.Min(contentSize.Height, heightConstraint);
+        width = Math.Max(Explicit(VirtualView.MinimumWidth) ? VirtualView.MinimumWidth : 0, width);
+        height = Math.Max(Explicit(VirtualView.MinimumHeight) ? VirtualView.MinimumHeight : 0, height);
+        return new Size(width, height);
+    }
+
+    static bool Explicit(double value) => !double.IsNaN(value) && value >= 0;
+
     public override void PlatformArrange(Rect rect)
     {
         base.PlatformArrange(rect);

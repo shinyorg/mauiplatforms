@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using CoreGraphics;
 using Foundation;
 using Microsoft.Maui;
@@ -13,15 +14,16 @@ namespace Shiny.Maui.Controls.TvOS;
 /// <summary>
 /// Shiny's <c>StaggeredGrid</c> on Apple TV, ported from its iOS handler: a masonry (waterfall) UICollectionView
 /// layout that drops each item into the shortest column, measuring the item's MAUI view for its height. Every item is
-/// a focusable cell that lifts; up and down move through a column, left and right across, Select runs
-/// ItemSelectedCommand, and the list asks for more (LoadMoreCommand) near its end.
+/// a focusable cell that lifts; up and down move through a column, left and right across, Select raises
+/// ItemSelected, items raise ItemAppearing / ItemDisappearing, and the list asks for more (LoadMoreRequested) near its
+/// end, each with its command.
 /// </summary>
 public class TvStaggeredGridHandler() : TvOSViewHandler<StaggeredGridView, UICollectionView>(Mapper)
 {
     public static readonly IPropertyMapper<StaggeredGridView, TvStaggeredGridHandler> Mapper =
         new PropertyMapper<StaggeredGridView, TvStaggeredGridHandler>(ViewMapper)
         {
-            [nameof(StaggeredGridView.ItemsSource)] = (h, v) => h.Reload(),
+            [nameof(StaggeredGridView.ItemsSource)] = (h, v) => h.TrackSource(),
             [nameof(StaggeredGridView.ItemTemplate)] = (h, v) => h.Reload(),
             [nameof(StaggeredGridView.ItemTemplateSelector)] = (h, v) => h.Reload(),
             [nameof(StaggeredGridView.ColumnCount)] = (h, v) => h.Relayout(),
@@ -32,6 +34,7 @@ public class TvStaggeredGridHandler() : TvOSViewHandler<StaggeredGridView, UICol
     WaterfallLayout? layout;
     List<object> items = [];
     int loadMoreAt = -1;
+    IDisposable? changes;
 
     protected override UICollectionView CreatePlatformView()
     {
@@ -59,6 +62,8 @@ public class TvStaggeredGridHandler() : TvOSViewHandler<StaggeredGridView, UICol
         foreach (var cell in platformView.VisibleCells.OfType<TvAdaptedCell>())
             cell.Unbind(VirtualView);
         layout?.ClearSizing(VirtualView);
+        changes?.Dispose();
+        changes = null;
         platformView.DataSource = null!;
         platformView.Delegate = null!;
         base.DisconnectHandler(platformView);
@@ -82,6 +87,30 @@ public class TvStaggeredGridHandler() : TvOSViewHandler<StaggeredGridView, UICol
         layout?.ClearSizing(VirtualView);
         layout?.InvalidateLayout();
         PlatformView.ReloadData();
+    }
+
+    // Shiny's own ItemsSource subscription can't run on tvOS (see ShinyCollectionChanges)
+    void TrackSource()
+    {
+        changes?.Dispose();
+        changes = ShinyCollectionChanges.Track(VirtualView, OnItemsChanged);
+        Reload();
+    }
+
+    // an append keeps the focus where it is; anything else reloads
+    void OnItemsChanged(NotifyCollectionChangedEventArgs e)
+    {
+        var appended = e.Action == NotifyCollectionChangedAction.Add && e.NewItems != null && e.NewStartingIndex == items.Count;
+        if (!appended || PlatformView == null)
+        {
+            Reload();
+            return;
+        }
+        // the items this change reports (the source may already hold more, from adds still to be reported)
+        var start = items.Count;
+        items.AddRange(e.NewItems!.Cast<object>());
+        layout?.InvalidateLayout();
+        PlatformView.InsertItems(Enumerable.Range(start, items.Count - start).Select(i => NSIndexPath.FromItemSection(i, 0)).ToArray());
     }
 
     void Relayout()
@@ -225,13 +254,21 @@ public class TvStaggeredGridHandler() : TvOSViewHandler<StaggeredGridView, UICol
         {
             collectionView.DeselectItem(indexPath, false);
             if (owner.TryGetTarget(out var h) && indexPath.Row < h.items.Count)
-                AdaptedItems.Activate(h.VirtualView, h.items[(int)indexPath.Row], (collectionView.CellForItem(indexPath) as TvAdaptedCell)?.MauiView);
+                AdaptedItems.Activate(h.VirtualView, h.items[(int)indexPath.Row], (int)indexPath.Row, (collectionView.CellForItem(indexPath) as TvAdaptedCell)?.MauiView);
         }
 
         public override void WillDisplayCell(UICollectionView collectionView, UICollectionViewCell cell, NSIndexPath indexPath)
         {
-            if (owner.TryGetTarget(out var h))
-                AdaptedItems.CheckLoadMore(h.VirtualView, (int)indexPath.Row, h.items.Count, ref h.loadMoreAt);
+            if (!owner.TryGetTarget(out var h) || indexPath.Row >= h.items.Count)
+                return;
+            ShinyCollectionEvents.RaiseItemAppearing(h.VirtualView, h.items[(int)indexPath.Row], (int)indexPath.Row);
+            AdaptedItems.CheckLoadMore(h.VirtualView, (int)indexPath.Row, h.items.Count, ref h.loadMoreAt, () => h.items.Count);
+        }
+
+        public override void CellDisplayingEnded(UICollectionView collectionView, UICollectionViewCell cell, NSIndexPath indexPath)
+        {
+            if (owner.TryGetTarget(out var h) && indexPath.Row < h.items.Count)
+                ShinyCollectionEvents.RaiseItemDisappearing(h.VirtualView, h.items[(int)indexPath.Row], (int)indexPath.Row);
         }
     }
 }

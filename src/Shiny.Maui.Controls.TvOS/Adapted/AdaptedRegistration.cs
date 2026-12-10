@@ -26,11 +26,24 @@ static partial class TvControlsRegistration
         handlers.AddHandler<StaggeredGridView, TvStaggeredGridHandler>();
         handlers.AddHandler<VirtualizedGridView, TvVirtualizedGridHandler>();
 
+        // Shiny's toaster, dialogs, confetti and progress line draw over a modal page too
+        Microsoft.Maui.Platform.TvOS.Handlers.WindowHandler.Mapper.AppendToMapping(nameof(IWindow.Content), (_, window) =>
+        {
+            if (window is Window w)
+                TvModalOverlays.Attach(w);
+        });
+
         // Shiny's composed controls, adjusted as each one gets its native view
         ViewHandler.ViewMapper.AppendToMapping("ShinyTvAdapted", (handler, view) =>
         {
             switch (view)
             {
+                // Shiny's page layers (toasts, dialogs, confetti, the progress line, tooltips...) stop hiding the page
+                // from the focus engine while nothing in them takes input
+                case Layout { InputTransparent: true, CascadeInputTransparent: false, ZIndex: >= TvOverlayLayers.MinimumZ } layer:
+                    TvOverlayLayers.Attach(layer);
+                    break;
+
                 // overlays keep the focus while they are shown
                 case Overlay overlay:
                     TvOverlayFocus.Attach(overlay);
@@ -68,6 +81,12 @@ static partial class TvControlsRegistration
                 // a tab grows and its title turns white under the focus
                 case ShinyTabBar bar:
                     TvAdaptedStates.HighlightTabs(bar);
+                    break;
+
+                // a timeline row (Shiny raises NodeTapped from it) is a focus stop: it gets a soft platter, not a lift
+                // the timeline's own scroller would clip
+                case TimelineView timeline:
+                    TvAdaptedStates.HighlightRows(timeline);
                     break;
 
                 // an expander's header lights up while it has the focus
@@ -263,6 +282,28 @@ static class TvAdaptedStates
         }));
     }
 
+    static readonly ConditionalWeakTable<TimelineView, object> Timelines = new();
+
+    // Shiny builds a row per item, each with the tap that raises NodeTapped; rows come and go with the items
+    public static void HighlightRows(TimelineView timeline)
+    {
+        if (Timelines.TryGetValue(timeline, out _))
+            return;
+        Timelines.Add(timeline, new object());
+        timeline.DescendantAdded += (_, e) => HighlightRow(e.Element);
+        foreach (var element in AdaptedTree.Descendants(timeline))
+            HighlightRow(element);
+    }
+
+    static void HighlightRow(Element element)
+    {
+        if (element is not Layout row || row.IsSet(TvFocus.EffectProperty) || !row.GestureRecognizers.OfType<TapGestureRecognizer>().Any())
+            return;
+        TvFocus.SetEffect(row, TvFocusEffect.None);
+        var platter = TvTheme.Current.TextPrimary.WithAlpha(0.12f);
+        Watchers.Add(row, new FocusWatcher(row, isFocused => row.BackgroundColor = isFocused ? platter : null));
+    }
+
     public static void AddFocusedState(CellBase cell)
     {
         var tv = TvTheme.Current;
@@ -323,7 +364,7 @@ static class TvAdaptedStates
             {
                 if (cell.ItemsSource is not System.Collections.IList items || items.Count == 0)
                     return;
-                var labels = items.Cast<object?>().Select(i => i?.ToString() ?? string.Empty).ToList();
+                var labels = items.Cast<object?>().Select(i => DisplayText(i, cell.DisplayMember)).ToList();
                 var dialogs = IPlatformApplication.Current?.Services.GetService(typeof(Shiny.Maui.Controls.Dialogs.IDialogService)) as Shiny.Maui.Controls.Dialogs.IDialogService;
                 if (dialogs == null)
                     return;
@@ -331,8 +372,37 @@ static class TvAdaptedStates
                 var index = choice == null ? -1 : labels.IndexOf(choice);
                 if (index >= 0)
                     cell.SelectedIndex = index;
+
+                // the table redraws the row for its new value, so the focus the dialog hands back has nowhere to land:
+                // put it back on the row
+                await Task.Delay(250);
+                TvFocus.Focus(cell);
             }),
         });
+    }
+
+    /// <summary>
+    /// An item's text as Shiny's picker shows it: <see cref="TextPickerCell.DisplayMember"/> read through MAUI's binding
+    /// system (a binding on a throwaway object, the item as its context), else the item's ToString().
+    /// </summary>
+    public static string DisplayText(object? item, string? displayMember)
+    {
+        if (item == null)
+            return string.Empty;
+        if (string.IsNullOrEmpty(displayMember))
+            return item.ToString() ?? string.Empty;
+
+        var probe = new DisplayProbe { BindingContext = item };
+        probe.SetBinding(DisplayProbe.ValueProperty, new Binding(displayMember, BindingMode.OneTime));
+        var value = probe.GetValue(DisplayProbe.ValueProperty);
+        probe.RemoveBinding(DisplayProbe.ValueProperty);
+        return value?.ToString() ?? item.ToString() ?? string.Empty;
+    }
+
+    sealed class DisplayProbe : BindableObject
+    {
+        public static readonly BindableProperty ValueProperty =
+            BindableProperty.Create("Value", typeof(object), typeof(DisplayProbe));
     }
 
     static readonly ConditionalWeakTable<Expander, FocusWatcher> Headers = new();
