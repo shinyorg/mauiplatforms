@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Hosting;
+using Microsoft.Maui.Platform.Impeller.Maps;
 using SampleImpeller.Pages.Shiny;
 using SampleImpeller.Pages.ShinyShellDemo;
 using Shiny;
@@ -14,6 +15,8 @@ public static class MauiProgram
 	public static MauiAppBuilder ConfigureSampleImpeller(this MauiAppBuilder builder)
 	{
 		builder
+			// MAUI's Map, drawn by Impeller from OpenStreetMap / Esri tiles.
+			.UseMauiMapsImpeller()
 			// The Shiny Controls tab: the core controls plus the Impeller pieces from this repo.
 			.UseShinyControls()
 			// Shiny.Maui.Controls.Impeller: the keyboard shortcut key source and frameless drawing for Shiny's borderless text

@@ -15,8 +15,9 @@ Platform.Maui.Skia, which is unchanged. An Impeller app ships no libSkiaSharp.
 | `src/Platform.Maui.Impeller.Android` | The Android host: one process-wide EGL context (OpenGL ES 3) with Impeller's GLES context on it and an EGL window surface per activity. Fonts from the NDK's `AFontMatcher` (Android 10+, `fonts.xml` before), images through `BitmapFactory`, color emoji drawn by Android's text stack, and decoder/camera frames copied from their external OES texture into a 2D texture Impeller adopts. |
 | `src/Platform.Maui.Impeller.Linux` (+ `.Essentials`) | The GTK 4 host: a `GtkGLArea` asked for an OpenGL ES context. Fonts through fontconfig, images through GdkPixbuf. Noto Color Emoji draws directly. |
 | `src/Platform.Maui.Impeller.Web` (+ `.Essentials`) | The browser host: WebGL2, with libimpeller.a linked into `dotnet.native.wasm` (built with .NET's own Emscripten). |
+| `src/Platform.Maui.Impeller.Maps` (`net11.0`) | .NET MAUI's `Map` (Microsoft.Maui.Controls.Maps) drawn by Impeller: see [Maps](#maps). Packed and released with the other Impeller packages. |
 | `src/Platform.Maui.Impeller.Native.*` | Impeller itself per platform (macOS, iOS, Android, Linux, Web), packed from `artifacts/impeller`. |
-| `samples/SampleImpeller` | The MAUI gallery's backend-neutral pages (40), copied from SampleSkia with Skia's names ported, and heads for macOS, iOS, Android, Linux and web. `ImpellerSmoke.MacOS` is a bare AppKit window drawing with the raw binding. No web views and no Skia-specific controls. |
+| `samples/SampleImpeller` | The MAUI gallery's backend-neutral pages (40), copied from SampleSkia with Skia's names ported, and heads for macOS, iOS, Android, Linux and web, plus a Maps page. `ImpellerSmoke.MacOS` is a bare AppKit window drawing with the raw binding. No web views and no Skia-specific controls. |
 | `tools/ImpellerBindingGen` | Regenerates the binding from a header. |
 | `eng/impeller` | `impeller.lock.json` pins one native build. `fetch-natives.sh [rid...]` downloads it into `artifacts/impeller/<rid>` and verifies its SHA-256 checksums and header hash. |
 
@@ -166,6 +167,35 @@ natives from the impeller-builder release pinned in `eng/impeller/impeller.lock.
 with `ImpellerReleaseVersion=X.Y.Z`, checks that only `Platform.Maui.Impeller*` packages at that version came out,
 publishes them to nuget.org and creates a GitHub Release. A successful Impeller release also deploys the web gallery
 at `/impeller/` on GitHub Pages. Between releases, builds are `$(ImpellerNextVersion)-<preview label>`.
+
+## Maps
+
+`Platform.Maui.Impeller.Maps` draws MAUI's `Map` and `Pin` as a slippy map from raster tiles, ported from
+`Platform.Maui.Skia.Maps` onto the core's drawing types (no SkiaSharp, no API key). Register it after the host's
+`UseMauiAppImpeller...()`, instead of `UseMauiMaps()`:
+
+```csharp
+builder.UseMauiMapsImpeller(o => o.StreetTiles = ImpellerMapTileLayer.OpenStreetMap);
+```
+
+- **Tiles**: OpenStreetMap for `MapType.Street`, Esri World Imagery for `Satellite`, plus Esri's labels for `Hybrid`
+  (`ImpellerMapOptions` swaps any layer for another `{z}/{x}/{y}` template). They're fetched with `HttpClient`, decoded
+  by the host's codec (`ImpellerImaging.DecodeAsync`: ImageIO, BitmapFactory, the browser's `createImageBitmap`),
+  uploaded as textures on first draw and kept in a cache shared by every map (`TileCacheSize`, 400 by default; evicted
+  tiles release their textures). A tile that arrives invalidates only the maps on screen, so the retained surface
+  repaints their rects and nothing else.
+- **Drawn**: pins (the teardrop marker, or the pin's `ImageSource`), clustering (`IsClusteringEnabled`, by
+  `ClusteringIdentifier`), info windows (`Label` and `Address`), polylines, polygons and circles with their strokes and
+  fills, and the provider's credit.
+- **Input**: drag to pan; pinch (two touches, panning as they zoom), the wheel or a double click / double tap to zoom; a
+  right click or a touch held for half a second is `MapLongClicked`. Clicks go to the info window, then pins and
+  clusters (`MarkerClicked` / `InfoWindowClicked` / `ClusterClicked`, honoring their "handled" results), then shapes
+  (`PolygonClicked`...), then `MapClicked`. `MoveToRegion` flies there (600 ms) unless `animated` is false, and
+  `VisibleRegion` follows every move. A map that pans keeps its drag inside a `ScrollView` (`ImpellerView.KeepsDrag`).
+- **Accessibility**: the map reads as a group named after its center and credit, with "Zoom in" / "Zoom out" custom
+  actions; each pin or cluster on screen and the open info window are buttons of their own (activating one taps it).
+  The Skia map has no semantics of its own, so this goes further than the port.
+- Not drawn yet (as in the Skia map): `IsShowingUser` (the user's location) and traffic.
 
 ## Shiny Controls and Shiny Shell
 

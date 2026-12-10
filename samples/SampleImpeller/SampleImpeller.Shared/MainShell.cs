@@ -84,6 +84,10 @@ public class MainShell : FlyoutPage
 			new("🗔", "Multiple Windows", () => new WindowsPage()),
 			new("🛟", "Error Handling", () => new ErrorHandlingPage()),
 		]),
+		new("Maps",
+		[
+			new("🗺️", "Maps", () => new MapsPage()),
+		]),
 		new("Platform & Essentials",
 		[
 			new("📱", "Device & App Info", () => new DeviceInfoPage()),

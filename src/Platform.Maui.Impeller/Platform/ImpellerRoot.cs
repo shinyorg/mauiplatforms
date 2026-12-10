@@ -1054,6 +1054,8 @@ public sealed class ImpellerRoot : ImpellerView
 	/// </remarks>
 	ImpellerView? FindInterceptor(PointerState state, ImpellerView capture, Point position, ImpellerPointerEventArgs e)
 	{
+		if (capture.KeepsDrag)
+			return null;
 		var ancestors = new List<ImpellerView>();
 		var from = state.Target is { } target && capture.IsAncestorOf(target) ? target : capture;
 		for (var v = from.Parent; v is not null && v != this; v = v.Parent)

@@ -17,6 +17,7 @@
     <Folder Name="/src/Impeller/">
         <Project Path="src/Platform.Maui.Impeller/Platform.Maui.Impeller.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.Interop/Platform.Maui.Impeller.Interop.csproj"/>
+        <Project Path="src/Platform.Maui.Impeller.Maps/Platform.Maui.Impeller.Maps.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.Native.macOS/Platform.Maui.Impeller.Native.macOS.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.Native.iOS/Platform.Maui.Impeller.Native.iOS.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.MacOS/Platform.Maui.Impeller.MacOS.csproj"/>
