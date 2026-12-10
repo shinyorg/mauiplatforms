@@ -60,6 +60,7 @@ public class MainShell : FlyoutPage
 			new("🔄", "Transforms & Effects", () => new TransformsPage()),
 			new("🎨", "Graphics (Canvas)", () => new GraphicsPage()),
 			new("🧪", "Graphics Features", () => new GraphicsFeaturePage()),
+			new("🌊", "Page Background", () => new PageBackgroundPage()),
 		]),
 		new("Collections & Scrolling",
 		[
