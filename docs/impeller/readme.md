@@ -116,6 +116,23 @@ Where Impeller lacks a Skia feature, the canvas builds it from parts:
 - **Color emoji**: Impeller can't load Apple Color Emoji's sbix bitmaps, so CoreText draws emoji as images through the
   core's glyph-rasterizer path. Faces Impeller declines are skipped in fallback, and their text goes the same way.
 
+## Accessibility
+
+The accessibility core and the host bridges are the Skia backend's, ported one to one (`Skia` reads as `Impeller`
+throughout [../skia/accessibility.md](../skia/accessibility.md)): VoiceOver on macOS and iOS, TalkBack on Android, and
+an ARIA mirror (`#maui-impeller-semantics`) on the web. The audit against Skia, what was added and what is left are in
+[plans/accessibility.md](plans/accessibility.md).
+
+- `IMPELLER_START_PAGE=conformance` opens the conformance page (`SampleImpeller.Shared/Pages/AccessibilityConformancePage.cs`,
+  `conf-*` ids) alone. On Android it's an intent extra (`-e IMPELLER_START_PAGE conformance`), on iOS
+  `SIMCTL_CHILD_IMPELLER_START_PAGE`, on the web `?maui-impeller-start-page=conformance`.
+- `IMPELLER_A11Y_DUMP=path` writes the window's normalized tree on every change (Android: an intent extra, relative to
+  the app's files folder). It must equal `tests/a11y/conformance.expected.json`, the golden shared with Skia.
+- `tests/Platform.Maui.Impeller.Tests` runs the core without a GPU: golden tree, monitor, keyboard, text navigation,
+  preferences, and focus-ring damage (`UPDATE_A11Y_GOLDEN=1` rewrites the golden).
+- `tests/impeller-ios-uitests`: XCUITests against the installed iOS gallery (`xcodegen generate`, then `xcodebuild test
+  -scheme A11yUITests`). `tests/skia-macos-ax/axtool.swift` walks and drives the macOS head's AX tree by pid.
+
 ## Status
 
 All 40 gallery pages open and render with no backend errors on macOS and Android (emulator, API 37), on the
@@ -166,4 +183,4 @@ blur, the chat editor, Gantt drags), `.Impeller.Web` (browser file drop), `Shiny
    play video there now, untested on a device so far.
 3. **Windows:** left out for now (to come back to). When it returns: Impeller's OpenGL ES backend on Google's ANGLE
    (Direct3D 11) built from Flutter's own tree, which also works in VMs without Vulkan.
-4. **Tests:** a copied subset of `tests/Platform.Maui.Skia.Tests` (layout, text, damage, paths) that needs no GPU.
+4. **Tests:** `tests/Platform.Maui.Impeller.Tests` has the accessibility tests; the rest of `tests/Platform.Maui.Skia.Tests` that needs no GPU (layout, text, paths) is still to copy.
