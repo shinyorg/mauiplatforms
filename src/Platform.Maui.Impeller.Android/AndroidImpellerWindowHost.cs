@@ -27,7 +27,7 @@ namespace Microsoft.Maui.Platform.Impeller.Android;
 /// the on-screen keyboard, and the system bars and display cutout are <see cref="SafeAreaInsets"/>, kept clear by pages
 /// and layouts as their SafeAreaEdges ask.
 /// </summary>
-public sealed class AndroidImpellerWindowHost : IImpellerWindowHost
+public sealed class AndroidImpellerWindowHost : IImpellerWindowHost, IImpellerNativeViews
 {
 	readonly AndroidImpellerApplication _application;
 	ImpellerActivity _activity;
@@ -53,7 +53,10 @@ public sealed class AndroidImpellerWindowHost : IImpellerWindowHost
 	{
 		activity.Host = this;
 		_view = new ImpellerSurfaceView(activity, this);
+		var previousOverlay = _overlay;
 		_overlay = new FrameLayout(activity);
+		// A recreated activity: the platform views shown over the surface (web views) move into the new window.
+		MoveChildren(previousOverlay, _overlay);
 		_container = new FrameLayout(activity);
 		_container.AddView(_view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
 		_container.AddView(_overlay, new FrameLayout.LayoutParams(0, 0));
@@ -75,6 +78,16 @@ public sealed class AndroidImpellerWindowHost : IImpellerWindowHost
 		UpdateSystemBarAppearance();
 		// A theme's windowLightStatusBar is applied again when the decor view attaches: set the appearance once more after.
 		_container.Post(UpdateSystemBarAppearance);
+	}
+
+	static void MoveChildren(FrameLayout? from, FrameLayout to)
+	{
+		if (from is null)
+			return;
+		var children = Enumerable.Range(0, from.ChildCount).Select(from.GetChildAt).OfType<View>().ToList();
+		from.RemoveAllViews();
+		foreach (var child in children)
+			to.AddView(child, child.LayoutParameters);
 	}
 
 	/// <summary>Android recreated the activity: the window's views move into it.</summary>
@@ -149,7 +162,12 @@ public sealed class AndroidImpellerWindowHost : IImpellerWindowHost
 
 	public void Close() => _activity.Finish();
 
+	public IImpellerWebView? CreateWebView() => new AndroidWebView(_overlay, this);
 
+	public IImpellerHybridWebView? CreateHybridWebView() => new AndroidHybridWebView(_overlay, this);
+
+	public IImpellerNativeView? CreatePlatformView(object platformView)
+		=> platformView is View view ? new AndroidPlatformViewSlot(_overlay, this, view) : null;
 
 	/// <summary>Scene units to pixels.</summary>
 	internal int ToPixels(double units) => (int)Math.Round(units * Density);

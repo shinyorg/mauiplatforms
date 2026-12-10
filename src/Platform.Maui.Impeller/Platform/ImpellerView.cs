@@ -629,6 +629,25 @@ public class ImpellerView
 	protected virtual Rect? ChildClipBounds => _clipsToBounds ? Bounds : null;
 
 	/// <summary>
+	/// <see cref="ChildClipBounds"/> in window coordinates (its bounding box, when transformed), or null: what platform
+	/// views shown over the canvas (<see cref="ImpellerNativeViewHost"/>) are clipped to, as drawn children are.
+	/// </summary>
+	internal Rect? ChildClipInRoot()
+	{
+		if (ChildClipBounds is not { } clip)
+			return null;
+		var a = ToRoot(new Point(clip.Left, clip.Top));
+		var b = ToRoot(new Point(clip.Right, clip.Bottom));
+		var c = ToRoot(new Point(clip.Right, clip.Top));
+		var d = ToRoot(new Point(clip.Left, clip.Bottom));
+		var left = Math.Min(Math.Min(a.X, b.X), Math.Min(c.X, d.X));
+		var top = Math.Min(Math.Min(a.Y, b.Y), Math.Min(c.Y, d.Y));
+		var right = Math.Max(Math.Max(a.X, b.X), Math.Max(c.X, d.X));
+		var bottom = Math.Max(Math.Max(a.Y, b.Y), Math.Max(c.Y, d.Y));
+		return new Rect(left, top, right - left, bottom - top);
+	}
+
+	/// <summary>
 	/// Where the node's own drawing (background, <see cref="OnDraw"/>, <see cref="OnDrawOverlay"/>) can reach, in
 	/// local coordinates: the bounds plus a margin for focus rings and antialiasing. A node that draws further outside
 	/// its bounds (a badge, a pull indicator, a glow) overrides it, or a partial frame would leave its old pixels behind.

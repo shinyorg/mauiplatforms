@@ -17,7 +17,7 @@ Platform.Maui.Skia, which is unchanged. An Impeller app ships no libSkiaSharp.
 | `src/Platform.Maui.Impeller.Web` (+ `.Essentials`) | The browser host: WebGL2, with libimpeller.a linked into `dotnet.native.wasm` (built with .NET's own Emscripten). |
 | `src/Platform.Maui.Impeller.Maps` (`net11.0`) | .NET MAUI's `Map` (Microsoft.Maui.Controls.Maps) drawn by Impeller: see [Maps](#maps). Packed and released with the other Impeller packages. |
 | `src/Platform.Maui.Impeller.Native.*` | Impeller itself per platform (macOS, iOS, Android, Linux, Web), packed from `artifacts/impeller`. |
-| `samples/SampleImpeller` | The MAUI gallery's backend-neutral pages (40), copied from SampleSkia with Skia's names ported, and heads for macOS, iOS, Android, Linux and web, plus a Maps page. `ImpellerSmoke.MacOS` is a bare AppKit window drawing with the raw binding. No web views and no Skia-specific controls. |
+| `samples/SampleImpeller` | The MAUI gallery's backend-neutral pages (40), copied from SampleSkia with Skia's names ported, and heads for macOS, iOS, Android, Linux and web, plus Maps, WebView and HybridWebView pages. `ImpellerSmoke.MacOS` is a bare AppKit window drawing with the raw binding. No Skia-specific controls. |
 | `tools/ImpellerBindingGen` | Regenerates the binding from a header. |
 | `eng/impeller` | `impeller.lock.json` pins one native build. `fetch-natives.sh [rid...]` downloads it into `artifacts/impeller/<rid>` and verifies its SHA-256 checksums and header hash. |
 
@@ -133,6 +133,44 @@ an ARIA mirror (`#maui-impeller-semantics`) on the web. The audit against Skia, 
   preferences, and focus-ring damage (`UPDATE_A11Y_GOLDEN=1` rewrites the golden).
 - `tests/impeller-ios-uitests`: XCUITests against the installed iOS gallery (`xcodegen generate`, then `xcodebuild test
   -scheme A11yUITests`). `tests/skia-macos-ax/axtool.swift` walks and drives the macOS head's AX tree by pid.
+
+## Platform views over the canvas (WebView, HybridWebView)
+
+Web content can't be drawn by Impeller, so MAUI's `WebView` and `HybridWebView` (not BlazorWebView) are real platform
+web views floated over the canvas: a `WKWebView` on macOS and iOS, an Android `WebView`, an `<iframe>` in the browser.
+Linux has none yet and shows a placeholder.
+
+- **Core** (`Platform/ImpellerNativeViews.cs`): `IImpellerNativeView` (`Place(bounds, clip, visible)`),
+  `IImpellerWebView`, `IImpellerHybridWebView`, and `IImpellerNativeViews`, implemented by window hosts that can show
+  platform views. `ImpellerNativeViews.From(mauiContext)` finds the window's host. `ImpellerNativeViewHost` is the node
+  such a view follows: after every frame (`ImpellerRoot.FrameRendered`, raised on retained frames too, even when the
+  damage is empty) it places the view at its window bounds, clipped by clipping ancestors (scroll views), and hides it
+  when the node is detached, invisible, or covered by a modal page or an overlay. Without a native view (a host that
+  has none) it draws a placeholder.
+- **Reusable for any platform view:** `IImpellerNativeViews.CreatePlatformView(object)` shows a view of the host's own
+  toolkit (an `NSView`, a `UIView`, an `Android.Views.View`, or an HTML element as a `JSObject`) in the same slot web
+  views use: a clip container in the host's overlay layer, moved only when its placement changes. Give the result to an
+  `ImpellerNativeViewHost`; disposing it takes the view off the overlay (the caller still owns the view).
+- **Handlers** (`Handlers/WebViewHandlers.cs`): WebView: `UrlWebViewSource` (an app package path like
+  `web/index.html` loads from the bundle on Apple), `HtmlWebViewSource` with a base URL, `Navigated`, `GoBack`,
+  `GoForward`, `Reload`, `Eval`, `EvaluateJavaScriptAsync`. HybridWebView: the page at `HybridRoot/DefaultFile` from the
+  app package (bundle Resources on Apple, Android assets served at `https://0.0.0.1/`, the site root on the web) with
+  .NET MAUI's `window.HybridWebView` bridge injected, raw messages both ways, `InvokeJavaScriptAsync`,
+  `EvaluateJavaScriptAsync` and `InvokeDotNet`. Cookies aren't mapped (nor are they in the Skia backend).
+- **Hosts**: `MacWebViews.cs` / `MacPlatformViewSlot` (in a mouse-transparent flipped overlay view),
+  `IosWebViews.cs` / `IosPlatformViewSlot` (a touch-transparent overlay inset by the safe area),
+  `AndroidWebViews.cs` / `AndroidPlatformViewSlot` (the overlay's children move to the new activity when Android
+  recreates it), and on the web `WebPlatformViews.cs` with `wwwroot/maui-impeller-webviews.js`, loaded on first use
+  like the media module, plus `maui-hybridwebview.js`, the bridge the HybridWebView page's
+  `_framework/hybridwebview.js` reference is pointed at.
+
+In the browser a cross-origin page keeps its history and its URL to itself: `GoBack`/`GoForward` do nothing there,
+`Reload` loads the frame's address again, `Navigated` reports the address the frame was given, and sites that refuse
+framing (`X-Frame-Options`, CSP `frame-ancestors`) don't show. Same-origin pages, `HtmlWebViewSource` and the
+HybridWebView behave as on the native hosts.
+
+The gallery's **WebView** page (HTML content with `EvaluateJavaScriptAsync`, and a URL with back, forward, reload and
+the `Navigated` events) and **HybridWebView** page (the shared `SampleWeb/Resources/Raw/hybrid` page) exercise them.
 
 ## Status
 
