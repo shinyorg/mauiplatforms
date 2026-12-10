@@ -372,6 +372,7 @@ internal sealed class WebVideoSource : IImpellerVideoFrameSource, IDisposable
 	RenderSizeI _cpuSize;
 	bool _readable = true;
 	bool _logged;
+	bool _textureFailed;
 
 	public WebVideoSource(WebMediaPlayer player) => _player = player;
 
@@ -403,10 +404,12 @@ internal sealed class WebVideoSource : IImpellerVideoFrameSource, IDisposable
 		if (id == 0 || !_readable)
 			return null;
 		var kind = gpu?.TextureKind;
-		var image = gpu is not null && kind is ImpellerExternalTextureKind.Dawn or ImpellerExternalTextureKind.Gl
+		var image = !_textureFailed && gpu is not null && kind is ImpellerExternalTextureKind.Dawn or ImpellerExternalTextureKind.Gl
 			? AcquireTexture(gpu, id)
-			: AcquirePixels(id, targetPixels);
-		return image;
+			: null;
+		// A renderer that can't wrap the module's textures (WebGL2: Impeller would delete a texture it adopts) takes the
+		// pixel path from then on, so the picture still shows.
+		return image ?? AcquirePixels(id, targetPixels);
 	}
 
 	RenderImage? AcquireTexture(IImpellerGpuFrame gpu, int id)
@@ -417,7 +420,12 @@ internal sealed class WebVideoSource : IImpellerVideoFrameSource, IDisposable
 			return null;
 		var texture = new ImpellerExternalTexture(gpu.TextureKind, handle, ImpellerMediaJs.FrameWidth(id), ImpellerMediaJs.FrameHeight(id));
 		var image = gpu.Wrap(texture);
-		Log(image is null ? $"{gpu.TextureKind} texture import failed" : $"{gpu.TextureKind} texture");
+		if (image is null)
+		{
+			_textureFailed = true;
+			return null;
+		}
+		Log($"{gpu.TextureKind} texture");
 		// The previous frame's image was submitted with that frame: done with it.
 		_image?.Dispose();
 		_image = image;
