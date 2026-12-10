@@ -14,6 +14,10 @@ namespace SampleImpeller.Android;
 /// (<c>adb exec-out run-as org.shiny.impeller.sample cat files/shot.png</c>).</item>
 /// <item>IMPELLER_TOUR=tour: opens every gallery page in turn and writes each one's snapshot to that folder (in the
 /// files folder), logging "[tour] page" markers, then quits.</item>
+/// <item>IMPELLER_START_PAGE=conformance: the accessibility conformance fixture alone (see App).</item>
+/// <item>IMPELLER_A11Y_DUMP=a11y.json: the window's accessibility tree, rewritten on each change, in the files folder
+/// (<c>adb exec-out run-as org.shiny.impeller.sample cat files/a11y.json</c>), for comparing with
+/// tests/a11y/conformance.expected.json.</item>
 /// </list>
 /// e.g. <c>adb shell am start -n org.shiny.impeller.sample/sampleimpeller.MainActivity -e IMPELLER_PAGE Controls</c>.
 /// </summary>
@@ -21,6 +25,20 @@ namespace SampleImpeller.Android;
 	Theme = "@style/Maui.SplashTheme", ConfigurationChanges = HandledConfigurationChanges)]
 public class MainActivity : ImpellerActivity
 {
+	/// <summary>The hooks the shared app and the core read as environment variables (an intent extra can't set one).</summary>
+	static readonly string[] EnvironmentHooks = ["IMPELLER_START_PAGE", "IMPELLER_A11Y_DUMP"];
+
+	protected override void OnCreate(Bundle? savedInstanceState)
+	{
+		foreach (var name in EnvironmentHooks.Where(n => Intent?.GetStringExtra(n) is { Length: > 0 }))
+		{
+			var value = Intent!.GetStringExtra(name)!;
+			var resolved = name == "IMPELLER_A11Y_DUMP" && !Path.IsPathRooted(value) ? Path.Combine(FilesDir!.AbsolutePath, value) : value;
+			System.Environment.SetEnvironmentVariable(name, resolved);
+		}
+		base.OnCreate(savedInstanceState);
+	}
+
 	protected override void OnMauiStarted()
 	{
 		var dispatcher = Microsoft.Maui.Dispatching.Dispatcher.GetForCurrentThread()!;
