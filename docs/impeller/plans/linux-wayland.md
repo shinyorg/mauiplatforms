@@ -1,8 +1,42 @@
 # Plan: Impeller on Linux, with Wayland support
 
-Linux is paused for the Impeller backend. The projects stay in the repo and in `impeller.slnf`, but they aren't released
-(`impeller-release.slnf` and the release job leave them out) and `shinyorg/impeller-natives` doesn't build a Linux
-library. This plan brings Linux back, with Wayland as a first-class target, not just X11.
+This plan brought Linux back for the Impeller backend, with Wayland as a first-class target, not just X11. Steps 1-3
+are done (below, with what was checked and how); step 4, the release, waits for approval. The projects are in
+`impeller.slnf` but not in `impeller-release.slnf` or the release job.
+
+## Status (2026-12-10)
+
+- **Natives.** The GN failure came from how we configured the build, not from a missing checkout: Flutter's own Linux
+  builds are *host* builds (`linux-x64` with no `--linux` flag, `linux-arm64` as `--linux --linux-cpu arm64`, which
+  the engine's `tools/gn` also treats as a host build), and for host builds `tools/gn` sets `angle_use_x11=false` and
+  `angle_use_wayland=false` (ANGLE only matters there for SwiftShader). Upstream has no Wayland checkout in DEPS
+  (`build_overrides/wayland.gni`: "Flutter has no wayland third-party dir"), so there's nothing to sync; using the same
+  configuration as upstream fixed it, with no patch and no `angle_use_wayland` override. `scripts/build.py` in
+  impeller-natives (branch `linux-windows`) builds both, and fails the build if `libimpeller.so` links anything but
+  the C library. Built: `linux-arm64` in an arm64 Ubuntu 24.04 container on the Mac, `linux-x64` in an amd64 one
+  (emulated). Both need only `libc`, `libm`, `libdl`, `libpthread` and the loader, and export all of `impeller.h`.
+  `linux-x64` needs an x64 machine (the host build doesn't cross-compile from arm64); CI uses `ubuntu-24.04` and
+  `ubuntu-24.04-arm`.
+- **Host.** It ran on Wayland unchanged except for one bug: under fractional scaling GTK 4.14 renders a GLArea at the
+  next integer scale (a 2x buffer at 150%) and the compositor scales it down, while `Scale` reported the surface's
+  1.5, so the scene filled three quarters of the buffer. `Scale` now follows the framebuffer (buffer pixels over the
+  widget's size), which also stays right on GTK versions that give fractional buffers. The renderer's log line names
+  the display server, scale and buffer size.
+- **Verified** (Ubuntu 24.04, GTK 4.14.5, Mesa 25.2 llvmpipe over EGL, the upstream-based natives):
+  - `IMPELLER_TOUR`: all 149 gallery pages (MAUI, Shiny Controls, Shiny Shell tabs) with no backend errors, on
+    headless **weston** with `GDK_BACKEND=wayland` and on **Xvfb** with `GDK_BACKEND=x11` (arm64).
+  - Drawn on screen under weston (compositor screenshot: GTK's client-side decorations around the Impeller surface),
+    under headless **mutter** (GNOME's compositor) and **sway** (wlroots), and on X11; the x64 library on weston and
+    Xvfb too.
+  - Scale: weston at output scale 2 (a 2048x1366 buffer, crisp), sway at 1.5 (the 2x buffer above, laid out right).
+  - X11 with xdotool: typing into an Entry, Ctrl+A / Ctrl+X / Ctrl+V through the GDK clipboard, wheel scrolling, and a
+    second window from the gallery's Multiple Windows page (both windows drawing with the one shared Impeller context
+    on separate EGL contexts, the same mechanism as on Wayland; the new window reports 0,0 as GTK can't place windows).
+- **Not verified** (needs a real desktop or input devices a headless compositor doesn't have): pointer, keyboard and
+  clipboard on Wayland (weston's and sway's headless backends have no seat devices; sway's `seat cursor` and `wtype`
+  didn't reach the client), IME through `text-input-v3` (IBus/Fcitx on GNOME and KDE), touch and touchpad gestures,
+  primary selection, Orca, a real GPU driver, KDE/KWin, and fractional scaling on a GTK that renders GL at fractional
+  scale (4.16+).
 
 ## Where things stand
 
@@ -12,11 +46,11 @@ library. This plan brings Linux back, with Wayland as a first-class target, not 
 | `src/Platform.Maui.Impeller.Linux.Essentials` | Ported from the Skia Linux Essentials. |
 | `src/Platform.Maui.Impeller.Native.Linux` | Packs `libimpeller.so` for linux-x64 and linux-arm64 from `artifacts/impeller`. |
 | `samples/SampleImpeller/SampleImpeller.Linux` | Gallery head with `IMPELLER_TOUR` / `IMPELLER_SNAPSHOT` / `IMPELLER_PAGE`. |
-| Verified | All 40 gallery pages, on **X11 only** (Xvfb, Mesa llvmpipe, EGL, Ubuntu 24.04 container), and only with the earlier natives. Never on Wayland, never with the upstream-based natives. |
-| Natives | Not built. The upstream build fails at GN: `//flutter/testing` pulls in `//flutter/third_party/angle:libGLESv2_static`, whose Linux config expands `$wayland_dir`, which isn't defined in our checkout. |
+| Verified | The whole tour (149 pages) on headless weston (Wayland) and Xvfb (X11) with the upstream-based natives; see Status. |
+| Natives | Built from upstream as host builds (linux-x64, linux-arm64), linking only the C library; see Status. Not released yet. |
 
-GTK 4 already runs on Wayland natively (GDK picks the Wayland backend when `WAYLAND_DISPLAY` is set, and the GLArea's
-context is EGL on Wayland). So most of the host should carry over; what has never been checked is everything around it.
+GTK 4 runs on Wayland natively (GDK picks the Wayland backend when `WAYLAND_DISPLAY` is set, and the GLArea's context
+is EGL on Wayland), so the host carried over; the steps below were the checklist.
 
 ## Goals
 
@@ -68,6 +102,30 @@ above; dropping it would mean redoing them.
 
 ### 3. Verification
 
+The container recipe (done; arm64 natively, x64 with `--platform linux/amd64`):
+
+```dockerfile
+FROM ubuntu:24.04
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgtk-4-1 libgl1-mesa-dri libegl1 libgles2 libgl1 libegl-mesa0 xvfb xauth xdotool imagemagick \
+    fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji libicu74 ca-certificates \
+    dbus-x11 at-spi2-core weston sway grim wtype wayland-utils xwayland     # + mutter for GNOME's compositor
+```
+
+```bash
+dotnet publish samples/SampleImpeller/SampleImpeller.Linux -c Debug -r linux-arm64 --self-contained -o publish
+docker run --rm -v $PWD/publish:/app -v $PWD/out:/out <image> bash -c '
+  export XDG_RUNTIME_DIR=/tmp/xdg; mkdir -p -m 700 $XDG_RUNTIME_DIR
+  weston --backend=headless --renderer=gl --width=1280 --height=860 --socket=wayland-1 --debug --idle-time=0 &  # --scale=2
+  sleep 2; cd /app
+  WAYLAND_DISPLAY=wayland-1 GDK_BACKEND=wayland IMPELLER_TOUR=/out/tour dbus-run-session -- ./SampleImpeller.Linux'
+# on screen: WAYLAND_DISPLAY=wayland-1 weston-screenshooter (weston started with --debug)
+# X11: Xvfb :99 & then DISPLAY=:99 GDK_BACKEND=x11 ...; sway: WLR_BACKENDS=headless sway, grim;
+# mutter: mutter --headless --virtual-monitor 1280x860 --wayland --no-x11 --wayland-display=wayland-9 (in a D-Bus session)
+```
+
+The original checklist:
+
 - Add a headless Wayland run to the container recipe (`docs/skia/linux.md` has the X11 one), with **weston**
   (`weston --backend=headless --renderer=gl`) or `mutter --headless`, and run the sample with `GDK_BACKEND=wayland`.
   Captures come from `IMPELLER_SNAPSHOT` and the compositor's screenshooter (`weston-screenshooter`, or
@@ -84,6 +142,9 @@ above; dropping it would mean redoing them.
   and the Shiny docs page, and put "OpenGL ES on Android and Linux" back on the sample's home page.
 
 ## Done when
+
+(Natives and the tour on headless Wayland and X11: done, locally. Left: CI runs, the desktop checks by hand, the release.)
+
 
 - impeller-natives releases `linux-x64` and `linux-arm64` from upstream Flutter, with no display-server dependency.
 - The gallery tour passes on headless Wayland and X11 in CI, and on GNOME and KDE by hand with fractional scaling.
