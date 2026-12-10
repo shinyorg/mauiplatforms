@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>MAUI Web Runner: HTML and Skia side by side</title>
     <style>
         :root { color-scheme: light dark; --bg: #f7f7f9; --fg: #17171c; --muted: #6b6b76; --line: #d9d9e0; --accent: #512bd4; }
@@ -76,6 +76,14 @@
         h2 { margin: 0; padding: 6px 12px; font-size: 12px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); }
         iframe { width: 100%; height: 100%; border: 0; background: var(--bg); }
     </style>
+    <script>
+        // The side-by-side page itself never zooms (Safari ignores user-scalable): pinches belong to the apps.
+        document.documentElement.style.touchAction = 'pan-x pan-y';
+        for (const type of ['gesturestart', 'gesturechange', 'gestureend'])
+            document.addEventListener(type, e => e.preventDefault(), { passive: false });
+        document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+        window.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+    </script>
 </head>
 <body>
     <header>

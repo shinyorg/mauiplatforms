@@ -13,10 +13,35 @@ let composing = false;
 const isApple = /Mac|iPhone|iPad|iPod/.test(navigator.platform) || (navigator.userAgent.includes('Mac') && 'ontouchend' in document);
 
 // ── Setup ────────────────────────────────────────────────────────────────
+/// Pinch-zoom of the page itself is blocked: the app is the whole page, and a zoomed page often can't be zoomed back
+/// out because its pinches then go to the app. Touch pinches (touch-action, Safari's gesture events, multi-touch moves)
+/// and trackpad pinches (Ctrl + wheel) reach only the app. Keyboard zoom (Ctrl/Cmd +/-) is left alone for accessibility.
+function blockPageZoom() {
+    if (window.__mauiPageZoomBlocked)
+        return;
+    window.__mauiPageZoomBlocked = true;
+    document.documentElement.style.touchAction = 'pan-x pan-y';
+    let viewport = document.querySelector('meta[name=viewport]');
+    if (!viewport) {
+        viewport = document.createElement('meta');
+        viewport.name = 'viewport';
+        document.head.appendChild(viewport);
+    }
+    const kept = (viewport.content || 'width=device-width, initial-scale=1').split(',').map(p => p.trim())
+        .filter(p => p && !/^(maximum-scale|minimum-scale|user-scalable)\s*=/.test(p));
+    viewport.content = [...kept, 'maximum-scale=1', 'user-scalable=no'].join(', ');
+    const stop = e => e.preventDefault();
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend'])
+        document.addEventListener(type, stop, { passive: false });
+    document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+    window.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+}
+
 
 /// Sets up the page. `api` is the .NET runtime (JSHost.DotnetInstance): its Emscripten Module for WebGPU/WebGL, and
 /// the [JSExport] callbacks in SkiaWebExports. Returns whether the system theme is dark.
 export async function init(hostSelector, api) {
+    blockPageZoom();
     module = api.Module;
     const exports = await api.getAssemblyExports('Platform.Maui.Skia.Web.dll');
     const E = exports.Microsoft.Maui.Platform.Skia.Web.Interop.SkiaWebExports;
