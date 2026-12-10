@@ -147,6 +147,31 @@ public class EssentialsPage : SpecimenPage
 			return Task.FromResult("Listening for motion.");
 		});
 
+		var supported = Table(
+			("Accelerometer", Supported(Accelerometer.Default.IsSupported)),
+			("Gyroscope", Supported(Gyroscope.Default.IsSupported)),
+			("Magnetometer", Supported(Magnetometer.Default.IsSupported)),
+			("Compass", Supported(Compass.Default.IsSupported)),
+			("Barometer", Supported(Barometer.Default.IsSupported)),
+			("Orientation", Supported(OrientationSensor.Default.IsSupported)));
+		Specimen("Sensors on this device", "IsSupported for each motion and environment sensor. Starting one this device lacks throws FeatureNotSupportedException, as MAUI does everywhere.", supported);
+
+		var shot = new Image { HeightRequest = 220, Aspect = Aspect.AspectFit, HorizontalOptions = LayoutOptions.Start, IsVisible = false };
+		var captureWindow = new Button { Text = "Capture this window" };
+		var screenshot = Specimen("Screenshot", "Screenshot captures the app's own window, as the app draws it.",
+			new VerticalStackLayout { Spacing = 16, Children = { captureWindow, shot } },
+			Screenshot.Default.IsCaptureSupported ? "Choose an action." : "Screenshots aren't supported here.");
+		Run(captureWindow, screenshot, async () =>
+		{
+			var result = await Screenshot.Default.CaptureAsync();
+			using var memory = new MemoryStream();
+			await result.CopyToAsync(memory, ScreenshotFormat.Png);
+			var bytes = memory.ToArray();
+			shot.Source = ImageSource.FromStream(() => new MemoryStream(bytes));
+			shot.IsVisible = true;
+			return $"{result.Width} by {result.Height} pixels, {bytes.Length:N0} bytes as PNG";
+		});
+
 		var speech = Specimen("Speech & feedback", "TextToSpeech uses the browser's voices; Vibration works on phones that allow it; announcements reach screen readers.",
 			ActionRow(out var speak, "Speak", out var vibrate, "Vibrate", out var announce, "Announce"), "Choose an action.");
 		Run(speak, speech, async () => { await TextToSpeech.Default.SpeakAsync("Hello from dot net MAUI, running in your browser."); return "Spoken."; });
@@ -200,6 +225,8 @@ public class EssentialsPage : SpecimenPage
 				readout.Text = $"Failed: {ex.Message}";
 			}
 		};
+
+	static string Supported(bool supported) => supported ? "Supported" : "Not on this device";
 
 	static string Describe(DisplayInfo info) => $"{info.Width:F0} by {info.Height:F0} pixels at {info.Density:0.##}x, {info.Orientation}";
 

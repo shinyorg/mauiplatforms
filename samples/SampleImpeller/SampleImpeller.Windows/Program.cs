@@ -8,7 +8,8 @@ namespace SampleImpeller.Windows;
 /// The gallery on the Win32 host. Verification hooks (environment variables), as on the Linux head:
 /// IMPELLER_SNAPSHOT=C:\path\to.png writes the first window, drawn off screen, to a PNG once it has settled;
 /// IMPELLER_PAGE="Page title" opens that page at launch; IMPELLER_TOUR=C:\folder opens every page in turn, writes each
-/// to a PNG there, then quits; IMPELLER_QUIT_AFTER=seconds quits by itself. MAUI_IMPELLER_ANGLE=warp makes ANGLE use
+/// to a PNG there, then quits; IMPELLER_ESSENTIALS=C:\path\report.txt calls
+/// every MAUI Essentials facade that needs no user interaction (EssentialsCheck), writes the results there, then quits. IMPELLER_QUIT_AFTER=seconds quits by itself. MAUI_IMPELLER_ANGLE=warp makes ANGLE use
 /// WARP (Direct3D's CPU rasterizer) instead of the GPU.
 /// </summary>
 public class SampleApp : WindowsImpellerApplication
@@ -75,6 +76,12 @@ public class SampleApp : WindowsImpellerApplication
 			var delay = Environment.GetEnvironmentVariable("IMPELLER_PAGE") is { Length: > 0 } ? 3 : 1.5;
 			UiDispatcher.DispatchDelayed(TimeSpan.FromSeconds(delay), () => WriteSnapshot(path));
 		}
+		if (Environment.GetEnvironmentVariable("IMPELLER_ESSENTIALS") is { Length: > 0 } report)
+			UiDispatcher.DispatchDelayed(TimeSpan.FromSeconds(3), async () =>
+			{
+				await EssentialsCheck.RunAsync(report);
+				Environment.Exit(0);
+			});
 		if (double.TryParse(Environment.GetEnvironmentVariable("IMPELLER_QUIT_AFTER"), System.Globalization.CultureInfo.InvariantCulture, out var seconds))
 			UiDispatcher.DispatchDelayed(TimeSpan.FromSeconds(seconds), () => Environment.Exit(0));
 	}

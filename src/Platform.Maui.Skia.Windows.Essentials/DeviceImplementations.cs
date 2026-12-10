@@ -202,3 +202,13 @@ sealed class SemanticScreenReaderImplementation : ISemanticScreenReader
 {
 	public void Announce(string text) => System.Diagnostics.Debug.WriteLine("[maui-skia] Announce: " + text);
 }
+
+/// <summary>PCs have no camera flash this host can drive: not supported, and turning it on or off throws <see cref="FeatureNotSupportedException"/>.</summary>
+sealed class FlashlightImplementation : IFlashlight
+{
+	public Task<bool> IsSupportedAsync() => Task.FromResult(false);
+
+	public Task TurnOnAsync() => Task.FromException(new Microsoft.Maui.ApplicationModel.FeatureNotSupportedException("This PC has no flashlight."));
+
+	public Task TurnOffAsync() => Task.FromException(new Microsoft.Maui.ApplicationModel.FeatureNotSupportedException("This PC has no flashlight."));
+}

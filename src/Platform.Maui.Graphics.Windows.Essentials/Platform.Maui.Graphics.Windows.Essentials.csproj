@@ -7,7 +7,7 @@
         <RootNamespace>Microsoft.Maui.Essentials.MauiGraphics.Windows</RootNamespace>
         <PackageId>Platform.Maui.Graphics.Windows.Essentials</PackageId>
         <PackageVersion>$(MgPackageVersion)</PackageVersion>
-        <Description>MAUI Essentials for Platform.Maui.Graphics.Windows, the Mg-drawn Win32 host: app and device info, display, preferences, DPAPI secure storage, file system, clipboard, connectivity, launcher, browser, maps, email and battery. Plain Win32, no Windows App SDK; no reflection.</Description>
+        <Description>MAUI Essentials for Platform.Maui.Graphics.Windows, the Mg-drawn Win32 host: app and device info, display, preferences, DPAPI secure storage, file system, clipboard, connectivity, launcher, browser, maps, email, battery, screenshots, sensors, geolocation, file and media pickers, text to speech, share and web authentication. Plain Win32, no Windows App SDK; no reflection.</Description>
         <PackageTags>$(PackageTags) skia windows win32 essentials</PackageTags>
         <IsTrimmable>true</IsTrimmable>
         <NoWarn>$(NoWarn);CS1591</NoWarn>
