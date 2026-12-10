@@ -497,7 +497,71 @@ public class ShelfStackHandler() : TvOSViewHandler<ShelfStack, TvShelfStackColle
         UpdateGuides(TvFocus.FocusedView);
     }
 
-    void OnFocusMoved(UIView? focused) => UpdateGuides(focused);
+    void OnFocusMoved(UIView? focused)
+    {
+        UpdateGuides(focused);
+        SettleHeader(focused);
+    }
+
+    // The focus engine scrolls only as far as it must to show the focused row, which can leave the header (a hero)
+    // half on screen with its top line cut off. Like the TV app, the header is either all there (the first row is
+    // focused and fits beneath it) or all gone (a lower row). Checked when the focus moves and again when the focus
+    // engine's scroll animation ends.
+    NSIndexPath? settlePath;
+
+    void SettleHeader(UIView? focused)
+    {
+        settlePath = null;
+        if (!HasHeader || focused == null || !focused.IsDescendantOfView(PlatformView))
+            return;
+
+        UIView? cell = focused;
+        while (cell != null && cell is not UICollectionViewCell)
+            cell = cell.Superview;
+        var path = cell is UICollectionViewCell found ? PlatformView.IndexPathForCell(found) : null;
+        if (path == null || path.Section == 0)
+            return;
+
+        settlePath = path;
+        ScheduleSettle();
+    }
+
+    int settleVersion;
+
+    internal void ScheduleSettle()
+    {
+        if (settlePath == null)
+            return;
+        var version = ++settleVersion;
+        CoreFoundation.DispatchQueue.MainQueue.DispatchAfter(
+            new CoreFoundation.DispatchTime(CoreFoundation.DispatchTime.Now, TimeSpan.FromMilliseconds(300)),
+            () =>
+            {
+                if (version == settleVersion)
+                    SettleHeaderNow();
+            });
+    }
+
+    internal void SettleHeaderNow()
+    {
+        var path = settlePath;
+        var view = PlatformView;
+        if (path == null || view == null)
+            return;
+
+        var offset = view.ContentOffset.Y;
+        var header = headerHeight;
+        if (offset <= 0.5 || offset >= header - 0.5)
+            return;
+
+        // in content coordinates (a cell's own frame is in its row's scroller)
+        var row = view.CollectionViewLayout.LayoutAttributesForItem(path);
+        var firstRowFits = path.Section == HeaderSections && row != null && row.Frame.Bottom + 40 <= view.Bounds.Height;
+        var max = Math.Max(0, view.ContentSize.Height - view.Bounds.Height);
+        var target = firstRowFits ? 0 : Math.Min((double)header, (double)max);
+        settlePath = null;
+        view.SetContentOffset(new CGPoint(view.ContentOffset.X, (nfloat)target), true);
+    }
 
     void UpdateGuides(UIView? focused)
     {
@@ -655,6 +719,13 @@ public class ShelfStackHandler() : TvOSViewHandler<ShelfStack, TvShelfStackColle
         {
             if (owner.TryGetTarget(out var h))
                 h.WillDisplay(indexPath);
+        }
+
+        // the focus engine's scroll to the focused row (it raises no end event): settle once scrolling stops
+        public override void Scrolled(UIScrollView scrollView)
+        {
+            if (owner.TryGetTarget(out var h))
+                h.ScheduleSettle();
         }
     }
 }
