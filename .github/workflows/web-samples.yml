@@ -36,12 +36,11 @@ jobs:
         # Drawn through Microsoft.Maui.Graphics, under graphics/. AOT-compiled; HarfBuzzSharp.dll is left to the interpreter.
         - name: SampleGraphics
           project: samples/SampleGraphics/SampleGraphics.Web/SampleGraphics.Web.csproj
-        # Drawn by Impeller, under impeller/. Needs the pinned impeller-natives web library (libimpeller.a, linked into
-        # dotnet.native.wasm); interpreted, not AOT-compiled.
+        # Drawn by Impeller, under impeller/. AOT-compiled; needs the pinned impeller-natives web library (libimpeller.a,
+        # linked into dotnet.native.wasm).
         - name: SampleImpeller
           project: samples/SampleImpeller/SampleImpeller.Web/SampleImpeller.Web.csproj
           impeller: true
-          extra: -p:RunAOTCompilation=false
 
     steps:
     - name: Checkout

@@ -629,7 +629,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The version of the standalone API.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial uint ImpellerGetVersion();
 
 	/// <summary>
@@ -660,7 +659,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The context or NULL if one cannot be created.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerContext ImpellerContextCreateOpenGLESNew(uint version, nint glProcAddressCallback, nint glProcAddressCallbackUserData);
 
 	/// <summary>
@@ -671,7 +669,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The Metal context or NULL if one cannot be created.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerContext ImpellerContextCreateMetalNew(uint version);
 
 	/// <summary>
@@ -683,7 +680,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The Vulkan context or NULL if one cannot be created.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerContext ImpellerContextCreateVulkanNew(uint version, ImpellerContextVulkanSettings* settings);
 
 	/// <summary>
@@ -693,7 +689,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  context  The context.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerContextRetain(ImpellerContext context);
 
 	/// <summary>
@@ -703,7 +698,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  context  The context.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerContextRelease(ImpellerContext context);
 
 	/// <summary>
@@ -720,10 +714,13 @@ public static unsafe partial class ImpellerApi
 	/// 
 	/// @return     If the Vulkan info could be fetched from the context.
 	/// </summary>
-	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-	[return: MarshalAs(UnmanagedType.U1)]
-	public static partial bool ImpellerContextGetVulkanInfo(ImpellerContext context, ImpellerContextVulkanInfo* outVulkanInfo);
+	public static bool ImpellerContextGetVulkanInfo(ImpellerContext context, ImpellerContextVulkanInfo* outVulkanInfo)
+	{
+		return ImpellerContextGetVulkanInfo_Native(context, outVulkanInfo) != 0;
+	}
+
+	[LibraryImport(ImpellerLibrary.Name, EntryPoint = "ImpellerContextGetVulkanInfo")]
+	private static partial byte ImpellerContextGetVulkanInfo_Native(ImpellerContext context, ImpellerContextVulkanInfo* outVulkanInfo);
 
 	/// <summary>
 	/// @brief      Create a new Vulkan swapchain using a VkSurfaceKHR instance.
@@ -739,7 +736,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The vulkan swapchain.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerVulkanSwapchain ImpellerVulkanSwapchainCreateNew(ImpellerContext context, nint vulkanSurfaceKhr);
 
 	/// <summary>
@@ -749,7 +745,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  swapchain  The swapchain.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerVulkanSwapchainRetain(ImpellerVulkanSwapchain swapchain);
 
 	/// <summary>
@@ -759,7 +754,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  swapchain  The swapchain.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerVulkanSwapchainRelease(ImpellerVulkanSwapchain swapchain);
 
 	/// <summary>
@@ -773,7 +767,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The surface if one could be obtained, NULL otherwise.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerSurface ImpellerVulkanSwapchainAcquireNextSurfaceNew(ImpellerVulkanSwapchain swapchain);
 
 	/// <summary>
@@ -791,7 +784,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The surface if once can be created, NULL otherwise.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerSurface ImpellerSurfaceCreateWrappedFBONew(ImpellerContext context, ulong fbo, ImpellerPixelFormat format, ImpellerISize* size);
 
 	/// <summary>
@@ -810,7 +802,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The surface if one could be wrapped, NULL otherwise.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerSurface ImpellerSurfaceCreateWrappedMetalDrawableNew(ImpellerContext context, nint metalDrawable);
 
 	/// <summary>
@@ -832,9 +823,13 @@ public static unsafe partial class ImpellerApi
 	/// 
 	/// @return     The surface if one could be created, NULL otherwise.
 	/// </summary>
-	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-	public static partial ImpellerSurface ImpellerSurfaceCreateOffscreenNew(ImpellerContext context, ImpellerISize* size, [MarshalAs(UnmanagedType.U1)] bool preserveContents);
+	public static ImpellerSurface ImpellerSurfaceCreateOffscreenNew(ImpellerContext context, ImpellerISize* size, bool preserveContents)
+	{
+		return ImpellerSurfaceCreateOffscreenNew_Native(context, size, preserveContents ? (byte)1 : (byte)0);
+	}
+
+	[LibraryImport(ImpellerLibrary.Name, EntryPoint = "ImpellerSurfaceCreateOffscreenNew")]
+	private static partial ImpellerSurface ImpellerSurfaceCreateOffscreenNew_Native(ImpellerContext context, ImpellerISize* size, byte preserveContents);
 
 	/// <summary>
 	/// @brief      The texture a surface renders into, to draw it in another
@@ -846,7 +841,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     A new reference to the texture, or NULL.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerTexture ImpellerSurfaceGetTextureNew(ImpellerSurface surface);
 
 	/// <summary>
@@ -861,13 +855,15 @@ public static unsafe partial class ImpellerApi
 	/// 
 	/// @return     True if the pixels were copied.
 	/// </summary>
-	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-	[return: MarshalAs(UnmanagedType.U1)]
-	public static partial bool ImpellerSurfaceReadPixels(ImpellerSurface surface, byte* pixels, ulong length);
+	public static bool ImpellerSurfaceReadPixels(ImpellerSurface surface, byte* pixels, ulong length)
+	{
+		return ImpellerSurfaceReadPixels_Native(surface, pixels, length) != 0;
+	}
+
+	[LibraryImport(ImpellerLibrary.Name, EntryPoint = "ImpellerSurfaceReadPixels")]
+	private static partial byte ImpellerSurfaceReadPixels_Native(ImpellerSurface surface, byte* pixels, ulong length);
 
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerSurfaceRetain(ImpellerSurface surface);
 
 	/// <summary>
@@ -877,7 +873,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  surface  The surface.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerSurfaceRelease(ImpellerSurface surface);
 
 	/// <summary>
@@ -897,10 +892,13 @@ public static unsafe partial class ImpellerApi
 	/// 
 	/// @return     If the display list could be drawn onto the surface.
 	/// </summary>
-	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-	[return: MarshalAs(UnmanagedType.U1)]
-	public static partial bool ImpellerSurfaceDrawDisplayList(ImpellerSurface surface, ImpellerDisplayList displayList);
+	public static bool ImpellerSurfaceDrawDisplayList(ImpellerSurface surface, ImpellerDisplayList displayList)
+	{
+		return ImpellerSurfaceDrawDisplayList_Native(surface, displayList) != 0;
+	}
+
+	[LibraryImport(ImpellerLibrary.Name, EntryPoint = "ImpellerSurfaceDrawDisplayList")]
+	private static partial byte ImpellerSurfaceDrawDisplayList_Native(ImpellerSurface surface, ImpellerDisplayList displayList);
 
 	/// <summary>
 	/// @brief      Present the surface to the underlying window system.
@@ -909,10 +907,13 @@ public static unsafe partial class ImpellerApi
 	/// 
 	/// @return     True if the surface could be presented.
 	/// </summary>
-	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-	[return: MarshalAs(UnmanagedType.U1)]
-	public static partial bool ImpellerSurfacePresent(ImpellerSurface surface);
+	public static bool ImpellerSurfacePresent(ImpellerSurface surface)
+	{
+		return ImpellerSurfacePresent_Native(surface) != 0;
+	}
+
+	[LibraryImport(ImpellerLibrary.Name, EntryPoint = "ImpellerSurfacePresent")]
+	private static partial byte ImpellerSurfacePresent_Native(ImpellerSurface surface);
 
 	/// <summary>
 	/// @brief      Retain a strong reference to the object. The object can be NULL
@@ -921,7 +922,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  path  The path.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPathRetain(ImpellerPath path);
 
 	/// <summary>
@@ -931,7 +931,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  path  The path.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPathRelease(ImpellerPath path);
 
 	/// <summary>
@@ -945,7 +944,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[out] out_bounds  The conservative bounds of the path.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPathGetBounds(ImpellerPath path, ImpellerRect* outBounds);
 
 	/// <summary>
@@ -955,7 +953,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The path builder.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerPathBuilder ImpellerPathBuilderNew();
 
 	/// <summary>
@@ -965,7 +962,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  builder  The builder.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPathBuilderRetain(ImpellerPathBuilder builder);
 
 	/// <summary>
@@ -975,7 +971,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  builder  The builder.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPathBuilderRelease(ImpellerPathBuilder builder);
 
 	/// <summary>
@@ -985,7 +980,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  location  The location.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPathBuilderMoveTo(ImpellerPathBuilder builder, ImpellerPoint* location);
 
 	/// <summary>
@@ -996,7 +990,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  location  The location.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPathBuilderLineTo(ImpellerPathBuilder builder, ImpellerPoint* location);
 
 	/// <summary>
@@ -1010,7 +1003,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  end_point      The end point.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPathBuilderQuadraticCurveTo(ImpellerPathBuilder builder, ImpellerPoint* controlPoint, ImpellerPoint* endPoint);
 
 	/// <summary>
@@ -1027,7 +1019,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  end_point        The end point
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPathBuilderCubicCurveTo(ImpellerPathBuilder builder, ImpellerPoint* controlPoint1, ImpellerPoint* controlPoint2, ImpellerPoint* endPoint);
 
 	/// <summary>
@@ -1037,7 +1028,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  rect     The rectangle.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPathBuilderAddRect(ImpellerPathBuilder builder, ImpellerRect* rect);
 
 	/// <summary>
@@ -1049,7 +1039,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  end_angle_degrees    The end angle in degrees.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPathBuilderAddArc(ImpellerPathBuilder builder, ImpellerRect* ovalBounds, float startAngleDegrees, float endAngleDegrees);
 
 	/// <summary>
@@ -1059,7 +1048,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  oval_bounds  The oval bounds.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPathBuilderAddOval(ImpellerPathBuilder builder, ImpellerRect* ovalBounds);
 
 	/// <summary>
@@ -1071,7 +1059,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  rounding_radii  The rounding radii.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPathBuilderAddRoundedRect(ImpellerPathBuilder builder, ImpellerRect* rect, ImpellerRoundingRadii* roundingRadii);
 
 	/// <summary>
@@ -1080,7 +1067,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  builder  The builder.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPathBuilderClose(ImpellerPathBuilder builder);
 
 	/// <summary>
@@ -1093,7 +1079,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The impeller path.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerPath ImpellerPathBuilderCopyPathNew(ImpellerPathBuilder builder, ImpellerFillType fill);
 
 	/// <summary>
@@ -1106,7 +1091,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The impeller path.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerPath ImpellerPathBuilderTakePathNew(ImpellerPathBuilder builder, ImpellerFillType fill);
 
 	/// <summary>
@@ -1115,7 +1099,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The impeller paint.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerPaint ImpellerPaintNew();
 
 	/// <summary>
@@ -1125,7 +1108,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paint  The paint.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPaintRetain(ImpellerPaint paint);
 
 	/// <summary>
@@ -1135,7 +1117,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paint  The paint.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPaintRelease(ImpellerPaint paint);
 
 	/// <summary>
@@ -1145,7 +1126,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  color  The color.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPaintSetColor(ImpellerPaint paint, ImpellerColor* color);
 
 	/// <summary>
@@ -1157,7 +1137,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  mode   The mode.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPaintSetBlendMode(ImpellerPaint paint, ImpellerBlendMode mode);
 
 	/// <summary>
@@ -1168,7 +1147,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  style  The style.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPaintSetDrawStyle(ImpellerPaint paint, ImpellerDrawStyle style);
 
 	/// <summary>
@@ -1178,7 +1156,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  cap    The stroke cap style.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPaintSetStrokeCap(ImpellerPaint paint, ImpellerStrokeCap cap);
 
 	/// <summary>
@@ -1188,7 +1165,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  join   The join.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPaintSetStrokeJoin(ImpellerPaint paint, ImpellerStrokeJoin join);
 
 	/// <summary>
@@ -1198,7 +1174,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  width  The width.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPaintSetStrokeWidth(ImpellerPaint paint, float width);
 
 	/// <summary>
@@ -1208,7 +1183,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  miter  The miter limit.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPaintSetStrokeMiter(ImpellerPaint paint, float miter);
 
 	/// <summary>
@@ -1222,7 +1196,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  color_filter  The color filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPaintSetColorFilter(ImpellerPaint paint, ImpellerColorFilter colorFilter);
 
 	/// <summary>
@@ -1235,7 +1208,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  color_source  The color source.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPaintSetColorSource(ImpellerPaint paint, ImpellerColorSource colorSource);
 
 	/// <summary>
@@ -1248,7 +1220,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  image_filter  The image filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPaintSetImageFilter(ImpellerPaint paint, ImpellerImageFilter imageFilter);
 
 	/// <summary>
@@ -1258,7 +1229,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  mask_filter  The mask filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerPaintSetMaskFilter(ImpellerPaint paint, ImpellerMaskFilter maskFilter);
 
 	/// <summary>
@@ -1295,7 +1265,6 @@ public static unsafe partial class ImpellerApi
 	/// otherwise.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerTexture ImpellerTextureCreateWithContentsNew(ImpellerContext context, ImpellerTextureDescriptor* descriptor, ImpellerMapping* contents, nint contentsOnReleaseUserData);
 
 	/// <summary>
@@ -1323,7 +1292,6 @@ public static unsafe partial class ImpellerApi
 	/// texture handle, NULL otherwise.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerTexture ImpellerTextureCreateWithOpenGLTextureHandleNew(ImpellerContext context, ImpellerTextureDescriptor* descriptor, ulong handle);
 
 	/// <summary>
@@ -1345,7 +1313,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The texture if one could be created, NULL otherwise.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerTexture ImpellerTextureCreateWithMetalTextureNew(ImpellerContext context, ImpellerTextureDescriptor* descriptor, nint metalTexture);
 
 	/// <summary>
@@ -1355,7 +1322,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  texture  The texture.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerTextureRetain(ImpellerTexture texture);
 
 	/// <summary>
@@ -1365,7 +1331,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  texture  The texture.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerTextureRelease(ImpellerTexture texture);
 
 	/// <summary>
@@ -1382,7 +1347,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The OpenGL handle if one is available, GL_NONE otherwise.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ulong ImpellerTextureGetOpenGLHandle(ImpellerTexture texture);
 
 	/// <summary>
@@ -1402,7 +1366,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The fragment program if one can be created, nullptr otherwise.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerFragmentProgram ImpellerFragmentProgramNew(ImpellerMapping* data, nint dataReleaseUserData);
 
 	/// <summary>
@@ -1412,7 +1375,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  fragment_program  The fragment program.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerFragmentProgramRetain(ImpellerFragmentProgram fragmentProgram);
 
 	/// <summary>
@@ -1422,7 +1384,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  fragment_program  The fragment program.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerFragmentProgramRelease(ImpellerFragmentProgram fragmentProgram);
 
 	/// <summary>
@@ -1432,7 +1393,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  color_source  The color source.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerColorSourceRetain(ImpellerColorSource colorSource);
 
 	/// <summary>
@@ -1442,7 +1402,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  color_source  The color source.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerColorSourceRelease(ImpellerColorSource colorSource);
 
 	/// <summary>
@@ -1459,7 +1418,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The color source.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerColorSource ImpellerColorSourceCreateLinearGradientNew(ImpellerPoint* startPoint, ImpellerPoint* endPoint, uint stopCount, ImpellerColor* colors, float* stops, ImpellerTileMode tileMode, ImpellerMatrix* transformation);
 
 	/// <summary>
@@ -1476,7 +1434,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The color source.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerColorSource ImpellerColorSourceCreateRadialGradientNew(ImpellerPoint* center, float radius, uint stopCount, ImpellerColor* colors, float* stops, ImpellerTileMode tileMode, ImpellerMatrix* transformation);
 
 	/// <summary>
@@ -1495,7 +1452,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The color source.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerColorSource ImpellerColorSourceCreateConicalGradientNew(ImpellerPoint* startCenter, float startRadius, ImpellerPoint* endCenter, float endRadius, uint stopCount, ImpellerColor* colors, float* stops, ImpellerTileMode tileMode, ImpellerMatrix* transformation);
 
 	/// <summary>
@@ -1513,7 +1469,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The color source.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerColorSource ImpellerColorSourceCreateSweepGradientNew(ImpellerPoint* center, float start, float end, uint stopCount, ImpellerColor* colors, float* stops, ImpellerTileMode tileMode, ImpellerMatrix* transformation);
 
 	/// <summary>
@@ -1528,7 +1483,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The color source.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerColorSource ImpellerColorSourceCreateImageNew(ImpellerTexture image, ImpellerTileMode horizontalTileMode, ImpellerTileMode verticalTileMode, ImpellerTextureSampling sampling, ImpellerMatrix* transformation);
 
 	/// <summary>
@@ -1547,7 +1501,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The color source.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerColorSource ImpellerColorSourceCreateFragmentProgramNew(ImpellerContext context, ImpellerFragmentProgram fragmentProgram, ImpellerTexture* samplers, nuint samplersCount, byte* data, nuint dataBytesLength);
 
 	/// <summary>
@@ -1557,7 +1510,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  color_filter  The color filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerColorFilterRetain(ImpellerColorFilter colorFilter);
 
 	/// <summary>
@@ -1567,7 +1519,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  color_filter  The color filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerColorFilterRelease(ImpellerColorFilter colorFilter);
 
 	/// <summary>
@@ -1580,7 +1531,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The color filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerColorFilter ImpellerColorFilterCreateBlendNew(ImpellerColor* color, ImpellerBlendMode blendMode);
 
 	/// <summary>
@@ -1592,7 +1542,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The color filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerColorFilter ImpellerColorFilterCreateColorMatrixNew(ImpellerColorMatrix* colorMatrix);
 
 	/// <summary>
@@ -1602,7 +1551,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  mask_filter  The mask filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerMaskFilterRetain(ImpellerMaskFilter maskFilter);
 
 	/// <summary>
@@ -1612,7 +1560,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  mask_filter  The mask filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerMaskFilterRelease(ImpellerMaskFilter maskFilter);
 
 	/// <summary>
@@ -1624,7 +1571,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The mask filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerMaskFilter ImpellerMaskFilterCreateBlurNew(ImpellerBlurStyle style, float sigma);
 
 	/// <summary>
@@ -1634,7 +1580,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  image_filter  The image filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerImageFilterRetain(ImpellerImageFilter imageFilter);
 
 	/// <summary>
@@ -1644,7 +1589,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  image_filter  The image filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerImageFilterRelease(ImpellerImageFilter imageFilter);
 
 	/// <summary>
@@ -1661,7 +1605,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The image filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerImageFilter ImpellerImageFilterCreateBlurNew(float xSigma, float ySigma, ImpellerTileMode tileMode);
 
 	/// <summary>
@@ -1674,7 +1617,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The image filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerImageFilter ImpellerImageFilterCreateDilateNew(float xRadius, float yRadius);
 
 	/// <summary>
@@ -1687,7 +1629,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The image filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerImageFilter ImpellerImageFilterCreateErodeNew(float xRadius, float yRadius);
 
 	/// <summary>
@@ -1700,7 +1641,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The image filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerImageFilter ImpellerImageFilterCreateMatrixNew(ImpellerMatrix* matrix, ImpellerTextureSampling sampling);
 
 	/// <summary>
@@ -1719,7 +1659,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The image filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerImageFilter ImpellerImageFilterCreateFragmentProgramNew(ImpellerContext context, ImpellerFragmentProgram fragmentProgram, ImpellerTexture* samplers, nuint samplersCount, byte* data, nuint dataBytesLength);
 
 	/// <summary>
@@ -1736,7 +1675,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The combined image filter.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerImageFilter ImpellerImageFilterCreateComposeNew(ImpellerImageFilter outer, ImpellerImageFilter inner);
 
 	/// <summary>
@@ -1746,7 +1684,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  display_list  The display list.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListRetain(ImpellerDisplayList displayList);
 
 	/// <summary>
@@ -1756,7 +1693,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  display_list  The display list.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListRelease(ImpellerDisplayList displayList);
 
 	/// <summary>
@@ -1771,7 +1707,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The display list builder.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerDisplayListBuilder ImpellerDisplayListBuilderNew(ImpellerRect* cullRect);
 
 	/// <summary>
@@ -1781,7 +1716,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  builder  The display list builder.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderRetain(ImpellerDisplayListBuilder builder);
 
 	/// <summary>
@@ -1791,7 +1725,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  builder  The display list builder.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderRelease(ImpellerDisplayListBuilder builder);
 
 	/// <summary>
@@ -1803,7 +1736,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The display list.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerDisplayList ImpellerDisplayListBuilderCreateDisplayListNew(ImpellerDisplayListBuilder builder);
 
 	/// <summary>
@@ -1813,7 +1745,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  builder  The builder.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderSave(ImpellerDisplayListBuilder builder);
 
 	/// <summary>
@@ -1831,7 +1762,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  backdrop  The backdrop.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderSaveLayer(ImpellerDisplayListBuilder builder, ImpellerRect* bounds, ImpellerPaint paint, ImpellerImageFilter backdrop);
 
 	/// <summary>
@@ -1842,7 +1772,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  builder  The builder.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderRestore(ImpellerDisplayListBuilder builder);
 
 	/// <summary>
@@ -1854,7 +1783,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  y_scale  The y scale.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderScale(ImpellerDisplayListBuilder builder, float xScale, float yScale);
 
 	/// <summary>
@@ -1865,7 +1793,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  angle_degrees  The angle in degrees.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderRotate(ImpellerDisplayListBuilder builder, float angleDegrees);
 
 	/// <summary>
@@ -1877,7 +1804,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  y_translation  The y translation.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderTranslate(ImpellerDisplayListBuilder builder, float xTranslation, float yTranslation);
 
 	/// <summary>
@@ -1888,7 +1814,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  transform  The transform to append.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderTransform(ImpellerDisplayListBuilder builder, ImpellerMatrix* transform);
 
 	/// <summary>
@@ -1899,7 +1824,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  transform  The new transform.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderSetTransform(ImpellerDisplayListBuilder builder, ImpellerMatrix* transform);
 
 	/// <summary>
@@ -1910,7 +1834,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[out] out_transform  The transform.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderGetTransform(ImpellerDisplayListBuilder builder, ImpellerMatrix* outTransform);
 
 	/// <summary>
@@ -1920,7 +1843,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  builder  The builder.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderResetTransform(ImpellerDisplayListBuilder builder);
 
 	/// <summary>
@@ -1931,7 +1853,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The save stack size.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial uint ImpellerDisplayListBuilderGetSaveCount(ImpellerDisplayListBuilder builder);
 
 	/// <summary>
@@ -1942,7 +1863,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  count    The count.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderRestoreToCount(ImpellerDisplayListBuilder builder, uint count);
 
 	/// <summary>
@@ -1954,7 +1874,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  op       The operation.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderClipRect(ImpellerDisplayListBuilder builder, ImpellerRect* rect, ImpellerClipOperation op);
 
 	/// <summary>
@@ -1966,7 +1885,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  op           The operation.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderClipOval(ImpellerDisplayListBuilder builder, ImpellerRect* ovalBounds, ImpellerClipOperation op);
 
 	/// <summary>
@@ -1980,7 +1898,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  op       The operation.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderClipRoundedRect(ImpellerDisplayListBuilder builder, ImpellerRect* rect, ImpellerRoundingRadii* radii, ImpellerClipOperation op);
 
 	/// <summary>
@@ -1992,7 +1909,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  op       The operation.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderClipPath(ImpellerDisplayListBuilder builder, ImpellerPath path, ImpellerClipOperation op);
 
 	/// <summary>
@@ -2002,7 +1918,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paint    The paint.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderDrawPaint(ImpellerDisplayListBuilder builder, ImpellerPaint paint);
 
 	/// <summary>
@@ -2014,7 +1929,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paint    The paint.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderDrawLine(ImpellerDisplayListBuilder builder, ImpellerPoint* from, ImpellerPoint* to, ImpellerPaint paint);
 
 	/// <summary>
@@ -2028,7 +1942,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paint       The paint.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderDrawDashedLine(ImpellerDisplayListBuilder builder, ImpellerPoint* from, ImpellerPoint* to, float onLength, float offLength, ImpellerPaint paint);
 
 	/// <summary>
@@ -2039,7 +1952,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paint    The paint.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderDrawRect(ImpellerDisplayListBuilder builder, ImpellerRect* rect, ImpellerPaint paint);
 
 	/// <summary>
@@ -2050,7 +1962,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paint        The paint.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderDrawOval(ImpellerDisplayListBuilder builder, ImpellerRect* ovalBounds, ImpellerPaint paint);
 
 	/// <summary>
@@ -2062,7 +1973,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paint    The paint.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderDrawRoundedRect(ImpellerDisplayListBuilder builder, ImpellerRect* rect, ImpellerRoundingRadii* radii, ImpellerPaint paint);
 
 	/// <summary>
@@ -2077,7 +1987,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paint        The paint.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderDrawRoundedRectDifference(ImpellerDisplayListBuilder builder, ImpellerRect* outerRect, ImpellerRoundingRadii* outerRadii, ImpellerRect* innerRect, ImpellerRoundingRadii* innerRadii, ImpellerPaint paint);
 
 	/// <summary>
@@ -2088,7 +1997,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paint    The paint.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderDrawPath(ImpellerDisplayListBuilder builder, ImpellerPath path, ImpellerPaint paint);
 
 	/// <summary>
@@ -2100,7 +2008,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  opacity       The opacity.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderDrawDisplayList(ImpellerDisplayListBuilder builder, ImpellerDisplayList displayList, float opacity);
 
 	/// <summary>
@@ -2111,7 +2018,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  point      The point.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderDrawParagraph(ImpellerDisplayListBuilder builder, ImpellerParagraph paragraph, ImpellerPoint* point);
 
 	/// <summary>
@@ -2129,9 +2035,13 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  device_pixel_ratio
 	/// The device pixel ratio.
 	/// </summary>
-	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-	public static partial void ImpellerDisplayListBuilderDrawShadow(ImpellerDisplayListBuilder builder, ImpellerPath path, ImpellerColor* color, float elevation, [MarshalAs(UnmanagedType.U1)] bool occluderIsTransparent, float devicePixelRatio);
+	public static void ImpellerDisplayListBuilderDrawShadow(ImpellerDisplayListBuilder builder, ImpellerPath path, ImpellerColor* color, float elevation, bool occluderIsTransparent, float devicePixelRatio)
+	{
+		ImpellerDisplayListBuilderDrawShadow_Native(builder, path, color, elevation, occluderIsTransparent ? (byte)1 : (byte)0, devicePixelRatio);
+	}
+
+	[LibraryImport(ImpellerLibrary.Name, EntryPoint = "ImpellerDisplayListBuilderDrawShadow")]
+	private static partial void ImpellerDisplayListBuilderDrawShadow_Native(ImpellerDisplayListBuilder builder, ImpellerPath path, ImpellerColor* color, float elevation, byte occluderIsTransparent, float devicePixelRatio);
 
 	/// <summary>
 	/// @brief      Draw a glyph blob (pre-shaped text) with its origin at the
@@ -2143,7 +2053,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paint    The paint.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderDrawGlyphBlob(ImpellerDisplayListBuilder builder, ImpellerGlyphBlob blob, ImpellerPoint* point, ImpellerPaint paint);
 
 	/// <summary>
@@ -2156,7 +2065,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paint     The paint.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderDrawTexture(ImpellerDisplayListBuilder builder, ImpellerTexture texture, ImpellerPoint* point, ImpellerTextureSampling sampling, ImpellerPaint paint);
 
 	/// <summary>
@@ -2170,7 +2078,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paint     The paint.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerDisplayListBuilderDrawTextureRect(ImpellerDisplayListBuilder builder, ImpellerTexture texture, ImpellerRect* srcRect, ImpellerRect* dstRect, ImpellerTextureSampling sampling, ImpellerPaint paint);
 
 	/// <summary>
@@ -2179,7 +2086,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The typography context.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerTypographyContext ImpellerTypographyContextNew();
 
 	/// <summary>
@@ -2189,7 +2095,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  context  The typography context.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerTypographyContextRetain(ImpellerTypographyContext context);
 
 	/// <summary>
@@ -2199,7 +2104,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  context  The typography context.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerTypographyContextRelease(ImpellerTypographyContext context);
 
 	/// <summary>
@@ -2242,10 +2146,16 @@ public static unsafe partial class ImpellerApi
 	/// 
 	/// @return     If the font could be successfully registered.
 	/// </summary>
-	[LibraryImport(ImpellerLibrary.Name, StringMarshalling = StringMarshalling.Utf8)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-	[return: MarshalAs(UnmanagedType.U1)]
-	public static partial bool ImpellerTypographyContextRegisterFont(ImpellerTypographyContext context, ImpellerMapping* contents, nint contentsOnReleaseUserData, string familyNameAlias);
+	public static bool ImpellerTypographyContextRegisterFont(ImpellerTypographyContext context, ImpellerMapping* contents, nint contentsOnReleaseUserData, string familyNameAlias)
+	{
+		fixed (byte* __familyNameAlias = ImpellerUtf8.Encode(familyNameAlias))
+		{
+			return ImpellerTypographyContextRegisterFont_Native(context, contents, contentsOnReleaseUserData, __familyNameAlias) != 0;
+		}
+	}
+
+	[LibraryImport(ImpellerLibrary.Name, EntryPoint = "ImpellerTypographyContextRegisterFont")]
+	private static partial byte ImpellerTypographyContextRegisterFont_Native(ImpellerTypographyContext context, ImpellerMapping* contents, nint contentsOnReleaseUserData, byte* familyNameAlias);
 
 	/// <summary>
 	/// @brief      Create a new paragraph style.
@@ -2253,7 +2163,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The paragraph style.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerParagraphStyle ImpellerParagraphStyleNew();
 
 	/// <summary>
@@ -2263,7 +2172,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paragraph_style  The paragraph style.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphStyleRetain(ImpellerParagraphStyle paragraphStyle);
 
 	/// <summary>
@@ -2273,7 +2181,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paragraph_style  The paragraph style.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphStyleRelease(ImpellerParagraphStyle paragraphStyle);
 
 	/// <summary>
@@ -2283,7 +2190,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paint            The paint.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphStyleSetForeground(ImpellerParagraphStyle paragraphStyle, ImpellerPaint paint);
 
 	/// <summary>
@@ -2293,7 +2199,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paint            The paint.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphStyleSetBackground(ImpellerParagraphStyle paragraphStyle, ImpellerPaint paint);
 
 	/// <summary>
@@ -2303,7 +2208,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  weight           The weight.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphStyleSetFontWeight(ImpellerParagraphStyle paragraphStyle, ImpellerFontWeight weight);
 
 	/// <summary>
@@ -2313,7 +2217,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  style            The style.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphStyleSetFontStyle(ImpellerParagraphStyle paragraphStyle, ImpellerFontStyle style);
 
 	/// <summary>
@@ -2322,9 +2225,16 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paragraph_style  The paragraph style.
 	/// @param[in]  family_name      The family name.
 	/// </summary>
-	[LibraryImport(ImpellerLibrary.Name, StringMarshalling = StringMarshalling.Utf8)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-	public static partial void ImpellerParagraphStyleSetFontFamily(ImpellerParagraphStyle paragraphStyle, string familyName);
+	public static void ImpellerParagraphStyleSetFontFamily(ImpellerParagraphStyle paragraphStyle, string familyName)
+	{
+		fixed (byte* __familyName = ImpellerUtf8.Encode(familyName))
+		{
+			ImpellerParagraphStyleSetFontFamily_Native(paragraphStyle, __familyName);
+		}
+	}
+
+	[LibraryImport(ImpellerLibrary.Name, EntryPoint = "ImpellerParagraphStyleSetFontFamily")]
+	private static partial void ImpellerParagraphStyleSetFontFamily_Native(ImpellerParagraphStyle paragraphStyle, byte* familyName);
 
 	/// <summary>
 	/// @brief      Set the font size.
@@ -2333,7 +2243,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  size             The size.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphStyleSetFontSize(ImpellerParagraphStyle paragraphStyle, float size);
 
 	/// <summary>
@@ -2348,7 +2257,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  height           The height.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphStyleSetHeight(ImpellerParagraphStyle paragraphStyle, float height);
 
 	/// <summary>
@@ -2358,7 +2266,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  align            The align.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphStyleSetTextAlignment(ImpellerParagraphStyle paragraphStyle, ImpellerTextAlignment align);
 
 	/// <summary>
@@ -2368,7 +2275,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  direction        The direction.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphStyleSetTextDirection(ImpellerParagraphStyle paragraphStyle, ImpellerTextDirection direction);
 
 	/// <summary>
@@ -2380,7 +2286,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  decoration              The text decoration.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphStyleSetTextDecoration(ImpellerParagraphStyle paragraphStyle, ImpellerTextDecoration* decoration);
 
 	/// <summary>
@@ -2390,7 +2295,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  max_lines        The maximum lines.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphStyleSetMaxLines(ImpellerParagraphStyle paragraphStyle, uint maxLines);
 
 	/// <summary>
@@ -2399,9 +2303,16 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paragraph_style  The paragraph style.
 	/// @param[in]  locale           The locale.
 	/// </summary>
-	[LibraryImport(ImpellerLibrary.Name, StringMarshalling = StringMarshalling.Utf8)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-	public static partial void ImpellerParagraphStyleSetLocale(ImpellerParagraphStyle paragraphStyle, string locale);
+	public static void ImpellerParagraphStyleSetLocale(ImpellerParagraphStyle paragraphStyle, string locale)
+	{
+		fixed (byte* __locale = ImpellerUtf8.Encode(locale))
+		{
+			ImpellerParagraphStyleSetLocale_Native(paragraphStyle, __locale);
+		}
+	}
+
+	[LibraryImport(ImpellerLibrary.Name, EntryPoint = "ImpellerParagraphStyleSetLocale")]
+	private static partial void ImpellerParagraphStyleSetLocale_Native(ImpellerParagraphStyle paragraphStyle, byte* locale);
 
 	/// <summary>
 	/// @brief      Set the UTF-8 string to use as the ellipsis. Pass `nullptr` to
@@ -2410,9 +2321,16 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paragraph_style  The paragraph style.
 	/// @param[in]  data             The ellipsis string UTF-8 data, or null.
 	/// </summary>
-	[LibraryImport(ImpellerLibrary.Name, StringMarshalling = StringMarshalling.Utf8)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-	public static partial void ImpellerParagraphStyleSetEllipsis(ImpellerParagraphStyle paragraphStyle, string ellipsis);
+	public static void ImpellerParagraphStyleSetEllipsis(ImpellerParagraphStyle paragraphStyle, string ellipsis)
+	{
+		fixed (byte* __ellipsis = ImpellerUtf8.Encode(ellipsis))
+		{
+			ImpellerParagraphStyleSetEllipsis_Native(paragraphStyle, __ellipsis);
+		}
+	}
+
+	[LibraryImport(ImpellerLibrary.Name, EntryPoint = "ImpellerParagraphStyleSetEllipsis")]
+	private static partial void ImpellerParagraphStyleSetEllipsis_Native(ImpellerParagraphStyle paragraphStyle, byte* ellipsis);
 
 	/// <summary>
 	/// @brief      Create a new paragraph builder.
@@ -2422,7 +2340,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The paragraph builder.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerParagraphBuilder ImpellerParagraphBuilderNew(ImpellerTypographyContext context);
 
 	/// <summary>
@@ -2432,7 +2349,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paragraph_builder  The paragraph builder.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphBuilderRetain(ImpellerParagraphBuilder paragraphBuilder);
 
 	/// <summary>
@@ -2442,7 +2358,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paragraph_builder  The paragraph_builder.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphBuilderRelease(ImpellerParagraphBuilder paragraphBuilder);
 
 	/// <summary>
@@ -2465,7 +2380,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  style              The style.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphBuilderPushStyle(ImpellerParagraphBuilder paragraphBuilder, ImpellerParagraphStyle style);
 
 	/// <summary>
@@ -2475,7 +2389,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paragraph_builder  The paragraph builder.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphBuilderPopStyle(ImpellerParagraphBuilder paragraphBuilder);
 
 	/// <summary>
@@ -2488,7 +2401,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  length             The length.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphBuilderAddText(ImpellerParagraphBuilder paragraphBuilder, byte* data, uint length);
 
 	/// <summary>
@@ -2502,7 +2414,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The paragraph if one can be created, NULL otherwise.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerParagraph ImpellerParagraphBuilderBuildParagraphNew(ImpellerParagraphBuilder paragraphBuilder, float width);
 
 	/// <summary>
@@ -2512,7 +2423,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paragraph  The paragraph.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphRetain(ImpellerParagraph paragraph);
 
 	/// <summary>
@@ -2522,7 +2432,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  paragraph  The paragraph.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphRelease(ImpellerParagraph paragraph);
 
 	/// <summary>
@@ -2537,7 +2446,6 @@ public static unsafe partial class ImpellerApi
 	/// width of the paragraph after layout.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial float ImpellerParagraphGetMaxWidth(ImpellerParagraph paragraph);
 
 	/// <summary>
@@ -2548,7 +2456,6 @@ public static unsafe partial class ImpellerApi
 	/// they are allowed to reach.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial float ImpellerParagraphGetHeight(ImpellerParagraph paragraph);
 
 	/// <summary>
@@ -2560,7 +2467,6 @@ public static unsafe partial class ImpellerApi
 	/// in the paragraph.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial float ImpellerParagraphGetLongestLineWidth(ImpellerParagraph paragraph);
 
 	/// <summary>
@@ -2573,7 +2479,6 @@ public static unsafe partial class ImpellerApi
 	/// `ImpellerParagraphGetMaxWidth`.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial float ImpellerParagraphGetMinIntrinsicWidth(ImpellerParagraph paragraph);
 
 	/// <summary>
@@ -2582,7 +2487,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The width of the paragraph without line breaking.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial float ImpellerParagraphGetMaxIntrinsicWidth(ImpellerParagraph paragraph);
 
 	/// <summary>
@@ -2593,7 +2497,6 @@ public static unsafe partial class ImpellerApi
 	/// (Japanese, Korean, etc...).
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial float ImpellerParagraphGetIdeographicBaseline(ImpellerParagraph paragraph);
 
 	/// <summary>
@@ -2604,7 +2507,6 @@ public static unsafe partial class ImpellerApi
 	/// a-z, Greek, etc...).
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial float ImpellerParagraphGetAlphabeticBaseline(ImpellerParagraph paragraph);
 
 	/// <summary>
@@ -2614,7 +2516,6 @@ public static unsafe partial class ImpellerApi
 	/// breaking.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial uint ImpellerParagraphGetLineCount(ImpellerParagraph paragraph);
 
 	/// <summary>
@@ -2629,7 +2530,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[out]  code_unit_index The range.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerParagraphGetWordBoundary(ImpellerParagraph paragraph, nuint codeUnitIndex, ImpellerRange* outRange);
 
 	/// <summary>
@@ -2643,7 +2543,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The line metrics.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerLineMetrics ImpellerParagraphGetLineMetrics(ImpellerParagraph paragraph);
 
 	/// <summary>
@@ -2657,7 +2556,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The glyph information.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerGlyphInfo ImpellerParagraphCreateGlyphInfoAtCodeUnitIndexNew(ImpellerParagraph paragraph, nuint codeUnitIndex);
 
 	/// <summary>
@@ -2673,7 +2571,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The glyph information.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerGlyphInfo ImpellerParagraphCreateGlyphInfoAtParagraphCoordinatesNew(ImpellerParagraph paragraph, double x, double y);
 
 	/// <summary>
@@ -2683,7 +2580,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  line_metrics  The line metrics.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerLineMetricsRetain(ImpellerLineMetrics lineMetrics);
 
 	/// <summary>
@@ -2693,7 +2589,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  line_metrics  The line metrics.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerLineMetricsRelease(ImpellerLineMetrics lineMetrics);
 
 	/// <summary>
@@ -2706,7 +2601,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The unscaled ascent.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial double ImpellerLineMetricsGetUnscaledAscent(ImpellerLineMetrics metrics, nuint line);
 
 	/// <summary>
@@ -2719,7 +2613,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The ascent.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial double ImpellerLineMetricsGetAscent(ImpellerLineMetrics metrics, nuint line);
 
 	/// <summary>
@@ -2732,7 +2625,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The descent.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial double ImpellerLineMetricsGetDescent(ImpellerLineMetrics metrics, nuint line);
 
 	/// <summary>
@@ -2745,7 +2637,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The baseline.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial double ImpellerLineMetricsGetBaseline(ImpellerLineMetrics metrics, nuint line);
 
 	/// <summary>
@@ -2757,10 +2648,13 @@ public static unsafe partial class ImpellerApi
 	/// 
 	/// @return     True if the line is a hard break.
 	/// </summary>
-	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-	[return: MarshalAs(UnmanagedType.U1)]
-	public static partial bool ImpellerLineMetricsIsHardbreak(ImpellerLineMetrics metrics, nuint line);
+	public static bool ImpellerLineMetricsIsHardbreak(ImpellerLineMetrics metrics, nuint line)
+	{
+		return ImpellerLineMetricsIsHardbreak_Native(metrics, line) != 0;
+	}
+
+	[LibraryImport(ImpellerLibrary.Name, EntryPoint = "ImpellerLineMetricsIsHardbreak")]
+	private static partial byte ImpellerLineMetricsIsHardbreak_Native(ImpellerLineMetrics metrics, nuint line);
 
 	/// <summary>
 	/// @brief      Width of the line from the left edge of the leftmost glyph to
@@ -2772,7 +2666,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The width.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial double ImpellerLineMetricsGetWidth(ImpellerLineMetrics metrics, nuint line);
 
 	/// <summary>
@@ -2784,7 +2677,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The height.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial double ImpellerLineMetricsGetHeight(ImpellerLineMetrics metrics, nuint line);
 
 	/// <summary>
@@ -2796,7 +2688,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The left edge coordinate.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial double ImpellerLineMetricsGetLeft(ImpellerLineMetrics metrics, nuint line);
 
 	/// <summary>
@@ -2809,7 +2700,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The UTF-16 code units start index.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial nuint ImpellerLineMetricsGetCodeUnitStartIndex(ImpellerLineMetrics metrics, nuint line);
 
 	/// <summary>
@@ -2822,7 +2712,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The UTF-16 code units end index.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial nuint ImpellerLineMetricsGetCodeUnitEndIndex(ImpellerLineMetrics metrics, nuint line);
 
 	/// <summary>
@@ -2835,7 +2724,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The UTF-16 code units end index excluding whitespace.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial nuint ImpellerLineMetricsGetCodeUnitEndIndexExcludingWhitespace(ImpellerLineMetrics metrics, nuint line);
 
 	/// <summary>
@@ -2848,7 +2736,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The UTF-16 code units end index including newlines.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial nuint ImpellerLineMetricsGetCodeUnitEndIndexIncludingNewline(ImpellerLineMetrics metrics, nuint line);
 
 	/// <summary>
@@ -2858,7 +2745,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  glyph_info  The glyph information.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerGlyphInfoRetain(ImpellerGlyphInfo glyphInfo);
 
 	/// <summary>
@@ -2868,7 +2754,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[in]  glyph_info  The glyph information.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerGlyphInfoRelease(ImpellerGlyphInfo glyphInfo);
 
 	/// <summary>
@@ -2880,7 +2765,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The UTF-16 code units start index.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial nuint ImpellerGlyphInfoGetGraphemeClusterCodeUnitRangeBegin(ImpellerGlyphInfo glyphInfo);
 
 	/// <summary>
@@ -2892,7 +2776,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The UTF-16 code units end index.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial nuint ImpellerGlyphInfoGetGraphemeClusterCodeUnitRangeEnd(ImpellerGlyphInfo glyphInfo);
 
 	/// <summary>
@@ -2903,7 +2786,6 @@ public static unsafe partial class ImpellerApi
 	/// @param[out] out_bounds  The grapheme cluster bounds.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerGlyphInfoGetGraphemeClusterBounds(ImpellerGlyphInfo glyphInfo, ImpellerRect* outBounds);
 
 	/// <summary>
@@ -2911,10 +2793,13 @@ public static unsafe partial class ImpellerApi
 	/// 
 	/// @return     True if the glyph represents an ellipsis. False otherwise.
 	/// </summary>
-	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-	[return: MarshalAs(UnmanagedType.U1)]
-	public static partial bool ImpellerGlyphInfoIsEllipsis(ImpellerGlyphInfo glyphInfo);
+	public static bool ImpellerGlyphInfoIsEllipsis(ImpellerGlyphInfo glyphInfo)
+	{
+		return ImpellerGlyphInfoIsEllipsis_Native(glyphInfo) != 0;
+	}
+
+	[LibraryImport(ImpellerLibrary.Name, EntryPoint = "ImpellerGlyphInfoIsEllipsis")]
+	private static partial byte ImpellerGlyphInfoIsEllipsis_Native(ImpellerGlyphInfo glyphInfo);
 
 	/// <summary>
 	/// @param[in]  glyph_info  The glyph information.
@@ -2922,7 +2807,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The direction of the run that contains the glyph.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerTextDirection ImpellerGlyphInfoGetTextDirection(ImpellerGlyphInfo glyphInfo);
 
 	/// <summary>
@@ -2937,7 +2821,6 @@ public static unsafe partial class ImpellerApi
 	/// @return     The font face, or NULL when the data has no usable face.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerFontFace ImpellerFontFaceCreateWithContentsNew(ImpellerMapping* contents, nint contentsOnReleaseUserData, uint faceIndex);
 
 	/// <summary>
@@ -2947,15 +2830,12 @@ public static unsafe partial class ImpellerApi
 	/// @return     The instance, or NULL when the face can&apos;t make it.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerFontFace ImpellerFontFaceCreateInstanceNew(ImpellerFontFace face, ImpellerFontVariation* variations, uint variationCount);
 
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerFontFaceRetain(ImpellerFontFace face);
 
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerFontFaceRelease(ImpellerFontFace face);
 
 	/// <summary>
@@ -2965,22 +2845,31 @@ public static unsafe partial class ImpellerApi
 	/// @return     The glyph blob, or NULL when it can&apos;t be made.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial ImpellerGlyphBlob ImpellerGlyphBlobCreateNew(ImpellerFontFace face, ImpellerGlyphBlobStyle* style, ushort* glyphs, ImpellerPoint* positions, uint glyphCount);
 
 	/// <summary>
 	/// @brief      The conservative bounds of a glyph blob&apos;s glyphs.
 	/// </summary>
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerGlyphBlobGetBounds(ImpellerGlyphBlob blob, ImpellerRect* outBounds);
 
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerGlyphBlobRetain(ImpellerGlyphBlob blob);
 
 	[LibraryImport(ImpellerLibrary.Name)]
-	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
 	public static partial void ImpellerGlyphBlobRelease(ImpellerGlyphBlob blob);
 
+}
+
+/// <summary>UTF-8, NUL-terminated copies of strings for the native API (null stays null).</summary>
+static class ImpellerUtf8
+{
+	public static byte[]? Encode(string? value)
+	{
+		if (value is null)
+			return null;
+		var bytes = new byte[System.Text.Encoding.UTF8.GetByteCount(value) + 1];
+		System.Text.Encoding.UTF8.GetBytes(value, bytes);
+		return bytes;
+	}
 }

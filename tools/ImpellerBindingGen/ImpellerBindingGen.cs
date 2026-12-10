@@ -177,18 +177,69 @@ foreach (var function in functions)
 			sb.AppendLine("\t/// " + System.Security.SecurityElement.Escape(line));
 		sb.AppendLine("\t/// </summary>");
 	}
-	var usesString = function.Parameters.Any(p => p.CType == "const char*");
-	sb.AppendLine(usesString
-		? $"\t[LibraryImport(ImpellerLibrary.Name, StringMarshalling = StringMarshalling.Utf8)]"
-		: $"\t[LibraryImport(ImpellerLibrary.Name)]");
-	sb.AppendLine("\t[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]");
-	if (function.ReturnType == "bool")
-		sb.AppendLine("\t[return: MarshalAs(UnmanagedType.U1)]");
-	var parameters = string.Join(", ", function.Parameters.Select(p =>
-		(p.CType == "bool" ? "[MarshalAs(UnmanagedType.U1)] " : "") + ParameterType(p.CType) + " " + ParameterName(p.Name)));
-	sb.AppendLine($"\tpublic static partial {ReturnType(function.ReturnType)} {function.Name}({parameters});");
-	sb.AppendLine();
+	// bool and UTF-8 string arguments would need generated marshalling stubs, which the trimmer and the WebAssembly AOT
+	// compiler mishandle: those functions get a blittable native declaration (byte, byte*) and a C# wrapper with the
+	// public signature instead, so every P/Invoke in the binding is blittable.
+	var needsWrapper = function.ReturnType == "bool" || function.Parameters.Any(p => p.CType is "bool" or "const char*");
+	var parameters = string.Join(", ", function.Parameters.Select(p => ParameterType(p.CType) + " " + ParameterName(p.Name)));
+	if (!needsWrapper)
+	{
+		sb.AppendLine("\t[LibraryImport(ImpellerLibrary.Name)]");
+		sb.AppendLine($"\tpublic static partial {ReturnType(function.ReturnType)} {function.Name}({parameters});");
+		sb.AppendLine();
+	}
+	else
+	{
+		var nativeParameters = string.Join(", ", function.Parameters.Select(p => NativeParameterType(p.CType) + " " + ParameterName(p.Name)));
+		var nativeReturn = function.ReturnType == "bool" ? "byte" : ReturnType(function.ReturnType);
+		var strings = function.Parameters.Where(p => p.CType == "const char*").ToList();
+		var arguments = string.Join(", ", function.Parameters.Select(p => p.CType switch
+		{
+			"bool" => $"{ParameterName(p.Name)} ? (byte)1 : (byte)0",
+			"const char*" => $"__{ParameterName(p.Name).TrimStart('@')}",
+			_ => ParameterName(p.Name),
+		}));
+		var call = $"{function.Name}_Native({arguments})";
+		var result = function.ReturnType == "bool" ? $"{call} != 0" : call;
+		var returns = function.ReturnType == "void" ? "" : "return ";
+		sb.AppendLine($"\tpublic static {ReturnType(function.ReturnType)} {function.Name}({parameters})");
+		sb.AppendLine("\t{");
+		var indent = "\t\t";
+		foreach (var str in strings)
+		{
+			var name = ParameterName(str.Name);
+			sb.AppendLine($"{indent}fixed (byte* __{name.TrimStart('@')} = ImpellerUtf8.Encode({name}))");
+		}
+		if (strings.Count > 0)
+		{
+			sb.AppendLine($"{indent}{{");
+			sb.AppendLine($"{indent}\t{returns}{result};");
+			sb.AppendLine($"{indent}}}");
+		}
+		else
+		{
+			sb.AppendLine($"{indent}{returns}{result};");
+		}
+		sb.AppendLine("\t}");
+		sb.AppendLine();
+		sb.AppendLine($"\t[LibraryImport(ImpellerLibrary.Name, EntryPoint = \"{function.Name}\")]");
+		sb.AppendLine($"\tprivate static partial {nativeReturn} {function.Name}_Native({nativeParameters});");
+		sb.AppendLine();
+	}
 }
+sb.AppendLine("}");
+sb.AppendLine();
+sb.AppendLine("/// <summary>UTF-8, NUL-terminated copies of strings for the native API (null stays null).</summary>");
+sb.AppendLine("static class ImpellerUtf8");
+sb.AppendLine("{");
+sb.AppendLine("\tpublic static byte[]? Encode(string? value)");
+sb.AppendLine("\t{");
+sb.AppendLine("\t\tif (value is null)");
+sb.AppendLine("\t\t\treturn null;");
+sb.AppendLine("\t\tvar bytes = new byte[System.Text.Encoding.UTF8.GetByteCount(value) + 1];");
+sb.AppendLine("\t\tSystem.Text.Encoding.UTF8.GetBytes(value, bytes);");
+sb.AppendLine("\t\treturn bytes;");
+sb.AppendLine("\t}");
 sb.AppendLine("}");
 
 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
@@ -272,6 +323,13 @@ string ParameterType(string type)
 }
 
 string ReturnType(string type) => type.EndsWith('*') ? Pointer(type) : MapBase(type);
+
+string NativeParameterType(string cType) => cType switch
+{
+	"bool" => "byte",
+	"const char*" => "byte*",
+	_ => ParameterType(cType),
+};
 
 static string ParameterName(string name)
 {
