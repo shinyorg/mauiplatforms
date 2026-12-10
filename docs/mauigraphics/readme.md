@@ -128,6 +128,7 @@ Notes:
 2. Make PingFang's CTFont from the system font (by name) instead of the extracted face.
 3. Partial repaints on Apple (setNeedsDisplayInRect with the damage) and Android (a retained bitmap).
 4. Native glyph runs on Linux (cairo_show_glyphs with a FreeType face) and Windows (DirectWrite), for hinted text.
+5. Third-party MAUI libraries: shared integration plan with Skia and Impeller in [../plans/third-party-libraries.md](../plans/third-party-libraries.md).
 
 ## Compilation symbols
 

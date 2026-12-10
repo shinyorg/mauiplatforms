@@ -157,6 +157,7 @@ ported from the Skia ones, local to this repo and never packed: `Shiny.Maui.Cont
 borderless fields), `.Impeller.Handlers` (StaggeredGrid, VirtualizedGrid, CarouselGallery, FrostedGlassView's backdrop
 blur, the chat editor, Gantt drags), `.Impeller.Web` (browser file drop), `Shiny.Maui.Controls.Camera.Impeller` and
 `Shiny.Maui.Controls.MediaElement.Impeller`. The SkiaSharp-drawn controls (Office, FloorPlan) are left out.
+Other third-party libraries: see the plan in [../plans/third-party-libraries.md](../plans/third-party-libraries.md).
 
 ## Next
 

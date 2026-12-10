@@ -259,6 +259,8 @@ How to find them:
   `Native`, `Platform` or `Handler` in their name.
 
 Adapters for particular libraries are not part of the backend; an app registers handlers for the views it uses.
+A plan for integration packages shared by the drawn backends (asset swap audit, neutering a library's handler
+registrations, placeholders, SkiaSharp canvases) is in [../plans/third-party-libraries.md](../plans/third-party-libraries.md).
 
 ## Writing a handler for a control that draws itself
 
