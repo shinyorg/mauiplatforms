@@ -25,6 +25,7 @@ public static partial class GalleryRegistry
         AddAdapted(entries);
         AddGraphics(entries);
         AddSystem(entries);
+        AddBackend(entries);
         return entries;
     }
 
@@ -41,4 +42,5 @@ public static partial class GalleryRegistry
     static partial void AddAdapted(List<GalleryEntry> entries);
     static partial void AddGraphics(List<GalleryEntry> entries);
     static partial void AddSystem(List<GalleryEntry> entries);
+    static partial void AddBackend(List<GalleryEntry> entries);
 }
