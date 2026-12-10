@@ -1,8 +1,8 @@
 # Player, multiview and navigation
 
 Part of `Shiny.Maui.Controls.TvOS`. Register everything with `UseShinyTvControls()` after `UseTvOSMauiApp()`.
-The demos are in the SampleTv gallery: `transport-bar`, `player-overlay`, `multiview`, `sidebar`, `tab-strip`
-(`SAMPLETV_PAGE=<key>` opens one directly).
+The demos are in the SampleTv gallery: `transport-bar`, `player-overlay`, `multiview`, `sidebar`, `sidebar-header`
+(a sidebar under a top bar of the page's own), `tab-strip` (`SAMPLETV_PAGE=<key>` opens one directly).
 
 All of these controls are native UIKit views (or MAUI layouts with a native container), so the motion runs on
 UIKit's animators: focus changes animate alongside the focus engine, panels slide on springs, and with Reduce
@@ -56,7 +56,8 @@ The info panel that slides up over video, in the Apple TV player's style: a glas
 metadata pills, a `TransportBar`, and a tab row (Info / Subtitles / Audio / your own). Lay it over the whole player.
 
 - While it's hidden the overlay holds the focus itself: Select, Up/Down or a swipe bring the panel up, Left/Right
-  skip by the bar's `SkipInterval` (raising the bar's `SeekRequested`) and Play/Pause raises `PlayPausePressed`.
+  skip by the bar's `SkipInterval` (raising the bar's `SeekRequested`).
+- Play/Pause raises `PlayPausePressed`, with the panel up or hidden (during a scrub it commits the scrub instead).
 - While it shows the focus starts on the transport bar. Down goes to the tabs (focusing a tab selects it) and
   further down to the tab's body: Left/Right move between choices and Select picks one.
 - Menu puts the panel away (Menu during a scrub puts the scrub back first). After `AutoHideDelay` without a press
@@ -149,7 +150,9 @@ grid.TileSelected += (_, index) => audio.Route(channels[index]);
 The tvOS 18 sidebar. Folded it's a slim glass column of icons beside the content; when the focus moves in it
 widens over the dimmed content to show the titles, and folds back when the focus leaves. Focusing an item selects
 it and swaps the content (built on first use from the item's `ContentTemplate`, then kept). Moving Left from
-anywhere in the content lands on the selected item, and a new page starts with the focus in the content.
+anywhere in the content lands on the selected item, and Right from any item goes back to the content, where the
+focus was. A new page starts with the focus in the content; a move into the sidebar from a view outside it (a top
+bar above it) stays in the sidebar.
 
 | Member | |
 |---|---|

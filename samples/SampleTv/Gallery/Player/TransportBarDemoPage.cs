@@ -9,7 +9,7 @@ namespace Sample.Gallery;
 public class TransportBarDemoPage : ContentPage
 {
     readonly TransportBar episode;
-    readonly Label status = new() { FontSize = 24, TextColor = Colors.White.WithAlpha(0.7f) };
+    readonly Label status = new() { FontSize = 24, TextColor = Colors.White.WithAlpha(0.7f), VerticalOptions = LayoutOptions.Center };
     IDispatcherTimer? clock;
 
     public TransportBarDemoPage()

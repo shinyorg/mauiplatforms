@@ -4,9 +4,11 @@ using Shiny.Maui.Controls.TvOS;
 namespace Sample.Gallery;
 
 /// <summary>
-/// MultiviewGrid with live-channel artwork tiles. Play/Pause adds a channel, the Remove button takes the last one
-/// away; Select gives a tile the sound and brings it forward (Menu puts it back).
-/// SAMPLETV_FOCUS: a tile count ("1" to "9"), or "expand" for four tiles with the second brought forward.
+/// MultiviewGrid with live-channel artwork tiles. Play/Pause or Add channel adds a channel, Remove takes the last one
+/// away; Select gives a tile the sound and brings it forward (Menu puts it back). The Sound button switches between
+/// the sound moving on Select and the sound following the focus (AudioFollowsFocus).
+/// SAMPLETV_FOCUS: a tile count ("1" to "9"), "expand" for four tiles with the second brought forward, or "follow"
+/// to start with the sound following the focus.
 /// </summary>
 public class MultiviewDemoPage : ContentPage
 {
@@ -37,6 +39,7 @@ public class MultiviewDemoPage : ContentPage
             grid.FocusedIndex = 1;
             grid.ExpandedIndex = 1;
         }
+        grid.AudioFollowsFocus = request == "follow";
 
         grid.TileAdded += (_, _) => UpdateCount();
         grid.TileRemoved += (_, _) => UpdateCount();
@@ -51,18 +54,34 @@ public class MultiviewDemoPage : ContentPage
                 await grid.RemoveTileAsync(last);
         };
 
-        var bar = new HorizontalStackLayout
+        var sound = Theme.SecondaryButton(SoundText);
+        sound.Clicked += (_, _) =>
+        {
+            grid.AudioFollowsFocus = !grid.AudioFollowsFocus;
+            sound.Text = SoundText;
+        };
+
+        var buttons = new HorizontalStackLayout
         {
             Spacing = 24,
-            Padding = new Thickness(TvTheme.Current.Gutter, TvTheme.Current.TopGutter, TvTheme.Current.Gutter, 0),
             Children =
             {
                 new Label { Text = "Multiview", FontSize = 40, FontAttributes = FontAttributes.Bold, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center, Margin = new Thickness(0, 0, 16, 0) },
                 add,
                 remove,
+                sound,
                 count,
             },
         };
+        // Up from a tile on the right finds nothing straight above it: the guide beside the buttons sends it to them
+        var guide = new FocusGuide { Target = add };
+        var bar = new Grid
+        {
+            Padding = new Thickness(TvTheme.Current.Gutter, TvTheme.Current.TopGutter, TvTheme.Current.Gutter, 0),
+            ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) },
+        };
+        bar.Add(buttons, 0, 0);
+        bar.Add(guide, 1, 0);
 
         var hint = PlayerNavDemo.Hint("Select: sound and bring forward   ·   Menu: put back   ·   Play/Pause: add a channel");
         hint.Margin = new Thickness(TvTheme.Current.Gutter, 0, 0, TvTheme.Current.TopGutter - 20);
@@ -82,6 +101,8 @@ public class MultiviewDemoPage : ContentPage
         grid.AddTile(Tile(channel.Name, channel.Number, show));
     }
 
+    string SoundText => grid.AudioFollowsFocus ? "Sound follows focus" : "Sound on Select";
+
     void UpdateCount() => count.Text = $"{grid.Count} of {MultiviewGrid.MaxTiles}";
 
     static View Tile(string name, int number, Show show)
@@ -99,11 +120,12 @@ public class MultiviewDemoPage : ContentPage
                         new Point(0, 0), new Point(0, 1)),
                     InputTransparent = true,
                 },
-                new HorizontalStackLayout
+                new Grid
                 {
-                    Spacing = 14,
+                    ColumnSpacing = 14,
                     Margin = new Thickness(24, 0, 24, 22),
                     VerticalOptions = LayoutOptions.End,
+                    ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Star) },
                     Children =
                     {
                         new Border
@@ -115,14 +137,21 @@ public class MultiviewDemoPage : ContentPage
                             VerticalOptions = LayoutOptions.Center,
                             Content = new Label { Text = "LIVE", FontSize = 17, FontAttributes = FontAttributes.Bold, TextColor = Colors.White },
                         },
-                        new Label { Text = $"{number}", FontSize = 24, FontAttributes = FontAttributes.Bold, TextColor = Colors.White.WithAlpha(0.65f), VerticalOptions = LayoutOptions.Center },
-                        new Label { Text = name, FontSize = 26, FontAttributes = FontAttributes.Bold, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center },
+                        Column(new Label { Text = $"{number}", FontSize = 24, FontAttributes = FontAttributes.Bold, TextColor = Colors.White.WithAlpha(0.65f), VerticalOptions = LayoutOptions.Center }, 1),
+                        // a small tile (the row under a tile brought forward) cuts the name short with an ellipsis
+                        Column(new Label { Text = name, FontSize = 26, FontAttributes = FontAttributes.Bold, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center, MaxLines = 1, LineBreakMode = LineBreakMode.TailTruncation }, 2),
                     },
                 },
             },
         };
         SemanticProperties.SetDescription(tile, $"{number} {name}");
         return tile;
+    }
+
+    static View Column(View view, int column)
+    {
+        Grid.SetColumn(view, column);
+        return view;
     }
 
     protected override void OnAppearing()

@@ -27,12 +27,12 @@ public class SidebarDemoPage : ContentPage
         Content = sidebar;
     }
 
-    static View Destination(string title, string shelf, IEnumerable<Show> shows, Show? hero = null)
+    internal static View Destination(string title, string shelf, IEnumerable<Show> shows, Show? hero = null, double heroHeight = 600)
     {
         var featured = hero ?? shows.FirstOrDefault() ?? Catalog.Featured;
         var heroView = new Grid
         {
-            HeightRequest = 600,
+            HeightRequest = heroHeight,
             Children =
             {
                 PlayerNavDemo.Backdrop(featured),
