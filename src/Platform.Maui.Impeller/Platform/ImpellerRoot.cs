@@ -606,6 +606,7 @@ public sealed class ImpellerRoot : ImpellerView
 		var background = ImpellerTheme.Current.Background;
 		if (rects is null)
 		{
+			StartPass(canvas, 0, 0, background);
 			// Clear ignores the matrix: strips a host leaves around the scene (safe areas) get the background too.
 			if (clearOutside)
 				canvas.Clear(background);
@@ -624,6 +625,7 @@ public sealed class ImpellerRoot : ImpellerView
 			var save = canvas.Save();
 			var device = RenderRect.Create(rect.Left, rect.Top, rect.Width, rect.Height);
 			canvas.ClipRect(device, RenderClipOperation.Intersect, antialias: false);
+			StartPass(canvas, device.Left, device.Top, background);
 			canvas.DrawRect(device, fill);
 			canvas.Scale(s);
 			var cull = new RenderRect(rect.Left / s, rect.Top / s, rect.Right / s, rect.Bottom / s);
@@ -632,6 +634,17 @@ public sealed class ImpellerRoot : ImpellerView
 			canvas.RestoreToCount(save);
 		}
 	}
+
+	/// <summary>
+	/// Draws one pixel at (<paramref name="x"/>, <paramref name="y"/>), which the frame then paints over, so that
+	/// nothing after it can become the surface's clear color. Impeller turns the draws a pass starts with that cover
+	/// the whole target with one color (a Clear, the window's background, a page's BackgroundColor) into the clear
+	/// color of its render target instead of drawing them, and a surface whose earlier pixels are kept (the
+	/// retained surface hosts repaint their damage into, loaded rather than cleared) never applies that color: those
+	/// areas stayed black.
+	/// </summary>
+	static void StartPass(ImpellerCanvas canvas, float x, float y, RenderColor color)
+		=> canvas.DrawRect(RenderRect.Create(x, y, 1, 1), new RenderPaint { Color = color, BlendMode = RenderBlendMode.Src });
 
 	static readonly TimeSpan FlashDuration = TimeSpan.FromMilliseconds(250);
 

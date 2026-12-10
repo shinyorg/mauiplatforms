@@ -40,6 +40,14 @@ move `IMPELLER_VERSION` to 1.4.2000:
 
 Releases are tagged `<flutter version>-<sha10>-p<patches hash8>`.
 
+**Clear color on a loaded pass.** Impeller turns the draws a pass starts with that cover the whole target with one
+color into the render target's clear color instead of drawing them. With the root pass loaded (the patch above) that
+color is never applied, so on a retained surface the window's background, or a page whose BackgroundColor covers the
+whole window, came out black. `ImpellerRoot.DrawDamage` starts every frame and damaged rectangle with a one-pixel
+draw that the frame paints over (`StartPass`), so nothing after it qualifies. A native fix would skip that
+optimization when the pass loads; the managed guard can go then. `IMPELLER_START_PAGE=page-background` and `=plain`
+on SampleImpeller open a window whose only page covers it (with a BackgroundColor, and with none).
+
 ```bash
 eng/impeller/fetch-natives.sh osx-arm64          # or ios, linux-x64, android-arm64, browser-wasm: the pinned release
 dotnet run tools/ImpellerBindingGen/ImpellerBindingGen.cs -- \
