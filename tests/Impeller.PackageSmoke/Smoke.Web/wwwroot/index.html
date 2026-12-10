@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>MAUI drawn by Impeller</title>
+    <style>
+        html, body { margin: 0; height: 100%; background: #FEFBFF; }
+        @media (prefers-color-scheme: dark) { html, body { background: #141218; } }
+        #maui-loading { position: fixed; inset: 0; display: grid; place-items: center; font: 15px system-ui, sans-serif; color: #625B71; }
+        /* The switch shared by the galleries (SampleWeb, SampleSkia.Web, SampleGraphics.Web, SampleImpeller.Web) and the MAUI Web Runner:
+           the same gallery on each renderer, and the runner on its own, off to the side. */
+        #backend-switch {
+            position: fixed; top: 10px; right: 10px; z-index: 2147483000; display: flex; align-items: stretch; gap: 8px;
+            font: 600 13px/1.15 system-ui, -apple-system, "Segoe UI", sans-serif;
+        }
+        #backend-switch.inline { position: static; }
+        #backend-switch .renderers {
+            display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 14px;
+            background: rgba(27, 21, 48, .9); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 6px 24px rgba(27, 21, 48, .35), 0 0 0 1px rgba(155, 135, 255, .5);
+            animation: switch-glow 1.6s ease-out 2;
+        }
+        #backend-switch .label {
+            padding: 0 8px 0 8px; color: #A39DBB; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+        }
+        #backend-switch .renderers > a, #backend-switch .renderers > span:not(.label) {
+            display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 12px; border-radius: 10px;
+            color: #EEEAFB; text-decoration: none; white-space: nowrap;
+        }
+        #backend-switch .renderers > a:hover { background: rgba(255, 255, 255, .14); }
+        #backend-switch small { font-size: 10px; font-weight: 500; opacity: .72; }
+        #backend-switch .renderers > span[aria-current="page"] { background: #9B87FF; color: #120F1E; }
+        #backend-switch .brand {
+            display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 14px;
+            background: rgba(27, 21, 48, .9); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 6px 24px rgba(27, 21, 48, .35), 0 0 0 1px rgba(155, 135, 255, .5);
+        }
+        #backend-switch .brand a {
+            display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px;
+            color: #EEEAFB; text-decoration: none; white-space: nowrap;
+        }
+        #backend-switch .brand a:hover { background: rgba(255, 255, 255, .14); }
+        #backend-switch .brand img { width: 22px; height: 22px; border-radius: 5px; }
+        #backend-switch .brand svg { width: 20px; height: 20px; fill: currentColor; }
+        #backend-switch .runner {
+            display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 14px; border-radius: 14px;
+            background: linear-gradient(135deg, #5B3FE0, #9B87FF); color: #FFFFFF; text-decoration: none; white-space: nowrap;
+            box-shadow: 0 6px 24px rgba(91, 63, 224, .45);
+        }
+        #backend-switch a.runner:hover { filter: brightness(1.12); }
+        #backend-switch .runner[aria-current="page"] { outline: 2px solid #EEEAFB; outline-offset: -2px; }
+        #backend-switch .runner small { opacity: .85; }
+        @keyframes switch-glow {
+            0% { box-shadow: 0 6px 24px rgba(27, 21, 48, .35), 0 0 0 1px rgba(155, 135, 255, .5); }
+            40% { box-shadow: 0 6px 24px rgba(27, 21, 48, .35), 0 0 0 6px rgba(155, 135, 255, .35); }
+            100% { box-shadow: 0 6px 24px rgba(27, 21, 48, .35), 0 0 0 1px rgba(155, 135, 255, .5); }
+        }
+        @media (prefers-reduced-motion: reduce) { #backend-switch .renderers { animation: none; } }
+        @media (max-width: 720px) {
+            #backend-switch:not(.inline) { top: auto; bottom: 10px; right: 50%; transform: translateX(50%); }
+            #backend-switch small, #backend-switch .label { display: none; }
+            #backend-switch .brand a { font-size: 0; gap: 0; }
+        }
+    </style>
+    <!-- Filled at build time with the .NET runtime scripts' content-hashed names (OverrideHtmlAssetPlaceholders), and the
+         bootstrap is inline rather than a main.js: a deploy never runs a cached old script with a new build. (The
+         libraries version their own modules' URLs.) -->
+    <script type="importmap"></script>
+    <script type="module">
+        import { dotnet } from './_framework/dotnet.js';
+
+        const { runMain } = await dotnet.create();
+        await runMain();
+    </script>
+</head>
+<body>
+    <!-- Flips between the builds of the gallery deployed side by side: MAUI as HTML elements (Platform.Maui.Web) at the
+         site root, drawn by Skia under skia/, through Microsoft.Maui.Graphics under graphics/ and by Impeller
+         (Platform.Maui.Impeller.Web, this one) under impeller/. Runner links to the MAUI Web Runner under runner/. -->
+    <nav id="backend-switch" aria-label="The gallery's renderers, and the MAUI Web Runner">
+        <div class="brand" role="group" aria-label="Shiny">
+            <a href="https://shinylib.net/mauiplatforms/" title="Shiny MAUI Platforms documentation on shinylib.net"><img src="shiny-logo.png" alt="" />shinylib.net</a>
+            <a href="https://github.com/shinyorg/mauiplatforms" title="The source on GitHub (shinyorg/mauiplatforms)" aria-label="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+        </div>
+        <div class="renderers" role="group" aria-label="The same gallery, rendered with">
+            <span class="label">Rendered with</span>
+            <a href="../" title="The MAUI gallery rendered as HTML elements (Platform.Maui.Web)">DOM<small>HTML elements</small></a>
+            <a href="../skia/" title="The MAUI gallery drawn by Skia on WebGPU (Platform.Maui.Skia.Web)">Skia<small>WebGPU</small></a>
+            <a href="../graphics/" title="The MAUI gallery drawn through Microsoft.Maui.Graphics on Canvas 2D (Platform.Maui.Graphics.Web)">Graphics<small>Canvas 2D</small></a>
+            <span aria-current="page" title="The MAUI gallery drawn by Flutter's Impeller on WebGL2 (Platform.Maui.Impeller.Web)">Impeller<small>WebGL2</small></span>
+        </div>
+        <a class="runner" href="../runner/" title="Run your own MAUI app's Android APK or iOS IPA in the browser">▶ Try your APK/IPA<small>MAUI Web Runner</small></a>
+    </nav>
+    <div id="maui-loading">Starting .NET…</div>
+</body>
+</html>

@@ -396,6 +396,11 @@ jobs:
         bad=$(ls artifacts/nuget/*.nupkg | grep -v -E "/Platform\.Maui\.Impeller(\.[A-Za-z]+)*\.${{ steps.version.outputs.version }}\.nupkg$" || true)
         if [[ -n "$bad" ]]; then echo "Unexpected packages: $bad"; exit 1; fi
 
+    - name: Package Smoke Test
+      # Builds tiny iOS (simulator and device), macOS, Android and web (AOT) apps against the packages just packed, through
+      # NuGet only (tests/Impeller.PackageSmoke), so a broken package fails here instead of on nuget.org.
+      run: tests/Impeller.PackageSmoke/build.sh ${{ steps.version.outputs.version }}
+
     - name: NuGet Login (OIDC)
       id: nuget-login
       uses: NuGet/login@v1

@@ -9,7 +9,7 @@
 
     <ItemGroup>
         <_ImpellerNative Include="$(ImpellerArtifacts)/ios/frameworks/**/*" />
-        <None Include="@(_ImpellerNative)" Pack="true" PackagePath="native/ios/frameworks/%(RecursiveDir)" />
+        <None Include="@(_ImpellerNative)" Pack="true" PackagePath="native/ios/frameworks/" />
     </ItemGroup>
 
 </Project>
