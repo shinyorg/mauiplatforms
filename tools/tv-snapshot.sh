@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Headless snapshots of SampleTv on an Apple TV simulator: boots the device without opening Simulator/DeviceHub,
-# installs the app, opens one gallery demo (SAMPLETV_PAGE) and saves a screenshot.
+# installs the app, opens one gallery demo (SAMPLETV_PAGE) and saves a screenshot, plus the app's log for that page.
 #
 #   tools/tv-snapshot.sh <page-key>[,<page-key>...] [out-dir]
 #
@@ -37,7 +37,7 @@ for key in "${keys[@]}"; do
   launched=""
   for attempt in 1 2; do
     if SIMCTL_CHILD_SAMPLETV_PAGE="$key" SIMCTL_CHILD_SAMPLETV_FOCUS="${TV_FOCUS:-}" \
-        xcrun simctl launch --terminate-running-process --stdout="$out/$key.log" --stderr="$out/$key.log" "$device" "$bundle" >/dev/null 2>&1; then
+        xcrun simctl launch --terminate-running-process "$device" "$bundle" >/dev/null 2>&1; then
       launched=1
       break
     fi
@@ -46,6 +46,9 @@ for key in "${keys[@]}"; do
   if [ -n "$launched" ]; then
     sleep "$wait"
     xcrun simctl io "$device" screenshot "$out/$key.png" >/dev/null 2>&1
+    # the app's Console output goes to the unified log: keep this page's share of it beside the screenshot
+    xcrun simctl spawn "$device" log show --last "$((wait + 4))s" --style compact \
+      --predicate "process == \"$(basename "$app" .app)\"" > "$out/$key.log" 2>/dev/null || true
     echo "$out/$key.png"
   else
     echo "launch failed: $key" >&2
