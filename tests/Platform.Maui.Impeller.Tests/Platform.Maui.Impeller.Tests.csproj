@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+        <!-- Tests of the Impeller backend's platform-agnostic core, run on the host without a GPU: MAUI hosted headless,
+             the scene laid out and its accessibility tree read. Nothing is drawn, so Impeller's native library is never
+             loaded; HarfBuzz (text measurement) brings its desktop natives with its package. -->
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.9.0" />
+        <PackageReference Include="xunit" Version="2.9.3" />
+        <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\Platform.Maui.Impeller\Platform.Maui.Impeller.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- The test font: the core has no system fonts without a host, so the tests register it as the fallback. -->
+        <None Include="..\..\src\Platform.Maui.Impeller.Web\wwwroot\fonts\OpenSans-Regular.ttf" Link="Fonts\OpenSans-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- The accessibility conformance page, compiled as it is (plain MAUI Controls plus Platform.Maui.Impeller), and
+             the golden tree it shares with the Skia and Maui.Graphics backends. -->
+        <Compile Include="..\..\samples\SampleImpeller\SampleImpeller.Shared\Pages\AccessibilityConformancePage.cs" Link="Accessibility\AccessibilityConformancePage.cs" />
+        <None Include="..\a11y\conformance.expected.json" Link="Accessibility\conformance.expected.json" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Xunit" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the drawn backends, enforced at build time. -->
+    <Import Project="../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>
