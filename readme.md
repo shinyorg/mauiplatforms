@@ -966,7 +966,7 @@ All layouts work on both platforms: `VerticalStackLayout`, `HorizontalStackLayou
 
 | Feature | tvOS | Web |
 |---------|------|-----|
-| GraphicsView | — | ✅ Canvas 2D (paths, arcs, text, gradients, images); redraws at most once per frame, not while off screen |
+| GraphicsView | ✅ CoreGraphics (paths, arcs, text, gradients, images, shadows, clips, blend modes); one draw per frame | ✅ Canvas 2D (paths, arcs, text, gradients, images); redraws at most once per frame, not while off screen |
 | Shapes (Rectangle, Ellipse, Line, Polyline, Polygon, Path) | ✅ | ✅ SVG |
 | Shadow | ✅ | ✅ `box-shadow` |
 | Gradient Brushes (Linear, Radial) | ✅ Layouts, Border, pages (controls use the first stop) | ✅ CSS gradients |
