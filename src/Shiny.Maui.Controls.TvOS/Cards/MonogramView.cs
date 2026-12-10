@@ -7,7 +7,7 @@ using Microsoft.Maui.Graphics;
 namespace Shiny.Maui.Controls.TvOS;
 
 /// <summary>
-/// A person on TVUIKit's <c>TVMonogramView</c>: their photo, or their initials on the system's monogram when there's
+/// A person: their photo, or their initials on the system's monogram when there's
 /// no photo, with a title and subtitle revealed on focus. For profiles and cast.
 /// </summary>
 public class MonogramView : TvLockupView
