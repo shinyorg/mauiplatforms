@@ -19,6 +19,8 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Platform.Maui.TvOS\Platform.Maui.TvOS.csproj" />
+        <!-- The Top Shelf model and JSON, shared with the app's Top Shelf extension -->
+        <ProjectReference Include="..\Shiny.Maui.Controls.TvOS.TopShelf\Shiny.Maui.Controls.TvOS.TopShelf.csproj" />
     </ItemGroup>
 
 </Project>

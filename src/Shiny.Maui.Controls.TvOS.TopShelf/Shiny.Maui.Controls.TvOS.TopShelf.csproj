@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-tvos</TargetFramework>
+        <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
+        <RootNamespace>Shiny.Maui.Controls.TvOS.TopShelf</RootNamespace>
+        <!-- Local to this repo, like Shiny.Maui.Controls.TvOS: never published to NuGet (for now). -->
+        <IsPackable>false</IsPackable>
+        <Description>The Top Shelf model shared by a tvOS app and its Top Shelf extension: the JSON document the app writes to the App Group, the content provider base class the extension uses, and deep links. No MAUI dependency, so the extension stays small.</Description>
+        <IsTrimmable>true</IsTrimmable>
+        <IsAotCompatible>true</IsAotCompatible>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+</Project>
