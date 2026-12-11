@@ -119,12 +119,23 @@ public class MgItemContainer : MgView
 		if (!DrawsHighlight || !IsSelectable)
 			return;
 		var theme = MgTheme.Current;
-		var alpha = _isSelected ? 1.0 : IsPointerOver ? 0.4 : 0;
-		if (alpha <= 0)
-			return;
-		var paint = new RenderPaint { IsAntialias = true, Color = theme.PrimaryContainer.WithOpacity(alpha) };
-		canvas.DrawRect(Bounds.ToRenderRect(), paint);
+		var paint = new RenderPaint { IsAntialias = true };
+		if (_isSelected)
+		{
+			paint.Color = theme.PrimaryContainer;
+			canvas.DrawRect(Bounds.ToRenderRect(), paint);
+		}
+		// The state layer of a selectable item under the pointer or the press (as a native list row highlights).
+		var state = MgControlChrome.StateLayer(this);
+		if (state > 0)
+		{
+			paint.Color = theme.OnSurface.WithOpacity(state);
+			canvas.DrawRect(Bounds.ToRenderRect(), paint);
+		}
 	}
+
+	// Only a selectable item with the default highlight shows hover and press.
+	protected internal override bool DrawsPointerState => DrawsHighlight && IsSelectable;
 
 	protected override void OnPointerPressed(MgPointerEventArgs e)
 	{

@@ -176,9 +176,10 @@ public class MgTabBar : MgView
 			var selected = i == _selected;
 			var color = (selected ? selectedColor : unselectedColor).WithOpacity(tab.IsEnabled ? 1 : 0.4);
 
-			if (i == _hover && !selected && tab.IsEnabled)
+			// The hover state layer over the tab under the pointer.
+			if (i == _hover && tab.IsEnabled && theme.Controls.HoverLayerOpacity > 0)
 			{
-				paint.Color = theme.OnSurface.WithOpacity(0.05);
+				paint.Color = theme.OnSurface.WithOpacity(theme.Controls.HoverLayerOpacity);
 				canvas.DrawRect(rect.ToRenderRect(), paint);
 			}
 

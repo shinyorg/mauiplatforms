@@ -1128,7 +1128,14 @@ public sealed class SkiaRoot : SkiaView
 		UpdateLayout();
 		var target = HitTestActive(position);
 		var e = new SkiaPointerEventArgs(0, position, SkiaPointerDevice.Mouse, SkiaPointerButtons.None, modifiers) { WheelDelta = delta };
-		return Bubble(target, e, static (v, args) => v.RaisePointerWheel(args)) is not null;
+		var scrolled = Bubble(target, e, static (v, args) => v.RaisePointerWheel(args)) is not null;
+		// The content moved under a still pointer: what it hovers changes with it (a list's rows).
+		if (scrolled && _pointers.Count == 0)
+		{
+			UpdateLayout();
+			UpdateHover(position, new SkiaPointerEventArgs(0, position, SkiaPointerDevice.Mouse, SkiaPointerButtons.None, modifiers));
+		}
+		return scrolled;
 	}
 
 	/// <summary>Raises an event on <paramref name="target"/> and its ancestors until one handles it; returns that node.</summary>

@@ -454,6 +454,36 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 			};
 			AddGestureRecognizer(longPress);
 		}
+
+		// The iPad pointer (a trackpad or mouse) and a hovering Apple Pencil: hover highlights, the PointerOver visual
+		// state and PointerGestureRecognizer's entered / moved / exited. Touches don't hover.
+		var hover = new UIHoverGestureRecognizer(OnHover);
+		AddGestureRecognizer(hover);
+	}
+
+	// Hover isn't a touch: it has an id of its own (touch ids start at 1).
+	const long HoverPointerId = 0;
+
+	void OnHover(UIHoverGestureRecognizer recognizer)
+	{
+		if (_host.Root is not { } root)
+			return;
+		try
+		{
+			if (recognizer.State is UIGestureRecognizerState.Began or UIGestureRecognizerState.Changed)
+			{
+				var modifiers = OperatingSystem.IsIOSVersionAtLeast(13, 4) || OperatingSystem.IsMacCatalyst()
+					? IosKeys.Modifiers(recognizer.ModifierFlags)
+					: SkiaKeyModifiers.None;
+				root.OnPointerMoved(HoverPointerId, _host.ToScene(recognizer.LocationInView(this)), SkiaPointerDevice.Mouse, SkiaPointerButtons.None, modifiers);
+			}
+			else
+				root.OnPointerExitedWindow();
+		}
+		catch (Exception ex)
+		{
+			SkiaDiagnostics.ReportUnhandled("hover", ex);
+		}
 	}
 
 	// ── Accessibility: the drawn scene's items as this container's elements (see IosAccessibility) ──

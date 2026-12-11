@@ -1181,7 +1181,14 @@ public sealed class ImpellerRoot : ImpellerView
 		UpdateLayout();
 		var target = HitTestActive(position);
 		var e = new ImpellerPointerEventArgs(0, position, ImpellerPointerDevice.Mouse, ImpellerPointerButtons.None, modifiers) { WheelDelta = delta };
-		return Bubble(target, e, static (v, args) => v.RaisePointerWheel(args)) is not null;
+		var scrolled = Bubble(target, e, static (v, args) => v.RaisePointerWheel(args)) is not null;
+		// The content moved under a still pointer: what it hovers changes with it (a list's rows).
+		if (scrolled && _pointers.Count == 0)
+		{
+			UpdateLayout();
+			UpdateHover(position, new ImpellerPointerEventArgs(0, position, ImpellerPointerDevice.Mouse, ImpellerPointerButtons.None, modifiers));
+		}
+		return scrolled;
 	}
 
 	/// <summary>Raises an event on <paramref name="target"/> and its ancestors until one handles it; returns that node.</summary>

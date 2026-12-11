@@ -1129,7 +1129,14 @@ public sealed class MgRoot : MgView
 		UpdateLayout();
 		var target = HitTestActive(position);
 		var e = new MgPointerEventArgs(0, position, MgPointerDevice.Mouse, MgPointerButtons.None, modifiers) { WheelDelta = delta };
-		return Bubble(target, e, static (v, args) => v.RaisePointerWheel(args)) is not null;
+		var scrolled = Bubble(target, e, static (v, args) => v.RaisePointerWheel(args)) is not null;
+		// The content moved under a still pointer: what it hovers changes with it (a list's rows).
+		if (scrolled && _pointers.Count == 0)
+		{
+			UpdateLayout();
+			UpdateHover(position, new MgPointerEventArgs(0, position, MgPointerDevice.Mouse, MgPointerButtons.None, modifiers));
+		}
+		return scrolled;
 	}
 
 	/// <summary>Raises an event on <paramref name="target"/> and its ancestors until one handles it; returns that node.</summary>

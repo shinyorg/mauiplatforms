@@ -16,6 +16,9 @@ public enum SkiaBarButtonKind
 /// <summary>A round icon button for bars: back chevron, menu (hamburger), overflow (⋮), or an image.</summary>
 public class SkiaIconButton : SkiaView
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	// It draws its own focus indicator.
 	protected internal override bool DrawsDefaultFocusRing => false;
 
@@ -67,7 +70,7 @@ public class SkiaIconButton : SkiaView
 		var color = (Color?.ToSK() ?? theme.OnSurface).WithOpacity(IsEffectivelyEnabled ? 1 : theme.DisabledOpacity);
 		var c = new SKPoint((float)Width / 2, (float)Height / 2);
 		var radius = (float)Math.Min(20, Math.Min(Width, Height) / 2);
-		var state = !IsEffectivelyEnabled ? 0 : IsPressed ? 0.16 : IsPointerOver ? 0.08 : 0;
+		var state = SkiaControlChrome.StateLayer(this);
 		using var paint = new SKPaint { IsAntialias = true };
 		if (state > 0)
 		{
@@ -139,6 +142,9 @@ public class SkiaIconButton : SkiaView
 /// <summary>A text button for bars (a toolbar item without an icon).</summary>
 public class SkiaTextBarButton : SkiaView
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	// It draws its own focus indicator.
 	protected internal override bool DrawsDefaultFocusRing => false;
 
@@ -182,7 +188,7 @@ public class SkiaTextBarButton : SkiaView
 
 	protected override void OnDraw(SKCanvas canvas)
 	{
-		var state = !IsEffectivelyEnabled ? 0 : IsPressed ? 0.16 : IsPointerOver ? 0.08 : 0;
+		var state = SkiaControlChrome.StateLayer(this);
 		if (state > 0)
 		{
 			using var wash = new SKPaint { IsAntialias = true, Color = (Color?.ToSK() ?? SkiaTheme.Current.Primary).WithOpacity(state) };

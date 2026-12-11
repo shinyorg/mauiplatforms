@@ -10,6 +10,9 @@ namespace Microsoft.Maui.Platform.MauiGraphics.Controls;
 /// </summary>
 public class MgPickerFieldView : MgView
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	string _text = "";
 	string _placeholder = "";
 	Color? _textColor;

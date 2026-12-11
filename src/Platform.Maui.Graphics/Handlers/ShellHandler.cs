@@ -283,7 +283,7 @@ public class MgShellFlyoutList : MgScrollView
 	void DrawRow(MgCanvas canvas, MgTheme theme, MgFlyoutItemStyle style, int index, Rect rect, RenderPaint paint)
 	{
 		var row = _rows[index];
-		if (row.IsSelected || index == _hover)
+		if (row.IsSelected || index == _hover && theme.Controls.HoverHighlight)
 		{
 			paint.Color = row.IsSelected
 				? style.SelectedBackground ?? theme.PrimaryContainer

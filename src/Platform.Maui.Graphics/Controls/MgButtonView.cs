@@ -9,6 +9,9 @@ namespace Microsoft.Maui.Platform.MauiGraphics.Controls;
 /// </summary>
 public class MgButtonView : MgView
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	// It draws its own focus indicator.
 	protected internal override bool DrawsDefaultFocusRing => false;
 
@@ -107,7 +110,7 @@ public class MgButtonView : MgView
 		canvas.DrawRoundRect(shape, fill);
 
 		// State layer: a translucent wash of the foreground color, as Material does.
-		var state = !IsEffectivelyEnabled ? 0 : IsPressed ? 0.16 : IsPointerOver ? 0.08 : 0;
+		var state = MgControlChrome.StateLayer(this);
 		if (state > 0)
 		{
 			var wash = new RenderPaint { IsAntialias = true, Color = ForegroundColor.WithOpacity(state) };
@@ -190,6 +193,13 @@ public class MgButtonView : MgView
 /// <summary>Drawing shared by the controls.</summary>
 public static class MgControlChrome
 {
+	/// <summary>
+	/// The opacity of a control's state layer (its content color washed over it): pressed, hovered, or 0 when neither or
+	/// disabled, from the theme's <see cref="MgControlStyle"/>.
+	/// </summary>
+	public static double StateLayer(MgView view)
+		=> MgTheme.Current.Controls.StateLayerOpacity(view.IsEffectivelyEnabled, view.IsPressed, view.IsPointerOver);
+
 	public static void DrawFocusRing(MgCanvas canvas, Rect bounds, double radius)
 	{
 		var theme = MgTheme.Current;

@@ -15,6 +15,9 @@ public enum MgBarButtonKind
 /// <summary>A round icon button for bars: back chevron, menu (hamburger), overflow (⋮), or an image.</summary>
 public class MgIconButton : MgView
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	// It draws its own focus indicator.
 	protected internal override bool DrawsDefaultFocusRing => false;
 
@@ -66,7 +69,7 @@ public class MgIconButton : MgView
 		var color = (Color?.ToRender() ?? theme.OnSurface).WithOpacity(IsEffectivelyEnabled ? 1 : theme.DisabledOpacity);
 		var c = new RenderPoint((float)Width / 2, (float)Height / 2);
 		var radius = (float)Math.Min(20, Math.Min(Width, Height) / 2);
-		var state = !IsEffectivelyEnabled ? 0 : IsPressed ? 0.16 : IsPointerOver ? 0.08 : 0;
+		var state = MgControlChrome.StateLayer(this);
 		var paint = new RenderPaint { IsAntialias = true };
 		if (state > 0)
 		{
@@ -137,6 +140,9 @@ public class MgIconButton : MgView
 /// <summary>A text button for bars (a toolbar item without an icon).</summary>
 public class MgTextBarButton : MgView
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	// It draws its own focus indicator.
 	protected internal override bool DrawsDefaultFocusRing => false;
 
@@ -180,7 +186,7 @@ public class MgTextBarButton : MgView
 
 	protected override void OnDraw(MgCanvas canvas)
 	{
-		var state = !IsEffectivelyEnabled ? 0 : IsPressed ? 0.16 : IsPointerOver ? 0.08 : 0;
+		var state = MgControlChrome.StateLayer(this);
 		if (state > 0)
 		{
 			var wash = new RenderPaint { IsAntialias = true, Color = (Color?.ToRender() ?? MgTheme.Current.Primary).WithOpacity(state) };

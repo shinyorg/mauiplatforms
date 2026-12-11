@@ -667,6 +667,8 @@ sealed class ImpellerSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreogr
 			return base.OnGenericMotionEvent(e);
 		switch (e.ActionMasked)
 		{
+			// A mouse (or a hovering stylus) over the view: hover enters with its first position.
+			case MotionEventActions.HoverEnter:
 			case MotionEventActions.HoverMove:
 				root.OnPointerMoved(0, _host.ToScene(e.GetX(), e.GetY()), ImpellerPointerDevice.Mouse, ImpellerPointerButtons.None, Modifiers(e.MetaState));
 				return true;
