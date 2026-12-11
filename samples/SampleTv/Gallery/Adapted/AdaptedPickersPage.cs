@@ -7,7 +7,7 @@ namespace Sample.Gallery.Adapted;
 /// Shiny's pickers on Apple TV: a duration, a date range and a time range. Each opens with Select and closes with
 /// Menu, and every day and time in them is a focus stop.
 /// </summary>
-public class AdaptedPickersPage : ContentPage
+public class AdaptedPickersPage : ShinyContentPage
 {
     public AdaptedPickersPage()
     {
@@ -49,7 +49,7 @@ public class AdaptedPickersPage : ContentPage
         };
         times.RangeSelected += (_, e) => result.Text = $"Quiet hours: {times.StartTime:hh\\:mm} – {times.EndTime:hh\\:mm}";
 
-        Content = new Grid
+        PageContent = new Grid
         {
             Children =
             {

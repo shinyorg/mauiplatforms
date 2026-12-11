@@ -24,6 +24,31 @@ public class TvOSContainerView : UIView, ITvOSFocusableView
     /// </summary>
     public Func<UIPressType, bool>? PressFilter { get; set; }
 
+    /// <summary>
+    /// Asked when the focus engine would move the focus out of this view with an arrow: true keeps it here, because
+    /// the view takes that arrow itself (see <see cref="PressFilter"/>). The focus engine can act on an arrow before
+    /// the view's press handling sees it, so taking the press alone doesn't always stop the move.
+    /// </summary>
+    public Func<UIPressType, bool>? HoldsFocus { get; set; }
+
+    public override bool ShouldUpdateFocus(UIFocusUpdateContext context)
+    {
+        if (HoldsFocus != null && ArrowFor(context.FocusHeading) is { } arrow && Leaves(context) && HoldsFocus(arrow))
+            return false;
+        return base.ShouldUpdateFocus(context);
+    }
+
+    bool Leaves(UIFocusUpdateContext context) =>
+        context.PreviouslyFocusedView is { } from && from.IsDescendantOfView(this) &&
+        !(context.NextFocusedView is { } to && to.IsDescendantOfView(this));
+
+    static UIPressType? ArrowFor(UIFocusHeading heading) =>
+        heading.HasFlag(UIFocusHeading.Left) ? UIPressType.LeftArrow
+        : heading.HasFlag(UIFocusHeading.Right) ? UIPressType.RightArrow
+        : heading.HasFlag(UIFocusHeading.Up) ? UIPressType.UpArrow
+        : heading.HasFlag(UIFocusHeading.Down) ? UIPressType.DownArrow
+        : null;
+
     readonly HashSet<UIPressType> _filtered = [];
 
     NSSet<UIPress>? Unfiltered(NSSet<UIPress> presses, bool began)

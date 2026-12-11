@@ -57,12 +57,36 @@ static class AdaptedDemo
     }
 
     /// <summary>Puts the remote's focus on <paramref name="view"/> once the page has settled.</summary>
-    public static void FocusOnShown(Page page, VisualElement view, int delayMs = 600) =>
+    public static void FocusOnShown(Page page, VisualElement view, int delayMs = 600)
+    {
+        TraceFocus();
         OnShown(page, delayMs, () =>
         {
             TvFocus.Focus(view);
             return Task.CompletedTask;
         });
+    }
+
+    static bool tracing;
+
+    /// <summary>Logs each focus move ([Focus] type, frame on screen, label) to the unified log, for the remote-driven checks.</summary>
+    public static void TraceFocus()
+    {
+        if (tracing)
+            return;
+        tracing = true;
+        TvFocus.Moved += () =>
+        {
+            var view = TvFocus.FocusedView;
+            if (view == null)
+            {
+                Console.WriteLine("[Focus] none");
+                return;
+            }
+            var frame = view.ConvertRectToView(view.Bounds, null);
+            Console.WriteLine($"[Focus] {view.GetType().Name} {frame.X:0},{frame.Y:0} {frame.Width:0}x{frame.Height:0} '{view.AccessibilityLabel}'");
+        };
+    }
 
     public static T Service<T>() where T : class =>
         IPlatformApplication.Current!.Services.GetRequiredService<T>();

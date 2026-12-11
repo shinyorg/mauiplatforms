@@ -100,6 +100,9 @@ static partial class TvControlsRegistration
                     TvAdaptedStates.AddFocusedState(button);
                     break;
             }
+
+            // the rest of Shiny's controls, one adapter per group (TvAdaptedAreas)
+            TvAdaptedAreas.Adapt(view);
         });
     }
 
