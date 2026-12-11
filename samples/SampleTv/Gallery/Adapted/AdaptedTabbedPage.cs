@@ -13,7 +13,7 @@ public class AdaptedTabbedPage : ShinyTabbedPage
     {
         BackgroundColor = Theme.Background;
         Tabs.Add(new ShinyTabItem { Title = "Home", Icon = "home", Content = Home() });
-        Tabs.Add(new ShinyTabItem { Title = "Movies", Icon = "film", Content = Placeholder("🎬", "Movies") });
+        Tabs.Add(new ShinyTabItem { Title = "Movies", Icon = "video", Content = Placeholder("🎬", "Movies") });
         Tabs.Add(new ShinyTabItem { Title = "Search", Icon = "search", Content = Placeholder("🔍", "Search") });
         Tabs.Add(new ShinyTabItem { Title = "Settings", Icon = "settings", Badge = "1", Content = Placeholder("⚙︎", "Settings") });
         AdaptedDemo.TraceFocus();
