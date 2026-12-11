@@ -41,6 +41,11 @@ static class TvOverlayLayers
             view.UserInteractionEnabled = TakesInput(layer);
     }
 
+    /// <summary>The z-index of the layer AutoCompleteEntry floats its suggestions in (<c>PageOverlay.Layers.AutoComplete</c>).</summary>
+    const int AutoCompleteZ = 8_650;
+
+    // the suggestion list's rows are tappable labels: its layer takes input while the list is in it
     static bool TakesInput(Layout layer) =>
+        (layer.ZIndex == AutoCompleteZ && layer.Children.Count > 0) ||
         AdaptedTree.Descendants(layer).Any(e => e is Button or ImageButton or ShinyButton or InputView or SearchBar or Picker);
 }

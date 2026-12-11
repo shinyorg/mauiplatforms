@@ -1,17 +1,72 @@
 using CoreGraphics;
+using Foundation;
 using Microsoft.Maui.Handlers;
 using UIKit;
 
 namespace Microsoft.Maui.Platform.TvOS.Handlers;
 
-/// <summary>UILabel with padding and vertical text alignment.</summary>
-public class TvOSLabel : UILabel
+/// <summary>
+/// UILabel with padding and vertical text alignment. A label with a TapGestureRecognizer (a suggestion row, a link) is
+/// a focus stop, and Select raises its tap, as for a tappable layout.
+/// </summary>
+public class TvOSLabel : UILabel, ITvOSFocusableView
 {
     // UIKit can hand back this view after its managed wrapper is gone (a Superview lookup); recreate the wrapper
     // rather than throw
     public TvOSLabel() { }
 
     protected TvOSLabel(ObjCRuntime.NativeHandle handle) : base(handle) { }
+
+    Action? _primaryAction;
+
+    public Action? PrimaryAction
+    {
+        get => _primaryAction;
+        set
+        {
+            _primaryAction = value;
+            // a UILabel ignores touches (and so can't take the focus) unless told otherwise
+            if (value != null)
+                UserInteractionEnabled = true;
+        }
+    }
+
+    public Action<bool>? FocusChanged { get; set; }
+
+    public override bool CanBecomeFocused => TvOSFocusableBehavior.CanBecomeFocused(this, PrimaryAction);
+
+    public override void DidUpdateFocus(UIFocusUpdateContext context, UIFocusAnimationCoordinator coordinator)
+    {
+        base.DidUpdateFocus(context, coordinator);
+        if (context.NextFocusedView == this)
+        {
+            TvOSFocusEffect.Animate(this, true, coordinator);
+            FocusChanged?.Invoke(true);
+        }
+        else if (context.PreviouslyFocusedView == this)
+        {
+            TvOSFocusEffect.Animate(this, false, coordinator);
+            FocusChanged?.Invoke(false);
+        }
+    }
+
+    public override void PressesBegan(NSSet<UIPress> presses, UIPressesEvent evt)
+    {
+        if (!TvOSFocusableBehavior.HandlePressesBegan(this, presses, PrimaryAction))
+            base.PressesBegan(presses, evt);
+    }
+
+    public override void PressesEnded(NSSet<UIPress> presses, UIPressesEvent evt)
+    {
+        if (!TvOSFocusableBehavior.HandlePressesEnded(this, presses, PrimaryAction))
+            base.PressesEnded(presses, evt);
+    }
+
+    public override void PressesCancelled(NSSet<UIPress> presses, UIPressesEvent evt)
+    {
+        if (!TvOSFocusableBehavior.HandlePressesCancelled(this, presses, PrimaryAction))
+            base.PressesCancelled(presses, evt);
+    }
 
     public UIEdgeInsets TextInsets { get; set; }
     public Microsoft.Maui.TextAlignment VerticalTextAlignment { get; set; } = Microsoft.Maui.TextAlignment.Start;

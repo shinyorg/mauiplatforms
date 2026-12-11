@@ -40,9 +40,14 @@ public partial class ScrollViewHandler : TvOSViewHandler<IScrollView, UIScrollVi
         base.DisconnectHandler(platformView);
     }
 
+    // Reports the offset to MAUI as iOS does (ScrollX / ScrollY and the Scrolled event): the focus engine scrolls the
+    // view as the focus moves, and anything placed over the page from it (a suggestion list, a tooltip) reads them
     void OnScrolled(object? sender, EventArgs e)
     {
-        // Scroll offset updates happen continuously during scrolling
+        if (VirtualView == null || sender is not UIScrollView scroll)
+            return;
+        VirtualView.HorizontalOffset = (double)scroll.ContentOffset.X;
+        VirtualView.VerticalOffset = (double)scroll.ContentOffset.Y;
     }
 
     void OnDecelerationEnded(object? sender, EventArgs e)
