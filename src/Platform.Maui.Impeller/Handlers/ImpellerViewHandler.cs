@@ -53,6 +53,8 @@ public static class ImpellerViewHandler
 		// Keyboard Tab order (ImpellerSemanticProperties.TabIndex / IsTabStop: MAUI 11 has no TabIndex of its own).
 		["ImpellerTabIndex"] = MapTabOrder,
 		["ImpellerIsTabStop"] = MapTabOrder,
+		// The drawn frame of a text field or picker (ImpellerViewProperties.ShowFrame).
+		["ImpellerShowFrame"] = MapShowFrame,
 		[nameof(IView.AutomationId)] = MapAutomationId,
 		[nameof(IView.Shadow)] = MapShadow,
 		[nameof(IView.InputTransparent)] = MapInputTransparent,
@@ -101,6 +103,12 @@ public static class ImpellerViewHandler
 			return;
 		node.TabIndex = ImpellerSemanticProperties.GetTabIndex(bindable);
 		node.IsTabStop = ImpellerSemanticProperties.GetIsTabStop(bindable);
+	}
+
+	public static void MapShowFrame(IViewHandler handler, IView view)
+	{
+		if (Node(handler) is { } node && view is MauiControls.BindableObject bindable)
+			ImpellerViewProperties.ApplyShowFrame(bindable, node);
 	}
 
 	static ImpellerView? Node(IViewHandler handler) => (handler as IImpellerViewHandler)?.Node;

@@ -56,6 +56,14 @@ public class ImpellerPickerFieldView : ImpellerView
 	public double CharacterSpacing { get => _characterSpacing; set { _characterSpacing = value; Changed(); } }
 	public TextAlignment HorizontalTextAlignment { get => _alignment; set { _alignment = value; Changed(); } }
 
+	bool _showFrame = true;
+
+	/// <summary>
+	/// Draws the field's own background and outline (and its focus ring). Off for a field inside a control that draws
+	/// its own frame (an outlined input layout); apps set it with <see cref="ImpellerViewProperties.ShowFrameProperty"/>.
+	/// </summary>
+	public bool ShowFrame { get => _showFrame; set => Set(ref _showFrame, value); }
+
 	void Changed()
 	{
 		_layout = null;
@@ -92,6 +100,12 @@ public class ImpellerPickerFieldView : ImpellerView
 
 	protected override void DrawBackground(ImpellerCanvas canvas)
 	{
+		if (!_showFrame)
+		{
+			base.DrawBackground(canvas);
+			return;
+		}
+
 		var theme = ImpellerTheme.Current;
 		var shape = ImpellerPaints.RoundRect(Bounds.Inflate(-0.5, -0.5), theme.CornerRadius);
 		var fill = new RenderPaint { IsAntialias = true, Color = theme.Surface };

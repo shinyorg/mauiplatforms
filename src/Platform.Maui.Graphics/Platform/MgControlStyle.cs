@@ -1,0 +1,180 @@
+using LayoutAlignment = Microsoft.Maui.Primitives.LayoutAlignment;
+
+namespace Microsoft.Maui.Platform.MauiGraphics;
+
+/// <summary>Which platform's look <see cref="MgControlStyle.For"/> builds for the drawn controls.</summary>
+public enum MgControlLook
+{
+	/// <summary>The backend's own Material-like look (desktop and web hosts).</summary>
+	Drawn,
+	/// <summary>The Material look, placed as the native Android controls place it.</summary>
+	Android,
+	/// <summary>The UIKit look of the native iOS and Mac Catalyst controls.</summary>
+	iOS,
+}
+
+/// <summary>The shape of a CheckBox's box.</summary>
+public enum MgCheckBoxShape
+{
+	/// <summary>A square with rounded corners (Material).</summary>
+	Square,
+	/// <summary>A circle (MAUI's iOS check box).</summary>
+	Circle,
+}
+
+/// <summary>How a Switch draws.</summary>
+public enum MgSwitchShape
+{
+	/// <summary>A Material 3 switch: an outlined track while off, a thumb that grows when on.</summary>
+	Material,
+	/// <summary>A UISwitch: a filled pill without an outline and a white thumb (<see cref="MgControlStyle.SwitchThumbWidth"/>, <see cref="MgControlStyle.SwitchThumbShadow"/>).</summary>
+	Cupertino,
+}
+
+/// <summary>
+/// The look of the drawn CheckBox, Switch and navigation bar per platform: on iOS they follow the native UIKit controls
+/// (a round check box, a UISwitch), on Android and the other hosts the backend's Material look. A color left null falls
+/// back to the theme's tokens; a control's own MAUI colors (CheckBox.Color, Switch.OnColor / ThumbColor) win over both.
+/// </summary>
+public sealed record MgControlStyle
+{
+	/// <summary>The look these tokens were built for.</summary>
+	public MgControlLook Look { get; init; } = MgControlLook.Drawn;
+
+	// ── CheckBox ────────────────────────────────────────────────────────────
+
+	public MgCheckBoxShape CheckBoxShape { get; init; } = MgCheckBoxShape.Square;
+
+	/// <summary>The size a CheckBox asks for (its touch target).</summary>
+	public double CheckBoxViewSize { get; init; } = 32;
+
+	/// <summary>Side (or diameter) of the drawn box.</summary>
+	public float CheckBoxSize { get; init; } = 18;
+
+	/// <summary>Fill of a checked box; null uses <see cref="MgTheme.Primary"/>.</summary>
+	public RenderColor? CheckBoxColor { get; init; }
+
+	/// <summary>Outline of an unchecked box; null uses <see cref="MgTheme.OnSurfaceMuted"/>.</summary>
+	public RenderColor? CheckBoxUncheckedColor { get; init; }
+
+	/// <summary>The unchecked outline takes the check box's color (CheckBox.Color or <see cref="CheckBoxColor"/>), as UIKit tints it.</summary>
+	public bool CheckBoxOutlineFollowsColor { get; init; }
+
+	/// <summary>The check mark; null uses <see cref="MgTheme.OnPrimary"/>.</summary>
+	public RenderColor? CheckMarkColor { get; init; }
+
+	/// <summary>Draws the Material hover / press halo around the box.</summary>
+	public bool CheckBoxHalo { get; init; } = true;
+
+	// ── Switch ──────────────────────────────────────────────────────────────
+
+	public MgSwitchShape SwitchShape { get; init; } = MgSwitchShape.Material;
+
+	/// <summary>Size of the track (the size the switch asks for).</summary>
+	public float SwitchWidth { get; init; } = 52;
+	public float SwitchHeight { get; init; } = 32;
+
+	/// <summary>Track of a switch that is on; null uses <see cref="MgTheme.Primary"/>.</summary>
+	public RenderColor? SwitchOnColor { get; init; }
+
+	/// <summary>Track of a switch that is off; null uses <see cref="MgTheme.SurfaceVariant"/>.</summary>
+	public RenderColor? SwitchOffColor { get; init; }
+
+	/// <summary>
+	/// Width of a <see cref="MgSwitchShape.Cupertino"/> thumb; 0 draws a circle (the thumb's height). The iOS 26 UISwitch
+	/// has a capsule thumb wider than it is tall.
+	/// </summary>
+	public float SwitchThumbWidth { get; init; }
+
+	/// <summary>Draws a soft shadow under a <see cref="MgSwitchShape.Cupertino"/> thumb (the UISwitch before iOS 26).</summary>
+	public bool SwitchThumbShadow { get; init; } = true;
+
+	/// <summary>Thumb; null uses the Material thumb colors (<see cref="MgTheme.OnSurfaceMuted"/> off, <see cref="MgTheme.OnPrimary"/> on).</summary>
+	public RenderColor? SwitchThumbColor { get; init; }
+
+	/// <summary>Where a switch sits in a slot wider than itself (HorizontalOptions Fill): Start (UIKit, WinUI) or End (Android's SwitchCompat).</summary>
+	public LayoutAlignment SwitchFillAlignment { get; init; } = LayoutAlignment.Start;
+
+	// ── Navigation bar ──────────────────────────────────────────────────────
+
+	/// <summary>Draws a hairline under a page's navigation bar.</summary>
+	public bool NavigationBarSeparator { get; init; } = true;
+
+	/// <summary>
+	/// Where the title starts when the bar has a back or menu button (Material's contentInsetStartWithNavigation, 72);
+	/// 0 puts it right after the button.
+	/// </summary>
+	public double NavigationBarTitleInsetWithButton { get; init; }
+
+	/// <summary>The look of the platform this process runs on: Android, iOS / Mac Catalyst, else the drawn look.</summary>
+	public static MgControlLook CurrentLook
+		=> OperatingSystem.IsBrowser() ? MgControlLook.Drawn
+			: OperatingSystem.IsAndroid() ? MgControlLook.Android
+			: OperatingSystem.IsIOS() || OperatingSystem.IsMacCatalyst() ? MgControlLook.iOS
+			: MgControlLook.Drawn;
+
+	/// <summary>The default tokens for a look, light or dark.</summary>
+	public static MgControlStyle For(MgControlLook look, bool dark, bool highContrast = false) => look switch
+	{
+		// Android: the Material controls, placed as SwitchCompat places its track (at the end of a wide view), and the
+		// Material Toolbar's title (72 from the start after the navigation button, no line under the bar).
+		MgControlLook.Android => new MgControlStyle
+		{
+			Look = look,
+			SwitchFillAlignment = LayoutAlignment.End,
+			NavigationBarSeparator = false,
+			NavigationBarTitleInsetWithButton = 72,
+		},
+		MgControlLook.iOS => UIKit(dark, highContrast),
+		_ => new MgControlStyle(),
+	};
+
+	/// <summary>
+	/// True for the UISwitch of iOS / Mac Catalyst 26 and later, and for the iOS look drawn on any other platform.
+	/// </summary>
+	static bool IsModernUIKit
+		=> !OperatingSystem.IsIOS() || OperatingSystem.IsIOSVersionAtLeast(26) || OperatingSystem.IsMacCatalystVersionAtLeast(26);
+
+	// MAUI's MauiCheckBox (an 18 circle with a 2 stroke in the tint color, filled with a white check when checked, in a
+	// 44 touch target) and UISwitch, green when on (systemGreen). The tint is the system blue. The UISwitch of iOS 26 and
+	// later (measured on the iOS 27 simulator) is a 63 x 28 pill whose off track is UIColor.tertiaryLabel (#3C3C43 at 30%
+	// light, #EBEBF5 at 30% dark; 70% / 55% under increased contrast), with a 37 x 24 white capsule thumb inset 2 and no
+	// shadow. Before iOS 26 it is 51 x 31, its off track SecondarySystemFill (#787880 at 16% / 32%), with a white 27
+	// circle thumb with a shadow.
+	static MgControlStyle UIKit(bool dark, bool highContrast)
+	{
+		var modern = IsModernUIKit;
+		var offColor = modern
+			? dark
+				? new RenderColor(0xEB, 0xEB, 0xF5, (byte)(highContrast ? 0x8C : 0x4C))
+				: new RenderColor(0x3C, 0x3C, 0x43, (byte)(highContrast ? 0xB2 : 0x4C))
+			: new RenderColor(0x78, 0x78, 0x80, (byte)(dark ? 0x52 : highContrast ? 0x3D : 0x29));
+		return new MgControlStyle
+		{
+			Look = MgControlLook.iOS,
+			CheckBoxShape = MgCheckBoxShape.Circle,
+			CheckBoxViewSize = 44,
+			CheckBoxSize = 18,
+			CheckBoxColor = highContrast
+				? dark ? RenderColor.Parse("#409CFF") : RenderColor.Parse("#0040DD")
+				: dark ? RenderColor.Parse("#0A84FF") : RenderColor.Parse("#007AFF"),
+			CheckBoxOutlineFollowsColor = true,
+			CheckMarkColor = RenderColors.White,
+			CheckBoxHalo = false,
+			SwitchShape = MgSwitchShape.Cupertino,
+			SwitchWidth = modern ? 63 : 51,
+			SwitchHeight = modern ? 28 : 31,
+			SwitchThumbWidth = modern ? 37 : 0,
+			SwitchThumbShadow = !modern,
+			// systemGreen; its increased-contrast variants changed in iOS 26.
+			SwitchOnColor = highContrast
+				? modern
+					? dark ? RenderColor.Parse("#4AD968") : RenderColor.Parse("#008932")
+					: dark ? RenderColor.Parse("#30DB5B") : RenderColor.Parse("#248A3D")
+				: dark ? RenderColor.Parse("#30D158") : RenderColor.Parse("#34C759"),
+			SwitchOffColor = offColor,
+			SwitchThumbColor = RenderColors.White,
+			SwitchFillAlignment = LayoutAlignment.Start,
+		};
+	}
+}
