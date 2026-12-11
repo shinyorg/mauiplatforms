@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.Runtime.CompilerServices;
 using Microsoft.Maui;
 using Microsoft.Maui.Controls;
+using Microsoft.Maui.Graphics;
 using Shiny.Controls.Gantt;
 using Shiny.Maui.Controls.Gantt;
 using Shiny.Maui.Controls.Scheduler;
@@ -153,6 +154,16 @@ static class TvAgendas
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "scrollView")]
     static extern ref ScrollView Scroller(SchedulerAgendaView agenda);
 
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "OnTimeSlotTapped")]
+    static extern void TimeSlotTapped(SchedulerAgendaView agenda, DateTimeOffset time);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "buildDate")]
+    static extern ref DateOnly BuildDate([UnsafeAccessorType("Shiny.Maui.Controls.Scheduler.Internal.AgendaTimelinePanel, Shiny.Maui.Controls")] object panel);
+
+    const int SlotMinutes = 30;
+    static readonly ConditionalWeakTable<View, object> Slots = new();
+    static readonly ConditionalWeakTable<View, FocusWatcher> SlotWatchers = new();
+
     public static void AttachLayer(AbsoluteLayout layer)
     {
         // only the events layer of a timeline panel (it carries the empty-slot tap, or will once built)
@@ -174,6 +185,7 @@ static class TvAgendas
             TvAdaptedTree.Later(() =>
             {
                 pending = false;
+                AddSlots(layer);
                 ShowAnEvent(layer);
             }, 400);
         }
@@ -181,11 +193,63 @@ static class TvAgendas
         Schedule();
     }
 
+    /// <summary>
+    /// Empty half hours as focus stops (under the events, which stay their own stops), for the times the provider
+    /// lets people pick: Select raises Shiny's empty-slot tap with that half hour, as a tap there would.
+    /// </summary>
+    static void AddSlots(AbsoluteLayout layer)
+    {
+        if (layer.Children.OfType<View>().Any(v => Slots.TryGetValue(v, out _)))
+            return;
+        if (TvAdaptedTree.Ancestor<SchedulerAgendaView>(layer) is not { Provider: { } provider } agenda || layer.Parent?.Parent is not ContentView panel)
+            return;
+
+        var date = BuildDate(panel);
+        var hour = agenda.TimeSlotHeight;
+        var events = layer.Children.OfType<View>().Where(TvAdaptedTree.HasTap).Select(AbsoluteLayout.GetLayoutBounds).ToList();
+        var tv = TvTheme.Current;
+        for (var minutes = 0; minutes < 24 * 60; minutes += SlotMinutes)
+        {
+            var top = minutes * hour / 60;
+            var height = SlotMinutes * hour / 60;
+            var time = new DateTimeOffset(date.ToDateTime(TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(minutes))));
+            var free = !events.Any(e => e.Y < top + height - 1 && e.Y + e.Height > top + 1);
+            if (free && provider.CanSelectAgendaTime(time))
+                layer.Children.Insert(0, Slot(agenda, time, top, height, tv));
+        }
+    }
+
+    static View Slot(SchedulerAgendaView agenda, DateTimeOffset time, double top, double height, TvTheme tv)
+    {
+        var label = new Label
+        {
+            Text = $"+  {time.LocalDateTime:t}",
+            FontSize = tv.CaptionSize,
+            TextColor = tv.TextPrimary,
+            VerticalOptions = LayoutOptions.Center,
+            Margin = new Thickness(18, 0),
+            Opacity = 0,
+        };
+        var slot = new Grid { BackgroundColor = Colors.Transparent, Children = { label } };
+        slot.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => TimeSlotTapped(agenda, time)) });
+        AutomationProperties.SetName(slot, $"Add at {time.LocalDateTime:t}");
+        TvFocus.SetEffect(slot, TvFocusEffect.None);
+        SlotWatchers.Add(slot, new FocusWatcher(slot, focused =>
+        {
+            TvFocusPlatter.Set(slot, focused, 0.16, 8);
+            label.Opacity = focused ? 1 : 0;
+        }));
+        AbsoluteLayout.SetLayoutBounds(slot, new Rect(0, top, 1, height));
+        AbsoluteLayout.SetLayoutFlags(slot, Microsoft.Maui.Layouts.AbsoluteLayoutFlags.XProportional | Microsoft.Maui.Layouts.AbsoluteLayoutFlags.WidthProportional);
+        Slots.Add(slot, new object());
+        return slot;
+    }
+
     static void ShowAnEvent(AbsoluteLayout layer)
     {
         if (TvAdaptedTree.Ancestor<SchedulerAgendaView>(layer) is not { } agenda || Scroller(agenda) is not { } scroll || scroll.Height <= 0)
             return;
-        var tops = AdaptedTree.Descendants(layer).OfType<View>().Where(TvAdaptedTree.HasTap)
+        var tops = AdaptedTree.Descendants(layer).OfType<View>().Where(v => TvAdaptedTree.HasTap(v) && !Slots.TryGetValue(v, out _))
             .Select(v => v.Parent == layer ? AbsoluteLayout.GetLayoutBounds(v).Y : -1)
             .Where(y => y >= 0)
             .ToList();
@@ -243,6 +307,12 @@ static class TvGantts
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "headerViewport")]
     static extern ref ContentView HeaderViewport(GanttView gantt);
 
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "headerGraphics")]
+    static extern ref GraphicsView HeaderGraphics(GanttView gantt);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "timelineGraphics")]
+    static extern ref GraphicsView TimelineGraphics(GanttView gantt);
+
     static readonly ConditionalWeakTable<GanttView, object> Attached = new();
     static readonly ConditionalWeakTable<Grid, FocusWatcher> Watchers = new();
 
@@ -264,6 +334,10 @@ static class TvGantts
             gantt.Columns.Add(new GanttColumn { Header = "Start", Field = GanttColumn.StartField, Width = 130 });
             gantt.Columns.Add(new GanttColumn { Header = "Finish", Field = GanttColumn.EndField, Width = 130 });
         }
+
+        // the drawn header (11 pt) and bar labels (12 pt) at 10-foot sizes
+        ScaleText(HeaderGraphics(gantt), 1.8f);
+        ScaleText(TimelineGraphics(gantt), 1.6f);
 
         // Shiny holds the scrolled timeline header in with a Clip geometry, which the backend doesn't apply: clip
         // the header's native view instead, or it paints over the task pane's header and past the chart
@@ -311,6 +385,12 @@ static class TvGantts
             view.SetValue(property, value);
     }
 
+    static void ScaleText(GraphicsView graphics, float scale)
+    {
+        if (graphics.Drawable is { } drawable and not TvScaledTextDrawable)
+            graphics.Drawable = new TvScaledTextDrawable(drawable, scale);
+    }
+
     public static void AttachRow(GanttView gantt, Grid row)
     {
         if (row.BindingContext is not GanttTask task || Watchers.TryGetValue(row, out _))
@@ -345,5 +425,68 @@ static class TvGantts
                     TvFocus.Focus(again);
             });
         });
+    }
+}
+
+/// <summary>
+/// Draws another drawable with its text scaled: Shiny's drawn Gantt header and bar labels use fixed 11 and 12 point
+/// fonts, unreadable from a sofa. Only the font size changes; every position and shape is drawn as Shiny computed it.
+/// </summary>
+sealed class TvScaledTextDrawable(IDrawable inner, float scale) : IDrawable
+{
+    public IDrawable Inner { get; } = inner;
+
+    public void Draw(ICanvas canvas, RectF dirtyRect) => Inner.Draw(new FontScaledCanvas(canvas, scale), dirtyRect);
+
+    sealed class FontScaledCanvas(ICanvas canvas, float scale) : ICanvas
+    {
+        public float DisplayScale { get => canvas.DisplayScale; set => canvas.DisplayScale = value; }
+        public float StrokeSize { set => canvas.StrokeSize = value; }
+        public float MiterLimit { set => canvas.MiterLimit = value; }
+        public Color StrokeColor { set => canvas.StrokeColor = value; }
+        public LineCap StrokeLineCap { set => canvas.StrokeLineCap = value; }
+        public LineJoin StrokeLineJoin { set => canvas.StrokeLineJoin = value; }
+        public float[] StrokeDashPattern { set => canvas.StrokeDashPattern = value; }
+        public float StrokeDashOffset { set => canvas.StrokeDashOffset = value; }
+        public Color FillColor { set => canvas.FillColor = value; }
+        public Color FontColor { set => canvas.FontColor = value; }
+        public IFont Font { set => canvas.Font = value; }
+        public float FontSize { set => canvas.FontSize = value * scale; }
+        public float Alpha { set => canvas.Alpha = value; }
+        public bool Antialias { set => canvas.Antialias = value; }
+        public BlendMode BlendMode { set => canvas.BlendMode = value; }
+
+        public void DrawPath(PathF path) => canvas.DrawPath(path);
+        public void FillPath(PathF path, WindingMode windingMode) => canvas.FillPath(path, windingMode);
+        public void SubtractFromClip(float x, float y, float width, float height) => canvas.SubtractFromClip(x, y, width, height);
+        public void ClipPath(PathF path, WindingMode windingMode = WindingMode.NonZero) => canvas.ClipPath(path, windingMode);
+        public void ClipRectangle(float x, float y, float width, float height) => canvas.ClipRectangle(x, y, width, height);
+        public void DrawLine(float x1, float y1, float x2, float y2) => canvas.DrawLine(x1, y1, x2, y2);
+        public void DrawArc(float x, float y, float width, float height, float startAngle, float endAngle, bool clockwise, bool closed) => canvas.DrawArc(x, y, width, height, startAngle, endAngle, clockwise, closed);
+        public void FillArc(float x, float y, float width, float height, float startAngle, float endAngle, bool clockwise) => canvas.FillArc(x, y, width, height, startAngle, endAngle, clockwise);
+        public void DrawRectangle(float x, float y, float width, float height) => canvas.DrawRectangle(x, y, width, height);
+        public void FillRectangle(float x, float y, float width, float height) => canvas.FillRectangle(x, y, width, height);
+        public void DrawRoundedRectangle(float x, float y, float width, float height, float cornerRadius) => canvas.DrawRoundedRectangle(x, y, width, height, cornerRadius);
+        public void FillRoundedRectangle(float x, float y, float width, float height, float cornerRadius) => canvas.FillRoundedRectangle(x, y, width, height, cornerRadius);
+        public void DrawEllipse(float x, float y, float width, float height) => canvas.DrawEllipse(x, y, width, height);
+        public void FillEllipse(float x, float y, float width, float height) => canvas.FillEllipse(x, y, width, height);
+        public void DrawString(string value, float x, float y, HorizontalAlignment horizontalAlignment) => canvas.DrawString(value, x, y, horizontalAlignment);
+        public void DrawString(string value, float x, float y, float width, float height, HorizontalAlignment horizontalAlignment, VerticalAlignment verticalAlignment, TextFlow textFlow = TextFlow.ClipBounds, float lineSpacingAdjustment = 0) =>
+            canvas.DrawString(value, x, y, width, height, horizontalAlignment, verticalAlignment, textFlow, lineSpacingAdjustment);
+        public void DrawText(Microsoft.Maui.Graphics.Text.IAttributedText value, float x, float y, float width, float height) => canvas.DrawText(value, x, y, width, height);
+        public void Rotate(float degrees, float x, float y) => canvas.Rotate(degrees, x, y);
+        public void Rotate(float degrees) => canvas.Rotate(degrees);
+        public void Scale(float sx, float sy) => canvas.Scale(sx, sy);
+        public void Translate(float tx, float ty) => canvas.Translate(tx, ty);
+        public void ConcatenateTransform(System.Numerics.Matrix3x2 transform) => canvas.ConcatenateTransform(transform);
+        public void SaveState() => canvas.SaveState();
+        public bool RestoreState() => canvas.RestoreState();
+        public void ResetState() => canvas.ResetState();
+        public void SetShadow(SizeF offset, float blur, Color color) => canvas.SetShadow(offset, blur, color);
+        public void SetFillPaint(Paint paint, RectF rectangle) => canvas.SetFillPaint(paint, rectangle);
+        public void DrawImage(Microsoft.Maui.Graphics.IImage image, float x, float y, float width, float height) => canvas.DrawImage(image, x, y, width, height);
+        public SizeF GetStringSize(string value, IFont font, float fontSize) => canvas.GetStringSize(value, font, fontSize * scale);
+        public SizeF GetStringSize(string value, IFont font, float fontSize, HorizontalAlignment horizontalAlignment, VerticalAlignment verticalAlignment) =>
+            canvas.GetStringSize(value, font, fontSize * scale, horizontalAlignment, verticalAlignment);
     }
 }
