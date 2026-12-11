@@ -105,7 +105,9 @@ Works:
   text. Printable keys the input method doesn't take are typed directly.
 - Clipboard (`GdkClipboard`), cursors (CSS cursor names), the desktop font (`gtk-font-name`) as the default family,
   light/dark from `gtk-application-prefer-dark-theme` / the theme name / `GTK_THEME`, followed live.
-- Dispatcher on the GLib main loop (`g_idle_add` / `g_timeout_add`, GirCore's synchronization context for `await`),
+- Dispatcher on the GLib main loop (`g_idle_add` / `g_timeout_add`) and a synchronization context for `await`, both at
+  `G_PRIORITY_DEFAULT` (GirCore's own context posts at `G_PRIORITY_DEFAULT_IDLE`, which GTK's redraw starves while frames
+  take longer than the refresh interval),
   MAUI's animation ticker on a window's GDK frame clock (`gtk_widget_add_tick_callback`), a GLib timeout before a
   window is mapped.
 - Accessibility (Orca, AT-SPI): the scene's semantics tree as invisible GTK proxy widgets over the surface (roles,
