@@ -26,6 +26,21 @@ public class BackendLayoutsPage : ContentPage
             flex.Children.Add(chip);
         }
 
+        var carousel = new CarouselView
+        {
+            HeightRequest = 220,
+            ItemsSource = new[] { "Page 1", "Page 2", "Page 3", "Page 4" },
+            ItemTemplate = new DataTemplate(() =>
+            {
+                var label = new Label { FontSize = 40, FontAttributes = FontAttributes.Bold, TextColor = Colors.White, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+                label.SetBinding(Label.TextProperty, ".");
+                var page = new Border { StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 24 }, BackgroundColor = Theme.SurfaceRaised, Margin = new Thickness(60, 14), Content = label };
+                page.GestureRecognizers.Add(new TapGestureRecognizer());
+                return page;
+            }),
+        };
+        carousel.Position = 2;
+
         Content = new VerticalStackLayout
         {
             Padding = new Thickness(Theme.Gutter, Theme.Gutter * 0.75),
@@ -38,8 +53,11 @@ public class BackendLayoutsPage : ContentPage
                 flex,
                 Theme.Body("Below the flex layout, and a BoxView gradient:"),
                 new BoxView { HeightRequest = 80, Background = Theme.Gradient(Theme.Violet, Theme.Cyan, 0) },
+                Theme.Body("A CarouselView at position 2, focused from code: the focus lands on page 3, not page 1."),
+                carousel,
             },
         };
+        Loaded += (_, _) => Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(600), () => Shiny.Maui.Controls.TvOS.TvFocus.Focus(carousel));
     }
 }
 

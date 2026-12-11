@@ -71,6 +71,10 @@ public class TvOSContainerView : UIView, ITvOSFocusableView
     {
         base.LayoutSubviews();
 
+        // a gradient background follows the view's size, however it was sized (a modal page's frame is set directly,
+        // not through a MAUI arrange)
+        TvOSBackground.UpdateFrame(this);
+
         var bounds = Bounds;
         if (bounds.Width <= 0 || bounds.Height <= 0)
             return;

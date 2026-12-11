@@ -21,6 +21,14 @@ public interface ITvOSFocusableView
     Action<bool>? FocusChanged { get; set; }
 }
 
+/// <summary>
+/// A container that picks which of its items takes the focus (through PreferredFocusEnvironments): programmatic focus
+/// hands it the focus update instead of choosing its first focusable descendant.
+/// </summary>
+public interface ITvOSFocusChooser
+{
+}
+
 /// <summary>Programmatic focus: what VisualElement.Focus() does on tvOS.</summary>
 public static class TvOSFocusSystem
 {
@@ -38,8 +46,8 @@ public static class TvOSFocusSystem
         root.PendingFocus = target;
         try
         {
-            // Focus updates must be requested by an environment that contains the focused
-            // item; the root controller contains everything and now prefers the target.
+            // Focus updates must be requested by an environment that contains the focused item; the root controller
+            // contains everything and now prefers the target.
             root.SetNeedsFocusUpdate();
             root.UpdateFocusIfNeeded();
         }
@@ -47,7 +55,10 @@ public static class TvOSFocusSystem
         {
             root.PendingFocus = null;
         }
-        return target.Focused;
+
+        // a collection view is an environment, not an item: the focus lands on the cell it prefers
+        var focused = target.Window?.WindowScene?.FocusSystem?.FocusedItem as UIView;
+        return target.Focused || (focused != null && focused.IsDescendantOfView(target));
     }
 
     static UIView? FindFocusable(UIView view)
@@ -57,7 +68,20 @@ public static class TvOSFocusSystem
             if (v.CanBecomeFocused)
                 return v;
         }
-        return FirstFocusableDescendant(view);
+
+        // A collection view chooses its own item (the one it remembers, or its delegate's preferred index path, such
+        // as a carousel's current position): hand it the focus update rather than picking its first cell.
+        var chooser = view is UICollectionView or ITvOSFocusChooser ? view : FirstChooser(view);
+        return chooser ?? FirstFocusableDescendant(view);
+    }
+
+    static UIView? FirstChooser(UIView view)
+    {
+        // only one that is the view's single content (a CollectionView's or carousel's own wrapper)
+        var visible = view.Subviews.Where(c => !c.Hidden).ToArray();
+        if (visible.Length != 1)
+            return null;
+        return visible[0] is UICollectionView or ITvOSFocusChooser ? visible[0] : FirstChooser(visible[0]);
     }
 
     static UIView? FirstFocusableDescendant(UIView view)
