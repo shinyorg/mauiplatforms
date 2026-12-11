@@ -429,7 +429,18 @@ sealed class SkiaMetalView : MTKView, IMTKViewDelegate, INSTextInputClient
 		// Trackpads report precise pixel deltas; mouse wheels report lines.
 		var factor = theEvent.HasPreciseScrollingDeltas ? 1 : 16;
 		var delta = new Vector2(-theEvent.ScrollingDeltaX * factor, -theEvent.ScrollingDeltaY * factor);
-		_host.Root?.OnPointerWheel(Location(theEvent), delta, Modifiers(theEvent));
+		_host.Root?.OnPointerWheel(Location(theEvent), delta, Modifiers(theEvent), theEvent.HasPreciseScrollingDeltas, WheelPhase(theEvent));
+	}
+
+	/// <summary>Where a trackpad scroll is: fingers on it, lifted, or the system's momentum after (for the overscroll's rubber band).</summary>
+	static SkiaWheelPhase WheelPhase(NSEvent e)
+	{
+		const NSEventPhase over = NSEventPhase.Ended | NSEventPhase.Cancelled;
+		if (e.MomentumPhase != NSEventPhase.None)
+			return (e.MomentumPhase & over) != 0 ? SkiaWheelPhase.Ended : SkiaWheelPhase.Momentum;
+		if (e.Phase != NSEventPhase.None)
+			return (e.Phase & over) != 0 ? SkiaWheelPhase.Ended : SkiaWheelPhase.Changed;
+		return SkiaWheelPhase.None;
 	}
 
 	internal void SetPointerCursor(SkiaCursor cursor)
