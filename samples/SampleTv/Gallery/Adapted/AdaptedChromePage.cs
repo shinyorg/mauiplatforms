@@ -1,10 +1,9 @@
 using Shiny.Maui.Controls;
-using Shiny.Maui.Controls.Ribbons;
 
 namespace Sample.Gallery.Adapted;
 
 /// <summary>
-/// Shiny's app chrome on Apple TV: a nav bar with actions, a ribbon, a floating toolbar, tooltips shown on focus, a
+/// Shiny's app chrome on Apple TV: a nav bar with actions, a floating toolbar, tooltips shown on focus, a
 /// notch that morphs, a Fab and a FabMenu. Everything that acts is a focus stop; Menu closes what opened.
 /// </summary>
 public class AdaptedChromePage : ContentPage
@@ -25,58 +24,6 @@ public class AdaptedChromePage : ContentPage
         };
         nav.RightItems.Add(new NavBarItem { Icon = "search", Text = "Search", Command = new Command(() => status.Text = "Nav bar: search") });
         nav.RightItems.Add(new NavBarItem { Icon = "bell", Text = "Alerts", Badge = "3", Command = new Command(() => status.Text = "Nav bar: alerts") });
-
-        // ── ribbon ────────────────────────────────────────────────────────
-        var ribbon = new Ribbon
-        {
-            ApplicationButtonText = "File",
-            ApplicationButtonCommand = new Command(() => status.Text = "Ribbon: file"),
-            Tabs =
-            {
-                new RibbonTab
-                {
-                    Title = "Playback",
-                    Groups =
-                    {
-                        new RibbonGroup
-                        {
-                            Title = "Transport",
-                            Items =
-                            {
-                                new RibbonButton { Text = "Play", Icon = "play.fill", Size = RibbonItemSize.Large, Command = new Command(() => status.Text = "Ribbon: play") },
-                                new RibbonButton { Text = "Restart", Icon = "backward.end.fill", Command = new Command(() => status.Text = "Ribbon: restart") },
-                                new RibbonButton { Text = "Next", Icon = "forward.end.fill", Command = new Command(() => status.Text = "Ribbon: next") },
-                            },
-                        },
-                        new RibbonGroup
-                        {
-                            Title = "Options",
-                            Items =
-                            {
-                                new RibbonToggleButton { Text = "Subtitles", Icon = "captions.bubble", Command = new Command(() => status.Text = "Ribbon: subtitles") },
-                                new RibbonToggleButton { Text = "Shuffle", Icon = "shuffle", Command = new Command(() => status.Text = "Ribbon: shuffle") },
-                            },
-                        },
-                    },
-                },
-                new RibbonTab
-                {
-                    Title = "Library",
-                    Groups =
-                    {
-                        new RibbonGroup
-                        {
-                            Title = "Sort",
-                            Items =
-                            {
-                                new RibbonButton { Text = "By title", Icon = "textformat", Command = new Command(() => status.Text = "Ribbon: by title") },
-                                new RibbonButton { Text = "By date", Icon = "calendar", Command = new Command(() => status.Text = "Ribbon: by date") },
-                            },
-                        },
-                    },
-                },
-            },
-        };
 
         // ── tooltips, floating toolbar ────────────────────────────────────
         var download = Theme.SecondaryButton("Download");
@@ -167,8 +114,6 @@ public class AdaptedChromePage : ContentPage
             {
                 AdaptedDemo.Header("SHINY ON APPLE TV", "App chrome", "Tooltips show on focus; Select opens toolbars and menus, Menu closes them."),
                 status,
-                AdaptedDemo.Section("Ribbon"),
-                ribbon,
                 new HorizontalStackLayout
                 {
                     Spacing = 80,
@@ -182,8 +127,8 @@ public class AdaptedChromePage : ContentPage
                             WidthRequest = 460,
                             Children =
                             {
-                                // nothing focusable sits straight above the notch: Up from it is guided to the ribbon
-                                new Grid { Children = { AdaptedDemo.Section("Notch"), new Shiny.Maui.Controls.TvOS.FocusGuide { Target = ribbon } } },
+                                // nothing focusable sits straight above the notch: Up from it is guided to the tooltips
+                                new Grid { Children = { AdaptedDemo.Section("Notch"), new Shiny.Maui.Controls.TvOS.FocusGuide { Target = downloadTip } } },
                                 notch,
                             },
                         },

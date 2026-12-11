@@ -5,8 +5,8 @@ using ShinyProgressBar = Shiny.Maui.Controls.ProgressBar;
 namespace Sample.Gallery.Adapted;
 
 /// <summary>
-/// Shiny's input controls on Apple TV: sliders that move with Left/Right while focused, progress bars, text fields
-/// that open the TV keyboard, tags, a PIN, autocomplete and an address search, all driven with the Siri Remote.
+/// Shiny's sliders and progress bars on Apple TV: a slider moves with Left/Right while focused, and Select switches a
+/// range's thumb. (Shiny's text-entry controls aren't for TV: see docs/tvos-controls/adapted.md.)
 /// </summary>
 public class AdaptedInputsPage : ContentPage
 {
@@ -76,6 +76,7 @@ public class AdaptedInputsPage : ContentPage
         {
             Spacing = 22,
             WidthRequest = 720,
+            HorizontalOptions = LayoutOptions.Start,
             Children =
             {
                 AdaptedDemo.Section("Slider"),
@@ -92,80 +93,6 @@ public class AdaptedInputsPage : ContentPage
             },
         };
 
-        // ── text ──────────────────────────────────────────────────────────
-        var name = new TextEntry
-        {
-            Placeholder = "Profile name",
-            Variant = TextEntryVariant.Floating,
-            HintText = "Shown on the profile picker",
-            WidthRequest = 640,
-            HorizontalOptions = LayoutOptions.Start,
-        };
-        var password = new PasswordStrength
-        {
-            Placeholder = "Password",
-            MinimumLength = 8,
-            WidthRequest = 640,
-            HorizontalOptions = LayoutOptions.Start,
-        };
-        var tags = new TagEntry
-        {
-            Placeholder = "Add a genre",
-            Tags = new System.Collections.ObjectModel.ObservableCollection<string> { "Sci-Fi", "Drama" },
-            WidthRequest = 640,
-            HorizontalOptions = LayoutOptions.Start,
-        };
-        var pinValue = Theme.Caption("Parental PIN");
-        var pin = new SecurityPin
-        {
-            Length = 4,
-            HorizontalOptions = LayoutOptions.Start,
-        };
-        SemanticProperties.SetDescription(pin, "Parental PIN");
-        pin.Completed += (_, e) => pinValue.Text = $"Parental PIN set ({e.Value.Length} digits)";
-        pin.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(SecurityPin.Value))
-                pinValue.Text = $"Parental PIN: {pin.Value}";
-        };
-        var search = new AutoCompleteEntry
-        {
-            Placeholder = "Search shows",
-            ItemsSource = Catalog.Shows.Select(s => s.Title).ToList(),
-            Threshold = 1,
-            WidthRequest = 640,
-            HorizontalOptions = LayoutOptions.Start,
-        };
-        var address = new AddressEntry
-        {
-            Placeholder = "Billing address",
-            SearchProvider = new SampleAddresses(),
-            WidthRequest = 640,
-            HorizontalOptions = LayoutOptions.Start,
-        };
-
-        var right = new VerticalStackLayout
-        {
-            Spacing = 22,
-            WidthRequest = 720,
-            Children =
-            {
-                AdaptedDemo.Section("TextEntry"),
-                name,
-                AdaptedDemo.Section("PasswordStrength"),
-                password,
-                AdaptedDemo.Section("TagEntry"),
-                tags,
-                AdaptedDemo.Section("SecurityPin"),
-                pin,
-                pinValue,
-                AdaptedDemo.Section("AutoCompleteEntry"),
-                search,
-                AdaptedDemo.Section("AddressEntry"),
-                address,
-            },
-        };
-
         Content = new ScrollView
         {
             Content = new VerticalStackLayout
@@ -174,31 +101,12 @@ public class AdaptedInputsPage : ContentPage
                 Spacing = 36,
                 Children =
                 {
-                    AdaptedDemo.Header("SHINY ON APPLE TV", "Sliders & text input", "Select on a field opens the TV keyboard; Left and Right move a focused slider, Select switches a range's thumb."),
-                    new HorizontalStackLayout { Spacing = 80, Children = { right, left } },
+                    AdaptedDemo.Header("SHINY ON APPLE TV", "Sliders & progress", "Left and Right move a focused slider; Select switches a range's thumb."),
+                    left,
                 },
             },
         };
 
-        AdaptedDemo.FocusOnShown(this, name);
-    }
-
-    /// <summary>A fixed address book standing in for a geocoder (the demo shouldn't need the network).</summary>
-    sealed class SampleAddresses : IAddressSearchProvider
-    {
-        static readonly Address[] All =
-        [
-            new("1 Infinite Loop, Cupertino, CA 95014, USA", "1", "Infinite Loop", "Cupertino", "CA", "95014", "USA", "US", 37.3318, -122.0312),
-            new("1 Apple Park Way, Cupertino, CA 95014, USA", "1", "Apple Park Way", "Cupertino", "CA", "95014", "USA", "US", 37.3349, -122.0090),
-            new("100 Queen St W, Toronto, ON M5H 2N2, Canada", "100", "Queen St W", "Toronto", "ON", "M5H 2N2", "Canada", "CA", 43.6534, -79.3841),
-            new("10 Downing Street, London SW1A 2AA, UK", "10", "Downing Street", "London", null, "SW1A 2AA", "United Kingdom", "GB", 51.5034, -0.1276),
-            new("221B Baker Street, London NW1 6XE, UK", "221B", "Baker Street", "London", null, "NW1 6XE", "United Kingdom", "GB", 51.5238, -0.1586),
-        ];
-
-        public Task<IList<Address>> SearchAsync(string query, string? countryCodes, CancellationToken ct)
-        {
-            IList<Address> found = All.Where(a => a.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
-            return Task.FromResult(found);
-        }
+        AdaptedDemo.FocusOnShown(this, volume);
     }
 }

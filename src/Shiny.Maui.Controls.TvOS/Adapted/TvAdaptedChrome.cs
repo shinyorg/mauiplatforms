@@ -49,12 +49,6 @@ static partial class TvAdaptedAreas
                 TvChrome.Adapt(bar);
                 TvChrome.Platters(bar);
                 break;
-
-            // a ribbon's tabs and commands get a focus platter (their hover look needs a pointer)
-            case Shiny.Maui.Controls.Ribbons.Ribbon ribbon:
-                TvChrome.Platters(ribbon);
-                TvChrome.Size(ribbon);
-                break;
         }
 
         // a tooltip attached with TooltipProperties hangs off its target and never gets a handler of its own
@@ -195,45 +189,6 @@ static class TvChrome
             return;
         OnBubbleTapped(focused, null, new TappedEventArgs(null));
         e.Handled = true;
-    }
-
-    // ── Ribbon ──────────────────────────────────────────────────────────
-
-    static readonly ConditionalWeakTable<Element, object> SizedRibbons = new();
-
-    /// <summary>
-    /// The ribbon at 10-foot sizes. Shiny builds its commands with fixed desktop metrics (30 and 16 pt icons, 92 pt
-    /// label width, small label type); each piece is resized as the ribbon (re)builds it.
-    /// </summary>
-    public static void Size(Shiny.Maui.Controls.Ribbons.Ribbon ribbon)
-    {
-        if (SizedRibbons.TryGetValue(ribbon, out _))
-            return;
-        SizedRibbons.Add(ribbon, new object());
-        Default(ribbon, Shiny.Maui.Controls.Ribbons.Ribbon.SmallItemRowHeightProperty, 46d);
-        ribbon.DescendantAdded += (_, e) => SizeRibbonPart(e.Element);
-        foreach (var element in AdaptedTree.Descendants(ribbon))
-            SizeRibbonPart(element);
-    }
-
-    static void SizeRibbonPart(Element element)
-    {
-        switch (element)
-        {
-            // a large command's icon, a small one's
-            case Image { WidthRequest: 30 } large:
-                large.WidthRequest = large.HeightRequest = 52;
-                break;
-            case Image { WidthRequest: 16 } small:
-                small.WidthRequest = small.HeightRequest = 30;
-                break;
-            case Label label:
-                if (label.FontSize < 26)
-                    label.FontSize = 26;
-                if (label.MaximumWidthRequest is > 0 and < 160)
-                    label.MaximumWidthRequest = 160;
-                break;
-        }
     }
 
     // ── FloatingToolbar ─────────────────────────────────────────────────

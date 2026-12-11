@@ -1,44 +1,18 @@
 using Shiny.Maui.Controls;
-using Shiny.Maui.Controls.DataGrid;
 using Shiny.Maui.Controls.Tree;
-using DataGridView = Shiny.Maui.Controls.DataGrid.DataGrid;
 
 namespace Sample.Gallery.Adapted;
 
 /// <summary>
-/// Shiny's data views on Apple TV: a DataGrid of the catalog (sortable headers and selectable rows) and a TreeView of
-/// a library, both driven row by row with the remote.
+/// Shiny's TreeView on Apple TV: a library browsed row by row with the remote. (Shiny's DataGrid isn't for TV: see
+/// docs/tvos-controls/adapted.md.)
 /// </summary>
 public class AdaptedDataPage : ContentPage
 {
     public AdaptedDataPage()
     {
         Background = Theme.PageBackground;
-        var status = Theme.Caption("Select a row or a folder");
-
-        var grid = new DataGridView
-        {
-            ItemsSource = Catalog.Shows.Select(s => new ShowRow(s.Title, s.Genre, s.Year, s.Rating, Math.Round(s.Progress * 100))).ToList(),
-            SelectionMode = DataGridSelectionMode.Single,
-            Striped = true,
-            RowHeight = 64,
-            HeightRequest = 560,
-            WidthRequest = 980,
-            HorizontalOptions = LayoutOptions.Start,
-            Columns =
-            {
-                new DataGridColumn { Title = "Title", PropertyName = nameof(ShowRow.Title), Width = GridLength.Star },
-                new DataGridColumn { Title = "Genre", PropertyName = nameof(ShowRow.Genre), Width = new GridLength(180) },
-                new DataGridColumn { Title = "Year", PropertyName = nameof(ShowRow.Year), Width = new GridLength(120) },
-                new DataGridColumn { Title = "Rating", PropertyName = nameof(ShowRow.Rating), Width = new GridLength(140) },
-                new DataGridColumn { Title = "Watched", PropertyName = nameof(ShowRow.Watched), Width = new GridLength(160), Suffix = "%" },
-            },
-        };
-        grid.SelectionChanged += (_, _) =>
-        {
-            if (grid.SelectedItem is ShowRow row)
-                status.Text = $"Row: {row.Title}";
-        };
+        var status = Theme.Caption("Select a folder");
 
         var tree = new TreeView
         {
@@ -67,24 +41,14 @@ public class AdaptedDataPage : ContentPage
             Spacing = 28,
             Children =
             {
-                AdaptedDemo.Header("SHINY ON APPLE TV", "Data grid & tree", "Every row is a focus stop; Select sorts a header, selects a row or opens a folder."),
-                new HorizontalStackLayout
-                {
-                    Spacing = 60,
-                    Children =
-                    {
-                        new VerticalStackLayout { Spacing = 16, Children = { AdaptedDemo.Section("DataGrid"), grid } },
-                        new VerticalStackLayout { Spacing = 16, Children = { AdaptedDemo.Section("TreeView"), tree } },
-                    },
-                },
+                AdaptedDemo.Header("SHINY ON APPLE TV", "Tree view", "Every row is a focus stop; Select selects, Right opens a folder, Left closes it."),
+                tree,
                 status,
             },
         };
 
-        AdaptedDemo.FocusOnShown(this, grid);
+        AdaptedDemo.FocusOnShown(this, tree);
     }
-
-    public record ShowRow(string Title, string Genre, int Year, string Rating, double Watched);
 
     public class Folder(string glyph, string name, params Folder[] children)
     {

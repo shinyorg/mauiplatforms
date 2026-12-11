@@ -89,32 +89,6 @@ public class AdaptedLayoutPage : ContentPage
             },
         };
 
-        // ── a top tab bar, tvOS style: text tabs in a floating pill ───────
-        var tabs = new ShinyTabBar
-        {
-            BarStyle = TabBarStyle.Floating,
-            LabelMode = TabLabelMode.Always,
-            IndicatorStyle = TabIndicatorStyle.Underline,
-            FontSize = 26,
-            BarHeight = 76,
-            BarCornerRadius = 38,
-            BarBackgroundColor = tv.Surface,
-            SelectedColor = tv.TextPrimary,
-            UnselectedColor = tv.TextMuted,
-            IndicatorColor = tv.Accent,
-            RespectSafeArea = false,
-            HasShadow = false,
-            WidthRequest = 640,
-            HorizontalOptions = LayoutOptions.End,
-            VerticalOptions = LayoutOptions.Start,
-            Items =
-            {
-                new ShinyTabItem { Title = "Overview" },
-                new ShinyTabItem { Title = "Episodes" },
-                new ShinyTabItem { Title = "Settings" },
-            },
-        };
-
         var columns = new Grid
         {
             ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star), new(GridLength.Star) },
@@ -135,8 +109,7 @@ public class AdaptedLayoutPage : ContentPage
                     Children =
                     {
                         AdaptedDemo.Header("Adapted · Layout", "Expanders, settings and onboarding",
-                            "Shiny's Accordion, TableView, Wizard and ShinyTabBar with the remote: Select expands, toggles, steps and switches tabs."),
-                        tabs,
+                            "Shiny's Accordion, TableView and Wizard with the remote: Select expands, toggles and steps."),
                     },
                 },
                 columns,
@@ -147,7 +120,6 @@ public class AdaptedLayoutPage : ContentPage
         {
             "settings" => settings,
             "wizard" => wizard,
-            "tabs" => tabs,
             _ => accordion,
         };
         AdaptedDemo.FocusOnShown(this, start);

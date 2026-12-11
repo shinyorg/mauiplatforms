@@ -78,11 +78,6 @@ static partial class TvControlsRegistration
                     toggle.InputTransparent = true;
                     break;
 
-                // a tab grows and its title turns white under the focus
-                case ShinyTabBar bar:
-                    TvAdaptedStates.HighlightTabs(bar);
-                    break;
-
                 // a timeline row (Shiny raises NodeTapped from it) is a focus stop: it gets a soft platter, not a lift
                 // the timeline's own scroller would clip
                 case TimelineView timeline:
@@ -251,43 +246,6 @@ static class TvAdaptedStates
     }
 
     static readonly ConditionalWeakTable<View, FocusWatcher> Watchers = new();
-    static readonly ConditionalWeakTable<ShinyTabBar, object> TabBars = new();
-
-    // Shiny builds each tab as a tappable cell; the cells come and go with the items
-    public static void HighlightTabs(ShinyTabBar bar)
-    {
-        if (TabBars.TryGetValue(bar, out _))
-            return;
-        TabBars.Add(bar, new object());
-        bar.DescendantAdded += (_, e) => HighlightTab(e.Element);
-        foreach (var element in AdaptedTree.Descendants(bar))
-            HighlightTab(element);
-    }
-
-    static void HighlightTab(Element element)
-    {
-        if (element is not View tab || tab.IsSet(TvFocus.EffectProperty) || !tab.GestureRecognizers.OfType<TapGestureRecognizer>().Any())
-            return;
-
-        TvFocus.SetEffect(tab, TvFocusEffect.Scale);
-        TvFocus.SetScale(tab, 1.15);
-        var labels = AdaptedTree.Descendants(tab).OfType<Label>().ToList();
-        foreach (var label in labels)
-        {
-            var focused = new VisualState { Name = "Focused" };
-            focused.Setters.Add(new Setter { Property = Label.TextColorProperty, Value = TvTheme.Current.TextPrimary });
-            var group = new VisualStateGroup { Name = "TvFocus" };
-            group.States.Add(new VisualState { Name = "Unfocused" });
-            group.States.Add(focused);
-            VisualStateManager.GetVisualStateGroups(label).Add(group);
-        }
-        Watchers.Add(tab, new FocusWatcher(tab, isFocused =>
-        {
-            foreach (var label in labels)
-                VisualStateManager.GoToState(label, isFocused ? "Focused" : "Unfocused");
-        }));
-    }
-
     static readonly ConditionalWeakTable<TimelineView, object> Timelines = new();
 
     // Shiny builds a row per item, each with the tap that raises NodeTapped; rows come and go with the items

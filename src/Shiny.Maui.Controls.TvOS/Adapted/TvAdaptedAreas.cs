@@ -17,20 +17,16 @@ static partial class TvAdaptedAreas
         AdaptPickers(view);
         AdaptPanels(view);
         AdaptData(view);
-        AdaptSchedule(view);
         AdaptChrome(view);
         AdaptMedia(view);
-        AdaptTabs(view);
     }
 
     static partial void AdaptInputs(IView view);
     static partial void AdaptPickers(IView view);
     static partial void AdaptPanels(IView view);
     static partial void AdaptData(IView view);
-    static partial void AdaptSchedule(IView view);
     static partial void AdaptChrome(IView view);
     static partial void AdaptMedia(IView view);
-    static partial void AdaptTabs(IView view);
 }
 
 /// <summary>

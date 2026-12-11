@@ -1,21 +1,14 @@
-using Shiny.Maui.Controls;
 using ParallaxList = Shiny.Maui.Controls.ParallaxCollectionView.ParallaxCollectionView;
 
 namespace Sample.Gallery.Adapted;
 
-/// <summary>
-/// Shiny's own tabbed page on Apple TV: its tab bar is a row of focus stops, Select switches tabs, and Down moves
-/// into the tab's content. The Home tab is a ParallaxCollectionView.
-/// </summary>
-public class AdaptedTabbedPage : ShinyTabbedPage
+/// <summary>Shiny's ParallaxCollectionView on Apple TV: the header shrinks with a parallax as the focus moves down the list.</summary>
+public class AdaptedParallaxPage : ContentPage
 {
-    public AdaptedTabbedPage()
+    public AdaptedParallaxPage()
     {
         BackgroundColor = Theme.Background;
-        Tabs.Add(new ShinyTabItem { Title = "Home", Icon = "home", Content = Home() });
-        Tabs.Add(new ShinyTabItem { Title = "Movies", Icon = "video", Content = Placeholder("🎬", "Movies") });
-        Tabs.Add(new ShinyTabItem { Title = "Search", Icon = "search", Content = Placeholder("🔍", "Search") });
-        Tabs.Add(new ShinyTabItem { Title = "Settings", Icon = "settings", Badge = "1", Content = Placeholder("⚙︎", "Settings") });
+        Content = Home();
         AdaptedDemo.TraceFocus();
     }
 
@@ -60,17 +53,4 @@ public class AdaptedTabbedPage : ShinyTabbedPage
         };
         return list;
     }
-
-    static View Placeholder(string glyph, string title) => new VerticalStackLayout
-    {
-        VerticalOptions = LayoutOptions.Center,
-        HorizontalOptions = LayoutOptions.Center,
-        Spacing = 20,
-        Children =
-        {
-            new Label { Text = glyph, FontSize = 96, HorizontalTextAlignment = TextAlignment.Center },
-            Theme.Title(title),
-            Theme.SecondaryButton($"Browse {title}"),
-        },
-    };
 }
