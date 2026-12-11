@@ -13,6 +13,7 @@ public partial class PickerHandler : TvOSViewHandler<IPicker, UIButton>
             [nameof(IPicker.SelectedIndex)] = MapSelectedIndex,
             [nameof(IPicker.Items)] = MapItems,
             [nameof(ITextStyle.TextColor)] = MapTextColor,
+            [nameof(ITextStyle.Font)] = MapFont,
             [nameof(IView.Background)] = MapBackground,
         };
 
@@ -122,6 +123,13 @@ public partial class PickerHandler : TvOSViewHandler<IPicker, UIButton>
     {
         if (picker is ITextStyle textStyle && textStyle.TextColor != null)
             handler.PlatformView.SetTitleColor(textStyle.TextColor.ToPlatformColor(), UIControlState.Normal);
+    }
+
+    public static void MapFont(PickerHandler handler, IPicker picker)
+    {
+        // only a font the app chose: otherwise the system button keeps its own
+        if (picker is ITextStyle textStyle && textStyle.Font != Font.Default && handler.PlatformView.TitleLabel is { } titleLabel)
+            titleLabel.Font = textStyle.Font.ToUIFont(29);
     }
 
     public static void MapBackground(PickerHandler handler, IPicker picker)

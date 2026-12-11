@@ -35,6 +35,20 @@ static class TvOverlayLayers
         Update(layer);
     }
 
+    static readonly ConditionalWeakTable<Layout, Func<bool>> ExtraInput = new();
+
+    /// <summary>
+    /// Makes <paramref name="layer"/> take input while <paramref name="when"/> is true, for chrome whose focus stops
+    /// aren't buttons (a walkthrough's Next and Skip links are tappable labels). Call <see cref="Refresh"/> when it changes.
+    /// </summary>
+    public static void TakeInputWhile(Layout layer, Func<bool> when)
+    {
+        ExtraInput.AddOrUpdate(layer, when);
+        Update(layer);
+    }
+
+    public static void Refresh(Layout layer) => Update(layer);
+
     static void Update(Layout layer)
     {
         if (layer.Handler?.PlatformView is UIView view)
@@ -42,5 +56,6 @@ static class TvOverlayLayers
     }
 
     static bool TakesInput(Layout layer) =>
+        (ExtraInput.TryGetValue(layer, out var when) && when()) ||
         AdaptedTree.Descendants(layer).Any(e => e is Button or ImageButton or ShinyButton or InputView or SearchBar or Picker);
 }

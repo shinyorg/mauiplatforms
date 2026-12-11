@@ -24,7 +24,7 @@ public class AdaptedPanelsPage : ShinyContentPage
             CloseOnBackdropTap = true,
             PanelCornerRadius = 32,
             PanelBackgroundColor = Theme.SurfaceRaised,
-            Detents = { DetentValue.Half },
+            Detents = new System.Collections.ObjectModel.ObservableCollection<DetentValue> { new(0.45) },
             PanelContent = new VerticalStackLayout
             {
                 Padding = new Thickness(Theme.Gutter, 30),
@@ -48,7 +48,7 @@ public class AdaptedPanelsPage : ShinyContentPage
         Panels.Add(sheet);
 
         // ── flyout ────────────────────────────────────────────────────────
-        var menuItems = new VerticalStackLayout { Spacing = 12, Padding = new Thickness(24, 40) };
+        var menuItems = new VerticalStackLayout { Spacing = 16, Padding = new Thickness(48, 60) };
         var flyoutPanel = new FlyoutPanel
         {
             Side = FlyoutSide.Start,
