@@ -7,9 +7,11 @@ namespace Microsoft.Maui.Essentials.Web.Sensors;
 
 /// <summary>
 /// Shared start/stop plumbing for sensors backed by DeviceMotion/DeviceOrientation events or the
-/// Generic Sensor API. Desktop browsers expose the event types but never fire them, so
-/// IsSupported means "the API exists", not "readings will arrive". On iOS, Start must be
-/// called from a user gesture so the motion permission prompt can appear.
+/// Generic Sensor API. Desktop browsers often define the event types with no hardware behind them;
+/// where the browser says so (Chromium does), IsSupported is false and a running sensor stops
+/// itself. Where it cannot tell yet (iOS before the permission prompt, desktop Safari),
+/// IsSupported is true and readings may never arrive. On iOS, Start must be called from a user
+/// gesture so the motion permission prompt can appear.
 /// </summary>
 public abstract class WebSensor
 {
@@ -23,7 +25,11 @@ public abstract class WebSensor
 
 	protected abstract string SupportGlobal { get; }
 
-	public bool IsSupported => JSHost.GlobalThis.HasProperty(SupportGlobal);
+	// Before the module loads only the API's presence is known; afterwards its hardware probe also rules
+	// out desktop browsers that define the API without a sensor behind it.
+	public bool IsSupported => EssentialsJs.IsLoaded
+		? EssentialsJs.SensorSupported(_kind)
+		: JSHost.GlobalThis.HasProperty(SupportGlobal);
 
 	public void Start(SensorSpeed sensorSpeed)
 	{
@@ -49,9 +55,15 @@ public abstract class WebSensor
 		try
 		{
 			await EssentialsJs.EnsureLoadedAsync();
-			var id = await EssentialsJs.StartSensor(_kind, interval, reading => OnReading(
-				reading.GetPropertyAsDouble("x"), reading.GetPropertyAsDouble("y"),
-				reading.GetPropertyAsDouble("z"), reading.GetPropertyAsDouble("w")));
+			var id = await EssentialsJs.StartSensor(_kind, interval, reading =>
+			{
+				if (reading.HasProperty("unavailable"))
+					OnUnavailable(generation);
+				else
+					OnReading(
+						reading.GetPropertyAsDouble("x"), reading.GetPropertyAsDouble("y"),
+						reading.GetPropertyAsDouble("z"), reading.GetPropertyAsDouble("w"));
+			});
 
 			// Stop() ran (or a new Start began) while the permission prompt was open.
 			if (generation != _generation)
@@ -69,6 +81,15 @@ public abstract class WebSensor
 			IsMonitoring = false;
 			Console.Error.WriteLine($"[maui-web-essentials] {_kind} failed to start: {ex.Message}");
 		}
+	}
+
+	// The browser revealed there is no hardware behind the API, so no readings will ever arrive.
+	void OnUnavailable(int generation)
+	{
+		if (generation != _generation)
+			return;
+		Stop();
+		Console.Error.WriteLine($"[maui-web-essentials] {_kind}: this device has no {_kind} sensor; monitoring stopped.");
 	}
 
 	public void Stop()

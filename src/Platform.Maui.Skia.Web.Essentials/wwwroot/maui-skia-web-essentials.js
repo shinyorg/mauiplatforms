@@ -200,14 +200,51 @@ async function requestMotionPermission(type) {
     return true;
 }
 
+// Desktop browsers define DeviceMotionEvent/DeviceOrientationEvent without hardware behind them.
+// Chromium then fires a single event whose values are all null; real hardware fires readings.
+// Probing at load tells the two apart: 'present', 'absent', or (no event yet, e.g. iOS before the
+// permission prompt, or desktop Safari) 'unknown', which is treated as supported.
+const hardware = { accelerometer: 'unknown', gyroscope: 'unknown', orientation: 'unknown', compass: 'unknown' };
+
+// Once a sensor has produced a reading it stays 'present'; only an unproven sensor can be ruled out.
+function record(kind, hasValue) {
+    if (hardware[kind] !== 'present') hardware[kind] = hasValue ? 'present' : 'absent';
+}
+
+function recordMotion(e) {
+    const a = e.accelerationIncludingGravity;
+    const r = e.rotationRate;
+    record('accelerometer', !!a && a.x !== null);
+    record('gyroscope', !!r && r.alpha !== null);
+}
+
+function recordOrientation(e) {
+    record('orientation', e.alpha !== null);
+}
+
+function recordCompass(e) {
+    record('compass', e.alpha !== null || (e.webkitCompassHeading ?? null) !== null);
+}
+
+function probeOnce(eventName, record) {
+    const handler = e => { window.removeEventListener(eventName, handler); record(e); };
+    window.addEventListener(eventName, handler);
+}
+
+if ('DeviceMotionEvent' in window) probeOnce('devicemotion', recordMotion);
+if ('DeviceOrientationEvent' in window) {
+    probeOnce('deviceorientation', recordOrientation);
+    probeOnce('ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation', recordCompass);
+}
+
 export function sensorSupported(kind) {
     switch (kind) {
         case 'accelerometer':
         case 'gyroscope':
-            return 'DeviceMotionEvent' in window;
+            return 'DeviceMotionEvent' in window && hardware[kind] !== 'absent';
         case 'orientation':
         case 'compass':
-            return 'DeviceOrientationEvent' in window;
+            return 'DeviceOrientationEvent' in window && hardware[kind] !== 'absent';
         case 'magnetometer':
             return typeof window.Magnetometer === 'function';
         default:
@@ -225,7 +262,8 @@ function throttle(intervalMs, fn) {
     };
 }
 
-// The callback receives an object { x, y, z, w } in MAUI units.
+// The callback receives an object { x, y, z, w } in MAUI units, or { unavailable: true } when the
+// browser reports that the sensor has no hardware behind it (after which no readings follow).
 export async function startSensor(kind, intervalMs, callback) {
     const id = nextSensorId++;
     const emit = throttle(intervalMs, callback);
@@ -234,6 +272,8 @@ export async function startSensor(kind, intervalMs, callback) {
     if (kind === 'accelerometer' || kind === 'gyroscope') {
         if (!(await requestMotionPermission('motion'))) return 0;
         const handler = e => {
+            recordMotion(e);
+            if (hardware[kind] === 'absent') { callback({ unavailable: true }); return; }
             if (kind === 'accelerometer') {
                 const a = e.accelerationIncludingGravity;
                 if (!a || a.x === null) return;
@@ -250,6 +290,8 @@ export async function startSensor(kind, intervalMs, callback) {
         if (!(await requestMotionPermission('orientation'))) return 0;
         const eventName = kind === 'compass' && 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
         const handler = e => {
+            if (kind === 'compass') recordCompass(e); else recordOrientation(e);
+            if (hardware[kind] === 'absent') { callback({ unavailable: true }); return; }
             if (kind === 'compass') {
                 const heading = e.webkitCompassHeading ?? (e.absolute && e.alpha !== null ? (360 - e.alpha) % 360 : null);
                 if (heading === null || heading === undefined) return;
