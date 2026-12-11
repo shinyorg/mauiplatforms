@@ -24,6 +24,15 @@ static unsafe partial class EssentialsInterop
 	[LibraryImport("kernel32.dll")]
 	public static partial nint LocalFree(nint memory);
 
+	[LibraryImport("user32.dll")]
+	public static partial nint GetForegroundWindow();
+
+	[LibraryImport("comdlg32.dll")]
+	public static partial int GetOpenFileNameW(OPENFILENAMEW* dialog);
+
+	[LibraryImport("comdlg32.dll")]
+	public static partial uint CommDlgExtendedError();
+
 	public const uint ES_CONTINUOUS = 0x80000000;
 	public const uint ES_DISPLAY_REQUIRED = 0x00000002;
 	public const uint ES_SYSTEM_REQUIRED = 0x00000001;

@@ -168,3 +168,38 @@ public sealed class WindowsVersionTracking(IPreferences preferences, IAppInfo ap
 
 	static string? Previous(List<string> history) => history.Count >= 2 ? history[^2] : null;
 }
+
+/// <summary>
+/// App actions would be the taskbar's jump list (ICustomDestinationList), which this host doesn't build yet: not
+/// supported, and reading or setting them throws <see cref="FeatureNotSupportedException"/>, as .NET MAUI does where
+/// app actions are unavailable.
+/// </summary>
+sealed class AppActionsImplementation : IAppActions
+{
+	public bool IsSupported => false;
+
+	public event EventHandler<AppActionEventArgs>? AppActionActivated
+	{
+		add { }
+		remove { }
+	}
+
+	public Task<IEnumerable<AppAction>> GetAsync()
+		=> Task.FromException<IEnumerable<AppAction>>(new FeatureNotSupportedException("App actions aren't available on this Windows host."));
+
+	public Task SetAsync(IEnumerable<AppAction> actions)
+		=> Task.FromException(new FeatureNotSupportedException("App actions aren't available on this Windows host."));
+}
+
+/// <summary>
+/// A desktop app has no access to the people on a Windows PC (the Windows Runtime contact store and picker need a
+/// packaged app): both calls throw <see cref="FeatureNotSupportedException"/>.
+/// </summary>
+sealed class ContactsImplementation : IContacts
+{
+	public Task<Contact?> PickContactAsync()
+		=> Task.FromException<Contact?>(new FeatureNotSupportedException("Contacts aren't available on this Windows host."));
+
+	public Task<IEnumerable<Contact>> GetAllAsync(CancellationToken cancellationToken = default)
+		=> Task.FromException<IEnumerable<Contact>>(new FeatureNotSupportedException("Contacts aren't available on this Windows host."));
+}

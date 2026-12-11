@@ -153,8 +153,29 @@ preference set in `%LOCALAPPDATA%\{ApplicationId}`), SecureStorage (DPAPI, curre
 under `%LOCALAPPDATA%\{ApplicationId}`, package files next to the executable), Clipboard, Connectivity
 (`System.Net.NetworkInformation`, changes on the UI thread), Launcher and Browser (`ShellExecute`), Map (`bingmaps:`),
 Email (`mailto:`), PhoneDialer (`tel:`), Sms (`sms:`), VersionTracking, and unsupported Vibration/HapticFeedback.
-Sensors, geolocation, pickers, media picker, text to speech, share and screenshots are not implemented (MAUI's neutral
-implementation throws when used).
+
+It also registers (the Impeller and Maui.Graphics Windows Essentials are the same code):
+
+- **Screenshot**: the app's window drawn off screen by the backend's own snapshot (`SkiaRoot.Snapshot`), so the pixels
+  are the app's whatever overlaps it; `VisualElement.CaptureAsync` cuts the snapshot to the view (`IViewScreenshot`).
+  PNG and JPEG.
+- **Sensors**: Accelerometer (with MAUI's shake detection), Gyroscope, Magnetometer, Compass, Barometer and
+  OrientationSensor on `Windows.Devices.Sensors` through raw Windows Runtime ABI calls (the TFM has no WinRT
+  projection). Readings are polled with `GetCurrentReading` at the report interval. Where the PC lacks a sensor,
+  `IsSupported` is false and `Start`/`Stop` throw `FeatureNotSupportedException`, as in MAUI.
+- **FilePicker** and **MediaPicker** (pick only) through the Open dialog (`GetOpenFileName`). There's no camera capture
+  (`IsCaptureSupported` false, capture throws `FeatureNotSupportedException`). Photos aren't resized or recompressed.
+  The results open with `File.OpenRead(result.FullPath)`, because MAUI's portable `FileResult.OpenReadAsync` throws on
+  plain net11.0 and a host can't replace it.
+- **Geolocation** (`Windows.Devices.Geolocation.Geolocator`, which honors the desktop-apps location setting; listening
+  polls), **Permissions** (granted, except location, which follows that setting), **TextToSpeech** (SAPI 5, the
+  registered voices), **Share** (text and links through the Windows share sheet; files throw
+  `FeatureNotSupportedException`) and **WebAuthenticator** (default browser plus a loopback redirect).
+- These answer "unsupported" the way MAUI does: Flashlight, Contacts, Geocoding (no map service key), AppActions (no
+  jump list yet), Passkeys and AppleSignInAuthenticator.
+
+`SKIA_ESSENTIALS=C:\path\report.txt` (`IMPELLER_ESSENTIALS`, `MG_ESSENTIALS`) makes the sample head call every facade
+that doesn't need user input, write one line per call (plus the screenshot as a PNG) and quit.
 
 ## Smoke test
 
@@ -208,7 +229,8 @@ check:
 - **Media** (`ISkiaMediaPlatform`): Media Foundation playback and capture into D3D12 textures for MediaElement and
   CameraView.
 - **Dirty-region presents** (`Present1` with dirty rects) once the core renders dirty regions.
-- Essentials still missing: file/media pickers (IFileOpenDialog), geolocation, text to speech (SAPI), share, screenshot,
-  display-change events, clipboard change notifications from other apps (AddClipboardFormatListener).
+- Essentials still missing: sharing files (needs WinRT StorageFile collections), camera capture, app actions as a jump
+  list, passkeys (webauthn.dll), display-change events, and clipboard change notifications from other apps
+  (AddClipboardFormatListener).
 - A Windows Store / MSIX packaging story (the host is unpackaged today), and drag and drop from Explorer (OLE
   `IDropTarget`).

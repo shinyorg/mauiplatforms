@@ -2,7 +2,7 @@
 
     <!--
         The platform-neutral parts of the Skia Windows host (key and scan-code mapping, DPI and wheel arithmetic, menu
-        labels), compiled from the host's Input folder into a plain net11.0 test project so they run on any OS. The rest
+        labels) and of its Essentials, compiled from the host's Input folder into a plain net11.0 test project so they run on any OS. The rest
         of the host is Win32 and needs a Windows machine (see docs/skia/windows.md for the smoke test).
     -->
     <PropertyGroup>
@@ -25,6 +25,8 @@
 
     <ItemGroup>
         <Compile Include="..\..\src\Platform.Maui.Skia.Windows\Input\*.cs" Link="Host\%(Filename)%(Extension)" />
+        <!-- The Essentials' platform-neutral helpers (report intervals, dialog filters and results, speech markup, shake detection). -->
+        <Compile Include="..\..\src\Platform.Maui.Skia.Windows.Essentials\Portable\*.cs" Link="Essentials\%(Filename)%(Extension)" />
     </ItemGroup>
 
     <ItemGroup>

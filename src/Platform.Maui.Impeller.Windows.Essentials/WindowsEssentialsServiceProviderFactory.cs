@@ -3,7 +3,10 @@ using Microsoft.Maui.Accessibility;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.ApplicationModel.Communication;
 using Microsoft.Maui.ApplicationModel.DataTransfer;
+using Microsoft.Maui.Authentication;
 using Microsoft.Maui.Devices;
+using Microsoft.Maui.Devices.Sensors;
+using Microsoft.Maui.Media;
 using Microsoft.Maui.Networking;
 using Microsoft.Maui.Storage;
 
@@ -28,22 +31,44 @@ sealed class WindowsEssentialsServiceProviderFactory : IServiceProviderFactory<I
 		Rebind(services, static () => Browser.Default);
 		Rebind(services, static () => Launcher.Default);
 		Rebind(services, static () => Map.Default);
+		Rebind(services, static () => AppActions.Current);
+		Rebind(services, static () => Permissions.Current);
+		Rebind(services, static () => WebAuthenticator.Default);
+		Rebind(services, static () => Passkeys.Default);
+		Rebind(services, static () => AppleSignInAuthenticator.Default);
 
 		Rebind(services, static () => DeviceInfo.Current);
 		Rebind(services, static () => DeviceDisplay.Current);
 		Rebind(services, static () => Battery.Default);
 		Rebind(services, static () => Vibration.Default);
 		Rebind(services, static () => HapticFeedback.Default);
+		Rebind(services, static () => Flashlight.Default);
+
+		Rebind(services, static () => Accelerometer.Default);
+		Rebind(services, static () => Gyroscope.Default);
+		Rebind(services, static () => Magnetometer.Default);
+		Rebind(services, static () => Compass.Default);
+		Rebind(services, static () => Barometer.Default);
+		Rebind(services, static () => OrientationSensor.Default);
+		Rebind(services, static () => Geolocation.Default);
+		Rebind(services, static () => Geocoding.Default);
 
 		Rebind(services, static () => Preferences.Default);
 		Rebind(services, static () => SecureStorage.Default);
 		Rebind(services, static () => FileSystem.Current);
+		Rebind(services, static () => FilePicker.Default);
 
 		Rebind(services, static () => Connectivity.Current);
 		Rebind(services, static () => Clipboard.Default);
 		Rebind(services, static () => Email.Default);
 		Rebind(services, static () => PhoneDialer.Default);
 		Rebind(services, static () => Sms.Default);
+		Rebind(services, static () => Contacts.Default);
+		Rebind(services, static () => Share.Default);
+
+		Rebind(services, static () => Screenshot.Default);
+		Rebind(services, static () => MediaPicker.Default);
+		Rebind(services, static () => TextToSpeech.Default);
 
 		Rebind(services, static () => SemanticScreenReader.Default);
 

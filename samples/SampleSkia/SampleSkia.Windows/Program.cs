@@ -7,7 +7,8 @@ namespace SampleSkia.Windows;
 /// <summary>
 /// The gallery on the Win32 host. Verification hooks (environment variables), as on the macOS head:
 /// SKIA_SNAPSHOT=C:\path\to.png writes the first window to a PNG once it has settled; SKIA_PAGE="Page title" opens that
-/// page at launch; SKIA_TOUR=C:\folder opens every page in turn, writes each to a PNG there, then quits.
+/// page at launch; SKIA_TOUR=C:\folder opens every page in turn, writes each to a PNG there, then quits. SKIA_ESSENTIALS=C:\path\report.txt calls
+/// every MAUI Essentials facade that needs no user interaction (EssentialsCheck), writes the results there, then quits.
 /// MAUI_SKIA_RENDERER=d3d12|gl|raster picks the renderer.
 /// </summary>
 public class SampleApp : WindowsSkiaApplication
@@ -69,6 +70,12 @@ public class SampleApp : WindowsSkiaApplication
 			dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1), () => MainShell.Current?.Navigate(page));
 		if (Environment.GetEnvironmentVariable("SKIA_SNAPSHOT") is { Length: > 0 } path)
 			dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1.5), () => WriteSnapshot(path));
+		if (Environment.GetEnvironmentVariable("SKIA_ESSENTIALS") is { Length: > 0 } report)
+			dispatcher.DispatchDelayed(TimeSpan.FromSeconds(3), async () =>
+			{
+				await EssentialsCheck.RunAsync(report);
+				Environment.Exit(0);
+			});
 	}
 
 	protected override MauiApp CreateMauiApp()
