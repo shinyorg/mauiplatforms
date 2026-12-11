@@ -483,6 +483,22 @@ signed with a provisioning profile, as for any Apple app.
 [`samples/SampleTv`](samples/SampleTv) is a streaming-style catalog (tabs, navigation, CollectionView shelves)
 built this way.
 
+### Shiny controls for Apple TV
+
+[`src/Shiny.Maui.Controls.TvOS`](src/Shiny.Maui.Controls.TvOS) adds controls made for the remote. It isn't on NuGet
+yet; reference the project.
+- **Cards:** TVUIKit cards (posters, lockups, monograms, caption buttons).
+- **Home screen:** shelves and shelf stacks with a hero that follows the focus.
+- **Guides:** a full program guide (EPG) and a mini guide.
+- **Player:** a transport bar and info overlay.
+- **Layout and navigation:** multiview, a tvOS 18 sidebar and tab strips.
+- **Focus and input:** focus effects and guides, remote capture.
+- **System:** Top Shelf, Now Playing and game controllers.
+- **Shiny.Maui.Controls:** made usable with the remote.
+
+`builder.UseShinyTvControls()` sets it all up. See [docs/tvos-controls](docs/tvos-controls/README.md), and the
+sample's **Shiny TV** tab.
+
 ## Skia-drawn backend (macOS, iOS, Android, web, Linux, Windows)
 
 `Platform.Maui.Skia` draws a MAUI app itself instead of using native controls: each window is one GPU surface, and
@@ -874,6 +890,8 @@ hosts sharing one project; its heads reference the source projects rather than t
 src/
   Platform.Maui.TvOS/               # tvOS backend library (net11.0-tvos)
   Platform.Maui.Essentials.TvOS/    # tvOS Essentials library
+  Shiny.Maui.Controls.TvOS/         # Shiny controls for Apple TV (local, not on NuGet)
+  Shiny.Maui.Controls.TvOS.TopShelf/ # Top Shelf model and extension base shared by app and extension
   Platform.Maui.Web/                # Web backend library (net11.0-browser, WebAssembly)
   Platform.Maui.Web.Sdk/            # MSBuild SDK: net11.0-browser in a MAUI single project
   Platform.Maui.Essentials.Web/     # Web Essentials library
@@ -894,6 +912,7 @@ src/
   Shiny.Maui.Controls.*.Skia/       # Skia support for the Shiny controls (local to the gallery, not packed)
 samples/
   SampleTv/                         # tvOS sample app (a streaming-style catalog driven by the Siri Remote)
+  SampleTv.TopShelf/                # SampleTv's Top Shelf app extension
   SampleWeb/                        # Web gallery app (MAUI and Shiny Controls tabs)
   SampleSingle/                     # One MAUI project for Mac Catalyst and the browser (Platform.Maui.Web.Sdk)
   SampleLibrary/                    # Multi-targeted MAUI library shipping web assets (TypeScript, CSS, image)
@@ -966,7 +985,7 @@ All layouts work on both platforms: `VerticalStackLayout`, `HorizontalStackLayou
 
 | Feature | tvOS | Web |
 |---------|------|-----|
-| GraphicsView | — | ✅ Canvas 2D (paths, arcs, text, gradients, images); redraws at most once per frame, not while off screen |
+| GraphicsView | ✅ CoreGraphics (paths, arcs, text, gradients, images, shadows, clips, blend modes); one draw per frame | ✅ Canvas 2D (paths, arcs, text, gradients, images); redraws at most once per frame, not while off screen |
 | Shapes (Rectangle, Ellipse, Line, Polyline, Polygon, Path) | ✅ | ✅ SVG |
 | Shadow | ✅ | ✅ `box-shadow` |
 | Gradient Brushes (Linear, Radial) | ✅ Layouts, Border, pages (controls use the first stop) | ✅ CSS gradients |
@@ -1377,11 +1396,12 @@ More detail is in the [web guide](docs/web/readme.md#known-limitations).
 ### tvOS
 
 * **Missing controls:** Editor, Stepper, CheckBox, RadioButton, ImageButton, DatePicker, TimePicker,
-  WebView, ListView, TableView, IndicatorView, RefreshView, SwipeView and GraphicsView.
+  WebView, ListView, TableView, IndicatorView, RefreshView and SwipeView.
 * **Missing pages and navigation:** FlyoutPage, Shell and modal pages.
 * **Gestures:** only tap (Select on the remote).
 * **CollectionView:** grouping, headers and footers.
-* **Platform integration:** Top Shelf extensions, and remote swipes/play-pause outside the controls that handle them.
+* **Platform integration:** remote swipes and Play/Pause reach the app through `TvRemote` and `RemoteCatcher` in
+  Shiny.Maui.Controls.TvOS, and Top Shelf through its TopShelf library; the backend alone has neither.
 
 ### General
 

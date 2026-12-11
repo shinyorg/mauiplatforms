@@ -21,6 +21,25 @@
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)"/>
         <ProjectReference Include="..\..\src\Platform.Maui.TvOS\Platform.Maui.TvOS.csproj" />
         <ProjectReference Include="..\..\src\Platform.Maui.Essentials.TvOS\Platform.Maui.Essentials.TvOS.csproj" />
+        <ProjectReference Include="..\..\src\Shiny.Maui.Controls.TvOS\Shiny.Maui.Controls.TvOS.csproj" />
+        <!-- The Top Shelf extension: embedded as SampleTv.app/PlugIns/SampleTv.TopShelf.appex -->
+        <ProjectReference Include="..\SampleTv.TopShelf\SampleTv.TopShelf.csproj" IsAppExtension="true" />
+    </ItemGroup>
+
+    <!--
+        The App Group entitlement makes the build look for a provisioning profile, which the simulator doesn't need
+        (it signs ad hoc and takes the entitlements as they are). A device build needs a profile with the App Group, as usual.
+        A target, because RuntimeIdentifier isn't known yet when the project body is evaluated.
+    -->
+    <Target Name="_SampleTvSimulatorSigning" BeforeTargets="_DetectSigningIdentity" Condition="$(RuntimeIdentifier.StartsWith('tvossimulator'))">
+        <PropertyGroup>
+            <CodesignRequireProvisioningProfile>false</CodesignRequireProvisioningProfile>
+        </PropertyGroup>
+    </Target>
+
+    <ItemGroup>
+        <!-- The App Group shared with the Top Shelf extension (ITopShelfStore writes its document there). -->
+        <CustomEntitlements Include="com.apple.security.application-groups" Type="StringArray" Value="group.com.shinysoft.mauitvos" />
     </ItemGroup>
 
     <!-- tvOS/*.cs (the entry point) compile through the default globs; the plist is the app manifest -->

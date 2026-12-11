@@ -1,7 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Maui.Animations;
 using Microsoft.Maui.Dispatching;
+using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.TvOS.Dispatching;
 using Microsoft.Maui.Platform.TvOS.Handlers;
@@ -39,9 +41,18 @@ public static class MauiAppBuilderExtensions
             handlers.AddHandler(typeof(Microsoft.Maui.Controls.TabbedPage), typeof(TabbedPageHandler));
             handlers.AddHandler<ISearchBar, SearchBarHandler>();
             handlers.AddHandler<Controls.MapView, MapViewHandler>();
+            handlers.AddHandler<IGraphicsView, GraphicsViewHandler>();
         });
 
         builder.Services.TryAddSingleton<IDispatcher, TvOSDispatcher>();
+
+        // Animations tick from a CADisplayLink on the main thread (MAUI's platform-neutral default is a thread-pool timer).
+        builder.Services.RemoveAll<ITicker>();
+        builder.Services.AddSingleton<ITicker, TvOSTicker>();
+
+        // GraphicsView drawables: CoreGraphics text measuring and image decoding (Microsoft.Maui.Graphics has no tvOS build).
+        builder.Services.TryAddSingleton<IStringSizeService, TvOSStringSizeService>();
+        builder.Services.TryAddSingleton<IImageLoadingService, TvOSImageLoadingService>();
 
         // DisplayAlertAsync / DisplayActionSheetAsync / DisplayPromptAsync
         TvOSDialogs.Register(builder.Services);

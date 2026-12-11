@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-tvos</TargetFramework>
+        <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
+        <RootNamespace>Shiny.Maui.Controls.TvOS</RootNamespace>
+        <!-- Local to this repo: built as part of SampleTv, never published to NuGet (for now). -->
+        <IsPackable>false</IsPackable>
+        <Description>Shiny .NET MAUI controls for Apple TV: TVUIKit cards and shelves, the program guide, player overlays, focus and remote helpers, Top Shelf and Now Playing, on the Platform.Maui.TvOS backend.</Description>
+        <IsTrimmable>true</IsTrimmable>
+        <IsAotCompatible>true</IsAotCompatible>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls" Version="$(ShinyControlsVersion)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.TvOS\Platform.Maui.TvOS.csproj" />
+        <!-- The Top Shelf model and JSON, shared with the app's Top Shelf extension -->
+        <ProjectReference Include="..\Shiny.Maui.Controls.TvOS.TopShelf\Shiny.Maui.Controls.TvOS.TopShelf.csproj" />
+    </ItemGroup>
+
+</Project>

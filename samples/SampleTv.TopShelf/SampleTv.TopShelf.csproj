@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        SampleTv's Top Shelf extension (com.apple.tv-top-shelf). An app extension is a Library with IsAppExtension;
+        SampleTv references it with IsAppExtension="true" and the build embeds it as SampleTv.app/PlugIns/SampleTv.TopShelf.appex.
+        No MAUI here: only the small Top Shelf library, so the extension loads fast and stays small.
+    -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-tvos</TargetFramework>
+        <OutputType>Library</OutputType>
+        <IsAppExtension>true</IsAppExtension>
+        <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <!-- An extension's bundle id is the app's (com.shinysoft.mauitvos, from SampleTv's Info.plist) plus a suffix. -->
+        <ApplicationId>com.shinysoft.mauitvos.topshelf</ApplicationId>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+    </PropertyGroup>
+
+    <!--
+        Trim the extension fully. A CoreCLR simulator build doesn't trim by default, which put the whole BCL and an
+        untrimmed Microsoft.tvOS.dll (15 MB) in the appex: 43 MB for an extension that reads one JSON file. The code
+        here and in Shiny.Maui.Controls.TvOS.TopShelf is trim-safe (source-generated JSON, no reflection).
+    -->
+    <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+        <MtouchLink>Full</MtouchLink>
+    </PropertyGroup>
+
+    <!--
+        The App Group entitlement makes the build look for a provisioning profile, which the simulator doesn't need
+        (it signs ad hoc and takes the entitlements as they are). A device build needs a profile with the App Group, as usual.
+        A target, because RuntimeIdentifier isn't known yet when the project body is evaluated.
+    -->
+    <Target Name="_SampleTvTopShelfSimulatorSigning" BeforeTargets="_DetectSigningIdentity" Condition="$(RuntimeIdentifier.StartsWith('tvossimulator'))">
+        <PropertyGroup>
+            <CodesignRequireProvisioningProfile>false</CodesignRequireProvisioningProfile>
+        </PropertyGroup>
+    </Target>
+
+    <ItemGroup>
+        <!-- The App Group the app writes the Top Shelf document to (the app has the same entitlement). -->
+        <CustomEntitlements Include="com.apple.security.application-groups" Type="StringArray" Value="group.com.shinysoft.mauitvos" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\Shiny.Maui.Controls.TvOS.TopShelf\Shiny.Maui.Controls.TvOS.TopShelf.csproj" />
+    </ItemGroup>
+
+</Project>

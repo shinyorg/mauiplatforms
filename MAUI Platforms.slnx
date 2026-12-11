@@ -1,6 +1,7 @@
 <Solution>
     <Folder Name="/samples/">
         <Project Path="samples/SampleTv/SampleTv.csproj" />
+        <Project Path="samples/SampleTv.TopShelf/SampleTv.TopShelf.csproj" />
         <Project Path="samples/SampleWeb/SampleWeb.csproj" />
         <Project Path="samples/SampleSingle/SampleSingle.csproj" />
         <Project Path="samples/SampleLibrary/SampleLibrary.csproj" />
@@ -89,6 +90,8 @@
     <Project Path="src\Platform.Maui.Essentials.TvOS\Platform.Maui.Essentials.TvOS.csproj" />
     <Project Path="src\Platform.Maui.Essentials.Web\Platform.Maui.Essentials.Web.csproj" />
     <Project Path="src\Platform.Maui.TvOS\Platform.Maui.TvOS.csproj" />
+    <Project Path="src\Shiny.Maui.Controls.TvOS\Shiny.Maui.Controls.TvOS.csproj" />
+    <Project Path="src\Shiny.Maui.Controls.TvOS.TopShelf\Shiny.Maui.Controls.TvOS.TopShelf.csproj" />
     <Project Path="src\Platform.Maui.Web\Platform.Maui.Web.csproj" />
     <Project Path="src\Platform.Maui.Web.SkiaSharp\Platform.Maui.Web.SkiaSharp.csproj" />
     <Project Path="src\Platform.Maui.Web.Maps\Platform.Maui.Web.Maps.csproj" />

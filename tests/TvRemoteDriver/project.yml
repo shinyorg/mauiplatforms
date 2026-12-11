@@ -1,0 +1,30 @@
+name: TvRemoteDriver
+options:
+  bundleIdPrefix: org.shiny.tvremote
+  deploymentTarget:
+    tvOS: "17.0"
+settings:
+  base:
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGN_IDENTITY: ""
+    SWIFT_VERSION: "5.0"
+targets:
+  # xcodebuild runs UI tests against a target app in the project; the driver itself drives SampleTv by bundle id
+  DriverHost:
+    type: application
+    platform: tvOS
+    sources: [Host]
+    info:
+      path: Host/Info.plist
+      properties:
+        UILaunchScreen: {}
+  RemoteDriver:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources: [Driver]
+    dependencies:
+      - target: DriverHost
+    settings:
+      base:
+        TEST_TARGET_NAME: DriverHost
+        GENERATE_INFOPLIST_FILE: "YES"

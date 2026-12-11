@@ -17,6 +17,56 @@ public class TvOSContainerView : UIView, ITvOSFocusableView
     public Action? PrimaryAction { get; set; }
     public Action<bool>? FocusChanged { get; set; }
 
+    /// <summary>
+    /// Offered each remote press that reaches this view (pressed on it, or on a focused view inside it that didn't
+    /// take it) before the focus engine acts on it: an adjustable control takes Left/Right while it has the focus.
+    /// Return true to take the press; its release is then taken too.
+    /// </summary>
+    public Func<UIPressType, bool>? PressFilter { get; set; }
+
+    /// <summary>
+    /// Asked when the focus engine would move the focus out of this view with an arrow: true keeps it here, because
+    /// the view takes that arrow itself (see <see cref="PressFilter"/>). The focus engine can act on an arrow before
+    /// the view's press handling sees it, so taking the press alone doesn't always stop the move.
+    /// </summary>
+    public Func<UIPressType, bool>? HoldsFocus { get; set; }
+
+    public override bool ShouldUpdateFocus(UIFocusUpdateContext context)
+    {
+        if (HoldsFocus != null && ArrowFor(context.FocusHeading) is { } arrow && Leaves(context) && HoldsFocus(arrow))
+            return false;
+        return base.ShouldUpdateFocus(context);
+    }
+
+    bool Leaves(UIFocusUpdateContext context) =>
+        context.PreviouslyFocusedView is { } from && from.IsDescendantOfView(this) &&
+        !(context.NextFocusedView is { } to && to.IsDescendantOfView(this));
+
+    static UIPressType? ArrowFor(UIFocusHeading heading) =>
+        heading.HasFlag(UIFocusHeading.Left) ? UIPressType.LeftArrow
+        : heading.HasFlag(UIFocusHeading.Right) ? UIPressType.RightArrow
+        : heading.HasFlag(UIFocusHeading.Up) ? UIPressType.UpArrow
+        : heading.HasFlag(UIFocusHeading.Down) ? UIPressType.DownArrow
+        : null;
+
+    readonly HashSet<UIPressType> _filtered = [];
+
+    NSSet<UIPress>? Unfiltered(NSSet<UIPress> presses, bool began)
+    {
+        if (PressFilter == null && _filtered.Count == 0)
+            return presses;
+        var passed = presses.ToArray().Where(p => began ? !TakeFiltered(p.Type) : !_filtered.Remove(p.Type)).ToArray();
+        return passed.Length == 0 ? null : new NSSet<UIPress>(passed);
+    }
+
+    bool TakeFiltered(UIPressType type)
+    {
+        var taken = PressFilter?.Invoke(type) == true;
+        if (taken)
+            _filtered.Add(type);
+        return taken;
+    }
+
     public TvOSContainerView()
     {
         BackgroundColor = UIColor.Clear;
@@ -42,20 +92,26 @@ public class TvOSContainerView : UIView, ITvOSFocusableView
 
     public override void PressesBegan(NSSet<UIPress> presses, UIPressesEvent evt)
     {
-        if (!TvOSFocusableBehavior.HandlePressesBegan(this, presses, PrimaryAction))
-            base.PressesBegan(presses, evt);
+        if (Unfiltered(presses, true) is not { } rest)
+            return;
+        if (!TvOSFocusableBehavior.HandlePressesBegan(this, rest, PrimaryAction))
+            base.PressesBegan(rest, evt);
     }
 
     public override void PressesEnded(NSSet<UIPress> presses, UIPressesEvent evt)
     {
-        if (!TvOSFocusableBehavior.HandlePressesEnded(this, presses, PrimaryAction))
-            base.PressesEnded(presses, evt);
+        if (Unfiltered(presses, false) is not { } rest)
+            return;
+        if (!TvOSFocusableBehavior.HandlePressesEnded(this, rest, PrimaryAction))
+            base.PressesEnded(rest, evt);
     }
 
     public override void PressesCancelled(NSSet<UIPress> presses, UIPressesEvent evt)
     {
-        if (!TvOSFocusableBehavior.HandlePressesCancelled(this, presses, PrimaryAction))
-            base.PressesCancelled(presses, evt);
+        if (Unfiltered(presses, false) is not { } rest)
+            return;
+        if (!TvOSFocusableBehavior.HandlePressesCancelled(this, rest, PrimaryAction))
+            base.PressesCancelled(rest, evt);
     }
 
     public override CGSize SizeThatFits(CGSize size)
@@ -63,20 +119,17 @@ public class TvOSContainerView : UIView, ITvOSFocusableView
         if (CrossPlatformMeasure == null)
             return base.SizeThatFits(size);
 
-        var width = double.IsNaN(size.Width) || double.IsInfinity(size.Width)
-            ? double.PositiveInfinity
-            : (double)size.Width;
-        var height = double.IsNaN(size.Height) || double.IsInfinity(size.Height)
-            ? double.PositiveInfinity
-            : (double)size.Height;
-
-        var result = CrossPlatformMeasure(width, height);
+        var result = CrossPlatformMeasure(TvOSMeasure.Constraint(size.Width), TvOSMeasure.Constraint(size.Height));
         return new CGSize(result.Width, result.Height);
     }
 
     public override void LayoutSubviews()
     {
         base.LayoutSubviews();
+
+        // a gradient background follows the view's size, however it was sized (a modal page's frame is set directly,
+        // not through a MAUI arrange)
+        TvOSBackground.UpdateFrame(this);
 
         var bounds = Bounds;
         if (bounds.Width <= 0 || bounds.Height <= 0)
@@ -94,4 +147,16 @@ public class TvOSContainerView : UIView, ITvOSFocusableView
     }
 
     public override CGSize IntrinsicContentSize => CGSize.Empty;
+}
+
+/// <summary>Turns UIKit's "as big as you like" sizes back into MAUI's unconstrained (infinite) measure.</summary>
+public static class TvOSMeasure
+{
+    /// <summary>
+    /// <paramref name="value"/> as a MAUI measure constraint: NaN, infinity and nfloat.MaxValue (what SizeThatFits is
+    /// handed for an unconstrained axis) become infinity. Passed on as a finite number, a layout that fills its space,
+    /// such as a wrapping FlexLayout, measured itself as tall as double.MaxValue.
+    /// </summary>
+    public static double Constraint(nfloat value) =>
+        double.IsNaN(value) || double.IsInfinity(value) || value >= nfloat.MaxValue / 2 ? double.PositiveInfinity : (double)value;
 }

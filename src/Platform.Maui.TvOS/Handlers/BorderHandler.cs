@@ -31,7 +31,7 @@ public class BorderUIView : UIView, ITvOSFocusableView
     {
         if (CrossPlatformMeasure is not null)
         {
-            var result = CrossPlatformMeasure((double)size.Width, (double)size.Height);
+            var result = CrossPlatformMeasure(TvOSMeasure.Constraint(size.Width), TvOSMeasure.Constraint(size.Height));
             return new CGSize(result.Width, result.Height);
         }
         return base.SizeThatFits(size);
@@ -200,10 +200,14 @@ public partial class BorderHandler : TvOSViewHandler<IBorderView, BorderUIView>
 
         // Stroke color. The mask clips the outer half of the stroke, so it is drawn at twice
         // the requested thickness to show the full width inside the shape.
-        if (PlatformView.ShowsFocusRing)
+        // The shape mask clips shadows, so a Border shows focus with a ring: white by default, the glow colour for
+        // the glow styles, none when the view draws its own focus (TvOSFocusKind.None).
+        var focusStyle = TvOSFocusEffect.GetStyle(PlatformView);
+        if (PlatformView.ShowsFocusRing && focusStyle?.Kind != TvOSFocusKind.None)
         {
-            _borderLayer.StrokeColor = UIColor.White.CGColor;
-            _borderLayer.LineWidth = (nfloat)(Math.Max(VirtualView.StrokeThickness, FocusRingThickness) * 2);
+            var glows = focusStyle?.Kind is TvOSFocusKind.Glow or TvOSFocusKind.LiftGlow;
+            _borderLayer.StrokeColor = glows ? focusStyle!.GlowColor ?? UIColor.White.CGColor : UIColor.White.CGColor;
+            _borderLayer.LineWidth = (nfloat)(Math.Max(VirtualView.StrokeThickness, glows ? FocusRingThickness * 1.75 : FocusRingThickness) * 2);
         }
         else
         {

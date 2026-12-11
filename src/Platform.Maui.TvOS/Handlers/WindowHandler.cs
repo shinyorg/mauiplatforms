@@ -26,6 +26,21 @@ class ThemeAwareViewController : UIViewController
         : TopContent?.Invoke() is { } top ? new IUIFocusEnvironment[] { top }
         : base.PreferredFocusEnvironments;
 
+    // Presses no view took: offered to TvOSRemote.Pressed before the system sees them.
+    public override void PressesBegan(Foundation.NSSet<UIPress> presses, UIPressesEvent evt)
+    {
+        var passed = presses.ToArray().Where(p => !TvOSRemote.RaiseBegan(p.Type)).ToArray();
+        if (passed.Length > 0)
+            base.PressesBegan(new Foundation.NSSet<UIPress>(passed), evt);
+    }
+
+    public override void PressesEnded(Foundation.NSSet<UIPress> presses, UIPressesEvent evt)
+    {
+        var passed = presses.ToArray().Where(p => !TvOSRemote.RaiseEnded(p.Type)).ToArray();
+        if (passed.Length > 0)
+            base.PressesEnded(new Foundation.NSSet<UIPress>(passed), evt);
+    }
+
     public override void TraitCollectionDidChange(UITraitCollection? previousTraitCollection)
     {
         base.TraitCollectionDidChange(previousTraitCollection);
@@ -180,11 +195,21 @@ public partial class WindowHandler : ElementHandler<IWindow, UIWindow>
 
         _modals.Remove(entry);
         var container = entry.Container;
-        UIView.Animate(0.2, () => container.Alpha = 0, () =>
+
+        // The modal leaves the hierarchy now, before the focus moves back: while it stayed (fading out) the focus
+        // engine still asked its focused cell about the move, and a collection view inside it that reloaded at that
+        // moment recycled the cell being unfocused, which UIKit treats as a fatal client bug. A snapshot fades out
+        // in its place.
+        var snapshot = container.SnapshotView(false);
+        if (snapshot != null && container.Superview is { } parent)
         {
-            container.RemoveFromSuperview();
-            e.Modal.Handler?.DisconnectHandler();
-        });
+            snapshot.Frame = container.Frame;
+            snapshot.UserInteractionEnabled = false;
+            parent.InsertSubviewAbove(snapshot, container);
+            UIView.Animate(0.2, () => snapshot.Alpha = 0, snapshot.RemoveFromSuperview);
+        }
+        container.RemoveFromSuperview();
+        e.Modal.Handler?.DisconnectHandler();
 
         SetTopInteractive(true);
         if (entry.FocusBefore?.TryGetTarget(out var previous) == true && previous.Window != null)
@@ -220,6 +245,9 @@ class ModalContainerView : UIView
         if (IsMenu(presses) && _page.TryGetTarget(out var page))
         {
             _handledMenu = true;
+            // a Menu listener (a dialog's or overlay's focus trap) takes it first, as it does over the window's page
+            if (TvOSRemote.RaiseBegan(UIPressType.Menu))
+                return;
             if (!page.SendBackButtonPressed())
                 _ = page.Navigation.PopModalAsync();
             return;
@@ -232,6 +260,7 @@ class ModalContainerView : UIView
         if (IsMenu(presses) && _handledMenu)
         {
             _handledMenu = false;
+            TvOSRemote.RaiseEnded(UIPressType.Menu);
             return;
         }
         base.PressesEnded(presses, evt);

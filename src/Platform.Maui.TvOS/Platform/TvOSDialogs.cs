@@ -48,13 +48,8 @@ public static class TvOSDialogs
         if (arguments.Destruction != null)
             sheet.AddAction(UIAlertAction.Create(arguments.Destruction, UIAlertActionStyle.Destructive, _ => result.TrySetResult(arguments.Destruction)));
 
-        foreach (var button in arguments.Buttons)
-        {
-            if (button == null)
-                continue;
-            var label = button;
+        foreach (var label in arguments.Buttons.OfType<string>())
             sheet.AddAction(UIAlertAction.Create(label, UIAlertActionStyle.Default, _ => result.TrySetResult(label)));
-        }
 
         // tvOS shows the cancel action as a button too; Menu also dismisses the sheet.
         if (arguments.Cancel != null)

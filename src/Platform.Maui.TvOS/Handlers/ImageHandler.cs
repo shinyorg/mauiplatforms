@@ -87,14 +87,46 @@ public partial class ImageHandler : TvOSViewHandler<IImage, UIImageView>
                 break;
 
             case IFileImageSource { File: { Length: > 0 } fileName }:
-                PlatformView.Image = UIImage.FromBundle(fileName) ?? UIImage.FromFile(fileName);
+                // not in the bundle: an SF Symbol name ("play.fill"), the native icon set on tvOS, drawn in the label colour
+                PlatformView.Image = UIImage.FromBundle(fileName) ?? UIImage.FromFile(fileName)
+                    ?? UIImage.GetSystemImage(fileName, UIImageSymbolConfiguration.Create(64, UIImageSymbolWeight.Semibold))?.ApplyTintColor(UIColor.Label, UIImageRenderingMode.AlwaysOriginal);
                 imageSourcePart.UpdateIsLoading(false);
+                break;
+
+            // a stream (ImageSource.FromStream: bytes an app or a library such as Shiny's image cache already has)
+            case IStreamImageSource stream:
+                PlatformView.Image = null;
+                LoadFromStream(stream, imageSourcePart, version);
                 break;
 
             default:
                 PlatformView.Image = null;
                 imageSourcePart.UpdateIsLoading(false);
                 break;
+        }
+    }
+
+    async void LoadFromStream(IStreamImageSource source, IImageSourcePart imageSourcePart, int version)
+    {
+        try
+        {
+            using var stream = await source.GetStreamAsync(CancellationToken.None);
+            if (stream == null || version != _loadVersion || PlatformView == null)
+                return;
+            using var data = NSData.FromStream(stream);
+            var uiImage = data == null ? null : UIImage.LoadFromData(data);
+            PlatformView.Image = uiImage;
+            if (uiImage != null && VirtualView is { } view && !(view.Width >= 0 && view.Height >= 0))
+                view.InvalidateMeasure();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[ImageHandler] Failed to load image from a stream: {ex.Message}");
+        }
+        finally
+        {
+            if (version == _loadVersion)
+                imageSourcePart.UpdateIsLoading(false);
         }
     }
 
