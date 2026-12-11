@@ -104,6 +104,8 @@ public class AdaptedChromePage : ContentPage
             Placement = TooltipPlacement.Top,
             Trigger = TooltipTrigger.Tap,
             Content = about,
+            // the bubble's tap: Play/Pause on the target while the bubble is up
+            Command = new Command(() => status.Text = "Tooltip command: more about Orbital"),
         };
 
         var card = Theme.Card(new Label { Text = "🎬  Orbital · S1 E3", FontSize = 28, TextColor = Theme.TextPrimary }, 20, new Thickness(28, 20));
@@ -174,10 +176,33 @@ public class AdaptedChromePage : ContentPage
                     {
                         new VerticalStackLayout { Spacing = 18, Children = { AdaptedDemo.Section("Tooltip"), new HorizontalStackLayout { Spacing = 30, Children = { downloadTip, share, aboutTip } } } },
                         new VerticalStackLayout { Spacing = 18, Children = { AdaptedDemo.Section("FloatingToolbar"), card, toolbar } },
-                        new VerticalStackLayout { Spacing = 18, WidthRequest = 460, Children = { AdaptedDemo.Section("Notch"), notch } },
+                        new VerticalStackLayout
+                        {
+                            Spacing = 18,
+                            WidthRequest = 460,
+                            Children =
+                            {
+                                // nothing focusable sits straight above the notch: Up from it is guided to the ribbon
+                                new Grid { Children = { AdaptedDemo.Section("Notch"), new Shiny.Maui.Controls.TvOS.FocusGuide { Target = ribbon } } },
+                                notch,
+                            },
+                        },
                     },
                 },
-                new VerticalStackLayout { Spacing = 18, Children = { AdaptedDemo.Section("Fab"), fab } },
+                new VerticalStackLayout
+                {
+                    Spacing = 18,
+                    Children =
+                    {
+                        AdaptedDemo.Section("Fab"),
+                        // the FabMenu's button sits lower, at the far right: Right from the Fab is guided to it
+                        new Grid
+                        {
+                            ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
+                            Children = { fab, new Shiny.Maui.Controls.TvOS.FocusGuide { Target = fabMenu, Margin = new Thickness(40, 0, 240, 0) }.Column(1) },
+                        },
+                    },
+                },
             },
         };
 
@@ -201,6 +226,12 @@ public class AdaptedChromePage : ContentPage
 
 static class GridRowExtensions
 {
+    public static T Column<T>(this T view, int column) where T : View
+    {
+        Grid.SetColumn(view, column);
+        return view;
+    }
+
     public static T Row<T>(this T view, int row) where T : View
     {
         Grid.SetRow(view, row);

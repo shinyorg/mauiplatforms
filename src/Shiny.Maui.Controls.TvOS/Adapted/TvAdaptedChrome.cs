@@ -53,6 +53,7 @@ static partial class TvAdaptedAreas
             // a ribbon's tabs and commands get a focus platter (their hover look needs a pointer)
             case Shiny.Maui.Controls.Ribbons.Ribbon ribbon:
                 TvChrome.Platters(ribbon);
+                TvChrome.Size(ribbon);
                 break;
         }
 
@@ -102,8 +103,11 @@ static class TvChrome
     static extern ref TooltipBubble? Bubble(Tooltip tooltip);
 
     static readonly ConditionalWeakTable<Tooltip, FocusWatcher> TooltipWatchers = new();
-    static readonly List<WeakReference<Tooltip>> OpenTapTooltips = [];
-    static bool menuHooked;
+    static readonly List<WeakReference<Tooltip>> OpenTooltips = [];
+    static bool remoteHooked;
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "OnBubbleTapped")]
+    static extern void OnBubbleTapped(Tooltip tooltip, object? sender, TappedEventArgs e);
 
     /// <summary>
     /// Hover, long press and focus all become "while the target has the focus": the bubble shows as the remote lands
@@ -135,8 +139,7 @@ static class TvChrome
         {
             if (Bubble(tooltip) is { } bubble)
                 bubble.InputTransparent = true;
-            if (tooltip.Trigger == TooltipTrigger.Tap)
-                TrackTapTooltip(tooltip);
+            TrackOpen(tooltip);
         };
 
         if (tooltip.Anchor is { } anchor)
@@ -158,26 +161,79 @@ static class TvChrome
         }));
     }
 
-    static void TrackTapTooltip(Tooltip tooltip)
+    static void TrackOpen(Tooltip tooltip)
     {
-        OpenTapTooltips.RemoveAll(w => !w.TryGetTarget(out var t) || !t.IsOpen || ReferenceEquals(t, tooltip));
-        OpenTapTooltips.Add(new WeakReference<Tooltip>(tooltip));
-        if (menuHooked)
+        OpenTooltips.RemoveAll(w => !w.TryGetTarget(out var t) || !t.IsOpen || ReferenceEquals(t, tooltip));
+        OpenTooltips.Add(new WeakReference<Tooltip>(tooltip));
+        if (remoteHooked)
             return;
-        menuHooked = true;
+        remoteHooked = true;
+        TvRemote.Pressed += OnRemotePressed;
+    }
 
-        // Menu closes an open tap tooltip before it goes back
-        TvRemote.Pressed += (_, e) =>
+    /// <summary>
+    /// Menu closes an open tap tooltip before it goes back. Play/Pause on a target whose bubble is up is the bubble's
+    /// tap: the focus stays on the target (Select is the target's own action), so this is how its <c>Tapped</c>,
+    /// <c>Command</c> and <c>DismissOnTap</c> are reached.
+    /// </summary>
+    static void OnRemotePressed(object? sender, RemoteButtonEventArgs e)
+    {
+        if (!e.IsDown || e.Button is not (RemoteButton.Menu or RemoteButton.PlayPause))
+            return;
+        var open = OpenTooltips.Select(w => w.TryGetTarget(out var t) ? t : null).OfType<Tooltip>().Where(t => t.IsOpen).ToList();
+        if (e.Button == RemoteButton.Menu)
         {
-            if (e.Button != RemoteButton.Menu || !e.IsDown)
-                return;
-            var open = OpenTapTooltips.Select(w => w.TryGetTarget(out var t) ? t : null).OfType<Tooltip>().Where(t => t.IsOpen).ToList();
-            OpenTapTooltips.Clear();
-            foreach (var t in open)
+            var taps = open.Where(t => t.Trigger == TooltipTrigger.Tap).ToList();
+            foreach (var t in taps)
                 t.IsOpen = false;
-            if (open.Count > 0)
-                e.Handled = true;
-        };
+            e.Handled = taps.Count > 0;
+            return;
+        }
+
+        var focused = open.FirstOrDefault(t => t.Anchor is { } anchor && TvFocus.IsWithin(anchor));
+        if (focused == null)
+            return;
+        OnBubbleTapped(focused, null, new TappedEventArgs(null));
+        e.Handled = true;
+    }
+
+    // ── Ribbon ──────────────────────────────────────────────────────────
+
+    static readonly ConditionalWeakTable<Element, object> SizedRibbons = new();
+
+    /// <summary>
+    /// The ribbon at 10-foot sizes. Shiny builds its commands with fixed desktop metrics (30 and 16 pt icons, 92 pt
+    /// label width, small label type); each piece is resized as the ribbon (re)builds it.
+    /// </summary>
+    public static void Size(Shiny.Maui.Controls.Ribbons.Ribbon ribbon)
+    {
+        if (SizedRibbons.TryGetValue(ribbon, out _))
+            return;
+        SizedRibbons.Add(ribbon, new object());
+        Default(ribbon, Shiny.Maui.Controls.Ribbons.Ribbon.SmallItemRowHeightProperty, 46d);
+        ribbon.DescendantAdded += (_, e) => SizeRibbonPart(e.Element);
+        foreach (var element in AdaptedTree.Descendants(ribbon))
+            SizeRibbonPart(element);
+    }
+
+    static void SizeRibbonPart(Element element)
+    {
+        switch (element)
+        {
+            // a large command's icon, a small one's
+            case Image { WidthRequest: 30 } large:
+                large.WidthRequest = large.HeightRequest = 52;
+                break;
+            case Image { WidthRequest: 16 } small:
+                small.WidthRequest = small.HeightRequest = 30;
+                break;
+            case Label label:
+                if (label.FontSize < 26)
+                    label.FontSize = 26;
+                if (label.MaximumWidthRequest is > 0 and < 160)
+                    label.MaximumWidthRequest = 160;
+                break;
+        }
     }
 
     // ── FloatingToolbar ─────────────────────────────────────────────────
