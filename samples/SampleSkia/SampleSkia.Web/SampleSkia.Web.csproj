@@ -45,6 +45,8 @@
         <Content Include="..\..\SampleWeb\Resources\AppIcon\appicon.svg" Link="wwwroot\app_logo.svg" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\..\SampleWeb\Resources\Raw\*.*" Link="wwwroot\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="wwwroot\hybrid\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <!-- The WebView page's app package page. -->
+        <Content Include="..\..\SampleWeb\Resources\Raw\webview\*" Link="wwwroot\webview\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <!-- The Shiny Office pages' fonts (OfficeFonts.cs opens "OfficeFonts/x.ttf"), and the agent page's AG-UI recordings
              (ReplayAgentSession opens "AgentRecordings/x.sse"). -->
         <Content Include="..\..\SampleWeb\Resources\Raw\OfficeFonts\*.ttf" Link="wwwroot\OfficeFonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
