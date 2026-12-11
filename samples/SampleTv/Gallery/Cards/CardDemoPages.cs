@@ -266,7 +266,7 @@ public static partial class GalleryRegistry
         const string area = "Cards";
         entries.Add(new("poster-card", "PosterCard", "TVPosterView with parallax, badges and progress.", area, () => new PosterCardDemoPage()));
         entries.Add(new("lockup-card", "LockupCard", "TVCardView around any MAUI content.", area, () => new LockupCardDemoPage()));
-        entries.Add(new("monogram", "MonogramView", "Profiles and cast on TVMonogramView.", area, () => new MonogramDemoPage()));
+        entries.Add(new("monogram", "MonogramView", "Profiles and cast: initials or a photo that lifts and tilts under the focus.", area, () => new MonogramDemoPage()));
         entries.Add(new("caption-button", "CaptionButton", "Play / Trailer / Up Next action rows.", area, () => new CaptionButtonDemoPage()));
         entries.Add(new("digit-entry", "Digit entry", "The system PIN screen as an awaitable service.", area, () => new DigitEntryDemoPage()));
     }

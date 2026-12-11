@@ -4,6 +4,13 @@ public class App : Microsoft.Maui.Controls.Application
 {
     protected override Window CreateWindow(IActivationState? activationState)
     {
+        // SAMPLETV_DUMP=1 lists the gallery (key, area, title, description) in the log, for tooling
+        if (Environment.GetEnvironmentVariable("SAMPLETV_DUMP") == "1")
+        {
+            foreach (var e in Sample.Gallery.GalleryRegistry.All)
+                Console.WriteLine($"[gallery]\t{e.Key}\t{e.Area}\t{e.Title}\t{e.Description}");
+        }
+
         // SAMPLETV_PAGE=<gallery key> opens one demo full screen: how the headless snapshots reach each control
         if (Sample.Gallery.GalleryRegistry.Find(Environment.GetEnvironmentVariable("SAMPLETV_PAGE")) is { } entry)
             return new Window(entry.Create());
