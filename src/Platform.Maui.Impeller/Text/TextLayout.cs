@@ -578,9 +578,35 @@ public sealed class TextLayout
 	bool CanBreakAfter(int i)
 	{
 		var c = _text[i];
-		if (IsSpace(c) || c == '-' || c == '‐' || c == '/' || IsIdeographic(c))
+		if (IsSpace(c))
+			return !NoBreakBeforeAfterSpaces(NextNonSpace(i + 1));
+		if (c == '-' || c == '‐' || c == '/' || IsIdeographic(c))
 			return true;
 		return i + 1 < _text.Length && IsIdeographic(_text[i + 1]);
+	}
+
+	int NextNonSpace(int i)
+	{
+		while (i < _text.Length && IsSpace(_text[i]))
+			i++;
+		return i;
+	}
+
+	/// <summary>
+	/// UAX #14 LB13 and LB15c/d, as ICU (Android's and Apple's text stacks) applies them: no break before a closing
+	/// bracket, '!', '?' or '/', nor before an infix separator ('.', ',', ':', ';'), even after spaces, so "about .NET"
+	/// or "word !" stay together; a separator that starts a number after a space (" .5") may still start a line.
+	/// </summary>
+	bool NoBreakBeforeAfterSpaces(int j)
+	{
+		if (j >= _text.Length)
+			return false;
+		var c = _text[j];
+		if (c is ')' or ']' or '}' or '!' or '?' or '/')
+			return true;
+		if (c is '.' or ',' or ':' or ';')
+			return !(j + 1 < _text.Length && char.IsAsciiDigit(_text[j + 1]));
+		return false;
 	}
 
 	bool IsClusterStart(int i) => i <= 0 || i >= _text.Length || _clusterStart[i];
