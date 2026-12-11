@@ -43,9 +43,9 @@ public class AdaptedChromePage : ContentPage
                             Title = "Transport",
                             Items =
                             {
-                                new RibbonButton { Text = "Play", Icon = "▶︎", Size = RibbonItemSize.Large, Command = new Command(() => status.Text = "Ribbon: play") },
-                                new RibbonButton { Text = "Restart", Icon = "⏮", Command = new Command(() => status.Text = "Ribbon: restart") },
-                                new RibbonButton { Text = "Next", Icon = "⏭", Command = new Command(() => status.Text = "Ribbon: next") },
+                                new RibbonButton { Text = "Play", Icon = "play.fill", Size = RibbonItemSize.Large, Command = new Command(() => status.Text = "Ribbon: play") },
+                                new RibbonButton { Text = "Restart", Icon = "backward.end.fill", Command = new Command(() => status.Text = "Ribbon: restart") },
+                                new RibbonButton { Text = "Next", Icon = "forward.end.fill", Command = new Command(() => status.Text = "Ribbon: next") },
                             },
                         },
                         new RibbonGroup
@@ -53,8 +53,8 @@ public class AdaptedChromePage : ContentPage
                             Title = "Options",
                             Items =
                             {
-                                new RibbonToggleButton { Text = "Subtitles", Icon = "💬", Command = new Command(() => status.Text = "Ribbon: subtitles") },
-                                new RibbonToggleButton { Text = "Shuffle", Icon = "🔀", Command = new Command(() => status.Text = "Ribbon: shuffle") },
+                                new RibbonToggleButton { Text = "Subtitles", Icon = "captions.bubble", Command = new Command(() => status.Text = "Ribbon: subtitles") },
+                                new RibbonToggleButton { Text = "Shuffle", Icon = "shuffle", Command = new Command(() => status.Text = "Ribbon: shuffle") },
                             },
                         },
                     },
@@ -69,8 +69,8 @@ public class AdaptedChromePage : ContentPage
                             Title = "Sort",
                             Items =
                             {
-                                new RibbonButton { Text = "By title", Icon = "🔤", Command = new Command(() => status.Text = "Ribbon: by title") },
-                                new RibbonButton { Text = "By date", Icon = "📅", Command = new Command(() => status.Text = "Ribbon: by date") },
+                                new RibbonButton { Text = "By title", Icon = "textformat", Command = new Command(() => status.Text = "Ribbon: by title") },
+                                new RibbonButton { Text = "By date", Icon = "calendar", Command = new Command(() => status.Text = "Ribbon: by date") },
                             },
                         },
                     },
@@ -89,10 +89,22 @@ public class AdaptedChromePage : ContentPage
             Content = download,
         };
 
+        // attached, with Shiny's default long-press trigger: on TV it shows on focus too
         var share = Theme.SecondaryButton("Share");
+        share.Clicked += (_, _) => status.Text = "Share pressed";
         TooltipProperties.SetText(share, "Sends a link to this show");
-        TooltipProperties.SetTrigger(share, TooltipTrigger.Focus);
         TooltipProperties.SetPlacement(share, TooltipPlacement.Bottom);
+
+        // a tap tooltip: Select toggles it, Menu or moving on closes it
+        var about = Theme.SecondaryButton("About");
+        var aboutTip = new Tooltip
+        {
+            Title = "Orbital",
+            Text = "A crew of six on a station at the edge of the solar system.",
+            Placement = TooltipPlacement.Top,
+            Trigger = TooltipTrigger.Tap,
+            Content = about,
+        };
 
         var card = Theme.Card(new Label { Text = "🎬  Orbital · S1 E3", FontSize = 28, TextColor = Theme.TextPrimary }, 20, new Thickness(28, 20));
         card.GestureRecognizers.Add(new TapGestureRecognizer());
@@ -103,9 +115,9 @@ public class AdaptedChromePage : ContentPage
             Placement = TooltipPlacement.Bottom,
             ShowLabels = true,
         };
-        toolbar.Items.Add(new ShinyToolbarItem { Icon = "▶︎", Text = "Play" });
-        toolbar.Items.Add(new ShinyToolbarItem { Icon = "＋", Text = "My List" });
-        toolbar.Items.Add(new ShinyToolbarItem { Icon = "ℹ︎", Text = "Info" });
+        toolbar.Items.Add(new ShinyToolbarItem { Icon = "play.fill", Text = "Play" });
+        toolbar.Items.Add(new ShinyToolbarItem { Icon = "plus", Text = "My List" });
+        toolbar.Items.Add(new ShinyToolbarItem { Icon = "info.circle", Text = "Info" });
         toolbar.ItemClicked += (_, e) => status.Text = $"Toolbar: {e.Item.Text}";
 
         // ── notch ─────────────────────────────────────────────────────────
@@ -127,7 +139,7 @@ public class AdaptedChromePage : ContentPage
         // ── fabs ──────────────────────────────────────────────────────────
         var fab = new Fab
         {
-            Icon = "＋",
+            Icon = "plus",
             Text = "New list",
             FabBackgroundColor = Theme.Violet,
             Command = new Command(() => status.Text = "Fab: new list"),
@@ -135,15 +147,13 @@ public class AdaptedChromePage : ContentPage
         };
         var fabMenu = new FabMenu
         {
-            Icon = "≡",
+            Icon = "plus",
             FabBackgroundColor = Theme.Indigo,
-            HorizontalOptions = LayoutOptions.Start,
-            VerticalOptions = LayoutOptions.End,
             Items =
             {
-                new FabMenuItem { Icon = "▶︎", Text = "Play", Command = new Command(() => status.Text = "FabMenu: play") },
-                new FabMenuItem { Icon = "⬇︎", Text = "Download", Command = new Command(() => status.Text = "FabMenu: download") },
-                new FabMenuItem { Icon = "↗︎", Text = "Share", Command = new Command(() => status.Text = "FabMenu: share") },
+                new FabMenuItem { Icon = "play.fill", Text = "Play", Command = new Command(() => status.Text = "FabMenu: play") },
+                new FabMenuItem { Icon = "arrow.down.circle", Text = "Download", Command = new Command(() => status.Text = "FabMenu: download") },
+                new FabMenuItem { Icon = "square.and.arrow.up", Text = "Share", Command = new Command(() => status.Text = "FabMenu: share") },
             },
         };
 
@@ -162,20 +172,12 @@ public class AdaptedChromePage : ContentPage
                     Spacing = 80,
                     Children =
                     {
-                        new VerticalStackLayout { Spacing = 18, Children = { AdaptedDemo.Section("Tooltip"), new HorizontalStackLayout { Spacing = 30, Children = { downloadTip, share } } } },
+                        new VerticalStackLayout { Spacing = 18, Children = { AdaptedDemo.Section("Tooltip"), new HorizontalStackLayout { Spacing = 30, Children = { downloadTip, share, aboutTip } } } },
                         new VerticalStackLayout { Spacing = 18, Children = { AdaptedDemo.Section("FloatingToolbar"), card, toolbar } },
-                        new VerticalStackLayout { Spacing = 18, Children = { AdaptedDemo.Section("Notch"), notch } },
+                        new VerticalStackLayout { Spacing = 18, WidthRequest = 460, Children = { AdaptedDemo.Section("Notch"), notch } },
                     },
                 },
-                new HorizontalStackLayout
-                {
-                    Spacing = 80,
-                    Children =
-                    {
-                        new VerticalStackLayout { Spacing = 18, Children = { AdaptedDemo.Section("Fab"), fab } },
-                        new VerticalStackLayout { Spacing = 18, Children = { AdaptedDemo.Section("FabMenu"), fabMenu } },
-                    },
-                },
+                new VerticalStackLayout { Spacing = 18, Children = { AdaptedDemo.Section("Fab"), fab } },
             },
         };
 
@@ -186,10 +188,14 @@ public class AdaptedChromePage : ContentPage
             {
                 nav,
                 new ScrollView { Content = column }.Row(1),
+                // a FabMenu covers the page it sits on (its backdrop dims it while open); the button sits bottom right
+                fabMenu.Row(1),
             },
         };
 
         AdaptedDemo.FocusOnShown(this, download);
+        if (AdaptedDemo.Mode == "fabmenu")
+            AdaptedDemo.OnShown(this, 900, () => { fabMenu.Open(); return Task.CompletedTask; });
     }
 }
 

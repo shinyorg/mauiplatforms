@@ -88,6 +88,13 @@ public abstract class TvOSViewHandler<TVirtualView, TPlatformView> : ViewHandler
         if (double.IsNaN(heightConstraint))
             heightConstraint = double.PositiveInfinity;
 
+        // a maximum size is a constraint on the measure too (as MAUI's own handlers resolve it), or a view with
+        // MaximumWidthRequest measures its content at the full width: a label wraps to fewer lines than it gets
+        if (IsExplicit(VirtualView.MaximumWidth))
+            widthConstraint = Math.Min(widthConstraint, VirtualView.MaximumWidth);
+        if (IsExplicit(VirtualView.MaximumHeight))
+            heightConstraint = Math.Min(heightConstraint, VirtualView.MaximumHeight);
+
         var widthConstrained = !double.IsPositiveInfinity(widthConstraint);
         var heightConstrained = !double.IsPositiveInfinity(heightConstraint);
 
