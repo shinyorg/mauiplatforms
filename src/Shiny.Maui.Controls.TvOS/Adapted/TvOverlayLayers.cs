@@ -56,8 +56,13 @@ static class TvOverlayLayers
             view.UserInteractionEnabled = TakesInput(layer);
     }
 
+    /// <summary>The z-index of the layer AutoCompleteEntry floats its suggestions in (<c>PageOverlay.Layers.AutoComplete</c>).</summary>
+    const int AutoCompleteZ = 8_650;
+
+    // the suggestion list's rows are tappable labels: its layer takes input while the list is in it
     static bool TakesInput(Layout layer) =>
         (ExtraInput.TryGetValue(layer, out var when) && when()) ||
+        (layer.ZIndex == AutoCompleteZ && layer.Children.Count > 0) ||
         AdaptedTree.Descendants(layer).Any(e => e is Button or ImageButton or ShinyButton or InputView or SearchBar or Picker || IsTappable(e));
 
     // a tappable view the user can reach (a toolbar item); a tooltip bubble's tap and Shiny's full-page catchers

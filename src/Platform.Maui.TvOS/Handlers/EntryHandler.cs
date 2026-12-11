@@ -134,14 +134,32 @@ public partial class EntryHandler : TvOSViewHandler<IEntry, TvOSTextField>
     {
         base.ConnectHandler(platformView);
         platformView.EditingChanged += OnEditingChanged;
+        platformView.EditingDidBegin += OnEditingDidBegin;
+        platformView.EditingDidEnd += OnEditingDidEnd;
         platformView.ShouldReturn = OnShouldReturn;
     }
 
     protected override void DisconnectHandler(TvOSTextField platformView)
     {
         platformView.EditingChanged -= OnEditingChanged;
+        platformView.EditingDidBegin -= OnEditingDidBegin;
+        platformView.EditingDidEnd -= OnEditingDidEnd;
         platformView.ShouldReturn = null;
         base.DisconnectHandler(platformView);
+    }
+
+    // MAUI's IsFocused (and so Focused / Unfocused) means "has the keyboard", as on iOS: the field is being edited
+    // from the moment the TV keyboard opens until it closes (Done or Menu)
+    void OnEditingDidBegin(object? sender, EventArgs e)
+    {
+        if (VirtualView != null)
+            VirtualView.IsFocused = true;
+    }
+
+    void OnEditingDidEnd(object? sender, EventArgs e)
+    {
+        if (VirtualView != null)
+            VirtualView.IsFocused = false;
     }
 
     void OnEditingChanged(object? sender, EventArgs e)
@@ -161,9 +179,11 @@ public partial class EntryHandler : TvOSViewHandler<IEntry, TvOSTextField>
         }
     }
 
+    // The TV keyboard handles its own return key: "done" closes it, "next" (when another field follows) moves the
+    // keyboard on to that field. Resigning here as well left the next field first responder with no keyboard on
+    // screen, so Select on it did nothing.
     bool OnShouldReturn(UITextField textField)
     {
-        textField.ResignFirstResponder();
         VirtualView?.Completed();
         return true;
     }

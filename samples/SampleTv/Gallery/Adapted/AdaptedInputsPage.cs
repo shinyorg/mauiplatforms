@@ -121,6 +121,8 @@ public class AdaptedInputsPage : ContentPage
             Length = 4,
             HorizontalOptions = LayoutOptions.Start,
         };
+        SemanticProperties.SetDescription(pin, "Parental PIN");
+        pin.Completed += (_, e) => pinValue.Text = $"Parental PIN set ({e.Value.Length} digits)";
         pin.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SecurityPin.Value))
@@ -172,13 +174,13 @@ public class AdaptedInputsPage : ContentPage
                 Spacing = 36,
                 Children =
                 {
-                    AdaptedDemo.Header("SHINY ON APPLE TV", "Sliders & text input", "Left and Right move a focused slider; Select on a field opens the TV keyboard."),
-                    new HorizontalStackLayout { Spacing = 80, Children = { left, right } },
+                    AdaptedDemo.Header("SHINY ON APPLE TV", "Sliders & text input", "Select on a field opens the TV keyboard; Left and Right move a focused slider, Select switches a range's thumb."),
+                    new HorizontalStackLayout { Spacing = 80, Children = { right, left } },
                 },
             },
         };
 
-        AdaptedDemo.FocusOnShown(this, volume);
+        AdaptedDemo.FocusOnShown(this, name);
     }
 
     /// <summary>A fixed address book standing in for a geocoder (the demo shouldn't need the network).</summary>
