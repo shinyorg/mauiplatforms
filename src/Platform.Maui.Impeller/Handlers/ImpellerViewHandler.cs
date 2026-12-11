@@ -55,6 +55,8 @@ public static class ImpellerViewHandler
 		["ImpellerIsTabStop"] = MapTabOrder,
 		// The drawn frame of a text field or picker (ImpellerViewProperties.ShowFrame).
 		["ImpellerShowFrame"] = MapShowFrame,
+		// Overscroll of a ScrollView or an items view (CollectionView, CarouselView) (ImpellerViewProperties.Bounces).
+		["ImpellerBounces"] = MapBounces,
 		[nameof(IView.AutomationId)] = MapAutomationId,
 		[nameof(IView.Shadow)] = MapShadow,
 		[nameof(IView.InputTransparent)] = MapInputTransparent,
@@ -109,6 +111,12 @@ public static class ImpellerViewHandler
 	{
 		if (Node(handler) is { } node && view is MauiControls.BindableObject bindable)
 			ImpellerViewProperties.ApplyShowFrame(bindable, node);
+	}
+
+	public static void MapBounces(IViewHandler handler, IView view)
+	{
+		if (Node(handler) is { } node && view is MauiControls.BindableObject bindable)
+			ImpellerViewProperties.ApplyBounces(bindable, node);
 	}
 
 	static ImpellerView? Node(IViewHandler handler) => (handler as IImpellerViewHandler)?.Node;

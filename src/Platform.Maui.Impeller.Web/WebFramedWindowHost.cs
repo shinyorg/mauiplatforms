@@ -152,6 +152,6 @@ public sealed class WebFramedWindowHost : IImpellerWindowHost, IImpellerPosition
 		return WebImpellerWindowHost.Dispatch(root, kind, id, new Point(position.X - Content.X, position.Y - Content.Y), device, buttons, mods);
 	}
 
-	internal bool OnWheel(Point position, Vector2 delta, ImpellerKeyModifiers modifiers)
-		=> Root?.OnPointerWheel(new Point(position.X - Content.X, position.Y - Content.Y), delta, modifiers) ?? false;
+	internal bool OnWheel(Point position, Vector2 delta, ImpellerKeyModifiers modifiers, bool precise)
+		=> Root?.OnPointerWheel(new Point(position.X - Content.X, position.Y - Content.Y), delta, modifiers, precise) ?? false;
 }

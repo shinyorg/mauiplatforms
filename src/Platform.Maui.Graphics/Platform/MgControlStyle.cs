@@ -143,6 +143,18 @@ public sealed record MgControlStyle
 	/// <summary>Fill of an <see cref="MgPickerFrame.Outline"/> or <see cref="MgPickerFrame.RoundedRect"/> frame; null uses <see cref="MgTheme.Surface"/>. The picker's own Background wins.</summary>
 	public RenderColor? PickerFill { get; init; }
 
+	// ── Scrolling ───────────────────────────────────────────────────────────
+
+	/// <summary>
+	/// How scroll views behave past their edges (rubber band, bounce); null uses the platform's
+	/// (<see cref="MgOverscrollStyle.ForPlatform"/>: Apple's rubber band on iOS, Mac Catalyst, macOS and Safari, a light
+	/// one on Android, a slight bounce elsewhere). <see cref="MgOverscrollStyle.None"/> turns it off everywhere.
+	/// </summary>
+	public MgOverscrollStyle? Overscroll { get; init; }
+
+	/// <summary>The overscroll in effect: <see cref="Overscroll"/>, else the platform's.</summary>
+	public MgOverscrollStyle EffectiveOverscroll => Overscroll ?? MgOverscrollStyle.ForPlatform();
+
 	/// <summary>The look of the platform this process runs on: Android, iOS / Mac Catalyst, else the drawn look.</summary>
 	public static MgControlLook CurrentLook
 		=> OperatingSystem.IsBrowser() ? MgControlLook.Drawn

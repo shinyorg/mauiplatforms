@@ -144,6 +144,18 @@ public sealed record SkiaControlStyle
 	/// <summary>Fill of an <see cref="SkiaPickerFrame.Outline"/> or <see cref="SkiaPickerFrame.RoundedRect"/> frame; null uses <see cref="SkiaTheme.Surface"/>. The picker's own Background wins.</summary>
 	public SKColor? PickerFill { get; init; }
 
+	// ── Scrolling ───────────────────────────────────────────────────────────
+
+	/// <summary>
+	/// How scroll views behave past their edges (rubber band, bounce); null uses the platform's
+	/// (<see cref="SkiaOverscrollStyle.ForPlatform"/>: Apple's rubber band on iOS, Mac Catalyst, macOS and Safari, a light
+	/// one on Android, a slight bounce elsewhere). <see cref="SkiaOverscrollStyle.None"/> turns it off everywhere.
+	/// </summary>
+	public SkiaOverscrollStyle? Overscroll { get; init; }
+
+	/// <summary>The overscroll in effect: <see cref="Overscroll"/>, else the platform's.</summary>
+	public SkiaOverscrollStyle EffectiveOverscroll => Overscroll ?? SkiaOverscrollStyle.ForPlatform();
+
 	/// <summary>The look of the platform this process runs on: Android, iOS / Mac Catalyst, else the drawn look.</summary>
 	public static SkiaControlLook CurrentLook
 		=> OperatingSystem.IsBrowser() ? SkiaControlLook.Drawn

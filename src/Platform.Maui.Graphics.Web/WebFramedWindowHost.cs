@@ -152,6 +152,6 @@ public sealed class WebFramedWindowHost : IMgWindowHost, IMgPositionedWindowHost
 		return WebMgWindowHost.Dispatch(root, kind, id, new Point(position.X - Content.X, position.Y - Content.Y), device, buttons, mods);
 	}
 
-	internal bool OnWheel(Point position, Vector2 delta, MgKeyModifiers modifiers)
-		=> Root?.OnPointerWheel(new Point(position.X - Content.X, position.Y - Content.Y), delta, modifiers) ?? false;
+	internal bool OnWheel(Point position, Vector2 delta, MgKeyModifiers modifiers, bool precise)
+		=> Root?.OnPointerWheel(new Point(position.X - Content.X, position.Y - Content.Y), delta, modifiers, precise) ?? false;
 }

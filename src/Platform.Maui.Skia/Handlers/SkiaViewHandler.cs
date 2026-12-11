@@ -55,6 +55,8 @@ public static class SkiaViewHandler
 		["SkiaIsTabStop"] = MapTabOrder,
 		// The drawn frame of a text field or picker (SkiaViewProperties.ShowFrame).
 		["SkiaShowFrame"] = MapShowFrame,
+		// Overscroll of a ScrollView or an items view (CollectionView, CarouselView) (SkiaViewProperties.Bounces).
+		["SkiaBounces"] = MapBounces,
 		[nameof(IView.AutomationId)] = MapAutomationId,
 		[nameof(IView.Shadow)] = MapShadow,
 		[nameof(IView.InputTransparent)] = MapInputTransparent,
@@ -109,6 +111,12 @@ public static class SkiaViewHandler
 	{
 		if (Node(handler) is { } node && view is MauiControls.BindableObject bindable)
 			SkiaViewProperties.ApplyShowFrame(bindable, node);
+	}
+
+	public static void MapBounces(IViewHandler handler, IView view)
+	{
+		if (Node(handler) is { } node && view is MauiControls.BindableObject bindable)
+			SkiaViewProperties.ApplyBounces(bindable, node);
 	}
 
 	static SkiaView? Node(IViewHandler handler) => (handler as ISkiaViewHandler)?.Node;

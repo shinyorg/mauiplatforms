@@ -420,12 +420,12 @@ public sealed class WebImpellerWindowHost : IImpellerWindowHost, IImpellerNative
 		}
 	}
 
-	internal bool OnWheel(double x, double y, double deltaX, double deltaY, ImpellerKeyModifiers modifiers)
+	internal bool OnWheel(double x, double y, double deltaX, double deltaY, ImpellerKeyModifiers modifiers, bool precise)
 	{
 		var position = new Point(x, y);
 		if (FramedAt(position) is { } framed)
-			return framed.OnWheel(position, new Vector2(deltaX, deltaY), modifiers);
-		return Root?.OnPointerWheel(position, new Vector2(deltaX, deltaY), modifiers) ?? false;
+			return framed.OnWheel(position, new Vector2(deltaX, deltaY), modifiers, precise);
+		return Root?.OnPointerWheel(position, new Vector2(deltaX, deltaY), modifiers, precise) ?? false;
 	}
 
 	internal bool OnKey(bool down, string key, string? code, ImpellerKeyModifiers modifiers, bool repeat)

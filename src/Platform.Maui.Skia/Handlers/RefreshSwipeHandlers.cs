@@ -56,6 +56,9 @@ public class SkiaRefreshView : SkiaView
 		RequestAnimationFrame(Spin);
 	}
 
+	/// <summary>A downward drag at the top of its content would pull to refresh: a scroll view inside leaves it the drag rather than overscroll.</summary>
+	internal bool AcceptsPull => !_isRefreshing && IsEffectivelyEnabled;
+
 	/// <summary>True when the scrollable content under the press is at its top (or there is none).</summary>
 	bool ContentAtTop(Point windowPoint)
 	{

@@ -1123,11 +1123,15 @@ public sealed class SkiaRoot : SkiaView
 		ClearHover(e);
 	}
 
-	public bool OnPointerWheel(Point position, Vector2 delta, SkiaKeyModifiers modifiers)
+	/// <summary>
+	/// A wheel or trackpad scroll. <paramref name="precise"/>: the device scrolls by pixels (a trackpad), so scroll views
+	/// may overscroll; <paramref name="phase"/>: where that gesture is, when the host knows.
+	/// </summary>
+	public bool OnPointerWheel(Point position, Vector2 delta, SkiaKeyModifiers modifiers, bool precise = false, SkiaWheelPhase phase = SkiaWheelPhase.None)
 	{
 		UpdateLayout();
 		var target = HitTestActive(position);
-		var e = new SkiaPointerEventArgs(0, position, SkiaPointerDevice.Mouse, SkiaPointerButtons.None, modifiers) { WheelDelta = delta };
+		var e = new SkiaPointerEventArgs(0, position, SkiaPointerDevice.Mouse, SkiaPointerButtons.None, modifiers) { WheelDelta = delta, WheelPrecise = precise, WheelPhase = phase };
 		return Bubble(target, e, static (v, args) => v.RaisePointerWheel(args)) is not null;
 	}
 

@@ -143,6 +143,18 @@ public sealed record ImpellerControlStyle
 	/// <summary>Fill of an <see cref="ImpellerPickerFrame.Outline"/> or <see cref="ImpellerPickerFrame.RoundedRect"/> frame; null uses <see cref="ImpellerTheme.Surface"/>. The picker's own Background wins.</summary>
 	public RenderColor? PickerFill { get; init; }
 
+	// ── Scrolling ───────────────────────────────────────────────────────────
+
+	/// <summary>
+	/// How scroll views behave past their edges (rubber band, bounce); null uses the platform's
+	/// (<see cref="ImpellerOverscrollStyle.ForPlatform"/>: Apple's rubber band on iOS, Mac Catalyst, macOS and Safari, a light
+	/// one on Android, a slight bounce elsewhere). <see cref="ImpellerOverscrollStyle.None"/> turns it off everywhere.
+	/// </summary>
+	public ImpellerOverscrollStyle? Overscroll { get; init; }
+
+	/// <summary>The overscroll in effect: <see cref="Overscroll"/>, else the platform's.</summary>
+	public ImpellerOverscrollStyle EffectiveOverscroll => Overscroll ?? ImpellerOverscrollStyle.ForPlatform();
+
 	/// <summary>The look of the platform this process runs on: Android, iOS / Mac Catalyst, else the drawn look.</summary>
 	public static ImpellerControlLook CurrentLook
 		=> OperatingSystem.IsBrowser() ? ImpellerControlLook.Drawn

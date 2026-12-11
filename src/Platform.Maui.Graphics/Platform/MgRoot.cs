@@ -1124,11 +1124,15 @@ public sealed class MgRoot : MgView
 		ClearHover(e);
 	}
 
-	public bool OnPointerWheel(Point position, Vector2 delta, MgKeyModifiers modifiers)
+	/// <summary>
+	/// A wheel or trackpad scroll. <paramref name="precise"/>: the device scrolls by pixels (a trackpad), so scroll views
+	/// may overscroll; <paramref name="phase"/>: where that gesture is, when the host knows.
+	/// </summary>
+	public bool OnPointerWheel(Point position, Vector2 delta, MgKeyModifiers modifiers, bool precise = false, MgWheelPhase phase = MgWheelPhase.None)
 	{
 		UpdateLayout();
 		var target = HitTestActive(position);
-		var e = new MgPointerEventArgs(0, position, MgPointerDevice.Mouse, MgPointerButtons.None, modifiers) { WheelDelta = delta };
+		var e = new MgPointerEventArgs(0, position, MgPointerDevice.Mouse, MgPointerButtons.None, modifiers) { WheelDelta = delta, WheelPrecise = precise, WheelPhase = phase };
 		return Bubble(target, e, static (v, args) => v.RaisePointerWheel(args)) is not null;
 	}
 
