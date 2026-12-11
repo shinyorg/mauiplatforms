@@ -125,6 +125,48 @@ second) and `IsScrolling`.
 - **`TvAdaptedCell`** and **`TvAdaptedSupplementaryView`**: the cells and headers of the ported grids.
 - **`TvFrostedGlassPlatformView`**: the native view behind FrostedGlassView.
 
+## The rest of Shiny's controls
+
+Each group has its own adapter in `Adapted/` (`TvAdaptedInputs`, `TvAdaptedPickers`, `TvAdaptedPanels`, `TvAdaptedData`,
+`TvAdaptedSchedule`, `TvAdaptedChrome`, `TvAdaptedMedia`, `TvAdaptedTabs`), run as each view gets its native view. They
+share a few rules:
+
+- **Arrows that adjust.** A control that takes Left / Right (a slider, a cover flow, a tree row) takes them only while it
+  has the focus; it keeps the focus for those arrows and lets the others move on.
+- **Hover becomes focus.** Tooltips, ribbon tips and hover-triggered motion icons show while their target has the focus.
+- **Anything that opens keeps the focus.** Pickers, sheets, flyouts, the walkthrough callout, FabMenu, FloatingToolbar,
+  the filter menu and the image viewer trap the focus while they are up. Menu closes them (even straight after they
+  open) and the focus goes back to what opened them.
+- **10-foot sizes.** Shiny's phone sizes are raised only where the app didn't set its own.
+- **No reflection.** Shiny's internals are reached with `UnsafeAccessor` only.
+
+Fixes under all of them:
+
+- Shiny wraps a page's content in its overlay root through MAUI's own page mapper, which the tvOS backend doesn't use, so
+  the first tooltip or suggestion list rebuilt the page under the focus and crashed the focus engine. The root is now
+  installed as each ContentPage gets its native view.
+- Shiny's page layers and its OverlayHost take input only while something in them does, so they no longer hide the page
+  from the focus engine.
+- Essentials' `MainThread` has no tvOS implementation (it throws). Where Shiny calls it on a change (MediaPickerButton's
+  photos and its carousel), the subscription is taken over and runs on the control's dispatcher.
+
+`TvMediaPicker` (public) is MAUI's `IMediaPicker` for Apple TV over the Photos library, installed as
+`MediaPicker.Default`: a grid of focusable thumbnails, Select picks (several: Select ticks, Add finishes), Menu cancels.
+There is no camera (`CapturePhotoAsync` throws `FeatureNotSupportedException`). The app needs
+`NSPhotoLibraryUsageDescription`.
+
+Backend fixes these needed (`src/Platform.Maui.TvOS`):
+
+- `TvOSContainerView`: `PressFilter` (a composed control takes a press before the focus engine) and `HoldsFocus` (the
+  focus stays for the arrows it takes).
+- `CollectionViewHandler`: `Header` / `Footer` (as supplementary views), grouped sources (`IsGrouped`,
+  `GroupHeaderTemplate`) and `ItemsUpdatingScrollMode.KeepItemsInView`.
+- `ImageHandler`: `ImageSource.FromStream`, and an SF Symbol for a file name that isn't in the bundle.
+- `EntryHandler`: Focused / Unfocused while the TV keyboard is up; "next" moves the keyboard to the next field.
+- `LabelHandler`: a label with a tap is a focus stop and Select raises it.
+- `ScrollViewHandler`: `ScrollToAsync` and `ScrollX` / `ScrollY`.
+- `PickerHandler`: maps `Font`. `TvOSViewHandler`: `MaximumWidth` / `MaximumHeight` clamp the measure.
+
 ## Every Shiny control on Apple TV
 
 Statuses:
@@ -134,12 +176,11 @@ Statuses:
   (see [graphics](graphics.md)).
 - **Touch only**: the control's whole job is a touch gesture the Siri Remote doesn't have. This is the one thing on
   Apple TV that can't work.
-- **Not in the demos**: not exercised by the adapted demos; nothing known to be wrong.
 
 | Control | tvOS status | Notes |
 |---------|-------------|-------|
 | Toast / Snackbar (`IToaster`) | Adapted | `TvToaster`: title-safe placement; snackbar action takes the focus, Select runs it, Menu dismisses. Shows over modal pages. |
-| Dialogs (`IDialogService`) | Adapted | `TvDialogCard`: alert, confirm, prompt (the text field opens the TV keyboard) and action sheet. Focus is trapped; Menu cancels, over a modal page too. |
+| Dialogs (`IDialogService`) | Adapted | `TvDialogCard`: alert, confirm, prompt (the text field opens the TV keyboard) and action sheet, all centred on screen (Shiny docks action sheets at the bottom, phone style). Focus is trapped; Menu cancels, over a modal page too. |
 | LoadingOverlay / Overlay | Adapted | Focus is held while shown. Menu closes it with `CloseOnBackdropTap`. Lives in an `OverlayHost` or `ShinyContentPage`. |
 | Confetti (`IConfettiService`, `Confetti.Trigger`) | Adapted | `FireAsync` shows over modal pages; `Trigger="Tap"` on a button fires from Select. Its layer no longer blocks the focus. |
 | ProgressLine (`IProgressLineService`) | Adapted | Shows over modal pages. |
@@ -160,7 +201,41 @@ Statuses:
 | SignaturePad, ScratchCard, ImageEditor gestures, ColorPicker spectrum, Kanban drag, ZoomPan, Resizable panels | Touch only | They draw, but drawing a signature, scratching, pinching, dragging a card or a splitter needs a touch screen or a pointer. |
 | ChatView, QuickEntry, KeyboardShortcuts, KeyboardAccessory | Touch only | Built around a hardware or on-screen keyboard and touch. |
 | Haptic feedback (`IFeedbackService`) | Touch only | No haptics on Apple TV: `UseShinyTvControls()` registers a no-op. |
-| ProgressBar, Slider, RangeSlider, ShinyFlexLayout, Notch, Tooltip, ShinyImage, MotionIconView, Gantt, Ribbon, TagEntry, Walkthrough, DataGrid, TextEntry, AutoCompleteEntry, AddressEntry, SecurityPin, PasswordStrength, DurationPicker, DateRangePicker, TimeRangePicker, Scheduler, FloatingPanel, Flyout, FloatingToolbar, ShinyNavBar, ShinyTabbedPage, MediaPicker, Fab, FabMenu, ParallaxCollectionView, CoverFlow, TreeView | Not in the demos | On TV prefer the backend's TabbedPage and NavigationPage to Shiny's page chrome, and `TVDigitEntryViewController` (`ITvDigitEntry`) to a PIN field. |
+| Slider, RangeSlider | Adapted | While focused, Left / Right (Up / Down when vertical) move one step: `Step`, else the next mark when it snaps to marks, else a twentieth of the range. A RangeSlider moves one thumb at a time; Select switches thumbs. Shiny's tap path runs, so the changed and drag-completed events and commands fire. The moving thumb grows and glows; 10-foot thumb, track and value sizes. |
+| ProgressBar | Works | Display only; the indeterminate bar animates on the backend ticker. |
+| TextEntry | Works | Select opens the TV keyboard; the floating label and focus border follow editing. Its tools (Show, clear, stepper) are focus stops that turn white. The keyboard's return key commits; its Menu throws the typing away. |
+| PasswordStrength | Adapted | The field and the Show/Hide tool are separate focus stops; rules (22 pt) and meter (8 pt) at 10-foot sizes. |
+| TagEntry | Adapted | The keyboard's return key commits a tag. A chip's remove button is a focus stop: the chip turns white and grows; Select removes it and the focus moves to the next chip. |
+| SecurityPin | Adapted | The cells are the focus stop. Select opens the system digit entry (`TVDigitEntryViewController`, titled by the pin's `SemanticProperties.Description`); the digits go through Shiny's field, so `Value` and `Completed` fire. Menu cancels. |
+| AutoCompleteEntry | Adapted | The suggestions come back when the full-screen keyboard closes (or the focus returns to the field). Down / Up move between the field and the list, rows turn white, Select picks, Menu closes. List 420 tall. |
+| AddressEntry | Adapted | As AutoCompleteEntry; Shiny's 13 pt rows become 26 pt and its list 420 tall. |
+| DurationPicker | Adapted | Its sheet gets 10-foot type, tall rows and a fixed TV height. Select on hours or minutes opens the tvOS list; Done commits; Menu cancels and returns the focus. Needs a ShinyContentPage or OverlayHost. |
+| DateRangePicker | Adapted | The popup traps the focus; a bigger, wider calendar; a focused day turns white; after both days the focus moves to Apply; the month arrows keep the focus; Menu cancels. |
+| TimeRangePicker | Adapted | The popup traps the focus; a wider card and bigger rows; picking a start moves to the end column, picking an end moves to Apply; Menu cancels. |
+| FloatingPanel | Adapted | The focus is trapped while it is open and returns on close; Menu closes it, locked or not. |
+| FlyoutView / FlyoutPanel | Adapted | An expanded overlay panel traps the focus; Menu returns it to `CollapsedState` and the focus returns. A docked (push, no scrim) panel stays part of the page. |
+| Walkthrough | Adapted | The focus is trapped in the callout and lands on Next at each step; Select advances, Left / Right reach Back and Skip, Menu skips the tour. Links turn white under the focus; the callout is up to 760 wide with TV type. |
+| DataGrid | Adapted | Rows and sortable headers are focus stops with a platter; Select selects a row or sorts (the focus stays on the sorted header). Play/Pause on a header opens its filter menu (focus held, Menu closes). |
+| TreeView | Adapted | One focus stop per row: Select selects and opens or closes a folder; Right opens, Left closes or goes to the parent. The focus survives Shiny's rebuild. |
+| SchedulerCalendarView | Adapted | Two-digit dates fit (Shiny's 24 pt label cut them); the day cell takes the focus. Select picks the day and lists its events in the TV action sheet (`OnEventSelected`); Menu cancels. |
+| SchedulerAgendaView | Adapted | A wider time column; each event is a focus stop (Select raises `OnEventSelected`); the date strip works. Free half hours the provider allows (`CanSelectAgendaTime`) are focus stops too ("+ 10:30 AM"); Select raises Shiny's time-slot tap (`OnAgendaTimeSelected`). |
+| SchedulerCalendarListView | Adapted | Day headers and events through the backend's grouped CollectionView; events are focus stops (Select raises `OnEventSelected`); pages backwards without jumping. |
+| GanttView | Adapted | TV sizes; task rows are focus stops (Select raises `TaskTapped`, Right / Left expand and collapse, the timeline follows the focus); Left / Right scroll the focused timeline. Its drawn header and bar labels are drawn larger (about 1.8x and 1.6x) through a wrapping canvas. |
+| ShinyNavBar | Adapted | A 150 pt bar padded to the title-safe area, 40 pt icons and title, focus platters on its buttons; Select runs them. |
+| Ribbon | Adapted | Tabs, the application button and commands are focus stops with a platter; their hover tips show on focus. Icons (52 / 30 pt) and labels (26 pt) at 10-foot sizes. |
+| Tooltip, TooltipProperties | Adapted | Hover and long press show the bubble while the target has the focus. A Tap tooltip toggles with Select and closes on Menu or when the focus leaves. Play/Pause on the target runs the open bubble's tap (`Tapped`, `Command`, `DismissOnTap`); the focus never moves into the bubble. 10-foot bubble sizes. |
+| FloatingToolbar | Adapted | Opens with Select on its target, whatever the trigger. While it is open the focus is held on its items (platter, 72 pt); Menu closes it and the focus returns to the target. |
+| NotchView | Works | Select toggles it (raises `Tapped` / `Command`). |
+| Fab | Adapted | An 80 pt button, 36 pt icon, 28 pt text; Select runs it. Icon names that aren't images fall back to SF Symbols. |
+| FabMenu | Adapted | Select opens it; the focus is held in the items and main button (the backdrop is not a stop). Menu or an item closes it and the focus returns to the button. The button sits inside the title-safe margins. |
+| CoverFlowView | Adapted | One focus stop: Left / Right go to the previous / next cover (`Previous()` / `Next()`, so `PositionChanged` fires), Select picks the centre cover (`ItemSelected`). The centre cover grows under the focus instead of the whole stage lifting. |
+| ShinyImage | Works | Needed the backend to show `ImageSource.FromStream` (Shiny's image cache hands its bytes over as a stream). |
+| MotionIconView | Adapted | `Loop` and `Appear` work as is. The default Hover trigger plays while the icon (or the card or button it sits in) has the focus and finishes its cycle when the focus leaves; Press makes the icon a focus stop that plays on Select. A focused bare icon grows and turns white. |
+| ShinyFlexLayout | Works | Pure layout: wrap, grow, shrink, basis and order lay out as elsewhere, and the focus moves through focusable children row by row. |
+| MediaPickerButton (MediaPicker) | Adapted | MAUI has no media picker on tvOS and the system pickers (`PHPickerViewController`, `UIImagePickerController`) don't exist there: `TvMediaPicker` picks from the Photos library instead. The button goes straight to the library (no camera); picked photos show in its strip; Select on a photo opens the viewer, which keeps the focus and closes with Menu. |
+| ImageViewer | Adapted | The full-screen overlay keeps the focus (its close, previous / next and edit buttons) and Menu closes it; a bigger close button. |
+| ShinyTabbedPage | Adapted | The bar moves to the top; moving the focus along it shows each tab (Select still works); Down goes into the tab; Menu in a tab goes back to its tab. Shiny's full-page centre-menu layer no longer hides the content. 10-foot bar, icon and label sizes. |
+| ParallaxCollectionView | Works | Needed the backend to show a CollectionView's `Header` (its spacer); the hero then shrinks as the focus scrolls the list. |
 
 ## Demos
 
@@ -178,3 +253,16 @@ The Shiny TV gallery tab ("Adapted Shiny controls") has these demos. `SAMPLETV_P
   VirtualizedGrid with catalog artwork, and a log of Shiny's events.
 - `adapted-glass`: FrostedGlassView and TvGlass over artwork, and titles that scroll only on focus
   (`SAMPLETV_FOCUS=blur` shows the pre-tvOS 26 blur).
+- `adapted-inputs`: TextEntry, PasswordStrength, TagEntry, SecurityPin (the system digit entry), AutoCompleteEntry and
+  AddressEntry, then Slider, RangeSlider and ProgressBar.
+- `adapted-pickers`: DurationPicker, DateRangePicker and TimeRangePicker on a ShinyContentPage.
+- `adapted-panels`: a FloatingPanel sheet, a start-side FlyoutPanel and a three-step Walkthrough. `SAMPLETV_FOCUS` =
+  sheet, flyout or tour opens one on load.
+- `adapted-data`: a DataGrid of the catalog (Play/Pause on a header filters) and a TreeView of a library.
+- `adapted-schedule`: SchedulerCalendarView, SchedulerAgendaView with its date strip, GanttView and
+  SchedulerCalendarListView.
+- `adapted-chrome`: ShinyNavBar, Ribbon, Tooltips (focus, long press and tap), FloatingToolbar, NotchView, Fab and
+  FabMenu. `SAMPLETV_FOCUS=fabmenu` opens the menu on load.
+- `adapted-media`: CoverFlowView, ShinyImage, MotionIconView, MediaPickerButton (with its viewer) and ShinyFlexLayout.
+  `SAMPLETV_FOCUS=picker` starts on the photo strip.
+- `adapted-tabs`: a ShinyTabbedPage whose Home tab is a ParallaxCollectionView.
