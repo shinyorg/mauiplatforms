@@ -11,6 +11,8 @@ namespace SampleGallery;
 /// <item><c>?maui-gallery-tour=1</c>: opens every page of every tab in turn, writing <c>[tour] Title</c> to the console
 /// before each one, so whatever the backend logs while a page opens follows its marker; ends with
 /// <c>[tour] done: N pages, M failed to open</c>. <c>&amp;maui-gallery-tour-skip=N</c> starts at the page after the first N.</item>
+/// <item><c>?maui-gallery-modal=popup</c> (with <c>maui-gallery-page=Modal Pages</c>): pushes that modal when the page
+/// opens (popup, dialog, full or stacked), as <see cref="Pages.ModalDemoPage.AutoOpen"/> says.</item>
 /// <item><c>?maui-gallery-essentials=1</c>: runs <see cref="EssentialsCheck"/> (one <c>[essentials]</c> line per call).</item>
 /// </list>
 /// The backends' own hooks (SKIA_TOUR, IMPELLER_TOUR, MG_TOUR, ...) still snapshot each page on the native heads.
@@ -24,6 +26,8 @@ public static class GalleryTour
 			.Split('&', StringSplitOptions.RemoveEmptyEntries)
 			.Select(static pair => pair.Split('=', 2))
 			.ToDictionary(static p => Uri.UnescapeDataString(p[0]), static p => p.Length > 1 ? Uri.UnescapeDataString(p[1].Replace('+', ' ')) : string.Empty);
+		if (values.TryGetValue("maui-gallery-modal", out var modal) && modal.Length > 0)
+			Pages.ModalDemoPage.AutoOpen = modal;
 		var dispatcher = Dispatcher.GetForCurrentThread();
 		if (dispatcher is null)
 			return;

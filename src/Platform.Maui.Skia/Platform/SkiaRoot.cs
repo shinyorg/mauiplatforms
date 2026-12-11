@@ -642,7 +642,7 @@ public sealed class SkiaRoot : SkiaView
 			canvas.Scale(s);
 			using (var paint = new SKPaint { Color = background })
 				canvas.DrawRect(Bounds.ToSKRect(), paint);
-			foreach (var layer in Children)
+			foreach (var layer in DrawnLayers())
 				layer.Render(canvas, null);
 			canvas.RestoreToCount(save);
 			return;
@@ -657,7 +657,7 @@ public sealed class SkiaRoot : SkiaView
 			canvas.DrawRect(device, fill);
 			canvas.Scale(s);
 			var cull = new SKRect(rect.Left / s, rect.Top / s, rect.Right / s, rect.Bottom / s);
-			foreach (var layer in Children)
+			foreach (var layer in DrawnLayers())
 				layer.Render(canvas, cull);
 			canvas.RestoreToCount(save);
 		}
@@ -680,6 +680,23 @@ public sealed class SkiaRoot : SkiaView
 			r.Inflate(-1, -1);
 			canvas.DrawRect(r, outline);
 		}
+	}
+
+	/// <summary>
+	/// The layers a frame draws, bottom to top: all of them, or, while a full-window modal page covers the window
+	/// opaquely (its theme backdrop, <see cref="SkiaView.CoversWindow"/>), that modal and what's above it only. The pages
+	/// under it can't show, so drawing them would be overdraw.
+	/// </summary>
+	internal IEnumerable<SkiaView> DrawnLayers()
+	{
+		var modals = _modalLayer.Children;
+		var cover = -1;
+		for (var i = modals.Count - 1; i >= 0 && cover < 0; i--)
+		{
+			if (modals[i].CoversWindow && modals[i].Frame.Contains(Bounds))
+				cover = i;
+		}
+		return cover < 0 ? Children : modals.Skip(cover).Append(_overlayLayer);
 	}
 
 	/// <summary>Runs the paint pass over every layer: each node's painted area now, and the damage since last frame.</summary>
@@ -711,7 +728,7 @@ public sealed class SkiaRoot : SkiaView
 		var canvas = surface.Canvas;
 		canvas.Clear(SkiaTheme.Current.Background);
 		canvas.Scale(s);
-		foreach (var layer in Children)
+		foreach (var layer in DrawnLayers())
 			layer.Render(canvas, null);
 		return surface.Snapshot();
 	}

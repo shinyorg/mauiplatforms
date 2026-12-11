@@ -136,7 +136,7 @@ public class WindowHandler : ElementHandler<IWindow, SkiaRoot>
 	/// <summary>
 	/// Whether a full-window modal page shows the page under it, as MAUI's native backends do: iOS's
 	/// <c>ModalPresentationStyle</c> OverFullScreen (the platform-specific is read on every host,
-	/// as apps set it for their see-through popups), or a transparent page background (Android, Windows).
+	/// as apps set it for their see-through popups), or a transparent or translucent page background (Android, Windows).
 	/// </summary>
 	internal static bool ShowsPageBelow(Page page)
 	{
@@ -145,8 +145,14 @@ public class WindowHandler : ElementHandler<IWindow, SkiaRoot>
 		if (style == Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific.UIModalPresentationStyle.OverFullScreen)
 			return true;
 
-		return page.Background is SolidColorBrush { Color: { Alpha: < 1 } }
-			|| (page.Background is null && page.BackgroundColor is { Alpha: < 1 });
+		// The background the page's handler draws: Background, else BackgroundColor. Read through IView, as MAUI 11's
+		// Page.Background is never null (an empty brush stands for "not set"), so it can't tell whether one was set.
+		return ((IView)page).Background switch
+		{
+			SolidPaint solid => solid.Color is { Alpha: < 1 },
+			GradientPaint gradient => gradient.GradientStops.Any(static stop => stop.Color is { Alpha: < 1 }),
+			_ => false,
+		};
 	}
 
 	void OnModalPopped(object? sender, ModalPoppedEventArgs e)
@@ -270,6 +276,9 @@ public sealed class SkiaModalDialogHost : SkiaView
 internal sealed class SkiaThemeBackdrop : SkiaView
 {
 	public SkiaThemeBackdrop() => HandlesInput = true;
+
+	// Opaque unless the theme's background is translucent: the pages under it are hidden, so they aren't drawn.
+	internal override bool CoversWindow => IsVisible && Opacity >= 1 && SkiaTheme.Current.Background.Alpha == 255;
 
 	protected override bool HitTestSelf(Point point) => true;
 

@@ -648,7 +648,7 @@ public sealed class ImpellerRoot : ImpellerView
 			BeginAntialiasedLayer(canvas, RenderRect.Create(width, height));
 			canvas.Scale(s);
 			canvas.DrawRect(Bounds.ToRenderRect(), new RenderPaint { Color = background });
-			foreach (var layer in Children)
+			foreach (var layer in DrawnLayers())
 				layer.Render(canvas, null);
 			canvas.RestoreToCount(save);
 			return;
@@ -665,7 +665,7 @@ public sealed class ImpellerRoot : ImpellerView
 			canvas.DrawRect(device, fill);
 			canvas.Scale(s);
 			var cull = new RenderRect(rect.Left / s, rect.Top / s, rect.Right / s, rect.Bottom / s);
-			foreach (var layer in Children)
+			foreach (var layer in DrawnLayers())
 				layer.Render(canvas, cull);
 			canvas.RestoreToCount(save);
 		}
@@ -718,6 +718,23 @@ public sealed class ImpellerRoot : ImpellerView
 		}
 	}
 
+	/// <summary>
+	/// The layers a frame draws, bottom to top: all of them, or, while a full-window modal page covers the window
+	/// opaquely (its theme backdrop, <see cref="ImpellerView.CoversWindow"/>), that modal and what's above it only. The pages
+	/// under it can't show, so drawing them would be overdraw.
+	/// </summary>
+	internal IEnumerable<ImpellerView> DrawnLayers()
+	{
+		var modals = _modalLayer.Children;
+		var cover = -1;
+		for (var i = modals.Count - 1; i >= 0 && cover < 0; i--)
+		{
+			if (modals[i].CoversWindow && modals[i].Frame.Contains(Bounds))
+				cover = i;
+		}
+		return cover < 0 ? Children : modals.Skip(cover).Append(_overlayLayer);
+	}
+
 	/// <summary>Runs the paint pass over every layer: each node's painted area now, and the damage since last frame.</summary>
 	void UpdatePaintRects()
 	{
@@ -749,7 +766,7 @@ public sealed class ImpellerRoot : ImpellerView
 		BeginAntialiasedLayer(canvas, size);
 		canvas.DrawRect(size, new RenderPaint { Color = ImpellerTheme.Current.Background });
 		canvas.Scale(s);
-		foreach (var layer in Children)
+		foreach (var layer in DrawnLayers())
 			layer.Render(canvas, null);
 		return canvas.EndRecording();
 	}

@@ -638,6 +638,12 @@ public class MgView
 	/// </summary>
 	protected virtual bool ReadsBackdrop => false;
 
+	/// <summary>
+	/// True for a node that paints the whole window with an opaque fill (the theme backdrop under a full-window modal
+	/// page): the root then draws nothing under it.
+	/// </summary>
+	internal virtual bool CoversWindow => false;
+
 	/// <summary>Window-unit area the node itself painted in the last frame (empty when hidden or not drawn yet).</summary>
 	internal RenderRect PaintRect;
 
