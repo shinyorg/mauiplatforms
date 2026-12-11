@@ -45,6 +45,17 @@ public class TvDialogCard : ContentView
         Loaded += (_, _) => WatchHost();
     }
 
+    // Shiny docks an action sheet full-width at the bottom (under the thumb on a phone); tvOS centres its action
+    // sheets like its alerts, so the card stays centred whatever Shiny asks for
+    protected override void OnPropertyChanged([System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
+    {
+        base.OnPropertyChanged(propertyName);
+        if (propertyName == nameof(VerticalOptions) && VerticalOptions.Alignment != LayoutAlignment.Center)
+            VerticalOptions = LayoutOptions.Center;
+        else if (propertyName == nameof(HorizontalOptions) && HorizontalOptions.Alignment != LayoutAlignment.Center)
+            HorizontalOptions = LayoutOptions.Center;
+    }
+
     protected override void OnBindingContextChanged()
     {
         base.OnBindingContextChanged();

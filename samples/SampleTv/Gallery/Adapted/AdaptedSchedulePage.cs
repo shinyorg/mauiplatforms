@@ -17,7 +17,7 @@ public class AdaptedSchedulePage : ContentPage
         Background = Theme.PageBackground;
         var status = Theme.Caption("Select a day, an event or a task");
         var listStatus = Theme.Caption("Select an event in the list");
-        var provider = new Premieres(e => status.Text = listStatus.Text = $"Event: {e.Title}", d => status.Text = $"Day: {d:dddd, MMM d}");
+        var provider = new Premieres(e => status.Text = listStatus.Text = $"Event: {e.Title}", d => status.Text = $"Day: {d:dddd, MMM d}", t => status.Text = $"New event at {t.LocalDateTime:ddd MMM d, h:mm tt}");
 
         var calendar = new SchedulerCalendarView
         {
@@ -102,7 +102,7 @@ public class AdaptedSchedulePage : ContentPage
         AdaptedDemo.FocusOnShown(this, calendar);
     }
 
-    sealed class Premieres(Action<SchedulerEvent> selected, Action<DateOnly> day) : ISchedulerEventProvider
+    sealed class Premieres(Action<SchedulerEvent> selected, Action<DateOnly> day, Action<DateTimeOffset> time) : ISchedulerEventProvider
     {
         public Task<IReadOnlyList<SchedulerEvent>> GetEvents(DateTimeOffset start, DateTimeOffset end)
         {
@@ -136,7 +136,7 @@ public class AdaptedSchedulePage : ContentPage
         public void OnEventSelected(SchedulerEvent selectedEvent) => selected(selectedEvent);
         public bool CanCalendarSelect(DateOnly selectedDate) => true;
         public void OnCalendarDateSelected(DateOnly selectedDate) => day(selectedDate);
-        public void OnAgendaTimeSelected(DateTimeOffset selectedTime) { }
-        public bool CanSelectAgendaTime(DateTimeOffset selectedTime) => false;
+        public void OnAgendaTimeSelected(DateTimeOffset selectedTime) => time(selectedTime);
+        public bool CanSelectAgendaTime(DateTimeOffset selectedTime) => selectedTime.Hour is >= 8 and < 23;
     }
 }
