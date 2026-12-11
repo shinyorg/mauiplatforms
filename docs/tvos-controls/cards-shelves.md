@@ -85,14 +85,17 @@ var plan = new LockupCard
 
 ## MonogramView
 
-`TVMonogramView` for profiles and cast: the person's photo, or their initials on the system monogram.
+Profiles and cast: the person's photo, or their initials on a white disc, with their name and a subtitle beneath. Under
+the focus the disc lifts and casts a shadow, tilts as the thumb moves on the remote (off with Reduce Motion), and the
+text steps down out of its way. It is drawn natively rather than with TVUIKit: on tvOS 27 a focused `TVMonogramView`
+(and `TVMonogramContentConfiguration`) draws a grey platter with the circle shifted out of it, in a plain UIKit app too.
 
 | Property | |
 | --- | --- |
 | `Name` | "First Last": the initials (via `NSPersonNameComponents`), and the title when `Title` isn't set |
 | `Image` | Their photo |
 | `Title`, `Subtitle` | Shown under the circle |
-| `WidthRequest` | The circle's diameter (TVUIKit's 250 by default) |
+| `WidthRequest` | The disc's diameter (250 by default) |
 | `Command`, `CommandParameter`, `Clicked` | Select |
 
 ```csharp
@@ -103,6 +106,8 @@ var person = new MonogramView { Name = "Maya Okafor", Subtitle = "Commander Vale
 
 `TVCaptionButtonView`: the TV app's Play / Trailer / + Up Next row. A platter with a symbol and a caption under it,
 tilting as the finger moves on the remote.
+Play/Pause on a focused CaptionButton goes on up to the app (`TvRemote`, a player's handler) rather than to TVUIKit,
+whose own Play/Pause handling in `TVCaptionButtonView` jumps to a null pointer when the press ends.
 
 | Property | Default | |
 | --- | --- | --- |
