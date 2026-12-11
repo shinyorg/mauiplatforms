@@ -17,6 +17,31 @@ public class TvOSContainerView : UIView, ITvOSFocusableView
     public Action? PrimaryAction { get; set; }
     public Action<bool>? FocusChanged { get; set; }
 
+    /// <summary>
+    /// Offered each remote press that reaches this view (pressed on it, or on a focused view inside it that didn't
+    /// take it) before the focus engine acts on it: an adjustable control takes Left/Right while it has the focus.
+    /// Return true to take the press; its release is then taken too.
+    /// </summary>
+    public Func<UIPressType, bool>? PressFilter { get; set; }
+
+    readonly HashSet<UIPressType> _filtered = [];
+
+    NSSet<UIPress>? Unfiltered(NSSet<UIPress> presses, bool began)
+    {
+        if (PressFilter == null && _filtered.Count == 0)
+            return presses;
+        var passed = presses.ToArray().Where(p => began ? !TakeFiltered(p.Type) : !_filtered.Remove(p.Type)).ToArray();
+        return passed.Length == 0 ? null : new NSSet<UIPress>(passed);
+    }
+
+    bool TakeFiltered(UIPressType type)
+    {
+        var taken = PressFilter?.Invoke(type) == true;
+        if (taken)
+            _filtered.Add(type);
+        return taken;
+    }
+
     public TvOSContainerView()
     {
         BackgroundColor = UIColor.Clear;
@@ -42,20 +67,26 @@ public class TvOSContainerView : UIView, ITvOSFocusableView
 
     public override void PressesBegan(NSSet<UIPress> presses, UIPressesEvent evt)
     {
-        if (!TvOSFocusableBehavior.HandlePressesBegan(this, presses, PrimaryAction))
-            base.PressesBegan(presses, evt);
+        if (Unfiltered(presses, true) is not { } rest)
+            return;
+        if (!TvOSFocusableBehavior.HandlePressesBegan(this, rest, PrimaryAction))
+            base.PressesBegan(rest, evt);
     }
 
     public override void PressesEnded(NSSet<UIPress> presses, UIPressesEvent evt)
     {
-        if (!TvOSFocusableBehavior.HandlePressesEnded(this, presses, PrimaryAction))
-            base.PressesEnded(presses, evt);
+        if (Unfiltered(presses, false) is not { } rest)
+            return;
+        if (!TvOSFocusableBehavior.HandlePressesEnded(this, rest, PrimaryAction))
+            base.PressesEnded(rest, evt);
     }
 
     public override void PressesCancelled(NSSet<UIPress> presses, UIPressesEvent evt)
     {
-        if (!TvOSFocusableBehavior.HandlePressesCancelled(this, presses, PrimaryAction))
-            base.PressesCancelled(presses, evt);
+        if (Unfiltered(presses, false) is not { } rest)
+            return;
+        if (!TvOSFocusableBehavior.HandlePressesCancelled(this, rest, PrimaryAction))
+            base.PressesCancelled(rest, evt);
     }
 
     public override CGSize SizeThatFits(CGSize size)
