@@ -130,6 +130,6 @@ public class AdaptedMediaPage : ContentPage
             },
         };
 
-        AdaptedDemo.FocusOnShown(this, covers);
+        AdaptedDemo.FocusOnShown(this, AdaptedDemo.Mode == "picker" ? picker : covers);
     }
 }
