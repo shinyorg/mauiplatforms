@@ -39,7 +39,7 @@ public class CanvasTestPage : ContentPage
         for (var i = 0; i < panels.Length; i++)
             grid.Add(Panel(panels[i].Title, panels[i].View ?? new GraphicsView { Drawable = panels[i].Drawable }), i % 4, i / 4);
 
-        Content = new Grid
+        var layout = new Grid
         {
             RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) },
             RowSpacing = 24,
@@ -56,7 +56,8 @@ public class CanvasTestPage : ContentPage
                 },
             },
         };
-        ((Grid)Content).Add(grid, 0, 1);
+        layout.Add(grid, 0, 1);
+        Content = layout;
 
         Loaded += async (_, _) => await LoadArtworkAsync();
     }

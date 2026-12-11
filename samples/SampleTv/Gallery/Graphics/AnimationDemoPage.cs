@@ -45,6 +45,15 @@ public class AnimationDemoPage : ContentPage
         grid.Add(Stage("TranslateTo", "±90 points, sine in-out", translate), 2, 0);
         grid.Add(Stage("RelRotateTo", "+360° every 2 s, linear", rotate), 3, 0);
 
+        var bottom = new Grid
+        {
+            ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) },
+            ColumnSpacing = 60,
+            Children =
+            {
+                _ringView,
+            },
+        };
         Content = new VerticalStackLayout
         {
             Spacing = 36,
@@ -60,18 +69,9 @@ public class AnimationDemoPage : ContentPage
                     },
                 },
                 grid,
-                new Grid
-                {
-                    ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) },
-                    ColumnSpacing = 60,
-                    Children =
-                    {
-                        _ringView,
-                    },
-                },
+                bottom,
             },
         };
-        var bottom = (Grid)((VerticalStackLayout)Content).Children[2];
         bottom.Add(new VerticalStackLayout
         {
             Spacing = 12,

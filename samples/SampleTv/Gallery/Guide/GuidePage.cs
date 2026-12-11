@@ -83,12 +83,13 @@ public class GuidePage : ContentPage
             },
         };
 
-        Content = new Grid
+        var layout = new Grid
         {
             RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) },
             Children = { header },
         };
-        ((Grid)Content).Add(guide, 0, 1);
+        layout.Add(guide, 0, 1);
+        Content = layout;
         guide.Margin = new Thickness(Theme.Gutter - 20, 12, 0, 0);
     }
 

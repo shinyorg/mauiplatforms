@@ -10,6 +10,7 @@ namespace Sample.Gallery.Focus;
 public class RemoteCatcherPage : ContentPage
 {
     readonly RemoteCatcher catcher = new();
+    readonly Button steer;
     readonly Border ball = new()
     {
         WidthRequest = 90,
@@ -33,7 +34,7 @@ public class RemoteCatcherPage : ContentPage
         PlaceBall();
 
         // both system buttons, so the focused one shows (white) and the other stays translucent
-        var steer = Theme.SecondaryButton("Steer");
+        steer = Theme.SecondaryButton("Steer");
         steer.Clicked += (_, _) =>
         {
             catcher.IsActive = true;
@@ -86,7 +87,7 @@ public class RemoteCatcherPage : ContentPage
             case RemoteButton.Menu:
                 catcher.IsActive = false;
                 status.Text = "Press Steer, then use the arrows or swipe. Menu stops.";
-                Dispatcher.Dispatch(() => TvFocus.Focus((View)((VerticalStackLayout)Content).Children[3]));
+                Dispatcher.Dispatch(() => TvFocus.Focus(steer));
                 break;
             case RemoteButton.Left: Move(-60, 0); break;
             case RemoteButton.Right: Move(60, 0); break;
