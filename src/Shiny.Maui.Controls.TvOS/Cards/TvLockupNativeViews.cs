@@ -555,10 +555,18 @@ public class TvMonogramNativeView : UIControl, ITvLockupNativeView
         base.PressesBegan(presses, evt);
     }
 
+    // a plain UIControl doesn't turn the remote's Select into its primary action on tvOS (the system controls do)
     public override void PressesEnded(NSSet<UIPress> presses, UIPressesEvent evt)
     {
         if (presses.ToArray().Any(p => p.Type == UIPressType.Select))
+        {
             UIView.Animate(0.18, () => ApplyFocus(Focused));
+            if (Enabled && Focused)
+            {
+                SendActionForControlEvents(UIControlEvent.PrimaryActionTriggered);
+                return;
+            }
+        }
         base.PressesEnded(presses, evt);
     }
 
