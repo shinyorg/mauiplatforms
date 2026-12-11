@@ -16,6 +16,7 @@ public class AdaptedTabbedPage : ShinyTabbedPage
         Tabs.Add(new ShinyTabItem { Title = "Movies", Icon = "film", Content = Placeholder("🎬", "Movies") });
         Tabs.Add(new ShinyTabItem { Title = "Search", Icon = "search", Content = Placeholder("🔍", "Search") });
         Tabs.Add(new ShinyTabItem { Title = "Settings", Icon = "settings", Badge = "1", Content = Placeholder("⚙︎", "Settings") });
+        AdaptedDemo.TraceFocus();
     }
 
     static View Home()

@@ -24,6 +24,8 @@
     </array>
     <key>ShinyTopShelfAppGroup</key>
     <string>group.com.shinysoft.mauitvos</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>Shows your photos in the media picker demo.</string>
     <key>UIDeviceFamily</key>
     <array>
         <integer>3</integer>

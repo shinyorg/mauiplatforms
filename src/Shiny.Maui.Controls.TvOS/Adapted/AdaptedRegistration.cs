@@ -118,6 +118,9 @@ static partial class TvControlsRegistration
 
     static partial void AddAdaptedServices(IServiceCollection services, TvControlsOptions options)
     {
+        // MAUI's MediaPicker is a stub on tvOS: Shiny's MediaPickerButton (and the app) pick from the photo library
+        TvMediaPicker.Install();
+
         // Shiny's tokens at 10-foot sizes, unless the app picked its own theme
         if (ShinyThemeManager.CurrentTheme is null or BasicTheme)
             ShinyThemeManager.SetTheme(new TvShinyTheme(options.Theme));

@@ -1,6 +1,7 @@
 using Shiny.Maui.Controls;
 using Shiny.Maui.Controls.Images;
 using Shiny.Maui.Controls.Media;
+using Shiny.Controls.MotionIcons;
 
 namespace Sample.Gallery.Adapted;
 
@@ -49,18 +50,20 @@ public class AdaptedMediaPage : ContentPage
             {
                 StrokeThickness = 0,
                 StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 16 },
-                Content = new ShinyImage { Uri = show.BackdropUrl, Aspect = Aspect.AspectFill, WidthRequest = 320, HeightRequest = 180 },
+                Content = new ShinyImage { Uri = show.BackdropUrl, Aspect = Aspect.AspectFill, WidthRequest = 300, HeightRequest = 170 },
             });
         }
 
         // ── motion icons ──────────────────────────────────────────────────
+        // the first loops on its own; the others keep Shiny's default trigger (hover | press): on the TV each plays
+        // while it has the focus, and Select plays it again
         var icons = new HorizontalStackLayout { Spacing = 40 };
-        foreach (var name in new[] { "bell", "heart", "download", "settings" })
+        foreach (var (name, trigger) in new[] { ("bell", MotionTrigger.Loop), ("heart", MotionTrigger.Hover | MotionTrigger.Press), ("download", MotionTrigger.Hover | MotionTrigger.Press), ("settings", MotionTrigger.Hover | MotionTrigger.Press) })
         {
             icons.Children.Add(new MotionIconView
             {
                 Icon = name,
-                Trigger = Shiny.Controls.MotionIcons.MotionTrigger.Loop,
+                Trigger = trigger,
                 Interval = TimeSpan.FromSeconds(1.5),
                 Color = Theme.Cyan,
                 WidthRequest = 72,
@@ -74,12 +77,18 @@ public class AdaptedMediaPage : ContentPage
             Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap,
             ColumnSpacing = 18,
             RowSpacing = 18,
-            WidthRequest = 760,
+            WidthRequest = 1760,
         };
         foreach (var genre in Catalog.Genres.Concat(Catalog.Genres.Skip(1)))
         {
             var chip = Theme.Pill($"{genre.Glyph}  {genre.Name}", genre.Color.WithAlpha(0.3f));
+            // flex grows each chip to share its row out (a Start alignment would keep the chip at its own width)
+            chip.HorizontalOptions = LayoutOptions.Fill;
+            ((Label)chip.Content).FontSize = 26;
+            ((Label)chip.Content).HorizontalTextAlignment = TextAlignment.Center;
             ShinyFlexLayout.SetGrow(chip, 1);
+            var name = genre.Name;
+            chip.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => status.Text = $"Genre: {name}") });
             flex.Children.Add(chip);
         }
 
@@ -87,8 +96,10 @@ public class AdaptedMediaPage : ContentPage
         var picker = new MediaPickerButton
         {
             MaxPhotos = 4,
-            HeightRequest = 200,
+            WidthRequest = 760,
+            HorizontalOptions = LayoutOptions.Start,
         };
+        picker.PhotoAdded += (_, _) => status.Text = $"Photos: {picker.Photos.Count}";
 
         Content = new ScrollView
         {
@@ -111,15 +122,10 @@ public class AdaptedMediaPage : ContentPage
                             new VerticalStackLayout { Spacing = 16, Children = { AdaptedDemo.Section("MotionIconView"), icons } },
                         },
                     },
-                    new HorizontalStackLayout
-                    {
-                        Spacing = 60,
-                        Children =
-                        {
-                            new VerticalStackLayout { Spacing = 16, Children = { AdaptedDemo.Section("ShinyFlexLayout"), flex } },
-                            new VerticalStackLayout { Spacing = 16, Children = { AdaptedDemo.Section("MediaPickerButton"), picker } },
-                        },
-                    },
+                    AdaptedDemo.Section("MediaPickerButton"),
+                    picker,
+                    AdaptedDemo.Section("ShinyFlexLayout"),
+                    flex,
                 },
             },
         };

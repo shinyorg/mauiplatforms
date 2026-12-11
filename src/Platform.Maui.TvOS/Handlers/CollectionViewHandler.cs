@@ -36,6 +36,10 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
             [nameof(ItemsView.EmptyViewTemplate)] = MapEmptyView,
             [nameof(ItemsView.HorizontalScrollBarVisibility)] = MapScrollBars,
             [nameof(ItemsView.VerticalScrollBarVisibility)] = MapScrollBars,
+            [nameof(StructuredItemsView.Header)] = MapHeaderFooter,
+            [nameof(StructuredItemsView.HeaderTemplate)] = MapHeaderFooter,
+            [nameof(StructuredItemsView.Footer)] = MapHeaderFooter,
+            [nameof(StructuredItemsView.FooterTemplate)] = MapHeaderFooter,
         };
 
     /// <summary>
@@ -45,6 +49,7 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
     public static Thickness FocusInset { get; set; } = new(24, 28);
 
     const string CellId = "MauiTvOSCell";
+    const string SupplementaryId = "MauiTvOSSupplementary";
 
     readonly List<object?> _items = new();
     readonly Dictionary<int, CGSize> _sizeCache = new();
@@ -54,6 +59,8 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
     nfloat _sizedForWidth = -1;
     nfloat _sizedForHeight = -1;
     UIView? _emptyView;
+    View? _header;
+    View? _footer;
     int _thresholdReachedAt = -1;
 
     public CollectionViewHandler() : base(Mapper)
@@ -80,6 +87,8 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
             RemembersLastFocusedIndexPath = true,
         };
         collectionView.RegisterClassForCell(typeof(MauiCollectionCell), CellId);
+        collectionView.RegisterClassForSupplementaryView(typeof(MauiCollectionSupplementaryView), UICollectionElementKindSection.Header, SupplementaryId);
+        collectionView.RegisterClassForSupplementaryView(typeof(MauiCollectionSupplementaryView), UICollectionElementKindSection.Footer, SupplementaryId);
         return collectionView;
     }
 
@@ -105,6 +114,8 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
         foreach (var sizingView in _sizingViews.Values)
             VirtualView.RemoveLogicalChild(sizingView);
         _sizingViews.Clear();
+        SetSupplementary(ref _header, null);
+        SetSupplementary(ref _footer, null);
 
         platformView.DataSource = null!;
         platformView.Delegate = null!;
@@ -132,6 +143,8 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
     public static void MapSelection(CollectionViewHandler handler, CollectionView view) => handler.UpdateSelectionStates();
 
     public static void MapEmptyView(CollectionViewHandler handler, CollectionView view) => handler.UpdateEmptyView();
+
+    public static void MapHeaderFooter(CollectionViewHandler handler, CollectionView view) => handler.UpdateHeaderFooter();
 
     public static void MapScrollBars(CollectionViewHandler handler, CollectionView view)
     {
@@ -289,6 +302,7 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
         {
             _sizeCache.Clear();
             UpdateUniformSize();
+            UpdateSupplementarySizes();
             FlowLayout.InvalidateLayout();
         }
 
@@ -421,7 +435,7 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
             return new CGSize(length + inset.Left + inset.Right, Math.Ceiling(height));
         }
 
-        nfloat total = inset.Top + inset.Bottom;
+        nfloat total = inset.Top + inset.Bottom + flow.HeaderReferenceSize.Height + flow.FooterReferenceSize.Height;
         for (int row = 0; row * span < _items.Count; row++)
         {
             nfloat rowHeight = 0;
@@ -480,6 +494,82 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
     {
         foreach (var cell in PlatformView.VisibleCells.OfType<MauiCollectionCell>())
             cell.UpdateVisualState(IsSelected(cell.MauiView?.BindingContext));
+    }
+
+    // ── Header and footer ─────────────────────────────────────────────────
+
+    /// <summary>
+    /// Header and Footer (a view, or any object shown through HeaderTemplate / FooterTemplate or as text) become the
+    /// section's supplementary views: they scroll with the items, before and after them.
+    /// </summary>
+    void UpdateHeaderFooter()
+    {
+        if (MauiContext == null)
+            return;
+        SetSupplementary(ref _header, ResolveSupplementary(VirtualView.Header, VirtualView.HeaderTemplate));
+        SetSupplementary(ref _footer, ResolveSupplementary(VirtualView.Footer, VirtualView.FooterTemplate));
+        UpdateSupplementarySizes();
+        FlowLayout.InvalidateLayout();
+        PlatformView.ReloadData();
+        VirtualView.InvalidateMeasure();
+    }
+
+    static View? ResolveSupplementary(object? content, DataTemplate? template)
+    {
+        if (content is View view)
+            return view;
+        if (template?.CreateContent() is View templated)
+        {
+            templated.BindingContext = content;
+            return templated;
+        }
+        return content == null ? null : new Label { Text = content.ToString(), FontSize = 31, TextColor = Colors.White };
+    }
+
+    void SetSupplementary(ref View? current, View? next)
+    {
+        if (ReferenceEquals(current, next))
+            return;
+        if (current != null)
+        {
+            (current.Handler?.PlatformView as UIView)?.RemoveFromSuperview();
+            VirtualView.RemoveLogicalChild(current);
+        }
+        current = next;
+        if (current != null)
+            VirtualView.AddLogicalChild(current);
+    }
+
+    void UpdateSupplementarySizes()
+    {
+        var flow = FlowLayout;
+        flow.HeaderReferenceSize = SupplementarySize(_header);
+        flow.FooterReferenceSize = SupplementarySize(_footer);
+    }
+
+    CGSize SupplementarySize(View? view)
+    {
+        if (view == null || MauiContext == null)
+            return CGSize.Empty;
+        view.ToTvOSPlatform(MauiContext);
+        IView measured = view;
+        var bounds = PlatformView.Bounds.Size;
+        if (IsHorizontal)
+        {
+            var height = bounds.Height > 0 ? (double)bounds.Height : double.PositiveInfinity;
+            return new CGSize(Math.Ceiling(measured.Measure(double.PositiveInfinity, height).Width), 0);
+        }
+        var width = bounds.Width > 0 ? (double)bounds.Width : 1920;
+        return new CGSize(0, Math.Ceiling(measured.Measure(width, double.PositiveInfinity).Height));
+    }
+
+    internal UICollectionReusableView SupplementaryView(UICollectionView collectionView, NSString kind, NSIndexPath indexPath)
+    {
+        var host = (MauiCollectionSupplementaryView)collectionView.DequeueReusableSupplementaryView(kind, SupplementaryId, indexPath);
+        var view = kind.ToString() == "UICollectionElementKindSectionHeader" ? _header : _footer;
+        if (view != null && MauiContext != null)
+            host.Host(view, view.ToTvOSPlatform(MauiContext));
+        return host;
     }
 
     // ── Empty view, scrolling, thresholds ─────────────────────────────────
@@ -592,6 +682,11 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
             }
             return cell;
         }
+
+        public override UICollectionReusableView GetViewForSupplementaryElement(UICollectionView collectionView, NSString elementKind, NSIndexPath indexPath) =>
+            _handler.TryGetTarget(out var handler)
+                ? handler.SupplementaryView(collectionView, elementKind, indexPath)
+                : (UICollectionReusableView)collectionView.DequeueReusableSupplementaryView(elementKind, SupplementaryId, indexPath);
     }
 
     /// <summary>Items of different sizes: the layout asks for each one.</summary>
@@ -631,6 +726,36 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
             if (_handler.TryGetTarget(out var handler))
                 handler.Scrolled();
         }
+    }
+}
+
+/// <summary>A collection's header or footer, hosting the MAUI view given to it.</summary>
+public class MauiCollectionSupplementaryView : UICollectionReusableView
+{
+    IView? _view;
+
+    public MauiCollectionSupplementaryView() { }
+
+    protected MauiCollectionSupplementaryView(ObjCRuntime.NativeHandle handle) : base(handle) { }
+
+    internal void Host(IView view, UIView platformView)
+    {
+        _view = view;
+        if (platformView.Superview != this)
+        {
+            platformView.RemoveFromSuperview();
+            AddSubview(platformView);
+        }
+        SetNeedsLayout();
+    }
+
+    public override void LayoutSubviews()
+    {
+        base.LayoutSubviews();
+        if (_view == null || Bounds.Width <= 0 || Bounds.Height <= 0)
+            return;
+        _view.Measure(Bounds.Width, Bounds.Height);
+        _view.Arrange(new Rect(0, 0, Bounds.Width, Bounds.Height));
     }
 }
 
