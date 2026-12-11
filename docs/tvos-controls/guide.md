@@ -66,6 +66,11 @@ guide.ProgramSelected += (_, focus) => Play(focus.Channel);
 
 Logos load through `ITvImageLoader` (see `UseShinyTvControls(configure: o => o.ImageLoader = ...)`).
 
+Coming into the guide from a view outside it (a button above, say) lands on the programme airing at the left edge of
+the time shown, as Up and Down inside the guide do, never on the sliver of one that started earlier. Up off the
+first row and Down off the last leave the guide when there's something to go to; put a `FocusGuide` in the gap when
+that view isn't straight above or below (the `guide` demo's Back to Now button is reached that way).
+
 ## MiniGuide
 
 One row of channel cards, each showing the channel's number and logo, what's on now with a progress bar and

@@ -214,6 +214,29 @@ public class TvGamepadService : ITvGamepad
         };
     }
 
+    /// <summary>
+    /// Adds a controller the system didn't connect: a software one from <c>GCController.GetExtendedGamepadController()</c>
+    /// (whose buttons a test drives by setting <c>Value</c>), or one a host discovered itself. Its buttons raise
+    /// <see cref="ButtonChanged"/> like a connected controller's, and <see cref="ControllerConnected"/> is raised.
+    /// </summary>
+    public TvGamepadController AddController(GCController native)
+    {
+        ArgumentNullException.ThrowIfNull(native);
+        EnsureStarted();
+        Add(native, raise: true);
+        return controllers.First(c => c.Native.Handle == native.Handle);
+    }
+
+    /// <summary>Removes a controller added with <see cref="AddController"/> (raises <see cref="ControllerDisconnected"/>).</summary>
+    public void RemoveController(GCController native)
+    {
+        ArgumentNullException.ThrowIfNull(native);
+        var controller = controllers.FirstOrDefault(c => c.Native.Handle == native.Handle);
+        if (controller != null)
+            Unwire(controller);
+        Remove(native);
+    }
+
     /// <summary>Stops listening (the service is a singleton, so this is only for tests and hosts that rebuild the app).</summary>
     public void Stop()
     {

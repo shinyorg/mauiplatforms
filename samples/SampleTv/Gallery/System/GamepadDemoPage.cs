@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using GameController;
 using Microsoft.Maui.Controls.Shapes;
 using Shiny.Maui.Controls.TvOS;
 
@@ -6,7 +7,8 @@ namespace Sample.Gallery.SystemDemos;
 
 /// <summary>
 /// Connected game controllers, a live map of the buttons the focus engine leaves free, an event log, and page
-/// shortcuts: L1 / R1 page through a shelf, Y opens search.
+/// shortcuts: L1 / R1 page through a shelf, Y opens search. SAMPLETV_FOCUS=selftest (or the Self-test button) drives
+/// a software controller through the service: every button, the shortcuts and IsPressed, checked and listed.
 /// </summary>
 public class GamepadDemoPage : ContentPage
 {
@@ -32,7 +34,11 @@ public class GamepadDemoPage : ContentPage
     readonly HorizontalStackLayout pages = new() { Spacing = 14 };
     readonly Label pageLabel = new() { FontSize = 24, TextColor = Theme.TextSecondary };
     readonly Label searchLabel = new() { FontSize = 24, TextColor = Theme.TextMuted, Text = "Search closed" };
+    readonly VerticalStackLayout selfTest = new() { Spacing = 10 };
+    readonly View selfTestPanel;
     int page;
+    bool searchOpened;
+    bool testing;
 
     public GamepadDemoPage()
     {
@@ -44,6 +50,7 @@ public class GamepadDemoPage : ContentPage
         TvGamepad.Map(this, TvGamepadButton.RightShoulder, () => MovePage(1));
         TvGamepad.Map(this, TvGamepadButton.Y, () =>
         {
+            searchOpened = true;
             searchLabel.Text = $"Search opened at {DateTime.Now:HH:mm:ss}";
             searchLabel.TextColor = Theme.Amber;
         });
@@ -52,6 +59,11 @@ public class GamepadDemoPage : ContentPage
         refresh.HorizontalOptions = LayoutOptions.Start;
         refresh.Clicked += (_, _) => RenderControllers();
         Shiny.Maui.Controls.TvOS.TvFocus.SetIsPreferred(refresh, true);
+        // shown once a self-test has run, above the button map
+        selfTestPanel = SystemUi.Panel("Self-test", selfTest);
+        selfTestPanel.IsVisible = false;
+        var test = Theme.SecondaryButton("Self-test");
+        test.Clicked += async (_, _) => await RunSelfTestAsync();
 
         var buttonMap = new Grid
         {
@@ -88,7 +100,15 @@ public class GamepadDemoPage : ContentPage
         var left = new VerticalStackLayout
         {
             Spacing = 32,
-            Children = { SystemUi.Panel("Connected", new VerticalStackLayout { Spacing = 24, Children = { controllerList, refresh } }), shortcuts },
+            Children =
+            {
+                SystemUi.Panel("Connected", new VerticalStackLayout
+                {
+                    Spacing = 24,
+                    Children = { controllerList, new HorizontalStackLayout { Spacing = 18, Children = { refresh, test } } },
+                }),
+                shortcuts,
+            },
         };
 
         var right = new VerticalStackLayout
@@ -96,6 +116,7 @@ public class GamepadDemoPage : ContentPage
             Spacing = 32,
             Children =
             {
+                selfTestPanel,
                 SystemUi.Panel("Buttons the focus engine leaves free", buttonMap),
                 SystemUi.Panel("Events", SystemUi.Log(log, "Press X, Y, a shoulder or a trigger on a controller…", 250)),
             },
@@ -130,6 +151,85 @@ public class GamepadDemoPage : ContentPage
         gamepad.ControllerDisconnected += OnDisconnected;
         gamepad.ButtonChanged += OnButton;
         RenderControllers();
+        if (Environment.GetEnvironmentVariable("SAMPLETV_FOCUS") == "selftest")
+            Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(600), async () => await RunSelfTestAsync());
+    }
+
+    // XCUIRemote can't press gamepad buttons and the simulator's virtual controller needs its window, so the demo
+    // checks the mapping with a software controller: GameController's own extended gamepad, added to the service,
+    // its buttons set through Value. The same PressedChangedHandler path a paired controller takes.
+    async Task RunSelfTestAsync()
+    {
+        if (testing || gamepad is not TvGamepadService service)
+            return;
+        testing = true;
+        selfTest.Children.Clear();
+        var results = new List<(string Name, bool Ok, string Detail)>();
+        var seen = new List<TvGamepadButtonEventArgs>();
+        void Record(object? sender, TvGamepadButtonEventArgs e) => seen.Add(e);
+
+        var native = GCController.GetExtendedGamepadController();
+        var pad = native.ExtendedGamepad!;
+        gamepad.ButtonChanged += Record;
+        var controller = service.AddController(native);
+        results.Add(("Controller added", gamepad.Controllers.Any(c => c.Native.Handle == native.Handle), $"{controller.Name} · extended {controller.IsExtended}"));
+
+        (GCControllerButtonInput? Input, TvGamepadButton Button)[] map =
+        [
+            (pad.ButtonX, TvGamepadButton.X), (pad.ButtonY, TvGamepadButton.Y),
+            (pad.LeftShoulder, TvGamepadButton.LeftShoulder), (pad.RightShoulder, TvGamepadButton.RightShoulder),
+            (pad.LeftTrigger, TvGamepadButton.LeftTrigger), (pad.RightTrigger, TvGamepadButton.RightTrigger),
+            (pad.LeftThumbstickButton, TvGamepadButton.LeftThumbstick), (pad.RightThumbstickButton, TvGamepadButton.RightThumbstick),
+            (pad.ButtonOptions, TvGamepadButton.Options), (pad.ButtonMenu, TvGamepadButton.Menu),
+        ];
+
+        page = 0;
+        searchOpened = false;
+        RenderPages();
+        foreach (var (input, button) in map.Where(m => m.Input != null))
+        {
+            var before = seen.Count;
+            var held = await PressAsync(input!, () => gamepad.IsPressed(button));
+            var events = seen.Skip(before).Where(e => e.Button == button).ToList();
+            var ok = events.Count == 2 && events[0].IsPressed && !events[1].IsPressed && held && !gamepad.IsPressed(button);
+            results.Add(($"{button}", ok, $"{events.Count} events · down then up {ok} · IsPressed while held {held}"));
+        }
+
+        // the shortcuts: the Y press above opened search; R1 R1 L1 → shelf page 2 of 5
+        results.Add(("Y shortcut → search", searchOpened, searchLabel.Text));
+        page = 0;
+        RenderPages();
+        await PressAsync(pad.RightShoulder);
+        await PressAsync(pad.RightShoulder);
+        await PressAsync(pad.LeftShoulder);
+        results.Add(("R1 R1 L1 → shelf page 2", page == 1, pageLabel.Text));
+
+        service.RemoveController(native);
+        var afterRemove = seen.Count;
+        pad.ButtonX.Value = 1;
+        pad.ButtonX.Value = 0;
+        await Task.Delay(150);
+        gamepad.ButtonChanged -= Record;
+        results.Add(("Removed: no more events", seen.Count == afterRemove && gamepad.Controllers.All(c => c.Native.Handle != native.Handle), $"{seen.Count - afterRemove} events after removal"));
+
+        var passed = results.Count(r => r.Ok);
+        selfTest.Children.Add(SystemUi.StatusRow("Result", $"{passed} of {results.Count} passed", passed == results.Count ? StatusKind.Ok : StatusKind.Error));
+        foreach (var (name, ok, detail) in results)
+            selfTest.Children.Add(SystemUi.StatusRow(name, detail, ok ? StatusKind.Ok : StatusKind.Error));
+        selfTestPanel.IsVisible = true;
+        Console.WriteLine($"[Gamepad self-test] {passed}/{results.Count}: " + string.Join("; ", results.Select(r => $"{r.Name}={(r.Ok ? "ok" : "FAIL")}")));
+        testing = false;
+    }
+
+    // down, hold, up; returns what whileDown said while the button was held
+    static async Task<bool> PressAsync(GCControllerButtonInput input, Func<bool>? whileDown = null)
+    {
+        input.Value = 1;
+        await Task.Delay(120);
+        var held = whileDown?.Invoke() ?? true;
+        input.Value = 0;
+        await Task.Delay(120);
+        return held;
     }
 
     protected override void OnDisappearing()

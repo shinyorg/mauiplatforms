@@ -111,6 +111,11 @@ events.AddTvOS(tvOS => tvOS.OpenUrl((app, url) =>
 
 ### The extension project
 
+Trim the extension fully in Release (`<MtouchLink>Full</MtouchLink>`): a CoreCLR simulator build doesn't trim by
+default, and SampleTv's appex carried the whole BCL and an untrimmed `Microsoft.tvOS.dll`, 43 MB. Trimmed it is
+9.3 MB, 5 MB of that the runtime (`libcoreclr.dylib`), and the Home screen still loads its carousel. The model and
+`ShinyTopShelfProvider` are trim-safe (source-generated JSON, no reflection).
+
 A .NET app extension is a class library with `IsAppExtension`, referenced from the app with `IsAppExtension="true"`;
 the build embeds it as `MyApp.app/PlugIns/<name>.appex`. `samples/SampleTv.TopShelf` is a complete one:
 
@@ -182,9 +187,16 @@ On the tvOS 27.2 simulator, headless:
 - after `DidChange()`, the Home screen process (HeadBoard) launched the .NET extension and got its content back: the
   simulator log shows `loadTopShelfContentAndDelegateFlags call completed. content=<TVTopShelfCarouselContent ...; style: Details; itemsCount: 6>`.
 
-Not verified: how the Home screen draws it. The Top Shelf only shows while the app is in the top row, and there's no
-headless way to move it there or to press the remote. `simctl openurl shinytv://...` also stops at a system "Open in"
-confirmation that needs a remote press, so the `OpenUrl` → `LinkOpened` path was checked by parsing only.
+With the real-remote driver (`tools/tv-remote.sh`), on the Home screen itself (SampleTv is in the top row on a fresh
+simulator):
+
+- focusing SampleTv shows the carousel the system draws from the extension's content, the first item's preview video
+  playing behind the top row;
+- Up opens it full screen, Left/Right page through the six items, Select shows an item's details (title, summary,
+  genre, year, duration, HD and CC badges, "Rated TV-MA", Play and More Info);
+- Play there opens the app with `shinytv://play/nightmarket` (PineBoard logs the open request with that URL), and the
+  `top-shelf` demo shows `Last deep link: Play · nightmarket`. `openurl:shinytv://play/orbital` from the driver lands
+  the same way.
 
 ## Now Playing
 
@@ -227,6 +239,7 @@ public class PlayerViewModel(INowPlayingService nowPlaying)
 | `SkipInterval` | The skip forward / back step offered to the system (default 10 s). |
 | `Handle(command, handler)` | A handler for one command; dispose the result to remove it. |
 | `CommandReceived` | Every command, after the handlers. |
+| `KeepsAudioSessionActive`, `IsAudioSessionActive` | Keep the app the Now Playing app without a player of its own (below). |
 
 `NowPlayingInfo`: `Title`, `Artist`, `Series`, `ArtworkUrl`, `Duration`, `Elapsed`, `Rate`, `IsLiveStream`,
 `MediaType` (`Video`, `Audio`).
@@ -236,13 +249,35 @@ public class PlayerViewModel(INowPlayingService nowPlaying)
 command can't be carried out; the system is told it failed. With no handler and no listener a command reports "no
 actionable item".
 
+### Being the Now Playing app without a player
+
+tvOS lists an app as Now Playing only while it plays media through an active audio session. An app with its own
+`AVPlayer` has that already. One without (a demo, video drawn some other way) can turn on `KeepsAudioSessionActive`:
+while info is published the service keeps a playback `AVAudioSession` active and plays a silent, looping `AVPlayer`
+item (paused and resumed with `Rate`) in an active `MPNowPlayingSession`; the info and the remote commands then go
+through that session's own centers (`NowPlayingService.InfoCenter` is where the info went). `IsAudioSessionActive`
+says whether it's running.
+
+```csharp
+nowPlaying.KeepsAudioSessionActive = true;
+await nowPlaying.SetAsync(info with { MediaType = NowPlayingMediaType.Audio });
+```
+
 Notes:
 
-- tvOS shows an app in Control Center while it plays through an active audio session (AVPlayer does that). The
-  simulator log shows MediaRemote accepting the demo's info (`canBeNowPlayingApplication=YES`), and the demo reads
-  it back from `MPNowPlayingInfoCenter`, but Control Center itself wasn't opened (no headless remote).
+- tvOS draws the Control Center Now Playing tile for audio only. For a video, TVSystemUIService logs "Now playing
+  item has been confirmed as *not* 'audio-only'. Will reset now playing state": a video is expected to be on screen.
+  The demo switches between the two (Media: audio / video).
+- On the tvOS 27.2 simulator the tile doesn't appear even for audio, and Play/Pause from Control Center doesn't come
+  back as a command. With the demo's info published (MediaRemote holds title, artist, album, artwork and rate 1, and
+  TVSystemUIService picks the item up as audio-only) and the silent player verifiably playing (`rate=1`,
+  `timeControlStatus=Playing`, session active, route Speaker), TVSystemUIService still reports `playbackState:
+  Paused` and an empty Now Playing menu item, while mediaremoted times out loading the local output endpoint
+  (`loadLocalEndpointConnection ... Code=26 "The operation timed out"`). The same happens without the
+  `MPNowPlayingSession`, and with `AutomaticallyPublishesNowPlayingInfo`. So the simulator's MediaRemote never sees
+  the app as playing; a device is needed to see the tile and the system remote commands.
 - While the app is in front, the Siri Remote's Play/Pause reaches the app as a press (see `TvRemote`), not as a
-  remote command. The demo handles both.
+  remote command. The demo handles both (its log shows "Siri Remote · TogglePlayPause").
 
 ## Game controllers
 
@@ -310,5 +345,21 @@ TvGamepad.GetShortcuts(shelf).Add(new TvGamepadShortcut
 | `TvGamepadShortcut` | `Button`, `Command`, `CommandParameter`, `OnRelease` (fire on the way up). |
 | `TvGamepadShortcutCollection` | The element's shortcuts; listens only while the element is on screen. |
 
-The simulator shows its virtual controller as "Gamepad (MFi), extended gamepad", so connection is verified headlessly;
-button presses aren't (no headless input).
+### Testing without a controller
+
+`TvGamepadService.AddController(GCController)` adds a controller the system didn't connect, and
+`RemoveController` takes it away. With GameController's software controller a test drives every button through the
+same `PressedChangedHandler` path a paired controller takes:
+
+```csharp
+var native = GCController.GetExtendedGamepadController();
+var controller = ((TvGamepadService)gamepad).AddController(native);
+native.ExtendedGamepad!.RightShoulder.Value = 1;   // ButtonChanged: RightShoulder down
+native.ExtendedGamepad!.RightShoulder.Value = 0;   // and up
+((TvGamepadService)gamepad).RemoveController(native);
+```
+
+XCUIRemote can't press gamepad buttons, `simctl` has no game controller input, and the simulator's virtual
+controller is driven from its window, so the `gamepad` demo's Self-test button (or `SAMPLETV_FOCUS=selftest`) does
+the above: every button down and up with `IsPressed` true while held, the Y shortcut opening search, R1 R1 L1 landing
+on shelf page 2, and no events after removal. It passes 14 of 14 on the tvOS 27.2 simulator.

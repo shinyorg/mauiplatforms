@@ -171,8 +171,10 @@ shelf.ItemSelected += (_, e) => Open((Show)e.Item!);
 
 Apple's TV app layout: many shelves in one `UICollectionView` with a compositional layout. Every `Shelf` is a
 horizontally scrolling section under its title, in its own card shape, and remembers its last focused card (moving
-down into a row lands there, not on the card geometrically nearest). An optional `Header` sits above the first
-shelf and scrolls with them.
+up or down into a row lands there, not on the card geometrically nearest, also when the row had scrolled far off
+screen). An optional `Header` sits above the first shelf and scrolls with them. The header is either all on screen
+or all gone, never cut in half; moving up into it scrolls it fully back in, and with a `HeroBanner` header the focus
+lands on the action last used (Play at first).
 
 `Shelf` (a `BindableObject`): `Title`, `ItemsSource`, `Shape`, `ItemMapper` (the stack's when null),
 `TitlesOnlyWhenFocused`, `RemainingItemsThreshold`, `RemainingItemsThresholdReachedCommand`,
@@ -216,7 +218,7 @@ description and an action row. Changing `Item` cross-fades the artwork and the t
 | `Eyebrow`, `Title`, `LogoImage`, `Metadata`, `Description`, `Image` | | Override the item's |
 | `EyebrowColor` | theme accent | |
 | `ContentPadding` | theme gutters | Space around the text |
-| `Actions` | | The views in the action row (`CaptionButton`s, Buttons...) |
+| `Actions` | | The views in the action row (`CaptionButton`s, Buttons...). Coming back to the row lands on the action last used |
 | `Advance()` | | Shows the next of `Items` |
 
 `ArtworkView` is the hero's artwork on its own: `Source`, `Aspect`, `KenBurns`, `CrossFadeDuration`.
