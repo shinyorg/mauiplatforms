@@ -28,6 +28,11 @@ static partial class TvAdaptedAreas
             case MediaPickerButton picker:
                 TvMediaPicker.Attach(picker);
                 break;
+
+            // the full-screen viewer (the photo strip's, or a tapped thumbnail's) keeps the focus; Menu closes it
+            case ImageViewer viewer:
+                TvImageViewers.Attach(viewer);
+                break;
         }
     }
 }
@@ -179,5 +184,52 @@ static class TvMotionIcons
                 return (VisualElement)element;
         }
         return icon;
+    }
+}
+
+/// <summary>
+/// Shiny's <see cref="ImageViewer"/> on Apple TV (also the viewer MediaPickerButton opens on a photo): while its
+/// full-screen overlay is up the focus stays in it (its close, previous / next and edit buttons) and Menu closes it,
+/// instead of the focus wandering to the page underneath and Menu leaving the app.
+/// </summary>
+static class TvImageViewers
+{
+    static readonly ConditionalWeakTable<ImageViewer, IDisposable?[]> Traps = new();
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "overlayGrid")]
+    static extern ref Grid Overlay(ImageViewer viewer);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "closeView")]
+    static extern ref View CloseView(ImageViewer viewer);
+
+    public static void Attach(ImageViewer viewer)
+    {
+        if (Traps.TryGetValue(viewer, out _))
+            return;
+        var slot = new IDisposable?[1];
+        Traps.Add(viewer, slot);
+        viewer.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != ImageViewer.IsOpenProperty.PropertyName)
+                return;
+            slot[0]?.Dispose();
+            slot[0] = null;
+            if (!viewer.IsOpen)
+                return;
+            // Shiny's close button is a 40pt phone glyph: grown for the sofa, about its top-right corner
+            var close = CloseView(viewer);
+            if (close != null && !close.IsSet(VisualElement.ScaleProperty))
+            {
+                close.AnchorX = 1;
+                close.AnchorY = 0;
+                close.Scale = 1.8;
+            }
+            // the overlay is in the page's layer (with its native view) by the time IsOpen reads true
+            slot[0] = TvFocusTrap.Activate(Overlay(viewer), () =>
+            {
+                viewer.IsOpen = false;
+                return true;
+            });
+        };
     }
 }
