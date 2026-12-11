@@ -553,9 +553,10 @@ public class ShelfStackHandler() : TvOSViewHandler<ShelfStack, TvShelfStackColle
 
     internal void SettleHeaderNow()
     {
+        // read the way that returns null once disconnected: this runs after a delay, by when the page may be gone
         var path = settlePath;
-        var view = PlatformView;
-        if (path == null || view == null)
+        var view = ((IElementHandler)this).PlatformView as TvShelfStackCollectionView;
+        if (path == null || view == null || view.Window == null)
             return;
 
         var offset = view.ContentOffset.Y;

@@ -39,6 +39,13 @@ public static class TvOSFocusSystem
     /// </summary>
     public static bool RequestFocus(UIView view)
     {
+        // Apply pending layout first: a collection view reloaded since its last layout pass (a page just built and
+        // shown) otherwise applies the reload in the middle of the focus update, when TVUIKit asks whether its cells
+        // can take focus, recycling the cell being focused, which UIKit treats as a fatal client bug
+        // ("The newly focused item ... is getting removed from the hierarchy"). The target is found after that, so it
+        // is never a cell the reload just threw away.
+        view.Window?.LayoutIfNeeded();
+
         var target = FindFocusable(view);
         if (target?.Window?.RootViewController is not Handlers.ThemeAwareViewController root)
             return false;
