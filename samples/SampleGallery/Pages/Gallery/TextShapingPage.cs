@@ -8,6 +8,20 @@ public class TextShapingPage : SpecimenPage
 {
 	public TextShapingPage() : base("Text shaping", "Text is shaped with HarfBuzz and laid out with the Unicode Bidirectional Algorithm, so ligatures and kerning apply, Arabic letters join, Indic and Thai clusters form, and right-to-left text reads right to left, mixed with left-to-right words and numbers.")
 	{
+		Specimen("System font weights", "Apple's private system font names that MAUI apps set as FontFamily (.SFUI-Regular to .SFUI-Bold) give San Francisco at that weight; on other platforms they fall back to the default font. The last line is FontAttributes Bold.",
+			new VerticalStackLayout
+			{
+				Spacing = 4,
+				Children =
+				{
+					new Label { Text = ".SFUI-Regular: Projects", FontSize = 20, FontFamily = ".SFUI-Regular" },
+					new Label { Text = ".SFUI-Medium: Projects", FontSize = 20, FontFamily = ".SFUI-Medium" },
+					new Label { Text = ".SFUI-SemiBold: Projects", FontSize = 20, FontFamily = ".SFUI-SemiBold" },
+					new Label { Text = ".SFUI-Bold: Projects", FontSize = 20, FontFamily = ".SFUI-Bold" },
+					new Label { Text = "FontAttributes Bold: Projects", FontSize = 20, FontAttributes = FontAttributes.Bold },
+				},
+			});
+
 		Specimen("Ligatures and kerning", "The fonts' own ligatures (fi, fl, ffi) and kerning pairs (AV, To, Wa), from their OpenType tables.",
 			new VerticalStackLayout
 			{
