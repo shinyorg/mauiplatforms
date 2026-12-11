@@ -18,7 +18,8 @@ namespace Microsoft.Maui.Platform.TvOS.Handlers;
 /// Supports LinearItemsLayout (vertical or horizontal) and GridItemsLayout with spacing,
 /// single and multiple selection with the "Selected" and "Focused" visual states,
 /// DataTemplateSelector, EmptyView, ScrollTo, Scrolled and RemainingItemsThreshold.
-/// Grouping, headers and footers are not supported yet.
+/// A grouped source (IsGrouped) shows each group's GroupHeaderTemplate (not a focus stop) followed by its items.
+/// Group footers and the collection's own header and footer are not supported yet.
 /// </summary>
 public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UICollectionView>
 {
@@ -27,6 +28,8 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
         {
             [nameof(ItemsView.ItemsSource)] = MapItemsSource,
             [nameof(ItemsView.ItemTemplate)] = MapItemTemplate,
+            [nameof(GroupableItemsView.IsGrouped)] = MapItemsSource,
+            [nameof(GroupableItemsView.GroupHeaderTemplate)] = MapItemTemplate,
             [nameof(StructuredItemsView.ItemsLayout)] = MapItemsLayout,
             [nameof(StructuredItemsView.ItemSizingStrategy)] = MapItemTemplate,
             [nameof(SelectableItemsView.SelectionMode)] = MapSelection,
@@ -52,6 +55,7 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
     const string SupplementaryId = "MauiTvOSSupplementary";
 
     readonly List<object?> _items = new();
+    readonly List<INotifyCollectionChanged> _observedGroups = new();
     readonly Dictionary<int, CGSize> _sizeCache = new();
     readonly Dictionary<DataTemplate, View> _sizingViews = new();
     INotifyCollectionChanged? _observableSource;
@@ -161,8 +165,7 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
 
         if (VirtualView.ItemsSource is IEnumerable source)
         {
-            foreach (var item in source)
-                _items.Add(item);
+            Fill(source);
 
             if (source is INotifyCollectionChanged observable)
             {
@@ -183,12 +186,10 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
     {
         // Reload rather than patch: the source is small enough on a TV, and it keeps the
         // snapshot, size cache and cells consistent whatever the change was.
+        var anchor = VisibleAnchor();
         _items.Clear();
-        if (sender is IEnumerable source)
-        {
-            foreach (var item in source)
-                _items.Add(item);
-        }
+        if (VirtualView.ItemsSource is IEnumerable source)
+            Fill(source);
 
         _thresholdReachedAt = -1;
         ClearSizing();
@@ -196,6 +197,43 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
         UpdateUniformSize();
         UpdateEmptyView();
         VirtualView.InvalidateMeasure();
+        RestoreAnchor(anchor);
+    }
+
+    /// <summary>
+    /// ItemsUpdatingScrollMode.KeepItemsInView (MAUI's default): the first item on screen and how far it sits from the
+    /// top (or left) edge, so items added before it (a list paging backwards) don't push it out of view.
+    /// </summary>
+    (object Item, nfloat Offset)? VisibleAnchor()
+    {
+        if (VirtualView.ItemsUpdatingScrollMode != ItemsUpdatingScrollMode.KeepItemsInView || _items.Count == 0)
+            return null;
+        var first = PlatformView.IndexPathsForVisibleItems
+            .Select(p => (int)p.Item)
+            .Where(i => i < _items.Count && _items[i] is not GroupHeaderItem && _items[i] != null)
+            .OrderBy(i => i)
+            .Select(i => (int?)i)
+            .FirstOrDefault();
+        if (first is not int index || PlatformView.GetLayoutAttributesForItem(NSIndexPath.FromItemSection(index, 0)) is not { } attributes)
+            return null;
+        var offset = IsHorizontal ? attributes.Frame.X - PlatformView.ContentOffset.X : attributes.Frame.Y - PlatformView.ContentOffset.Y;
+        return (_items[index]!, offset);
+    }
+
+    void RestoreAnchor((object Item, nfloat Offset)? anchor)
+    {
+        if (anchor is not { } kept)
+            return;
+        var index = _items.IndexOf(kept.Item);
+        if (index < 0)
+            return;
+        PlatformView.LayoutIfNeeded();
+        if (PlatformView.GetLayoutAttributesForItem(NSIndexPath.FromItemSection(index, 0)) is not { } attributes)
+            return;
+        var current = PlatformView.ContentOffset;
+        PlatformView.ContentOffset = IsHorizontal
+            ? new CGPoint(Math.Max(-PlatformView.AdjustedContentInset.Left, attributes.Frame.X - kept.Offset), current.Y)
+            : new CGPoint(current.X, Math.Max(-PlatformView.AdjustedContentInset.Top, attributes.Frame.Y - kept.Offset));
     }
 
     void UnsubscribeCollection()
@@ -205,11 +243,59 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
             _observableSource.CollectionChanged -= OnCollectionChanged;
             _observableSource = null;
         }
+        UnobserveGroups();
     }
+
+    void UnobserveGroups()
+    {
+        foreach (var group in _observedGroups)
+            group.CollectionChanged -= OnCollectionChanged;
+        _observedGroups.Clear();
+    }
+
+    /// <summary>The items in display order: a grouped source is flattened to each group's header, then its items.</summary>
+    void Fill(IEnumerable source)
+    {
+        UnobserveGroups();
+        if (!VirtualView.IsGrouped)
+        {
+            foreach (var item in source)
+                _items.Add(item);
+            return;
+        }
+
+        foreach (var group in source)
+        {
+            _items.Add(new GroupHeaderItem(group));
+            if (group is IEnumerable children && group is not string)
+            {
+                foreach (var child in children)
+                    _items.Add(child);
+            }
+            if (group is INotifyCollectionChanged observable)
+            {
+                observable.CollectionChanged += OnCollectionChanged;
+                _observedGroups.Add(observable);
+            }
+        }
+    }
+
+    /// <summary>A group's header row in a grouped source; its view is bound to the group.</summary>
+    internal sealed class GroupHeaderItem(object? group)
+    {
+        public object? Group { get; } = group;
+    }
+
+    /// <summary>What an item's view is bound to: the item, or a header row's group.</summary>
+    internal static object? ContextOf(object? item) => item is GroupHeaderItem header ? header.Group : item;
+
+    /// <summary>The position of display row <paramref name="index"/> among the items alone (group headers skipped).</summary>
+    int ItemIndexOf(int index) =>
+        index < 0 ? index : index - _items.Take(Math.Min(index, _items.Count)).Count(i => i is GroupHeaderItem);
 
     internal DataTemplate? TemplateFor(object? item)
     {
-        var template = VirtualView.ItemTemplate;
+        var template = item is GroupHeaderItem ? VirtualView.GroupHeaderTemplate : VirtualView.ItemTemplate;
         if (template is DataTemplateSelector selector)
             return selector.SelectTemplate(item, VirtualView);
         return template;
@@ -218,8 +304,8 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
     internal View CreateItemView(object? item, DataTemplate? template)
     {
         View view = template?.CreateContent() as View
-            ?? new Label { Text = item?.ToString() ?? string.Empty, FontSize = 29, Padding = new Thickness(24, 16) };
-        view.BindingContext = item;
+            ?? new Label { Text = ContextOf(item)?.ToString() ?? string.Empty, FontSize = 29, Padding = new Thickness(24, 16) };
+        view.BindingContext = ContextOf(item);
         VirtualView.AddLogicalChild(view);
         return view;
     }
@@ -374,7 +460,7 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
             view.ToTvOSPlatform(MauiContext!);
             _sizingViews[template] = view;
         }
-        view.BindingContext = item;
+        view.BindingContext = ContextOf(item);
         return view;
     }
 
@@ -463,7 +549,7 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
 
     internal void ItemActivated(int index, MauiCollectionCell cell)
     {
-        if (index < 0 || index >= _items.Count)
+        if (index < 0 || index >= _items.Count || _items[index] is GroupHeaderItem)
             return;
 
         var item = _items[index];
@@ -620,6 +706,10 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
     void OnScrollToRequested(object? sender, ScrollToRequestEventArgs e)
     {
         var index = e.Mode == ScrollToMode.Position ? e.Index : _items.IndexOf(e.Item);
+
+        // grouped: scrolling to a group lands on its header row
+        if (index < 0 && VirtualView.IsGrouped)
+            index = _items.FindIndex(i => i is GroupHeaderItem header && (Equals(header.Group, e.Item) || Equals(header.Group, e.Group)));
         if (index < 0 || index >= _items.Count)
             return;
 
@@ -649,7 +739,9 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
     internal void Scrolled()
     {
         var offset = PlatformView.ContentOffset;
-        var visible = PlatformView.IndexPathsForVisibleItems.Select(p => (int)p.Item).DefaultIfEmpty(-1).ToArray();
+        // grouped: the indexes count items only, as on iOS
+        var visible = PlatformView.IndexPathsForVisibleItems.Select(p => (int)p.Item).Where(i => !(i < _items.Count && _items[i] is GroupHeaderItem))
+            .Select(ItemIndexOf).OrderBy(i => i).DefaultIfEmpty(-1).ToArray();
         VirtualView.SendScrolled(new ItemsViewScrolledEventArgs
         {
             HorizontalOffset = offset.X,
@@ -705,7 +797,9 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
 
         public FlowDelegate(CollectionViewHandler handler) => _handler = new(handler);
 
-        public override bool CanFocusItem(UICollectionView collectionView, NSIndexPath indexPath) => true;
+        // a group's header row is a label, not a stop
+        public override bool CanFocusItem(UICollectionView collectionView, NSIndexPath indexPath) =>
+            !_handler.TryGetTarget(out var handler) || indexPath.Item >= handler._items.Count || handler._items[(int)indexPath.Item] is not GroupHeaderItem;
 
         public override void ItemSelected(UICollectionView collectionView, NSIndexPath indexPath)
         {
@@ -786,7 +880,7 @@ public class MauiCollectionCell : UICollectionViewCell
         }
         else
         {
-            MauiView.BindingContext = item;
+            MauiView.BindingContext = CollectionViewHandler.ContextOf(item);
         }
         SetNeedsLayout();
     }

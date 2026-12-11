@@ -8,7 +8,7 @@ namespace Sample.Gallery.Adapted;
 
 /// <summary>
 /// Shiny's scheduling views on Apple TV: a month calendar of premieres, a day agenda and a Gantt chart of a
-/// production plan. Days, events and tasks are focus stops.
+/// production plan, and a scrolling list of upcoming events. Days, events and tasks are focus stops.
 /// </summary>
 public class AdaptedSchedulePage : ContentPage
 {
@@ -16,7 +16,8 @@ public class AdaptedSchedulePage : ContentPage
     {
         Background = Theme.PageBackground;
         var status = Theme.Caption("Select a day, an event or a task");
-        var provider = new Premieres(e => status.Text = $"Event: {e.Title}", d => status.Text = $"Day: {d:dddd, MMM d}");
+        var listStatus = Theme.Caption("Select an event in the list");
+        var provider = new Premieres(e => status.Text = listStatus.Text = $"Event: {e.Title}", d => status.Text = $"Day: {d:dddd, MMM d}");
 
         var calendar = new SchedulerCalendarView
         {
@@ -32,7 +33,6 @@ public class AdaptedSchedulePage : ContentPage
             Provider = provider,
             SelectedDate = DateOnly.FromDateTime(DateTime.Today),
             DaysToShow = 1,
-            ShowCarouselDatePicker = false,
             HeightRequest = 620,
             WidthRequest = 700,
             HorizontalOptions = LayoutOptions.Start,
@@ -62,6 +62,15 @@ public class AdaptedSchedulePage : ContentPage
         };
         gantt.TaskTapped += (_, e) => status.Text = $"Task: {e.Task.Name}";
 
+        var list = new SchedulerCalendarListView
+        {
+            Provider = provider,
+            SelectedDate = DateOnly.FromDateTime(DateTime.Today),
+            HeightRequest = 520,
+            WidthRequest = 900,
+            HorizontalOptions = LayoutOptions.Start,
+        };
+
         Content = new ScrollView
         {
             Content = new VerticalStackLayout
@@ -70,7 +79,7 @@ public class AdaptedSchedulePage : ContentPage
                 Spacing = 28,
                 Children =
                 {
-                    AdaptedDemo.Header("SHINY ON APPLE TV", "Calendar, agenda & Gantt", "Move between days and events with the remote; Select picks one."),
+                    AdaptedDemo.Header("SHINY ON APPLE TV", "Calendar, agenda, Gantt & list", "Select picks a day and offers its events, or opens an event; Right / Left open and close a Gantt summary and scroll its timeline."),
                     status,
                     new HorizontalStackLayout
                     {
@@ -83,6 +92,9 @@ public class AdaptedSchedulePage : ContentPage
                     },
                     AdaptedDemo.Section("GanttView"),
                     gantt,
+                    AdaptedDemo.Section("SchedulerCalendarListView"),
+                    listStatus,
+                    list,
                 },
             },
         };

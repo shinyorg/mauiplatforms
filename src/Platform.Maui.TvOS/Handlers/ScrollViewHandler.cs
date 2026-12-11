@@ -17,8 +17,40 @@ public partial class ScrollViewHandler : TvOSViewHandler<IScrollView, UIScrollVi
             [nameof(IContentView.Content)] = MapContent,
         };
 
-    public ScrollViewHandler() : base(Mapper)
+    public static readonly CommandMapper<IScrollView, ScrollViewHandler> CommandMapper =
+        new(ViewCommandMapper)
+        {
+            [nameof(IScrollView.RequestScrollTo)] = MapRequestScrollTo,
+        };
+
+    public ScrollViewHandler() : base(Mapper, CommandMapper)
     {
+    }
+
+    /// <summary>ScrollToAsync: moves the content offset (clamped to the content) and completes when the scroll ends.</summary>
+    public static void MapRequestScrollTo(ScrollViewHandler handler, IScrollView scrollView, object? args)
+    {
+        if (args is not ScrollToRequest request || handler.PlatformView is not { } platform)
+            return;
+
+        var maxX = Math.Max(0, (double)(platform.ContentSize.Width - platform.Bounds.Width));
+        var maxY = Math.Max(0, (double)(platform.ContentSize.Height - platform.Bounds.Height));
+        var target = new CGPoint(Math.Clamp(request.HorizontalOffset, 0, maxX), Math.Clamp(request.VerticalOffset, 0, maxY));
+        var moves = Math.Abs((double)(target.X - platform.ContentOffset.X)) > 0.5 || Math.Abs((double)(target.Y - platform.ContentOffset.Y)) > 0.5;
+        platform.SetContentOffset(target, !request.Instant && moves);
+        if (request.Instant || !moves)
+        {
+            handler.ReportOffset();
+            scrollView.ScrollFinished();
+        }
+    }
+
+    void ReportOffset()
+    {
+        if (VirtualView is not { } view || PlatformView is not { } platform)
+            return;
+        view.HorizontalOffset = platform.ContentOffset.X;
+        view.VerticalOffset = platform.ContentOffset.Y;
     }
 
     protected override UIScrollView CreatePlatformView()
@@ -31,24 +63,19 @@ public partial class ScrollViewHandler : TvOSViewHandler<IScrollView, UIScrollVi
         base.ConnectHandler(platformView);
         platformView.Scrolled += OnScrolled;
         platformView.DecelerationEnded += OnDecelerationEnded;
+        platformView.ScrollAnimationEnded += OnDecelerationEnded;
     }
 
     protected override void DisconnectHandler(UIScrollView platformView)
     {
         platformView.Scrolled -= OnScrolled;
         platformView.DecelerationEnded -= OnDecelerationEnded;
+        platformView.ScrollAnimationEnded -= OnDecelerationEnded;
         base.DisconnectHandler(platformView);
     }
 
-    // Reports the offset to MAUI as iOS does (ScrollX / ScrollY and the Scrolled event): the focus engine scrolls the
-    // view as the focus moves, and anything placed over the page from it (a suggestion list, a tooltip) reads them
-    void OnScrolled(object? sender, EventArgs e)
-    {
-        if (VirtualView == null || sender is not UIScrollView scroll)
-            return;
-        VirtualView.HorizontalOffset = (double)scroll.ContentOffset.X;
-        VirtualView.VerticalOffset = (double)scroll.ContentOffset.Y;
-    }
+    // ScrollX / ScrollY and the Scrolled event follow the offset (the focus engine scrolls too)
+    void OnScrolled(object? sender, EventArgs e) => ReportOffset();
 
     void OnDecelerationEnded(object? sender, EventArgs e)
     {
