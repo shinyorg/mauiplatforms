@@ -133,6 +133,15 @@ public sealed class MgSceneDelegate : UIResponder, IUIWindowSceneDelegate
 		}
 	}
 
+	// The scene's traits changed (the system's light/dark setting among them). The window's view controller hears of
+	// a change only while the window follows the system; with Application.UserAppTheme set, its style is overridden.
+	[Export("windowScene:didUpdateCoordinateSpace:interfaceOrientation:traitCollection:")]
+	public void DidUpdateCoordinateSpace(UIWindowScene windowScene, IUICoordinateSpace previousCoordinateSpace, UIInterfaceOrientation previousInterfaceOrientation, UITraitCollection previousTraitCollection)
+	{
+		if (previousTraitCollection.UserInterfaceStyle != windowScene.TraitCollection.UserInterfaceStyle)
+			Host?.OnThemeChanged();
+	}
+
 	[Export("sceneDidDisconnect:")]
 	public void DidDisconnect(UIScene scene) => Host?.OnSceneDisconnected();
 
