@@ -4,6 +4,7 @@
 global using BackendPage = Microsoft.Maui.Platform.Skia.SkiaPage;
 global using BackendModalPresentationStyle = Microsoft.Maui.Platform.Skia.SkiaModalPresentationStyle;
 global using BackendSemanticProperties = Microsoft.Maui.Platform.Skia.SkiaSemanticProperties;
+global using BackendViewProperties = Microsoft.Maui.Platform.Skia.SkiaViewProperties;
 global using BackendLiveSetting = Microsoft.Maui.Platform.Skia.SkiaLiveSetting;
 global using BackendLandmark = Microsoft.Maui.Platform.Skia.SkiaLandmark;
 global using BackendAccessibility = Microsoft.Maui.Platform.Skia.SkiaAccessibility;

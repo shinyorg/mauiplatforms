@@ -4,6 +4,7 @@
 global using BackendPage = Microsoft.Maui.Platform.Impeller.ImpellerPage;
 global using BackendModalPresentationStyle = Microsoft.Maui.Platform.Impeller.ImpellerModalPresentationStyle;
 global using BackendSemanticProperties = Microsoft.Maui.Platform.Impeller.ImpellerSemanticProperties;
+global using BackendViewProperties = Microsoft.Maui.Platform.Impeller.ImpellerViewProperties;
 global using BackendLiveSetting = Microsoft.Maui.Platform.Impeller.ImpellerLiveSetting;
 global using BackendLandmark = Microsoft.Maui.Platform.Impeller.ImpellerLandmark;
 global using BackendAccessibility = Microsoft.Maui.Platform.Impeller.ImpellerAccessibility;

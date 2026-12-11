@@ -257,7 +257,7 @@ public class MgNavigationBar : MgView
 
 	Color? _barTextColor;
 
-	/// <summary>Draws the hairline under the bar (not on Android, where the Material Toolbar has none).</summary>
+	/// <summary>Draws the hairline under the bar (where the theme's <see cref="MgControlStyle.NavigationBarSeparator"/> asks for one).</summary>
 	public bool ShowSeparator { get; set; } = true;
 
 	protected override bool HitTestSelf(Point point) => true;
@@ -371,7 +371,7 @@ public class MgNavigationBar : MgView
 		{
 			Leading.Frame = new Rect(Place(left, 48), top + (height - 48) / 2, 48, 48);
 			// Material's Toolbar starts the title 72 from the start after a navigation button (contentInsetStartWithNavigation).
-			left = Math.Max(left + 52, OperatingSystem.IsAndroid() ? 72 : 0);
+			left = Math.Max(left + 52, MgTheme.Current.Controls.NavigationBarTitleInsetWithButton);
 		}
 		else
 		{
@@ -416,8 +416,7 @@ public class MgNavigationBar : MgView
 		// The strip under the status bar, in the host's color (Android: colorPrimary, as MAUI's AppBarLayout draws it).
 		if (SafeInsets.Top > 0 && Root?.StatusBarColor is { } statusBar)
 			canvas.DrawRect(0, 0, (float)Width, (float)SafeInsets.Top, new RenderPaint { Color = statusBar });
-		// Android's Material Toolbar draws no line under the bar.
-		if (ShowSeparator && !OperatingSystem.IsAndroid())
+		if (ShowSeparator && theme.Controls.NavigationBarSeparator)
 		{
 			var line = new RenderPaint { Color = theme.Outline.WithOpacity(0.6) };
 			canvas.DrawRect(0, (float)Height - 1, (float)Width, 1, line);

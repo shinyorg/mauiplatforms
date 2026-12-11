@@ -42,6 +42,12 @@ public sealed record ImpellerTheme
 	/// </summary>
 	public ImpellerFlyoutItemStyle FlyoutItem { get; init; } = new();
 
+	/// <summary>
+	/// The look of the CheckBox, Switch and navigation bar. The built-in themes use the native controls' look on iOS
+	/// (a round check box, a UISwitch) and the Material look, placed as on Android, elsewhere (<see cref="ImpellerControlStyle.For"/>).
+	/// </summary>
+	public ImpellerControlStyle Controls { get; init; } = new();
+
 	public static ImpellerTheme Light { get; set; } = new()
 	{
 		Background = RenderColor.Parse("#FEFBFF"),
@@ -56,6 +62,7 @@ public sealed record ImpellerTheme
 		Error = RenderColor.Parse("#B3261E"),
 		Scrim = new RenderColor(0, 0, 0, 0x66),
 		FlyoutItem = ImpellerFlyoutItemStyle.For(ImpellerFlyoutItemStyle.CurrentLook, dark: false),
+		Controls = ImpellerControlStyle.For(ImpellerControlStyle.CurrentLook, dark: false),
 	};
 
 	public static ImpellerTheme Dark { get; set; } = new()
@@ -72,6 +79,7 @@ public sealed record ImpellerTheme
 		Error = RenderColor.Parse("#F2B8B5"),
 		Scrim = new RenderColor(0, 0, 0, 0x99),
 		FlyoutItem = ImpellerFlyoutItemStyle.For(ImpellerFlyoutItemStyle.CurrentLook, dark: true),
+		Controls = ImpellerControlStyle.For(ImpellerControlStyle.CurrentLook, dark: true),
 	};
 
 	/// <summary>The theme the system asks for (reported by the host).</summary>
@@ -100,6 +108,7 @@ public sealed record ImpellerTheme
 		Error = RenderColor.Parse("#8C0009"),
 		Scrim = new RenderColor(0, 0, 0, 0xB3),
 		FlyoutItem = ImpellerFlyoutItemStyle.For(ImpellerFlyoutItemStyle.CurrentLook, dark: false, highContrast: true),
+		Controls = ImpellerControlStyle.For(ImpellerControlStyle.CurrentLook, dark: false, highContrast: true),
 		FocusRingWidth = 3,
 	};
 
@@ -118,6 +127,7 @@ public sealed record ImpellerTheme
 		Error = RenderColor.Parse("#FFD2CC"),
 		Scrim = new RenderColor(0, 0, 0, 0xCC),
 		FlyoutItem = ImpellerFlyoutItemStyle.For(ImpellerFlyoutItemStyle.CurrentLook, dark: true, highContrast: true),
+		Controls = ImpellerControlStyle.For(ImpellerControlStyle.CurrentLook, dark: true, highContrast: true),
 		FocusRingWidth = 3,
 	};
 

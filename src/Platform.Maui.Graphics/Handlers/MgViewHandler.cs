@@ -53,6 +53,8 @@ public static class MgViewHandler
 		// Keyboard Tab order (MgSemanticProperties.TabIndex / IsTabStop: MAUI 11 has no TabIndex of its own).
 		["MgTabIndex"] = MapTabOrder,
 		["MgIsTabStop"] = MapTabOrder,
+		// The drawn frame of a text field or picker (MgViewProperties.ShowFrame).
+		["MgShowFrame"] = MapShowFrame,
 		[nameof(IView.AutomationId)] = MapAutomationId,
 		[nameof(IView.Shadow)] = MapShadow,
 		[nameof(IView.InputTransparent)] = MapInputTransparent,
@@ -101,6 +103,12 @@ public static class MgViewHandler
 			return;
 		node.TabIndex = MgSemanticProperties.GetTabIndex(bindable);
 		node.IsTabStop = MgSemanticProperties.GetIsTabStop(bindable);
+	}
+
+	public static void MapShowFrame(IViewHandler handler, IView view)
+	{
+		if (Node(handler) is { } node && view is MauiControls.BindableObject bindable)
+			MgViewProperties.ApplyShowFrame(bindable, node);
 	}
 
 	static MgView? Node(IViewHandler handler) => (handler as IMgViewHandler)?.Node;

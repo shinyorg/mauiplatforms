@@ -60,7 +60,7 @@ public class ControlsPage : ContentPage
 					new Label { Text = "Interactive Controls", FontSize = 24, FontAttributes = FontAttributes.Bold },
 					new BoxView { HeightRequest = 2, Color = Colors.DodgerBlue },
 
-#if SKIA
+#if DRAWN
 					// The platform's look and placement of switches, check boxes and frameless fields
 					SectionHeader("Platform look"),
 					BuildPlatformLookDemo(),
@@ -164,10 +164,10 @@ public class ControlsPage : ContentPage
 
 	static BoxView Separator() => new() { HeightRequest = 1, Color = Colors.LightGray };
 
-#if SKIA
+#if DRAWN
 	// A switch in a slot wider than itself (placed as the platform's switch places it: at the start on iOS, at the end
 	// on Android), check boxes and switches in both states, and a picker and an entry inside an outlined container that
-	// turn their own frame off (SkiaViewProperties.ShowFrame, a Skia-only property).
+	// turn their own frame off (the drawn backends' ViewProperties.ShowFrame).
 	static View BuildPlatformLookDemo()
 	{
 		var grid = new Grid
@@ -203,9 +203,9 @@ public class ControlsPage : ContentPage
 		}, 1, 2);
 
 		var picker = new Picker { Title = "Frameless picker", ItemsSource = new[] { "Low", "Medium", "High" } };
-		Microsoft.Maui.Platform.Skia.SkiaViewProperties.SetShowFrame(picker, false);
+		BackendViewProperties.SetShowFrame(picker, false);
 		var entry = new Entry { Placeholder = "Frameless entry" };
-		Microsoft.Maui.Platform.Skia.SkiaViewProperties.SetShowFrame(entry, false);
+		BackendViewProperties.SetShowFrame(entry, false);
 		var outlined = new VerticalStackLayout
 		{
 			Spacing = 0,
