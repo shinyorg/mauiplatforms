@@ -55,6 +55,25 @@ public sealed class ImpellerRoot : ImpellerView
 	/// <summary>The MAUI window shown here.</summary>
 	public IWindow? VirtualWindow { get; set; }
 
+	RenderColor? _statusBarColor;
+
+	/// <summary>
+	/// The color a page's navigation bar draws in the part of it under the system status bar, set by a host whose
+	/// native MAUI apps color that strip (Android: the theme's colorPrimary, the AppBarLayout's background). A flyout
+	/// and its scrim cover it, as they cover the native app bar; a page without a navigation bar shows its own content.
+	/// </summary>
+	public RenderColor? StatusBarColor
+	{
+		get => _statusBarColor;
+		set
+		{
+			if (_statusBarColor == value)
+				return;
+			_statusBarColor = value;
+			InvalidateVisual();
+		}
+	}
+
 	public ImpellerView? FocusedView { get; private set; }
 
 	/// <summary>True after keyboard navigation, false after a click: controls draw focus rings only when it is set.</summary>
