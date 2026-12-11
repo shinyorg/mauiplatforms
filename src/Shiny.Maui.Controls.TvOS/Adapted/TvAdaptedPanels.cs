@@ -155,8 +155,9 @@ static class TvPanels
             return;
 
         // a panel's content gets its native views as it opens: trapped any sooner, the trap finds nothing to focus
-        // and parks the focus on a stand-in. Menu works from the start.
-        var pending = new PendingTrap();
+        // and parks the focus on a stand-in. Until the trap takes over, a Menu catcher closes the panel (Menu pressed
+        // right after Select would otherwise leave the app).
+        var pending = new PendingTrap { Catcher = TvMenuCatcher.Catch(close) };
         Traps.Add(view, pending);
         view.Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(120), () =>
         {
@@ -167,17 +168,21 @@ static class TvPanels
                 close();
                 return true;
             });
+            pending.Catcher?.Dispose();
+            pending.Catcher = null;
         });
     }
 
     sealed class PendingTrap : IDisposable
     {
         public IDisposable? Trap;
+        public IDisposable? Catcher;
         public bool Released;
 
         public void Dispose()
         {
             Released = true;
+            Catcher?.Dispose();
             Trap?.Dispose();
         }
     }
@@ -188,6 +193,41 @@ static class TvPanels
             return;
         Traps.Remove(view);
         trap.Dispose();
+    }
+}
+
+/// <summary>
+/// Takes Menu at the root (a press no focused view took) and runs an action instead of leaving the app, for the moment
+/// between a panel opening and its focus trap starting.
+/// </summary>
+sealed class TvMenuCatcher : IDisposable
+{
+    readonly Action onMenu;
+    bool disposed;
+
+    TvMenuCatcher(Action onMenu)
+    {
+        this.onMenu = onMenu;
+        TvRemote.Pressed += OnPressed;
+    }
+
+    public static IDisposable Catch(Action onMenu) => new TvMenuCatcher(onMenu);
+
+    void OnPressed(object? sender, RemoteButtonEventArgs e)
+    {
+        if (disposed || e.Button != RemoteButton.Menu)
+            return;
+        e.Handled = true;
+        if (e.IsDown)
+            onMenu();
+    }
+
+    public void Dispose()
+    {
+        if (disposed)
+            return;
+        disposed = true;
+        TvRemote.Pressed -= OnPressed;
     }
 }
 
@@ -224,6 +264,7 @@ static class TvWalkthroughs
     sealed class Run
     {
         public IDisposable? Trap;
+        public IDisposable? Catcher;
         public TooltipBubble? Callout;
         public Layout? Layer;
     }
@@ -247,7 +288,12 @@ static class TvWalkthroughs
         };
         // each step rebuilds what the callout shows: size it, then put the focus on Next once it is visible
         tour.StepChanged += (_, _) => tour.Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(50), () => Step(tour, run));
-        tour.Started += (_, _) => tour.Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(50), () => Step(tour, run));
+        tour.Started += (_, _) =>
+        {
+            // until the callout is up and trapped, Menu skips the tour rather than leaving the app
+            run.Catcher ??= TvMenuCatcher.Catch(tour.Skip);
+            tour.Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(50), () => Step(tour, run));
+        };
     }
 
     static void Step(Walkthrough tour, Run run)
@@ -287,6 +333,8 @@ static class TvWalkthroughs
             tour.Skip();
             return true;
         });
+        run.Catcher?.Dispose();
+        run.Catcher = null;
         FocusNext(tour, 0);
     }
 
@@ -348,6 +396,8 @@ static class TvWalkthroughs
 
     static void End(Run run)
     {
+        run.Catcher?.Dispose();
+        run.Catcher = null;
         run.Trap?.Dispose();
         run.Trap = null;
         run.Callout = null;
