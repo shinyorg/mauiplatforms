@@ -91,6 +91,9 @@ xcrun simctl launch booted org.shiny.impeller.sample      # SIMCTL_CHILD_IMPELLE
 
 Environment variables on the macOS executable:
 - `IMPELLER_PAGE="Page title"`: open a gallery page at launch.
+- `IMPELLER_MODAL=popup` (with `IMPELLER_PAGE="Modal Pages"`): push one of that page's modals when it opens: `popup`
+  (transparent page), `translucent` (50% black page), `dialog`, `full` or `stacked` (SKIA_MODAL and MG_MODAL on the
+  other drawn samples, `?maui-gallery-modal=` on the web heads).
 - `IMPELLER_WINDOW_SHOT=/tmp/w.png`: capture the window after 4 seconds (add `IMPELLER_QUIT=1` to quit afterwards).
 - `IMPELLER_TOUR=/tmp/tour`: open every page, capture each window to a PNG and log backend errors after `[tour] <page>`.
 
