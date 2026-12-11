@@ -14,7 +14,8 @@ namespace Shiny.Maui.Controls.TvOS;
 /// </summary>
 /// <remarks>
 /// A layer takes user interaction only while something in it takes input - a dialog's buttons or text field, a
-/// snackbar's action. Confetti, the progress line and plain toasts never do.
+/// snackbar's action, a floating toolbar's tappable items. Confetti, the progress line, plain toasts and tooltip
+/// bubbles (which never take the focus on TV) don't.
 /// </remarks>
 static class TvOverlayLayers
 {
@@ -42,5 +43,18 @@ static class TvOverlayLayers
     }
 
     static bool TakesInput(Layout layer) =>
-        AdaptedTree.Descendants(layer).Any(e => e is Button or ImageButton or ShinyButton or InputView or SearchBar or Picker);
+        AdaptedTree.Descendants(layer).Any(e => e is Button or ImageButton or ShinyButton or InputView or SearchBar or Picker || IsTappable(e));
+
+    // a tappable view the user can reach (a toolbar item); a tooltip bubble's tap and Shiny's full-page catchers
+    // (BoxViews) are not focus stops on TV
+    static bool IsTappable(Element element) =>
+        element is View { InputTransparent: false } view and not BoxView and not TooltipBubble &&
+        view.GestureRecognizers.OfType<TapGestureRecognizer>().Any() &&
+        !Ancestors(view).Any(a => a is TooltipBubble);
+
+    static IEnumerable<Element> Ancestors(Element element)
+    {
+        for (var parent = element.Parent; parent != null; parent = parent.Parent)
+            yield return parent;
+    }
 }

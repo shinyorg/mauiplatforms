@@ -87,7 +87,9 @@ public partial class ImageHandler : TvOSViewHandler<IImage, UIImageView>
                 break;
 
             case IFileImageSource { File: { Length: > 0 } fileName }:
-                PlatformView.Image = UIImage.FromBundle(fileName) ?? UIImage.FromFile(fileName);
+                // not in the bundle: an SF Symbol name ("play.fill"), the native icon set on tvOS, drawn in the label colour
+                PlatformView.Image = UIImage.FromBundle(fileName) ?? UIImage.FromFile(fileName)
+                    ?? UIImage.GetSystemImage(fileName, UIImageSymbolConfiguration.Create(64, UIImageSymbolWeight.Semibold))?.ApplyTintColor(UIColor.Label, UIImageRenderingMode.AlwaysOriginal);
                 imageSourcePart.UpdateIsLoading(false);
                 break;
 
