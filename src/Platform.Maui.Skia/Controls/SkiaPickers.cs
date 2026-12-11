@@ -108,21 +108,49 @@ public class SkiaPickerFieldView : SkiaView
 		}
 
 		var theme = SkiaTheme.Current;
-		using var shape = SkiaPaints.RoundRect(Bounds.Inflate(-0.5, -0.5), theme.CornerRadius);
-		using var fill = new SKPaint { IsAntialias = true, Color = theme.Surface };
+		var style = theme.Controls;
+		switch (style.PickerFrame)
+		{
+			case SkiaPickerFrame.Underline:
+				DrawUnderline(canvas, theme, style);
+				break;
+			case SkiaPickerFrame.RoundedRect:
+				DrawBox(canvas, theme, style, active: false);
+				break;
+			default:
+				DrawBox(canvas, theme, style, active: IsOpen || IsFocused);
+				break;
+		}
+	}
+
+	// A filled, outlined box; an active one (Outline only) gets a 2 wide primary outline.
+	void DrawBox(SKCanvas canvas, SkiaTheme theme, SkiaControlStyle style, bool active)
+	{
+		var radius = style.PickerCornerRadius ?? theme.CornerRadius;
+		var width = active ? 2 : style.PickerFrameWidth;
+		using var shape = SkiaPaints.RoundRect(Bounds.Inflate(-width / 2, -width / 2), radius);
+		using var fill = new SKPaint { IsAntialias = true, Color = style.PickerFill ?? theme.Surface };
 		if (Background is not null && !Background.IsNullOrEmpty())
 			SkiaPaints.Apply(fill, Background, Bounds);
 		canvas.DrawRoundRect(shape, fill);
-		var active = IsOpen || IsFocused;
 		using var outline = new SKPaint
 		{
 			IsAntialias = true,
 			Style = SKPaintStyle.Stroke,
-			StrokeWidth = active ? 2 : 1,
-			Color = active ? theme.Primary : IsPointerOver ? theme.OnSurfaceMuted : theme.Outline,
+			StrokeWidth = width,
+			Color = active ? theme.Primary : IsPointerOver && style.PickerFrame == SkiaPickerFrame.Outline ? theme.OnSurfaceMuted : style.PickerFrameColor ?? theme.Outline,
 		};
-		using var ring = SkiaPaints.RoundRect(Bounds.Inflate(active ? -1 : -0.5, active ? -1 : -0.5), theme.CornerRadius);
-		canvas.DrawRoundRect(ring, outline);
+		canvas.DrawRoundRect(shape, outline);
+	}
+
+	// The Material EditText underline: inset 4 from the sides, 8 above the bottom; the app's Background fills the view under it.
+	void DrawUnderline(SKCanvas canvas, SkiaTheme theme, SkiaControlStyle style)
+	{
+		base.DrawBackground(canvas);
+		var active = IsOpen || IsFocused;
+		var height = active ? 2 : style.PickerFrameWidth;
+		using var line = new SKPaint { IsAntialias = true, Color = active ? theme.Primary : style.PickerFrameColor ?? theme.Outline };
+		canvas.DrawRect(4, (float)Height - 8 - height, (float)Math.Max(0, Width - 8), height, line);
 	}
 
 	protected override void OnDraw(SKCanvas canvas)

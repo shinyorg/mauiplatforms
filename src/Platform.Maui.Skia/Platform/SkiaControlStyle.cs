@@ -32,6 +32,23 @@ public enum SkiaSwitchShape
 	Cupertino,
 }
 
+/// <summary>How a picker field (Picker, DatePicker, TimePicker) draws its frame.</summary>
+public enum SkiaPickerFrame
+{
+	/// <summary>A box filled with the surface and outlined, the outline in the primary color while open or focused (the drawn look; WinUI's ComboBox).</summary>
+	Outline,
+	/// <summary>
+	/// UITextField's RoundedRect border, which MAUI's iOS MauiPicker, MauiDatePicker and MauiTimePicker use: an opaque
+	/// box with a hairline edge that doesn't change while the picker is open.
+	/// </summary>
+	RoundedRect,
+	/// <summary>
+	/// The Material EditText underline (abc_edit_text_material) under MAUI's Android pickers: no box, a line under the
+	/// text, thicker and in the primary color while open or focused. An app's Background fills the view under the line.
+	/// </summary>
+	Underline,
+}
+
 /// <summary>
 /// The look of the drawn CheckBox, Switch and navigation bar per platform: on iOS they follow the native UIKit controls
 /// (a round check box, a UISwitch), on Android and the other hosts the backend's Material look. A color left null falls
@@ -107,6 +124,26 @@ public sealed record SkiaControlStyle
 	/// </summary>
 	public double NavigationBarTitleInsetWithButton { get; init; }
 
+	// ── Picker field ────────────────────────────────────────────────────────
+
+	/// <summary>
+	/// The frame of a Picker, DatePicker or TimePicker field. An app removes it from one field with
+	/// <see cref="SkiaViewProperties.ShowFrameProperty"/> (false).
+	/// </summary>
+	public SkiaPickerFrame PickerFrame { get; init; } = SkiaPickerFrame.Outline;
+
+	/// <summary>The frame's edge or underline at rest; null uses <see cref="SkiaTheme.Outline"/>.</summary>
+	public SKColor? PickerFrameColor { get; init; }
+
+	/// <summary>Width of the frame's edge or underline at rest.</summary>
+	public float PickerFrameWidth { get; init; } = 1;
+
+	/// <summary>Corner radius of an <see cref="SkiaPickerFrame.Outline"/> or <see cref="SkiaPickerFrame.RoundedRect"/> frame; null uses <see cref="SkiaTheme.CornerRadius"/>.</summary>
+	public float? PickerCornerRadius { get; init; }
+
+	/// <summary>Fill of an <see cref="SkiaPickerFrame.Outline"/> or <see cref="SkiaPickerFrame.RoundedRect"/> frame; null uses <see cref="SkiaTheme.Surface"/>. The picker's own Background wins.</summary>
+	public SKColor? PickerFill { get; init; }
+
 	/// <summary>The look of the platform this process runs on: Android, iOS / Mac Catalyst, else the drawn look.</summary>
 	public static SkiaControlLook CurrentLook
 		=> OperatingSystem.IsBrowser() ? SkiaControlLook.Drawn
@@ -125,6 +162,12 @@ public sealed record SkiaControlStyle
 			SwitchFillAlignment = LayoutAlignment.End,
 			NavigationBarSeparator = false,
 			NavigationBarTitleInsetWithButton = 72,
+			// The EditText underline of MAUI's Android pickers, tinted colorControlNormal (textColorSecondary:
+			// black at 54% light, white at 70% dark) and colorControlActivated while open.
+			PickerFrame = SkiaPickerFrame.Underline,
+			PickerFrameColor = highContrast
+				? dark ? SKColors.White : new SKColor(0, 0, 0, 0xFF)
+				: dark ? new SKColor(0xFF, 0xFF, 0xFF, 0xB3) : new SKColor(0, 0, 0, 0x8A),
 		},
 		SkiaControlLook.iOS => UIKit(dark, highContrast),
 		_ => new SkiaControlStyle(),
@@ -141,7 +184,9 @@ public sealed record SkiaControlStyle
 	// later (measured on the iOS 27 simulator) is a 63 x 28 pill whose off track is UIColor.tertiaryLabel (#3C3C43 at 30%
 	// light, #EBEBF5 at 30% dark; 70% / 55% under increased contrast), with a 37 x 24 white capsule thumb inset 2 and no
 	// shadow. Before iOS 26 it is 51 x 31, its off track SecondarySystemFill (#787880 at 16% / 32%), with a white 27
-	// circle thumb with a shadow.
+	// circle thumb with a shadow. MAUI's iOS pickers are UITextFields with the RoundedRect border (measured on the iOS 27
+	// simulator): a 5 radius box filled with the system background (white / black, even with a clear BackgroundColor)
+	// and a one-pixel edge, #CCCCCC light and #333333 dark.
 	static SkiaControlStyle UIKit(bool dark, bool highContrast)
 	{
 		var modern = IsModernUIKit;
@@ -176,6 +221,14 @@ public sealed record SkiaControlStyle
 			SwitchOffColor = offColor,
 			SwitchThumbColor = SKColors.White,
 			SwitchFillAlignment = LayoutAlignment.Start,
+			PickerFrame = SkiaPickerFrame.RoundedRect,
+			PickerFrameColor = highContrast
+				// Increased contrast: a systemGray edge (a stronger edge than the measured one; not measured).
+				? new SKColor(0x8E, 0x8E, 0x93)
+				: dark ? new SKColor(0x33, 0x33, 0x33) : new SKColor(0xCC, 0xCC, 0xCC),
+			PickerFrameWidth = 0.5f,
+			PickerCornerRadius = 5,
+			PickerFill = dark ? new SKColor(0, 0, 0) : SKColors.White,
 		};
 	}
 }
