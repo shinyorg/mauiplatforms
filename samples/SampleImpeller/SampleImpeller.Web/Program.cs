@@ -1,6 +1,6 @@
 using System;
 using System.Threading.Tasks;
-using Microsoft.Maui.Essentials.Impeller.Web;
+using Microsoft.Maui.Essentials.Web;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Impeller.Web;
 using Shiny;
@@ -14,7 +14,7 @@ public class SampleApp : WebImpellerApplication
 		var builder = MauiApp.CreateBuilder();
 		builder
 			.UseMauiAppImpellerWeb(_ => new App())
-			.UseImpellerWebEssentials()
+			.UseWebEssentials()
 			.ConfigureSampleImpeller()
 			// The Shiny Controls tab's browser piece: window file drop.
 			.UseShinyControlsImpellerWeb();

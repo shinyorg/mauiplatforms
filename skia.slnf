@@ -9,7 +9,6 @@
       "src\\Platform.Maui.Skia.MacOS\\Platform.Maui.Skia.MacOS.csproj",
       "src\\Platform.Maui.Skia.Maps\\Platform.Maui.Skia.Maps.csproj",
       "src\\Platform.Maui.Skia.SkiaSharp\\Platform.Maui.Skia.SkiaSharp.csproj",
-      "src\\Platform.Maui.Skia.Web.Essentials\\Platform.Maui.Skia.Web.Essentials.csproj",
       "src\\Platform.Maui.Skia.Web\\Platform.Maui.Skia.Web.csproj",
       "src\\Platform.Maui.Skia.Windows.Essentials\\Platform.Maui.Skia.Windows.Essentials.csproj",
       "src\\Platform.Maui.Skia.Windows\\Platform.Maui.Skia.Windows.csproj",

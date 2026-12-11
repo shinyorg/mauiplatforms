@@ -32,7 +32,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics.Web\Platform.Maui.Graphics.Web.csproj" />
-        <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics.Web.Essentials\Platform.Maui.Graphics.Web.Essentials.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Essentials.Web\Platform.Maui.Essentials.Web.csproj" />
         <ProjectReference Include="..\SampleGraphics.Shared\SampleGraphics.Shared.csproj" />
         <!-- Shiny Controls tab: browser file drop. -->
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Graphics.Web\Shiny.Maui.Controls.Graphics.Web.csproj" />

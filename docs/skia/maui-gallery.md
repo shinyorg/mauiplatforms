@@ -16,7 +16,7 @@ Branch `skia` of the gallery (local worktree `~/Desktop/dev/maui-gallery-skia`, 
 | Path | What it is |
 |---|---|
 | `src/MauiGallery.Skia` | A library (`net11.0;net11.0-browser`) that links the app's XAML and C# from `src/MauiGallery` (as the Linux and macOS heads do) and holds what each platform implements for itself, in `Platforms/Skia`. Both Skia heads reference it. |
-| `src/MauiGallery.Skia.Web` | The browser head: `Microsoft.NET.Sdk.WebAssembly`, `UseMauiAppSkiaWeb` + `UseSkiaWebEssentials`, `wwwroot/index.html`, and test hooks (`GalleryTour.cs`). |
+| `src/MauiGallery.Skia.Web` | The browser head: `Microsoft.NET.Sdk.WebAssembly`, `UseMauiAppSkiaWeb` + `UseWebEssentials`, `wwwroot/index.html`, and test hooks (`GalleryTour.cs`). |
 | `src/MauiGallery.Skia.MacOS` | The AppKit head: `net11.0-macos`, `UseMauiAppSkiaMacOS` + `UseSkiaMacOSEssentials`, `Info.plist`, and the `SKIA_*` test hooks (`Program.cs`). |
 | `Directory.Packages.props` | `MauiSkiaVersion` and the six `Platform.Maui.Skia*` package versions (label "Skia"). |
 
@@ -57,15 +57,15 @@ at it with `RestoreAdditionalProjectSources` (nothing is added to the gallery's 
 V=0.9.0-gallery.4
 FEED=~/skia-feed   # any folder
 # In this repo: Release builds pack (GeneratePackageOnBuild) into artifacts/nuget, dependencies included.
-for p in Platform.Maui.Skia.Web.Essentials Platform.Maui.Skia.MacOS.Essentials Platform.Maui.Skia.Maps; do
+for p in Platform.Maui.Essentials.Web Platform.Maui.Skia.MacOS.Essentials Platform.Maui.Skia.Maps; do
   dotnet build src/$p -c Release -p:ReleaseVersion=$V
 done
-mkdir -p $FEED && cp artifacts/nuget/Platform.Maui.Skia*.$V.nupkg $FEED/
+mkdir -p $FEED && cp artifacts/nuget/Platform.Maui.Skia*.$V.nupkg artifacts/nuget/Platform.Maui.Web.Essentials.$V.nupkg $FEED/
 # Rebuilding the same version? Forget the cached copy first: rm -rf ~/.nuget/packages/platform.maui.skia*/$V
 ```
 
 `dotnet build -c Release` is used rather than `dotnet pack`, which dropped the static web assets before. Check that
-`Platform.Maui.Skia.Web.nupkg` and `Platform.Maui.Skia.Web.Essentials.nupkg` contain `staticwebassets/*.js`,
+`Platform.Maui.Skia.Web.nupkg` and `Platform.Maui.Web.Essentials.nupkg` contain `staticwebassets/*.js`,
 `build/Microsoft.AspNetCore.StaticWebAssets.targets` and `build(Transitive)/<id>.targets`.
 
 Browser head (needs the `wasm-tools` workload; serve the published folder, `dotnet run`'s dev server served empty files):

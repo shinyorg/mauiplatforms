@@ -8,7 +8,6 @@
       "src\\Platform.Maui.Graphics.MacOS.Essentials\\Platform.Maui.Graphics.MacOS.Essentials.csproj",
       "src\\Platform.Maui.Graphics.MacOS\\Platform.Maui.Graphics.MacOS.csproj",
       "src\\Platform.Maui.Graphics.Maps\\Platform.Maui.Graphics.Maps.csproj",
-      "src\\Platform.Maui.Graphics.Web.Essentials\\Platform.Maui.Graphics.Web.Essentials.csproj",
       "src\\Platform.Maui.Graphics.Web\\Platform.Maui.Graphics.Web.csproj",
       "src\\Platform.Maui.Graphics.Windows.Essentials\\Platform.Maui.Graphics.Windows.Essentials.csproj",
       "src\\Platform.Maui.Graphics.Windows\\Platform.Maui.Graphics.Windows.csproj",

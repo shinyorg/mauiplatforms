@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices.JavaScript;
-using Microsoft.Maui.Platform.Web;
 
 namespace Microsoft.Maui.Essentials.Web.Interop;
 
@@ -11,10 +10,17 @@ internal static partial class EssentialsJs
 {
 	public const string Module = "maui-web-essentials";
 
-	public static bool IsLoaded => WebAssets.IsModuleLoaded(Module);
+	/// <summary>Where the static web assets SDK serves this package's wwwroot, relative to the document's base URI.</summary>
+	public const string ModulePath = "./_content/Platform.Maui.Web.Essentials/maui-web-essentials.js" + WebModuleVersion.Query;
 
+	// WebAssembly runs .NET on the browser's one thread, so no locking. A failed import stays failed, as before.
+	static Task<JSObject>? _import;
+
+	public static bool IsLoaded => _import is { IsCompletedSuccessfully: true };
+
+	/// <summary>Imports the module once: later calls return the first call's task, so concurrent callers share one import.</summary>
 	public static Task EnsureLoadedAsync()
-		=> WebAssets.ImportModuleAsync(Module, MauiWebAssets.MauiWebEssentialsJs);
+		=> _import ??= JSHost.ImportAsync(Module, new Uri(new Uri(BrowserJs.BaseUri), ModulePath).ToString());
 
 	/// <summary>Runs <paramref name="action"/> once the module is loaded; failures are logged, not thrown.</summary>
 	public static async void WhenLoaded(Action action)
@@ -138,6 +144,9 @@ internal static partial class EssentialsJs
 
 	[JSImport("pickContact", Module)]
 	public static partial Task<string?> PickContact();
+
+	[JSImport("announce", Module)]
+	public static partial void Announce(string text);
 }
 
 /// <summary>
@@ -172,6 +181,9 @@ internal static partial class BrowserJs
 	public static partial Task<string> ClipboardRead();
 
 	public static JSObject? Global(string name) => JSHost.GlobalThis.GetPropertyAsJSObject(name);
+
+	/// <summary>The document's base URI (what relative URLs in the page resolve against), read as the web hosts read it.</summary>
+	public static string BaseUri => Global("document")?.GetPropertyAsString("baseURI") ?? "/";
 
 	public static bool Has(JSObject? target, string property) => target?.HasProperty(property) == true;
 

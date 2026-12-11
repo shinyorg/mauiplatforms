@@ -31,7 +31,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Platform.Maui.Impeller.Web\Platform.Maui.Impeller.Web.csproj" />
-        <ProjectReference Include="..\..\..\src\Platform.Maui.Impeller.Web.Essentials\Platform.Maui.Impeller.Web.Essentials.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Essentials.Web\Platform.Maui.Essentials.Web.csproj" />
         <ProjectReference Include="..\SampleImpeller.Shared\SampleImpeller.Shared.csproj" />
         <!-- Shiny Controls tab: browser file drop. -->
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Impeller.Web\Shiny.Maui.Controls.Impeller.Web.csproj" />

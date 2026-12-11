@@ -31,7 +31,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.Web\Platform.Maui.Skia.Web.csproj" />
-        <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.Web.Essentials\Platform.Maui.Skia.Web.Essentials.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Essentials.Web\Platform.Maui.Essentials.Web.csproj" />
         <ProjectReference Include="..\SampleSkia.Shared\SampleSkia.Shared.csproj" />
         <!-- Shiny Controls tab: browser file drop and the Office editors' File menu through the browser's dialogs. -->
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Skia.Web\Shiny.Maui.Controls.Skia.Web.csproj" />

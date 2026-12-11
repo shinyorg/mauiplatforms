@@ -1,4 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Maui.Accessibility;
+using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.ApplicationModel.Communication;
+using Microsoft.Maui.ApplicationModel.DataTransfer;
+using Microsoft.Maui.Devices;
+using Microsoft.Maui.Devices.Sensors;
+using Microsoft.Maui.Media;
+using Microsoft.Maui.Networking;
 using Microsoft.Maui.Storage;
 
 namespace Microsoft.Maui.Essentials.Web;
@@ -9,41 +17,100 @@ namespace Microsoft.Maui.Essentials.Web;
 /// built (<c>builder.Services.AddSingleton(Preferences.Default)</c>): on the native platforms it's the real one, but
 /// on plain net11.0 every member throws <c>NotImplementedInReferenceAssemblyException</c>.
 /// </summary>
+/// <remarks>
+/// No reflection: a registered instance is recognised as the neutral implementation when it is the very object the
+/// facade hands out before the app is built (the facades cache it, and MAUI only points them at the DI services after
+/// the container exists), and the facade is read only when such an instance is registered. <see cref="IAppInfo"/> is
+/// rebound to the backend host's registration the same way. A neutral instance created some other way than through the
+/// facade (not possible from app code: the implementation types are internal) is not recognised.
+/// </remarks>
 internal sealed class WebEssentialsServiceProviderFactory : IServiceProviderFactory<IServiceCollection>
 {
-	static readonly System.Reflection.Assembly MauiEssentials = typeof(Preferences).Assembly;
-
 	readonly DefaultServiceProviderFactory _inner = new();
 
 	public IServiceCollection CreateBuilder(IServiceCollection services)
 	{
-		// The browser implementation registered for each Essentials interface by UseWebEssentials.
-		var web = services
-			.Where(d => d.Lifetime == ServiceLifetime.Singleton && IsEssentialsInterface(d.ServiceType) && IsWebImplementation(d))
-			.GroupBy(d => d.ServiceType)
-			.ToDictionary(g => g.Key, g => g.First());
+		Rebind(services, static () => AppInfo.Current);
+		Rebind(services, static () => VersionTracking.Default);
+		Rebind(services, static () => Browser.Default);
+		Rebind(services, static () => Launcher.Default);
+		Rebind(services, static () => Map.Default);
+		Rebind(services, static () => AppActions.Current);
 
-		for (var i = 0; i < services.Count; i++)
-		{
-			var descriptor = services[i];
-			if (descriptor.ImplementationInstance is { } instance
-				&& instance.GetType().Assembly == MauiEssentials
-				&& web.TryGetValue(descriptor.ServiceType, out var replacement))
-			{
-				services[i] = replacement;
-			}
-		}
+		Rebind(services, static () => DeviceInfo.Current);
+		Rebind(services, static () => DeviceDisplay.Current);
+		Rebind(services, static () => Battery.Default);
+		Rebind(services, static () => Vibration.Default);
+		Rebind(services, static () => HapticFeedback.Default);
+		Rebind(services, static () => Flashlight.Default);
+
+		Rebind(services, static () => Preferences.Default);
+		Rebind(services, static () => SecureStorage.Default);
+		Rebind(services, static () => FileSystem.Current);
+		Rebind(services, static () => FilePicker.Default);
+
+		Rebind(services, static () => Connectivity.Current);
+		Rebind(services, static () => Clipboard.Default);
+		Rebind(services, static () => Share.Default);
+		Rebind(services, static () => Email.Default);
+		Rebind(services, static () => PhoneDialer.Default);
+		Rebind(services, static () => Sms.Default);
+		Rebind(services, static () => Contacts.Default);
+
+		Rebind(services, static () => Geolocation.Default);
+		Rebind(services, static () => Geocoding.Default);
+		Rebind(services, static () => Accelerometer.Default);
+		Rebind(services, static () => Gyroscope.Default);
+		Rebind(services, static () => Magnetometer.Default);
+		Rebind(services, static () => OrientationSensor.Default);
+		Rebind(services, static () => Compass.Default);
+		Rebind(services, static () => Barometer.Default);
+
+		Rebind(services, static () => TextToSpeech.Default);
+		Rebind(services, static () => MediaPicker.Default);
+		Rebind(services, static () => Screenshot.Default);
+		Rebind(services, static () => SemanticScreenReader.Default);
 
 		return _inner.CreateBuilder(services);
 	}
 
 	public IServiceProvider CreateServiceProvider(IServiceCollection containerBuilder) => _inner.CreateServiceProvider(containerBuilder);
 
-	static bool IsEssentialsInterface(Type type) => type.IsInterface && type.Assembly == MauiEssentials;
-
-	static bool IsWebImplementation(ServiceDescriptor descriptor)
+	/// <summary>Replaces each singleton registration of the facade's neutral instance with the browser registration.</summary>
+	static void Rebind<T>(IServiceCollection services, Func<T> facade) where T : class
 	{
-		var type = descriptor.ImplementationType ?? descriptor.ImplementationInstance?.GetType();
-		return type is not null && type.Assembly != MauiEssentials;
+		var instances = Enumerable.Range(0, services.Count)
+			.Where(i => IsService<T>(services[i]) && services[i].ImplementationInstance is T)
+			.ToList();
+		if (instances.Count == 0)
+			return;
+
+		var neutral = ReadFacade(facade);
+		if (neutral is null)
+			return;
+
+		// The browser implementation UseWebEssentials registered (or the app's own, registered before it).
+		var replacement = services.FirstOrDefault(d => IsService<T>(d) && !ReferenceEquals(d.ImplementationInstance, neutral));
+		if (replacement is null)
+			return;
+
+		foreach (var i in instances.Where(i => ReferenceEquals(services[i].ImplementationInstance, neutral)))
+			services[i] = replacement;
+	}
+
+	static bool IsService<T>(ServiceDescriptor descriptor)
+		=> descriptor.ServiceType == typeof(T) && !descriptor.IsKeyedService && descriptor.Lifetime == ServiceLifetime.Singleton;
+
+	static T? ReadFacade<T>(Func<T> facade) where T : class
+	{
+		try
+		{
+			return facade();
+		}
+		catch (Exception)
+		{
+			// A facade whose type initializer is not implemented on net11.0 cannot have been captured either.
+			return null;
+		}
 	}
 }

@@ -37,7 +37,7 @@
     <ItemGroup>
         <ProjectReference Include="..\Runner.Core\Runner.Core.csproj" />
         <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Skia.Web\Platform.Maui.Skia.Web.csproj" />
-        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Skia.Web.Essentials\Platform.Maui.Skia.Web.Essentials.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Essentials.Web\Platform.Maui.Essentials.Web.csproj" />
         <Content Include="..\shared\wwwroot\**" Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 

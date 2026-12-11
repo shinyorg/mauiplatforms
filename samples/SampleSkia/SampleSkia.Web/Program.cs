@@ -1,6 +1,6 @@
 using System;
 using System.Threading.Tasks;
-using Microsoft.Maui.Essentials.Skia.Web;
+using Microsoft.Maui.Essentials.Web;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Skia.Web;
 using Shiny;
@@ -14,7 +14,7 @@ public class SampleApp : WebSkiaApplication
 		var builder = MauiApp.CreateBuilder();
 		builder
 			.UseMauiAppSkiaWeb(_ => new App())
-			.UseSkiaWebEssentials()
+			.UseWebEssentials()
 			.ConfigureSampleSkia()
 			// The Shiny Controls tab's browser pieces: window file drop and the Office editors' File menu.
 			.UseShinyControlsSkiaWeb();

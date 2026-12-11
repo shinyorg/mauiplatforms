@@ -15,7 +15,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <InternalsVisibleTo Include="Platform.Maui.Essentials.Web" />
         <InternalsVisibleTo Include="Platform.Maui.Web.Tests" />
     </ItemGroup>
 

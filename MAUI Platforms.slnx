@@ -34,7 +34,6 @@
         <Project Path="src/Platform.Maui.Impeller.Native.Windows/Platform.Maui.Impeller.Native.Windows.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.Native.Web/Platform.Maui.Impeller.Native.Web.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.Web/Platform.Maui.Impeller.Web.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.Web.Essentials/Platform.Maui.Impeller.Web.Essentials.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.MacOS.Essentials/Platform.Maui.Impeller.MacOS.Essentials.csproj"/>
         <Project Path="src/Shiny.Maui.Controls.Impeller/Shiny.Maui.Controls.Impeller.csproj"/>
         <Project Path="src/Shiny.Maui.Controls.Impeller.Handlers/Shiny.Maui.Controls.Impeller.Handlers.csproj"/>
@@ -58,7 +57,6 @@
         <Project Path="src/Platform.Maui.Graphics.MacOS.Essentials/Platform.Maui.Graphics.MacOS.Essentials.csproj"/>
         <Project Path="src/Platform.Maui.Graphics.MacOS/Platform.Maui.Graphics.MacOS.csproj"/>
         <Project Path="src/Platform.Maui.Graphics.Maps/Platform.Maui.Graphics.Maps.csproj"/>
-        <Project Path="src/Platform.Maui.Graphics.Web.Essentials/Platform.Maui.Graphics.Web.Essentials.csproj"/>
         <Project Path="src/Platform.Maui.Graphics.Web/Platform.Maui.Graphics.Web.csproj"/>
         <Project Path="src/Platform.Maui.Graphics.Windows.Essentials/Platform.Maui.Graphics.Windows.Essentials.csproj"/>
         <Project Path="src/Platform.Maui.Graphics.Windows/Platform.Maui.Graphics.Windows.csproj"/>
@@ -105,7 +103,6 @@
     <Project Path="src/Platform.Maui.Skia.Web/Platform.Maui.Skia.Web.csproj"/>
     <Project Path="samples/SampleSkia/SampleSkia.MacOS/SampleSkia.MacOS.csproj"/>
     <Project Path="samples/SampleSkia/SampleSkia.Web/SampleSkia.Web.csproj"/>
-    <Project Path="src/Platform.Maui.Skia.Web.Essentials/Platform.Maui.Skia.Web.Essentials.csproj"/>
     <Project Path="src/Platform.Maui.Skia.SkiaSharp/Platform.Maui.Skia.SkiaSharp.csproj"/>
     <Project Path="src/Platform.Maui.Skia.Maps/Platform.Maui.Skia.Maps.csproj"/>
     <Project Path="src/Shiny.Maui.Controls.Skia/Shiny.Maui.Controls.Skia.csproj"/>

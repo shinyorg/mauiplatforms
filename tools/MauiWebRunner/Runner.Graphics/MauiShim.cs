@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Controls;
-using Microsoft.Maui.Essentials.MauiGraphics.Web;
+using Microsoft.Maui.Essentials.Web;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.MauiGraphics.Maps;
 using Microsoft.Maui.Platform.MauiGraphics.Web;
@@ -39,7 +39,7 @@ public static class MauiShim
 		where TApp : class, IApplication =>
 		builder
 			.UseMauiAppMgWeb(sp => HideSingleItemFlyout(implementationFactory(sp)))
-			.UseMgWebEssentials();
+			.UseWebEssentials();
 
 	public static MauiApp Build(MauiAppBuilder builder)
 	{

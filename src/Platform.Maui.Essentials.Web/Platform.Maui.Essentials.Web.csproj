@@ -1,5 +1,4 @@
-<!-- The static web assets SDK (what Blazor libraries are built on, without Razor) ships wwwroot/maui-web-essentials.js
-     to consumers under _content/Platform.Maui.Web.Essentials/. -->
+<!-- The static web assets SDK ships wwwroot/maui-web-essentials.js to consumers under _content/Platform.Maui.Web.Essentials/. -->
 <Project Sdk="Microsoft.NET.Sdk.StaticWebAssets">
 
     <PropertyGroup>
@@ -7,23 +6,40 @@
         <RootNamespace>Microsoft.Maui.Essentials.Web</RootNamespace>
         <PackageId>Platform.Maui.Web.Essentials</PackageId>
         <PackageVersion>$(WebPackageVersion)</PackageVersion>
-        <Description>MAUI Essentials for the browser: preferences, device info, connectivity, clipboard, geolocation, sensors, sharing, file picking and more using Web APIs.</Description>
-        <PackageTags>$(PackageTags) web wasm webassembly browser</PackageTags>
+        <Description>MAUI Essentials for the browser, for every browser backend (Platform.Maui.Web and the Skia, Impeller and Maui.Graphics drawn backends): preferences, device info, connectivity, clipboard, geolocation, sensors, sharing, file picking and more using Web APIs. No reflection.</Description>
+        <PackageTags>$(PackageTags) web wasm webassembly browser essentials</PackageTags>
+        <!-- The [JSImport] source generator emits unsafe code. -->
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <IsTrimmable>true</IsTrimmable>
         <NoWarn>$(NoWarn);CS1591</NoWarn>
     </PropertyGroup>
 
+    <!-- No backend reference: the same package serves the DOM backend and the drawn ones. -->
     <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Core" Version="$(MauiVersion)" />
         <PackageReference Include="Microsoft.Maui.Essentials" Version="$(MauiVersion)" />
     </ItemGroup>
 
+    <PropertyGroup>
+        <StaticWebAssetsDisableProjectBuildPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>true</StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>
+    </PropertyGroup>
+    <!-- With the SDK's generated build files turned off, this one brings the package's maui-web-essentials.js to apps. -->
     <ItemGroup>
-        <ProjectReference Include="..\Platform.Maui.Web\Platform.Maui.Web.csproj" />
+        <None Include="buildTransitive\Platform.Maui.Web.Essentials.targets" Pack="true" PackagePath="build;buildTransitive" />
     </ItemGroup>
 
-    <!-- Package consumers get this from Platform.Maui.Web's build/ folder; a project reference must import it.
-         It keeps this library's dev-server manifests out of referencing apps and generates MauiWebAssets. -->
-    <Import Project="..\Platform.Maui.Web\buildTransitive\Platform.Maui.Web.targets" />
+    <!-- A library is never run: keep its dev-server manifests out of referencing apps' output (see the target). -->
+    <Target Name="_EssentialsKeepDevManifestsOutOfReferencers" AfterTargets="AddStaticWebAssetEndpointsBuildManifest">
+        <ItemGroup>
+            <ContentWithTargetPath Remove="$(StaticWebAssetDevelopmentManifestPath);$(StaticWebAssetEndpointsBuildManifestPath)" />
+        </ItemGroup>
+    </Target>
 
+    <!-- Zero reflection, enforced at build time (the drawn backends' rule, which this library shares). -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- WebModuleVersion.Query: a content version on this library's JavaScript module URL (build-time only). -->
+    <Import Project="../Platform.Maui.Skia.Web/SkiaWebModuleVersion.targets" />
 </Project>

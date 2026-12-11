@@ -16,7 +16,6 @@
       "src\\Platform.Maui.Impeller.Native.macOS\\Platform.Maui.Impeller.Native.macOS.csproj",
       "src\\Platform.Maui.Impeller.Native.Web\\Platform.Maui.Impeller.Native.Web.csproj",
       "src\\Platform.Maui.Impeller.Native.Windows\\Platform.Maui.Impeller.Native.Windows.csproj",
-      "src\\Platform.Maui.Impeller.Web.Essentials\\Platform.Maui.Impeller.Web.Essentials.csproj",
       "src\\Platform.Maui.Impeller.Web\\Platform.Maui.Impeller.Web.csproj",
       "src\\Platform.Maui.Impeller.Windows.Essentials\\Platform.Maui.Impeller.Windows.Essentials.csproj",
       "src\\Platform.Maui.Impeller.Windows\\Platform.Maui.Impeller.Windows.csproj",

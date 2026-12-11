@@ -130,7 +130,7 @@ Caching across deploys: static hosts let browsers keep a script under the same U
   text to speech and more), and portable assets for libraries whose macOS builds target a native AppKit backend
   (`SkiaPortablePackage`, see the host's buildTransitive props).
 - **Integrations**: Maps (`Platform.Maui.Skia.Maps`, OpenStreetMap/Esri tiles), SkiaSharp's SKCanvasView
-  (`Platform.Maui.Skia.SkiaSharp`), web Essentials (`Platform.Maui.Skia.Web.Essentials`).
+  (`Platform.Maui.Skia.SkiaSharp`), web Essentials (`Platform.Maui.Web.Essentials`, shared with the DOM, Impeller and Maui.Graphics web backends).
 - **Shiny controls** (local to this repo, used by the gallery, none packed to NuGet): `Shiny.Maui.Controls.Skia` (the
   keyboard shortcut key source, borderless fields), `Shiny.Maui.Controls.Office.Skia` (registration order),
   `Shiny.Maui.Controls.Skia.Web` (browser file drop and the Office File menu) and `Shiny.Maui.Controls.Skia.Handlers`

@@ -97,7 +97,7 @@ The renderers are separate builds, not a switch, because they link different Ski
    - IPA: loose DLLs from `Payload/X.app/`. The densest `@Nx` image is used, with Apple's CgBI PNGs converted back to standard PNGs (`CgbiPng.cs`).
 3. **Serve assets.** Each renderer's service worker serves the fonts, images and raw assets, from a cache of its own, at the URLs its backend requests.
 4. **Retarget the app assembly with Cecil** (`AppLoader.cs`). It's the assembly with a static `CreateMauiApp()`.
-   - `UseMauiApp<App>()` goes to the renderer's shim: `UseMauiAppWeb<App>().UseWebEssentials()` or `UseMauiAppSkiaWeb(...).UseSkiaWebEssentials()`.
+   - `UseMauiApp<App>()` goes to the renderer's shim: `UseMauiAppWeb<App>().UseWebEssentials()` or `UseMauiAppSkiaWeb(...).UseWebEssentials()` (every renderer shares `Platform.Maui.Essentials.Web`).
    - `MauiAppBuilder.Build()` goes through the shim's `Build()`, which adds the renderer's companions (below) first.
    - Platform types (`MainActivity`, `MainApplication`, `Resource`, `AppDelegate`, `SceneDelegate`) are removed. Methods that still reference them become `throw new PlatformNotSupportedException()`.
    - The image is written back IL-only, without the ReadyToRun header.

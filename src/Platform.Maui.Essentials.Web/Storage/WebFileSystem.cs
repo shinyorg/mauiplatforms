@@ -1,6 +1,5 @@
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Essentials.Web.Interop;
-using Microsoft.Maui.Platform.Web;
 using Microsoft.Maui.Storage;
 
 namespace Microsoft.Maui.Essentials.Web.Storage;
@@ -26,7 +25,7 @@ public class WebFileSystem : IFileSystem
 
 		// Buffered, not the live response body. Code written against the native platforms reads these
 		// streams synchronously, and a synchronous read of a browser fetch body can only wait on the one
-		// thread there is - from inside a native callback (Skia decoding an image, say) the interpreter
+		// thread there is - from inside a native callback (a drawn backend decoding an image, say) the interpreter
 		// aborts the runtime. App package files are small and are read whole anyway.
 		return new MemoryStream(await response.Content.ReadAsByteArrayAsync(), writable: false);
 	}
@@ -42,7 +41,7 @@ public class WebFileSystem : IFileSystem
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(filename);
 		var relative = filename.Replace('\\', '/').TrimStart('/');
-		return new Uri(new Uri(WebMauiApplication.BaseUri), Uri.EscapeDataString(relative).Replace("%2F", "/"));
+		return new Uri(new Uri(BrowserJs.BaseUri), Uri.EscapeDataString(relative).Replace("%2F", "/"));
 	}
 
 	static string Ensure(string path)

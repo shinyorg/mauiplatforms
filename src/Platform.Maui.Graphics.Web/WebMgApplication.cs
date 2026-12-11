@@ -470,6 +470,10 @@ public static class WebMgAppHostBuilderExtensions
 		builder.UseMauiApp(createApp);
 		builder.ConfigureMgBackend();
 		builder.Services.TryAddSingleton<IAppInfo>(static _ => new WebMgAppInfo());
+		// Announcements go through the window's accessibility mirror, and through Platform.Maui.Web.Essentials' aria-live
+		// region (registered under this key) when no window has one. Registered first, so UseWebEssentials keeps it.
+		builder.Services.TryAddSingleton<Microsoft.Maui.Accessibility.ISemanticScreenReader>(static sp =>
+			new Microsoft.Maui.Platform.MauiGraphics.MgSemanticScreenReader(sp.GetKeyedService<Microsoft.Maui.Accessibility.ISemanticScreenReader>("Platform.Maui.Web.Essentials")));
 		// Video players for control adapters (Shiny MediaElement): <video> elements drawn as textures in the scene.
 		builder.Services.TryAddSingleton<Microsoft.Maui.Platform.MauiGraphics.Media.IMgMediaPlatform>(static _ => new Media.WebMediaPlatform());
 		builder.Services.AddSingleton<IDispatcherProvider>(static _ => new WebMgDispatcherProvider());

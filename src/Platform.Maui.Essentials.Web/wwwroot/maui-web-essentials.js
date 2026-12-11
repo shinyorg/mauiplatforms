@@ -1,4 +1,4 @@
-// Browser implementations for Microsoft.Maui.Essentials.Web.
+// Browser implementations for Microsoft.Maui.Essentials.Web (Platform.Maui.Web.Essentials).
 // Every export is bound by Interop/EssentialsJs.cs through [JSImport]; keep the two in sync.
 // Synchronous browser reads (navigator/screen properties, localStorage) are bound directly
 // with globalThis imports instead, so they work before this module finishes loading.
@@ -425,4 +425,24 @@ export async function pickContact() {
     const [contact] = await navigator.contacts.select(['name', 'email', 'tel'], { multiple: false });
     if (!contact) return null;
     return [contact.name?.[0] ?? '', (contact.email ?? []).join('\n'), (contact.tel ?? []).join('\n')].join('\u001f');
+}
+
+// ---- accessibility ------------------------------------------------------------------
+
+// A visually hidden aria-live region for SemanticScreenReader.Announce, created on first use. The drawn backends draw
+// into a canvas and have no DOM of their own, so the region is styled inline (the DOM backend's .maui-sr-only rules).
+let liveRegion = null;
+
+export function announce(text) {
+    if (!liveRegion || !liveRegion.isConnected) {
+        liveRegion = document.createElement('div');
+        liveRegion.setAttribute('aria-live', 'polite');
+        liveRegion.setAttribute('role', 'status');
+        Object.assign(liveRegion.style, {
+            position: 'absolute', width: '1px', height: '1px', overflow: 'hidden',
+            clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap',
+        });
+        document.body.appendChild(liveRegion);
+    }
+    liveRegion.textContent = text;
 }

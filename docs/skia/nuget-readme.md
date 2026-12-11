@@ -10,7 +10,7 @@ so you get the same pixels on every platform from MAUI's own layout and your exi
 | `Platform.Maui.Skia.iOS` | iOS (UIKit) host, Metal |
 | `Platform.Maui.Skia.Android` | Android host, OpenGL ES |
 | `Platform.Maui.Skia.Web` | Browser (WebAssembly) host: WebGPU, falling back to WebGL2 and then the CPU |
-| `Platform.Maui.Skia.MacOS.Essentials`, `Platform.Maui.Skia.Web.Essentials` | MAUI Essentials for those hosts |
+| `Platform.Maui.Skia.MacOS.Essentials`, `Platform.Maui.Web.Essentials` | MAUI Essentials for those hosts (`Platform.Maui.Web.Essentials` is shared by every web backend) |
 | `Platform.Maui.Skia.Maps` | MAUI's Map control drawn by Skia (OpenStreetMap and Esri tiles) |
 | `Platform.Maui.Skia.SkiaSharp` | SkiaSharp's `SKCanvasView` drawing straight into the scene |
 

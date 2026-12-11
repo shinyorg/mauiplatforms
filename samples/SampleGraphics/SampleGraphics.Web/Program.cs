@@ -1,6 +1,6 @@
 using System;
 using System.Threading.Tasks;
-using Microsoft.Maui.Essentials.MauiGraphics.Web;
+using Microsoft.Maui.Essentials.Web;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.MauiGraphics.Web;
 using Shiny;
@@ -14,7 +14,7 @@ public class SampleApp : WebMgApplication
 		var builder = MauiApp.CreateBuilder();
 		builder
 			.UseMauiAppMgWeb(_ => new App())
-			.UseMgWebEssentials()
+			.UseWebEssentials()
 			.ConfigureSampleGraphics()
 			// The Shiny Controls tab's browser pieces: window file drop and the Office editors' File menu.
 			.UseShinyControlsMgWeb();

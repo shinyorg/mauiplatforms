@@ -1,5 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Media;
 using Microsoft.Maui.Essentials.Web.Interop;
@@ -39,7 +37,7 @@ public class WebTextToSpeech : ITextToSpeech
 		cancelToken.ThrowIfCancellationRequested();
 	}
 
-	// Locale's constructor is public from .NET MAUI 11 (it was internal before, and created by reflection).
+	// Locale's constructor is public from .NET MAUI 11, so no reflection is needed to create one.
 	static Locale CreateLocale(string language, string country, string name, string id)
 		=> new(language, country, name, id);
 }

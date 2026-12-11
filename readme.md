@@ -514,8 +514,8 @@ pages. One portable core runs on six hosts:
 | Linux (GTK 4) | `Platform.Maui.Skia.Linux` | OpenGL (Ganesh), falling back to the CPU |
 | Windows (Win32) | `Platform.Maui.Skia.Windows` | Direct3D 12, falling back to OpenGL and then the CPU (preview: not yet run on Windows) |
 
-Add-ons: `Platform.Maui.Skia.MacOS.Essentials`, `Platform.Maui.Skia.Web.Essentials`,
-`Platform.Maui.Skia.Linux.Essentials` and `Platform.Maui.Skia.Windows.Essentials` (iOS and Android use MAUI's
+Add-ons: `Platform.Maui.Skia.MacOS.Essentials`, `Platform.Maui.Web.Essentials` (the browser Essentials every web
+backend shares), `Platform.Maui.Skia.Linux.Essentials` and `Platform.Maui.Skia.Windows.Essentials` (iOS and Android use MAUI's
 own Essentials, so they need nothing extra), `Platform.Maui.Skia.Maps` (MAUI's Map drawn by Skia, with OpenStreetMap
 and Esri tiles) and `Platform.Maui.Skia.SkiaSharp` (SkiaSharp's `SKCanvasView`).
 
@@ -716,7 +716,7 @@ Run with `dotnet build -t:Run` on an emulator or device.
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Platform.Maui.Skia.Web" Version="0.1.0-beta.1" />
-    <PackageReference Include="Platform.Maui.Skia.Web.Essentials" Version="0.1.0-beta.1" />
+    <PackageReference Include="Platform.Maui.Web.Essentials" Version="*-*" />
     <MauiImage Include="Resources\Images\*" />
     <MauiFont Include="Resources\Fonts\*" />
   </ItemGroup>
@@ -724,7 +724,7 @@ Run with `dotnet build -t:Run` on an emulator or device.
 ```
 
 ```csharp title="Program.cs"
-using Microsoft.Maui.Essentials.Skia.Web;
+using Microsoft.Maui.Essentials.Web;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Skia.Web;
 
@@ -734,7 +734,7 @@ public class MyWebApp : WebSkiaApplication
 {
     protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
         .UseMauiAppSkiaWeb(_ => new App())
-        .UseSkiaWebEssentials()
+        .UseWebEssentials()
         .ConfigureApp()
         .Build();
 }

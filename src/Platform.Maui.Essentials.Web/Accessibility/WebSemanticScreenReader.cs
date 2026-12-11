@@ -1,27 +1,21 @@
 using Microsoft.Maui.Accessibility;
-using Microsoft.Maui.Platform.Web.Interop;
-using Microsoft.Maui.Platform.Web;
+using Microsoft.Maui.Essentials.Web.Interop;
 
 namespace Microsoft.Maui.Essentials.Web.Accessibility;
 
-/// <summary>Announces through a visually hidden aria-live region.</summary>
+/// <summary>
+/// Announces through a visually hidden aria-live region, which the module creates on first use. The drawn backends
+/// draw into one canvas and have no DOM tree of their own, so the region doesn't depend on the backend's DOM.
+/// </summary>
 public class WebSemanticScreenReader : ISemanticScreenReader
 {
-	WebElement? _region;
 	bool _toggle;
 
 	public void Announce(string text)
 	{
-		if (_region is null)
-		{
-			_region = new WebElement("div", "maui-sr-only");
-			_region.SetAttribute("aria-live", "polite");
-			_region.SetAttribute("role", "status");
-			new WebElement(Dom.GetBody()).Append(_region);
-		}
-
 		// Screen readers ignore an unchanged live region; vary it so repeats are announced.
 		_toggle = !_toggle;
-		_region.SetText(_toggle ? text : text + " ");
+		var message = _toggle ? text : text + " ";
+		EssentialsJs.WhenLoaded(() => EssentialsJs.Announce(message));
 	}
 }

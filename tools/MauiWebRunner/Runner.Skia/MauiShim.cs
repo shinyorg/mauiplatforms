@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Controls;
-using Microsoft.Maui.Essentials.Skia.Web;
+using Microsoft.Maui.Essentials.Web;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Skia.Maps;
 using Microsoft.Maui.Platform.Skia.SkiaSharpViews;
@@ -41,7 +41,7 @@ public static class MauiShim
 		where TApp : class, IApplication =>
 		builder
 			.UseMauiAppSkiaWeb(sp => HideSingleItemFlyout(implementationFactory(sp)))
-			.UseSkiaWebEssentials();
+			.UseWebEssentials();
 
 	public static MauiApp Build(MauiAppBuilder builder)
 	{
