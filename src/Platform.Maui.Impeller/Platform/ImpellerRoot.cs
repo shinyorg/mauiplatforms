@@ -1176,11 +1176,15 @@ public sealed class ImpellerRoot : ImpellerView
 		ClearHover(e);
 	}
 
-	public bool OnPointerWheel(Point position, Vector2 delta, ImpellerKeyModifiers modifiers)
+	/// <summary>
+	/// A wheel or trackpad scroll. <paramref name="precise"/>: the device scrolls by pixels (a trackpad), so scroll views
+	/// may overscroll; <paramref name="phase"/>: where that gesture is, when the host knows.
+	/// </summary>
+	public bool OnPointerWheel(Point position, Vector2 delta, ImpellerKeyModifiers modifiers, bool precise = false, ImpellerWheelPhase phase = ImpellerWheelPhase.None)
 	{
 		UpdateLayout();
 		var target = HitTestActive(position);
-		var e = new ImpellerPointerEventArgs(0, position, ImpellerPointerDevice.Mouse, ImpellerPointerButtons.None, modifiers) { WheelDelta = delta };
+		var e = new ImpellerPointerEventArgs(0, position, ImpellerPointerDevice.Mouse, ImpellerPointerButtons.None, modifiers) { WheelDelta = delta, WheelPrecise = precise, WheelPhase = phase };
 		return Bubble(target, e, static (v, args) => v.RaisePointerWheel(args)) is not null;
 	}
 

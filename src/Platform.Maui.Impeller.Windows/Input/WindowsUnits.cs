@@ -36,6 +36,12 @@ public static class WindowsUnits
 	/// <paramref name="linesPerNotch"/> is SPI_GETWHEELSCROLLLINES (or SPI_GETWHEELSCROLLCHARS horizontally); -1
 	/// (WHEEL_PAGESCROLL) scrolls a page, taken as <paramref name="pageSize"/>.
 	/// </summary>
+	/// <summary>
+	/// A precision touchpad's (or a smooth-scrolling wheel's) message: a delta that isn't whole notches of 120. Such
+	/// scrolls may overscroll; a notched wheel's never do.
+	/// </summary>
+	public static bool IsPreciseWheel(int wheelDelta) => wheelDelta % 120 != 0;
+
 	public static Vector2 WheelDelta(int wheelDelta, bool horizontal, int linesPerNotch, double pageSize)
 	{
 		var notches = wheelDelta / 120.0;

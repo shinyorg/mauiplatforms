@@ -6,6 +6,14 @@ namespace Microsoft.Maui.Platform.Impeller.Controls;
 /// Scrolls its content: mouse wheel and trackpad, touch drag with momentum, draggable overlay scroll bars, and
 /// animated <see cref="ScrollTo"/>. Nested scroll views pass the wheel on once they can't scroll further.
 /// </summary>
+/// <remarks>
+/// Overscroll (<see cref="ImpellerOverscrollStyle"/>, <see cref="Bounces"/>): a touch drag or a trackpad scroll pulls the
+/// content past an edge against a resistance and a fling carries past it, then a spring brings it back. While it is
+/// past an edge, <see cref="ScrollOffset"/> (where the content is drawn) is outside [0, max], but
+/// <see cref="Scrolled"/> reports the offset clamped to the range, so MAUI's ScrollX / ScrollY and the Scrolled events
+/// never go negative or past the end (as on Android and Windows; UIKit's negative offsets during a bounce aren't passed
+/// on).
+/// </remarks>
 public class ImpellerScrollView : ImpellerView
 {
 	public override bool HandlesPointerNatively => true;
@@ -22,8 +30,17 @@ public class ImpellerScrollView : ImpellerView
 	bool _dragging;
 	(Point Position, TimeSpan Time)[] _samples = [];
 	Vector2 _velocity;
+	// The fling and overscroll spring animation runs (Animate).
 	bool _flinging;
 	TimeSpan _lastFrame;
+	// The offset last reported by Scrolled: always inside the range.
+	Point _reported;
+	// A precise wheel scroll past an edge without phases (web, Windows, Linux) springs back once its deltas stop.
+	bool _wheelHold;
+	// The system's momentum already bounced at the edge: the rest of it is spent.
+	bool _momentumSpent;
+	TimeSpan _lastWheel = TimeSpan.MinValue;
+	static readonly TimeSpan WheelIdle = TimeSpan.FromMilliseconds(120);
 	(Point From, Point To, TimeSpan Start, TimeSpan Duration)? _animation;
 	TimeSpan _barsShownAt = TimeSpan.FromDays(-1);
 	bool _barsFading;
@@ -37,8 +54,43 @@ public class ImpellerScrollView : ImpellerView
 		ClipsToBounds = true;
 	}
 
-	/// <summary>Raised when the scroll position changes, with the new offsets.</summary>
+	/// <summary>
+	/// Raised when the scroll position changes, with the new offsets, clamped to the scroll range: an overscroll (the
+	/// content pulled past an edge) reports the edge.
+	/// </summary>
 	public event EventHandler<Point>? Scrolled;
+
+	/// <summary>
+	/// False keeps the content at its edges: no rubber band past them, no bounce. True (the default) overscrolls as the
+	/// theme's <see cref="ImpellerControlStyle.Overscroll"/> says (the platform's behavior unless the app changed it).
+	/// </summary>
+	public bool Bounces { get; set; } = true;
+
+	/// <summary>The overscroll in effect, or null when this view doesn't overscroll.</summary>
+	ImpellerOverscrollStyle? Overscroll
+	{
+		get
+		{
+			if (!Bounces)
+				return null;
+			var style = ImpellerTheme.Current.Controls.EffectiveOverscroll;
+			return style.Enabled ? style : null;
+		}
+	}
+
+	/// <summary>The overscroll of an axis: null when it doesn't scroll, its content fits or overscroll is off.</summary>
+	ImpellerOverscrollStyle? OverscrollX => ScrollsHorizontally && MaxX > 0 ? Overscroll : null;
+	ImpellerOverscrollStyle? OverscrollY => ScrollsVertically && MaxY > 0 ? Overscroll : null;
+
+	/// <summary>True while the content is past an edge (pulled, or springing back).</summary>
+	public bool IsOverscrolled
+	{
+		get
+		{
+			var offset = ChildrenOffset;
+			return offset.X < 0 || offset.Y < 0 || offset.X > MaxX || offset.Y > MaxY;
+		}
+	}
 
 	/// <summary>Raised when a scroll started by <see cref="ScrollTo"/> has finished.</summary>
 	public event EventHandler? ScrollFinished;
@@ -50,6 +102,7 @@ public class ImpellerScrollView : ImpellerView
 	protected bool ScrollsHorizontally => _orientation is ScrollOrientation.Horizontal or ScrollOrientation.Both;
 	protected bool ScrollsVertically => _orientation is ScrollOrientation.Vertical or ScrollOrientation.Both;
 
+	/// <summary>Where the content is drawn: outside [0, max] while it is overscrolled (<see cref="Scrolled"/> reports it clamped).</summary>
 	public Point ScrollOffset => ChildrenOffset;
 
 	/// <summary>The extent of the content: the far edges of the children. A virtualizing subclass reports its own.</summary>
@@ -95,8 +148,8 @@ public class ImpellerScrollView : ImpellerView
 	protected double MaxX => ScrollsHorizontally ? Math.Max(0, ContentSize.Width - Width) : 0;
 	protected double MaxY => ScrollsVertically ? Math.Max(0, ContentSize.Height - Height) : 0;
 
-	/// <summary>Re-clamps the offset after the content or viewport changed size.</summary>
-	public void Clamp() => SetOffset(ChildrenOffset);
+	/// <summary>Re-clamps the offset after the content or viewport changed size (an overscroll being dragged or animated stays).</summary>
+	public void Clamp() => SetOffset(ChildrenOffset, overscroll: _dragging || _flinging);
 
 	/// <summary>
 	/// Scrolls at once so a rectangle in window coordinates lies inside the viewport, <paramref name="margin"/> from its
@@ -167,15 +220,38 @@ public class ImpellerScrollView : ImpellerView
 		}
 	}
 
-	void SetOffset(Point offset)
+	Point Clamped(Point offset) => new(Math.Clamp(offset.X, 0, MaxX), Math.Clamp(offset.Y, 0, MaxY));
+
+	/// <summary>
+	/// Moves the content. Past an edge only with <paramref name="overscroll"/> (on an axis that overscrolls); otherwise
+	/// clamped. <see cref="Scrolled"/> follows the clamped offset.
+	/// </summary>
+	void SetOffset(Point offset, bool overscroll = false)
 	{
-		var clamped = new Point(Math.Clamp(offset.X, 0, MaxX), Math.Clamp(offset.Y, 0, MaxY));
-		if (clamped == ChildrenOffset)
+		var clamped = Clamped(offset);
+		var visible = overscroll
+			? new Point(OverscrollX is null ? clamped.X : offset.X, OverscrollY is null ? clamped.Y : offset.Y)
+			: clamped;
+		if (visible != ChildrenOffset)
+		{
+			ChildrenOffset = visible;
+			ShowBars();
+		}
+		if (clamped == _reported)
 			return;
-		ChildrenOffset = clamped;
-		ShowBars();
+		_reported = clamped;
 		Scrolled?.Invoke(this, clamped);
 	}
+
+	/// <summary>The raw (unresisted) offset of a visible one: where a drag would have put the content without resistance.</summary>
+	Point RawOffset(Point visible) => new(
+		ImpellerOverscroll.ToRaw(visible.X, MaxX, Width, OverscrollX),
+		ImpellerOverscroll.ToRaw(visible.Y, MaxY, Height, OverscrollY));
+
+	/// <summary>The visible offset of a raw one: past an edge resisted.</summary>
+	Point VisibleOffset(Point raw) => new(
+		ImpellerOverscroll.ToVisible(raw.X, MaxX, Width, OverscrollX),
+		ImpellerOverscroll.ToVisible(raw.Y, MaxY, Height, OverscrollY));
 
 	protected override void OnSizeChanged()
 	{
@@ -187,6 +263,7 @@ public class ImpellerScrollView : ImpellerView
 	public void ScrollTo(double x, double y, bool animated)
 	{
 		_flinging = false;
+		_wheelHold = false;
 		var target = new Point(Math.Clamp(x, 0, MaxX), Math.Clamp(y, 0, MaxY));
 		if (!animated || Root is null || ImpellerAccessibilitySettings.ReduceMotion)
 		{
@@ -207,7 +284,8 @@ public class ImpellerScrollView : ImpellerView
 			_animation = a = a with { Start = now };
 		var t = Math.Clamp((now - a.Start).TotalMilliseconds / a.Duration.TotalMilliseconds, 0, 1);
 		var eased = 1 - Math.Pow(1 - t, 3);
-		SetOffset(new Point(a.From.X + (a.To.X - a.From.X) * eased, a.From.Y + (a.To.Y - a.From.Y) * eased));
+		// From an overscrolled offset (a carousel snapping after a pull past its first page) the way back is drawn too.
+		SetOffset(new Point(a.From.X + (a.To.X - a.From.X) * eased, a.From.Y + (a.To.Y - a.From.Y) * eased), overscroll: true);
 		if (t < 1)
 		{
 			RequestAnimationFrame(AnimateScroll);
@@ -229,12 +307,90 @@ public class ImpellerScrollView : ImpellerView
 		if (e.Modifiers.HasFlag(ImpellerKeyModifiers.Shift) && ScrollsHorizontally && dx == 0)
 			(dx, dy) = (dy, 0);
 
+		dx = ScrollsHorizontally ? dx : 0;
+		dy = ScrollsVertically ? dy : 0;
+		if (e.WheelPrecise && Overscroll is { PreciseWheel: true } && (MaxX > 0 || MaxY > 0))
+		{
+			e.Handled = OnPreciseWheel(dx, dy, e.WheelPhase);
+			return;
+		}
+
 		var before = ChildrenOffset;
 		_animation = null;
 		_flinging = false;
-		SetOffset(new Point(before.X + (ScrollsHorizontally ? dx : 0), before.Y + (ScrollsVertically ? dy : 0)));
+		_wheelHold = false;
+		SetOffset(new Point(before.X + dx, before.Y + dy));
 		// Handled only when it moved: otherwise an outer scroll view gets the wheel.
 		e.Handled = ChildrenOffset != before;
+	}
+
+	/// <summary>
+	/// A trackpad scroll (pixel deltas): past an edge it pulls the content against the resistance, as a drag does, and
+	/// the content springs back when the fingers lift (<see cref="ImpellerWheelPhase.Ended"/>) or, without phases, once the
+	/// deltas stop. The system's momentum reaching an edge bounces. Returns whether this view used the deltas.
+	/// </summary>
+	bool OnPreciseWheel(double dx, double dy, ImpellerWheelPhase phase)
+	{
+		var now = CurrentTime();
+		var sinceLast = _lastWheel == TimeSpan.MinValue ? 0 : (now - _lastWheel).TotalSeconds;
+		_lastWheel = now;
+		var before = ChildrenOffset;
+		if (phase != ImpellerWheelPhase.Momentum)
+			_momentumSpent = false;
+		if (phase == ImpellerWheelPhase.Ended)
+		{
+			_wheelHold = false;
+			if (IsOverscrolled)
+				StartMotion(Vector2.Zero);
+			return IsOverscrolled;
+		}
+		if (phase == ImpellerWheelPhase.Momentum)
+			return OnWheelMomentum(before, dx, dy, sinceLast);
+
+		// Fingers on the trackpad (or a host without phases): at an edge an outer scroll view that can still move takes
+		// the deltas, as a mouse wheel's.
+		var moved = new Point(before.X + dx, before.Y + dy);
+		if (!IsOverscrolled && Clamped(moved) == before && OuterScrollCanTake(dx, dy))
+			return false;
+		_animation = null;
+		_flinging = false;
+		var raw = RawOffset(before);
+		SetOffset(VisibleOffset(new Point(raw.X + dx, raw.Y + dy)), overscroll: true);
+		// Without phases nothing says the fingers lifted: spring back once the deltas stop.
+		if (phase == ImpellerWheelPhase.None && IsOverscrolled)
+		{
+			_wheelHold = true;
+			StartMotion(Vector2.Zero);
+		}
+		return ChildrenOffset != before || IsOverscrolled;
+	}
+
+	/// <summary>The system's momentum after the fingers lifted: reaching an edge it bounces with its speed.</summary>
+	bool OnWheelMomentum(Point before, double dx, double dy, double sinceLast)
+	{
+		// The momentum of a scroll that was pulled past the edge, or that is bouncing, is spent on the bounce.
+		if (_momentumSpent || IsOverscrolled || _flinging)
+			return true;
+		var target = new Point(before.X + dx, before.Y + dy);
+		SetOffset(target);
+		if (target == Clamped(target))
+			return ChildrenOffset != before;
+		// The deltas come about once a frame: their speed is the bounce's.
+		var dt = Math.Clamp(sinceLast, 1.0 / 240, 1.0 / 30);
+		_momentumSpent = true;
+		StartMotion(new Vector2(dx / dt, dy / dt));
+		return true;
+	}
+
+	/// <summary>Whether a scroll view around this one could scroll by the content delta (dx, dy).</summary>
+	bool OuterScrollCanTake(double dx, double dy)
+	{
+		for (var v = Parent; v is not null; v = v.Parent)
+		{
+			if (v is ImpellerScrollView outer && outer.CanScrollToward(-dx, -dy))
+				return true;
+		}
+		return false;
 	}
 
 	// ── Drag (touch and pen) ────────────────────────────────────────────────
@@ -260,11 +416,45 @@ public class ImpellerScrollView : ImpellerView
 			|| (ScrollsHorizontally && MaxX > 0 && Math.Abs(dx) > DragSlop && Math.Abs(dx) >= Math.Abs(dy));
 		// Nested scrolling on touch: take the drag only if this view can move that way, and a scroll view under the
 		// finger inside this one can't (it keeps its own drag; at its edge the drag goes to whoever can use it, such
-		// as a RefreshView's pull or this view).
-		if (wants && (!CanScrollToward(dx, dy) || InnerScrollCanTake(dx, dy)))
+		// as a RefreshView's pull or this view). A drag toward an edge this view is at overscrolls it, unless a scroll
+		// view inside can overscroll instead (the innermost bounces, as on UIKit) or a RefreshView around it pulls.
+		if (wants && InnerScrollCanTake(dx, dy))
 			wants = false;
+		else if (wants && !CanScrollToward(dx, dy))
+			wants = CanOverscrollToward(dx, dy) && !InnerScrollCanOverscroll(dx, dy) && !RefreshPulls(dx, dy);
 		_dragging = wants;
+		if (wants)
+			StartDrag(e);
 		return wants;
+	}
+
+	/// <summary>Whether a drag by (dx, dy) would pull this view past an edge, along its main axis.</summary>
+	bool CanOverscrollToward(double dx, double dy)
+		=> Math.Abs(dy) >= Math.Abs(dx) ? OverscrollY is not null : OverscrollX is not null;
+
+	bool InnerScrollCanOverscroll(double dx, double dy)
+	{
+		for (var v = HitTest(FromRoot(_pressStart)); v is not null && v != this; v = v.Parent)
+		{
+			if (v is ImpellerScrollView inner && inner.CanOverscrollToward(dx, dy))
+				return true;
+		}
+		return false;
+	}
+
+	/// <summary>A downward drag at the top that a RefreshView around this view takes for its pull.</summary>
+	bool RefreshPulls(double dx, double dy)
+		=> dy > 0 && Math.Abs(dy) >= Math.Abs(dx) && ChildrenOffset.Y <= 0.5 && InsidePullingRefreshView();
+
+	/// <summary>A RefreshView around this view would take a pull down at the top.</summary>
+	bool InsidePullingRefreshView()
+	{
+		for (var v = Parent; v is not null; v = v.Parent)
+		{
+			if (v is Handlers.ImpellerRefreshView { AcceptsPull: true })
+				return true;
+		}
+		return false;
 	}
 
 	/// <summary>Whether a drag by (dx, dy) (finger movement) would move the content, along its main axis.</summary>
@@ -288,10 +478,28 @@ public class ImpellerScrollView : ImpellerView
 	void BeginDrag(ImpellerPointerEventArgs e)
 	{
 		_pressStart = e.WindowPosition;
-		_offsetAtPress = ChildrenOffset;
+		_offsetAtPress = RawOffset(ChildrenOffset);
+		// A press stops a fling, but a bounce keeps springing back unless the press turns into a drag (a tap on an item
+		// while the list bounces mustn't leave it hanging past the edge).
+		if (!IsOverscrolled)
+		{
+			_flinging = false;
+			_animation = null;
+		}
+		_wheelHold = false;
+		_samples = [(e.WindowPosition, CurrentTime())];
+	}
+
+	/// <summary>The press became this view's drag: catch a bounce where it is (the content doesn't jump to the finger).</summary>
+	void StartDrag(ImpellerPointerEventArgs e)
+	{
+		if (_flinging || _animation is not null)
+		{
+			var raw = RawOffset(ChildrenOffset);
+			_offsetAtPress = new Point(raw.X + (e.WindowPosition.X - _pressStart.X), raw.Y + (e.WindowPosition.Y - _pressStart.Y));
+		}
 		_flinging = false;
 		_animation = null;
-		_samples = [(e.WindowPosition, CurrentTime())];
 	}
 
 	protected override void OnPointerPressed(ImpellerPointerEventArgs e)
@@ -310,6 +518,7 @@ public class ImpellerScrollView : ImpellerView
 		{
 			BeginDrag(e);
 			_dragging = true;
+			StartDrag(e);
 			e.Handled = true;
 		}
 	}
@@ -341,7 +550,11 @@ public class ImpellerScrollView : ImpellerView
 		}
 		var dx = e.WindowPosition.X - _pressStart.X;
 		var dy = e.WindowPosition.Y - _pressStart.Y;
-		SetOffset(new Point(_offsetAtPress.X - (ScrollsHorizontally ? dx : 0), _offsetAtPress.Y - (ScrollsVertically ? dy : 0)));
+		var raw = new Point(_offsetAtPress.X - (ScrollsHorizontally ? dx : 0), _offsetAtPress.Y - (ScrollsVertically ? dy : 0));
+		// A RefreshView around this view pulls instead of the content going past the top.
+		if (raw.Y < 0 && InsidePullingRefreshView())
+			raw = new Point(raw.X, 0);
+		SetOffset(VisibleOffset(raw), overscroll: true);
 		_samples = _samples.Append((e.WindowPosition, CurrentTime())).TakeLast(5).ToArray();
 	}
 
@@ -361,20 +574,26 @@ public class ImpellerScrollView : ImpellerView
 			: Vector2.Zero;
 		if (OnDragReleased(velocity))
 			return;
-		if (velocity != Vector2.Zero)
-		{
-			_velocity = velocity;
-			_flinging = Math.Abs(_velocity.X) > 50 || Math.Abs(_velocity.Y) > 50;
-			_lastFrame = TimeSpan.MinValue;
-			if (_flinging)
-				RequestAnimationFrame(Fling);
-		}
+		// Released past an edge: the spring takes it back, carrying the release's speed outward (capped) or, flicked
+		// back inward, scrolling on into the content.
+		var offset = ChildrenOffset;
+		var vx = offset.X < 0 || offset.X > MaxX ? Bounce(velocity.X, Width, OverscrollX) : velocity.X;
+		var vy = offset.Y < 0 || offset.Y > MaxY ? Bounce(velocity.Y, Height, OverscrollY) : velocity.Y;
+		if (IsOverscrolled || Math.Abs(vx) > 50 || Math.Abs(vy) > 50)
+			StartMotion(new Vector2(vx, vy));
 	}
+
+	static double Bounce(double velocity, double viewport, ImpellerOverscrollStyle? style)
+		=> style is null ? 0 : ImpellerOverscroll.BounceVelocity(velocity, viewport, style);
 
 	protected override void OnPointerCanceled(ImpellerPointerEventArgs e)
 	{
+		var dragging = _dragging;
 		_dragging = false;
 		_draggingVerticalBar = null;
+		// Another view took the drag (a RefreshView's pull, a swipe): an overscroll springs back.
+		if (dragging && IsOverscrolled)
+			StartMotion(Vector2.Zero);
 	}
 
 	/// <summary>A touch drag ended with <paramref name="velocity"/> (units per second). Return true to take over (paging snaps instead of flinging).</summary>
@@ -387,7 +606,24 @@ public class ImpellerScrollView : ImpellerView
 
 	TimeSpan CurrentTime() => _clock.Elapsed;
 
-	void Fling(TimeSpan now)
+	/// <summary>Starts (or retargets) the fling / spring animation with a velocity in units per second.</summary>
+	void StartMotion(Vector2 velocity)
+	{
+		_velocity = velocity;
+		_animation = null;
+		if (_flinging)
+			return;
+		_flinging = true;
+		_lastFrame = TimeSpan.MinValue;
+		RequestAnimationFrame(Animate);
+	}
+
+	/// <summary>
+	/// One frame of the fling and the overscroll spring, each axis on its own (<see cref="ImpellerOverscroll.Step"/>): a
+	/// fling decelerates (losing 95% of its speed per second), reaching an edge it bounces past it, and an overscroll
+	/// springs back.
+	/// </summary>
+	void Animate(TimeSpan now)
 	{
 		if (!_flinging)
 			return;
@@ -396,19 +632,30 @@ public class ImpellerScrollView : ImpellerView
 		if (_lastFrame == TimeSpan.MinValue)
 		{
 			_lastFrame = now;
-			RequestAnimationFrame(Fling);
+			RequestAnimationFrame(Animate);
 			return;
 		}
 		var dt = Math.Min(0.05, (now - _lastFrame).TotalSeconds);
 		_lastFrame = now;
-		var before = ChildrenOffset;
-		SetOffset(new Point(before.X + _velocity.X * dt, before.Y + _velocity.Y * dt));
-		var decay = Math.Pow(0.05, dt); // loses 95% of its speed per second
-		_velocity = new Vector2(_velocity.X * decay, _velocity.Y * decay);
-		var stopped = ChildrenOffset == before || (Math.Abs(_velocity.X) < 10 && Math.Abs(_velocity.Y) < 10);
-		_flinging = !stopped;
+		// A trackpad scroll without phases holds its overscroll while the deltas keep coming.
+		if (_wheelHold && CurrentTime() - _lastWheel < WheelIdle)
+		{
+			RequestAnimationFrame(Animate);
+			return;
+		}
+		_wheelHold = false;
+		var offset = ChildrenOffset;
+		var (x, vx, settledX) = ScrollsHorizontally
+			? ImpellerOverscroll.Step(offset.X, _velocity.X, MaxX, Width, OverscrollX, dt)
+			: (offset.X, 0, true);
+		var (y, vy, settledY) = ScrollsVertically
+			? ImpellerOverscroll.Step(offset.Y, _velocity.Y, MaxY, Height, OverscrollY, dt)
+			: (offset.Y, 0, true);
+		SetOffset(new Point(x, y), overscroll: true);
+		_velocity = new Vector2(vx, vy);
+		_flinging = !(settledX && settledY);
 		if (_flinging)
-			RequestAnimationFrame(Fling);
+			RequestAnimationFrame(Animate);
 	}
 
 	// ── Scroll bars ─────────────────────────────────────────────────────────
@@ -469,8 +716,13 @@ public class ImpellerScrollView : ImpellerView
 	{
 		var track = Height - 2 * BarMargin;
 		var content = Math.Max(ContentSize.Height, Height);
+		var y = ChildrenOffset.Y;
+		var clamped = Math.Clamp(y, 0, MaxY);
+		// Past an edge the thumb shrinks against it, as UIKit's does.
 		var length = Math.Max(24, track * Height / content);
-		var top = BarMargin + (MaxY <= 0 ? 0 : (track - length) * ChildrenOffset.Y / MaxY);
+		if (y != clamped)
+			length = Math.Max(BarThickness, length - Math.Abs(y - clamped));
+		var top = BarMargin + (MaxY <= 0 ? 0 : (track - length) * clamped / MaxY);
 		return new Rect(Width - BarThickness - BarMargin, top, BarThickness, length);
 	}
 
@@ -478,8 +730,12 @@ public class ImpellerScrollView : ImpellerView
 	{
 		var track = Width - 2 * BarMargin;
 		var content = Math.Max(ContentSize.Width, Width);
+		var x = ChildrenOffset.X;
+		var clamped = Math.Clamp(x, 0, MaxX);
 		var length = Math.Max(24, track * Width / content);
-		var left = BarMargin + (MaxX <= 0 ? 0 : (track - length) * ChildrenOffset.X / MaxX);
+		if (x != clamped)
+			length = Math.Max(BarThickness, length - Math.Abs(x - clamped));
+		var left = BarMargin + (MaxX <= 0 ? 0 : (track - length) * clamped / MaxX);
 		return new Rect(left, Height - BarThickness - BarMargin, length, BarThickness);
 	}
 

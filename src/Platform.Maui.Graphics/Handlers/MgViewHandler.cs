@@ -55,6 +55,8 @@ public static class MgViewHandler
 		["MgIsTabStop"] = MapTabOrder,
 		// The drawn frame of a text field or picker (MgViewProperties.ShowFrame).
 		["MgShowFrame"] = MapShowFrame,
+		// Overscroll of a ScrollView or an items view (CollectionView, CarouselView) (MgViewProperties.Bounces).
+		["MgBounces"] = MapBounces,
 		[nameof(IView.AutomationId)] = MapAutomationId,
 		[nameof(IView.Shadow)] = MapShadow,
 		[nameof(IView.InputTransparent)] = MapInputTransparent,
@@ -109,6 +111,12 @@ public static class MgViewHandler
 	{
 		if (Node(handler) is { } node && view is MauiControls.BindableObject bindable)
 			MgViewProperties.ApplyShowFrame(bindable, node);
+	}
+
+	public static void MapBounces(IViewHandler handler, IView view)
+	{
+		if (Node(handler) is { } node && view is MauiControls.BindableObject bindable)
+			MgViewProperties.ApplyBounces(bindable, node);
 	}
 
 	static MgView? Node(IViewHandler handler) => (handler as IMgViewHandler)?.Node;

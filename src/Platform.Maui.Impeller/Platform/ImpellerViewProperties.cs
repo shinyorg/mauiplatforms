@@ -31,4 +31,22 @@ public static class ImpellerViewProperties
 		else if (node is ImpellerPickerFieldView picker)
 			picker.ShowFrame = show;
 	}
+
+	/// <summary>
+	/// False keeps a ScrollView, CollectionView or CarouselView from overscrolling (the rubber band past its edges and the
+	/// bounce of a fling, <see cref="ImpellerOverscrollStyle"/>): its content stops at the edges. Only a value the app sets is
+	/// applied; the theme's <see cref="ImpellerControlStyle.Overscroll"/> sets it for every scroll view.
+	/// </summary>
+	public static readonly BindableProperty BouncesProperty =
+		BindableProperty.CreateAttached("ImpellerBounces", typeof(bool), typeof(ImpellerViewProperties), true);
+
+	public static bool GetBounces(BindableObject view) => (bool)view.GetValue(BouncesProperty);
+	public static void SetBounces(BindableObject view, bool value) => view.SetValue(BouncesProperty, value);
+
+	/// <summary>Applies <see cref="BouncesProperty"/> to the scroll view <paramref name="node"/> is, when the app set it.</summary>
+	internal static void ApplyBounces(BindableObject view, ImpellerView node)
+	{
+		if (view.IsSet(BouncesProperty) && node is ImpellerScrollView scroll)
+			scroll.Bounces = GetBounces(view);
+	}
 }
