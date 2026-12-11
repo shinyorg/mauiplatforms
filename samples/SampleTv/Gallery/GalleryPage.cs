@@ -25,6 +25,7 @@ public class GalleryPage : ContentPage
                         Theme.Eyebrow("Shiny.Maui.Controls.TvOS", Theme.Violet),
                         Theme.Title("Shiny TV controls"),
                         Theme.Body("TVUIKit cards and shelves, the program guide, player overlays and the rest, built for the Siri Remote."),
+                        Theme.Caption("Select a demo to open it full screen. Press Menu to come back here."),
                     },
                 },
             },
@@ -53,6 +54,15 @@ public class GalleryPage : ContentPage
         Content = Theme.PageScroll(stack);
     }
 
+    // a demo fills the screen; a hint at the bottom says how to get back
+    async Task Open(GalleryEntry entry)
+    {
+        await Navigation.PushModalAsync(entry.Create());
+        var toaster = IPlatformApplication.Current?.Services.GetService(typeof(Shiny.Maui.Controls.Toast.IToaster)) as Shiny.Maui.Controls.Toast.IToaster;
+        if (toaster != null)
+            _ = toaster.ShowAsync("Menu ‹  Back to the gallery", c => c.Duration = TimeSpan.FromSeconds(3));
+    }
+
     View Tile(GalleryEntry entry)
     {
         var tile = Theme.Card(new VerticalStackLayout
@@ -67,7 +77,7 @@ public class GalleryPage : ContentPage
         tile.MinimumHeightRequest = 170;
         tile.GestureRecognizers.Add(new TapGestureRecognizer
         {
-            Command = new Command(async () => await Navigation.PushModalAsync(entry.Create())),
+            Command = new Command(async () => await Open(entry)),
         });
         return tile;
     }

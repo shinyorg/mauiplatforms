@@ -32,12 +32,15 @@ public class App : Microsoft.Maui.Controls.Application
             BackgroundColor = Theme.Background,
         };
 
+        // the Shiny TV gallery first (the app opens on it); then the backend's original sample screens
+        var gallery = new Sample.Gallery.GalleryPage();
+        tabs.Children.Add(gallery);
         tabs.Children.Add(home);
         tabs.Children.Add(browse);
         tabs.Children.Add(controls);
         tabs.Children.Add(new DevicePage());
         tabs.Children.Add(new MapPage());
-        tabs.Children.Add(new Sample.Gallery.GalleryPage());
+        tabs.CurrentPage = gallery;
 
         var window = new Window(tabs);
         window.Activated += (s, e) => Console.WriteLine("[Lifecycle] Window Activated");
