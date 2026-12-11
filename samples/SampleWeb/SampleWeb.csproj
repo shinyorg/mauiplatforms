@@ -22,8 +22,8 @@
         <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     </PropertyGroup>
 
-    <!-- The gallery pages (ported from the maui-labs GTK4 sample) use string-path bindings and
-         QueryProperty, which need reflection; keep the sample's own members out of trimming. -->
+    <!-- The gallery pages use compiled bindings, but MAUI resolves QueryProperty by reflection; keep the
+         sample's own members out of trimming. -->
     <PropertyGroup>
         <NoWarn>$(NoWarn);IL2026</NoWarn>
     </PropertyGroup>
@@ -42,18 +42,25 @@
         <TrimmerRootAssembly Include="AGUI.Abstractions" />
     </ItemGroup>
 
-    <ItemGroup>
-        <!-- The agent page's "Recordings" source: AGUI.Server streams copied from the controls repo's tests. -->
-        <EmbeddedResource Include="Pages\Shiny\Agents\AgentRecordings\*.sse" LogicalName="AgentRecordings/%(Filename)%(Extension)" />
-        <!-- The Images page's resource:// demo, under the name the controls sample gives it. -->
-        <EmbeddedResource Include="Assets\embedded-icon.svg" LogicalName="Sample.Assets.embedded-icon.svg" />
-    </ItemGroup>
+    <!-- The gallery's pages, view models and resources, shared with the drawn backends' samples (samples/SampleGallery). -->
+    <PropertyGroup>
+        <SampleGalleryHasSkiaSharp>true</SampleGalleryHasSkiaSharp>
+    </PropertyGroup>
+    <Import Project="..\SampleGallery\SampleGallery.props" />
 
+    <!-- The gallery's resources, as MAUI resources served from the site root. -->
     <ItemGroup>
+        <MauiImage Include="..\SampleGallery\Resources\Images\*" />
+        <MauiFont Include="..\SampleGallery\Resources\Fonts\*" />
+        <MauiAsset Include="..\SampleGallery\Resources\Raw\**\*" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+        <!-- The agent page's "Recordings" source: AGUI.Server streams copied from the controls repo's tests, read as app
+             package files (AgentRecordings/x.sse). -->
+        <MauiAsset Include="..\SampleGallery\Pages\Shiny\Agents\AgentRecordings\*.sse" LogicalName="AgentRecordings/%(Filename)%(Extension)" />
+        <MauiIcon Include="..\SampleGallery\Resources\AppIcon\appicon.svg" />
         <!-- A Link names the image, as in MAUI's resizetizer: this is "app_logo.png" in the app. -->
-        <MauiImage Include="Resources\AppIcon\appicon.svg" Link="Resources\Images\app_logo.svg" />
+        <MauiImage Include="..\SampleGallery\Resources\AppIcon\appicon.svg" Link="Resources\Images\app_logo.svg" />
         <!-- The splash screen, as on the other platforms: shown while .NET loads, until the gallery's first frame. -->
-        <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+        <MauiSplashScreen Include="..\SampleGallery\Resources\Splash\splash.svg" Color="#5B3FE0" BaseSize="128,128" />
     </ItemGroup>
 
     <ItemGroup>

@@ -128,7 +128,7 @@ export function expectBrokenImageErrors() {
 /** Every page in the SampleWeb flyout menu, in menu order. */
 export const galleryPages = [
   'Home', 'XAML Runtime', 'Controls', 'Text Input Styling', 'Pickers & Search', 'ControlTemplate', 'Layouts',
-  'Flex & Absolute', 'FormattedText', 'Image / Font / Icon', 'Image Showcase', 'Shapes', 'Transforms & Effects',
+  'Flex & Absolute', 'Safe Area', 'Safe Area: edge to edge', 'FormattedText', 'Text shaping', 'Image / Font / Icon', 'Image Showcase', 'Shapes', 'Transforms & Effects',
   'Graphics (Canvas)', 'Graphics Features', 'SkiaSharp', 'Collection View', 'Carousel & Indicators', 'Scrolling',
   'Refresh & Swipe', 'Navigation', 'Modal Pages', 'Alerts & Dialogs', 'TabbedPage', 'FlyoutPage', 'Shell Navigation',
   'Menus & Shortcuts', 'Multiple Windows', 'HybridWebView', 'Error Handling', 'WebView', 'Maps', 'Device & App Info',
@@ -138,7 +138,7 @@ export const galleryPages = [
 
 /** Every page in the flyout's Shiny Controls tab, in menu order. */
 export const shinyPages = [
-  'CameraView', 'MediaElement', 'VideoText', 'Image Viewer', 'Image Gallery', 'Images', 'Image Editor',
+  'Image Viewer', 'Image Gallery', 'Images', 'Image Editor', 'CameraView', 'MediaElement', 'VideoText',
   'Media Picker', 'Carousel Gallery', 'Cover Flow', 'Zoom & Pan', 'ShinyButton', 'ButtonGroup', 'FAB & FabMenu',
   'Chips', 'Pills', 'Badge', 'Avatar', 'Gauge', 'Progress Bar', 'Tooltip', 'Progress Line', 'Motion Icons',
   'Text Entry', 'TagEntry', 'Password Strength', 'Slider', 'Range Slider', 'Range Pickers', 'Signature Pad',

@@ -2,7 +2,7 @@ using Microsoft.Maui;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Web.Handlers;
 
-namespace SampleWeb.Pages.Shiny;
+namespace SampleGallery.Pages.Shiny;
 
 /// <summary>
 /// Shiny.Maui.Controls builds its text fields (TextEntry, TagEntry, AutoCompleteEntry, the TableView

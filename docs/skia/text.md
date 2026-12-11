@@ -176,7 +176,7 @@ changes, not per frame.
 - A snapshot sheet (`TextSnapshotTests`, set `TEXT_SNAPSHOT_DIR` to keep the PNG): Latin ligatures, Arabic, Hebrew mixed
   with English, Devanagari, Thai, emoji and CJK, a right-to-left paragraph, a two-piece selection and every caret stop.
 
-The gallery has a **Text shaping** page (`samples/SampleSkia/SampleSkia.Shared/Pages/Gallery/TextShapingPage.cs`):
+The gallery has a **Text shaping** page (`samples/SampleGallery/Pages/Gallery/TextShapingPage.cs`):
 `SKIA_PAGE="Text shaping"` on the macOS head.
 
 ## Not done / next

@@ -1,7 +1,7 @@
 using Microsoft.Maui.Dispatching;
 using Microsoft.Maui.Platform.MauiGraphics;
 
-namespace SampleGraphics;
+namespace SampleGallery;
 
 /// <summary>
 /// The verification hooks the heads (web, iOS, Android) share, driven by environment variables:

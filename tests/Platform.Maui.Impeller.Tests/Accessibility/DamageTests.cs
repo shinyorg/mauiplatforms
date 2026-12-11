@@ -1,7 +1,7 @@
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Platform.Impeller;
 using Microsoft.Maui.Platform.Impeller.Handlers;
-using SampleImpeller.Pages;
+using SampleGallery.Pages;
 
 namespace Platform.Maui.Impeller.Tests.Accessibility;
 

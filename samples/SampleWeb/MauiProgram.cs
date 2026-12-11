@@ -5,10 +5,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Shiny;
 using Shiny.Maui.Controls.FloorPlan;
 using Shiny.Maui.Controls.Office;
-using SampleWeb.Pages.Shiny;
-using SampleWeb.Pages.ShinyShellDemo;
+using SampleGallery.Pages.Shiny;
 
-namespace SampleWeb;
+namespace SampleGallery;
 
 public static class MauiProgram
 {
@@ -28,15 +27,10 @@ public static class MauiProgram
 			.UseShinyBorderlessWeb()
 			.UseShinyCameraWeb()
 			.UseShinyMediaElementWeb()
-			// Docking, as the controls sample registers its panels. The tray, hot keys and notch
-			// window it also adds report themselves unsupported in the browser.
-			.UseShinyDesktop(cfg => cfg
-				.UseQuickEntryWindow()
-				.AddDockPanel<Sample.Features.Docking.SolutionExplorerPanel>("solution-explorer", "Solution Explorer", "📁")
-				.AddDockPanel<Sample.Features.Docking.OutputPanel>("output", "Output", "🖥️")
-				.AddDockPanel<Sample.Features.Docking.PropertiesPanel>("properties", "Properties", "🔧")
-				.AddDockPanel<Sample.Features.Docking.EditorPanel>("editor", icon: "📄")
-			)
+			// The desktop add-on with the quick entry window. The tray, hot keys and notch window it also
+			// adds report themselves unsupported in the browser. The dock panels are registered with
+			// factories in ConfigureGallery.
+			.UseShinyDesktop(cfg => cfg.UseQuickEntryWindow())
 			// The Office controls draw on SKCanvasView. UseShinyOfficeWeb is UseShinyOffice + UseSkiaSharpWeb
 			// (in that order: the last registration for a view type wins) plus the keyboard handlers for the
 			// editors and the Spreadsheet grid, and the browser's file dialogs and downloads for File ▸ Open /
@@ -46,21 +40,8 @@ public static class MauiProgram
 			.UseShinyFloorPlan()
 			.UseShinyOfficeWeb()
 			.UseShinyGamepad()
-			// The Shiny Shell tab: Shiny.Maui.Shell with its ShinyDialogs and UxDiversDialogs add-ons.
-			.UseShinyShellDemo()
-			.ConfigureFonts(fonts =>
-			{
-				fonts.AddFont("BricolageGrotesque.ttf", Theme.Display);
-				fonts.AddFont("InstrumentSans.ttf", Theme.Body);
-				fonts.AddFont("Lucide.ttf", Theme.Icons);
-				fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
-			});
-		// The chat demo's canned conversation, as the controls sample registers it.
-		builder.Services.AddSingleton<Sample.Features.Chat.InMemoryChatSessionProvider>();
-		// The Security PIN page's sound setting.
-		builder.Services.AddSingleton<Sample.AppSettings>();
-		// The scheduler demos' events, as the controls sample registers them.
-		builder.Services.AddSingleton<Shiny.Maui.Controls.Scheduler.ISchedulerEventProvider, Sample.Features.Scheduler.SampleSchedulerProvider>();
+			// Fonts, the Shiny Shell demo and the Shiny pages' services: the same on every backend.
+			.ConfigureGallery();
 		// Span has no underline colour; the FormattedText page sets one with an attached property, and
 		// this hook turns it into CSS on each span element.
 		Microsoft.Maui.Platform.Web.Handlers.LabelHandler.SpanCreated += (_, span, element) =>

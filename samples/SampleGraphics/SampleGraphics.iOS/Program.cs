@@ -1,6 +1,8 @@
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.MauiGraphics.iOS;
 
+using SampleGallery;
+
 namespace SampleGraphics.iOS;
 
 /// <summary>

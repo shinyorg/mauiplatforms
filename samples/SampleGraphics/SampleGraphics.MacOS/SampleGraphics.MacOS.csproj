@@ -16,10 +16,10 @@
 
     <!-- The gallery's fonts, images and raw assets (shared with the web and Skia samples), in the bundle's Resources. -->
     <ItemGroup>
-        <BundleResource Include="..\..\SampleWeb\Resources\Fonts\*.ttf" Link="Resources\%(Filename)%(Extension)" />
-        <BundleResource Include="..\..\SampleWeb\Resources\Images\*" Link="Resources\%(Filename)%(Extension)" />
-        <BundleResource Include="..\..\SampleWeb\Resources\Raw\*.*" Link="Resources\%(Filename)%(Extension)" />
-        <BundleResource Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="Resources\hybrid\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleGallery\Resources\Fonts\*.ttf" Link="Resources\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleGallery\Resources\Images\*" Link="Resources\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleGallery\Resources\Raw\*.*" Link="Resources\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleGallery\Resources\Raw\hybrid\*" Link="Resources\hybrid\%(Filename)%(Extension)" />
     </ItemGroup>
 
     <ItemGroup>

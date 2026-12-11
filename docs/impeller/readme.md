@@ -135,7 +135,7 @@ throughout [../skia/accessibility.md](../skia/accessibility.md)): VoiceOver on m
 an ARIA mirror (`#maui-impeller-semantics`) on the web. The audit against Skia, what was added and what is left are in
 [plans/accessibility.md](plans/accessibility.md).
 
-- `IMPELLER_START_PAGE=conformance` opens the conformance page (`SampleImpeller.Shared/Pages/AccessibilityConformancePage.cs`,
+- `IMPELLER_START_PAGE=conformance` opens the conformance page (`samples/SampleGallery/Pages/AccessibilityConformancePage.cs`,
   `conf-*` ids) alone. On Android it's an intent extra (`-e IMPELLER_START_PAGE conformance`), on iOS
   `SIMCTL_CHILD_IMPELLER_START_PAGE`, on the web `?maui-impeller-start-page=conformance`.
 - `IMPELLER_A11Y_DUMP=path` writes the window's normalized tree on every change (Android: an intent extra, relative to
@@ -181,7 +181,7 @@ framing (`X-Frame-Options`, CSP `frame-ancestors`) don't show. Same-origin pages
 HybridWebView behave as on the native hosts.
 
 The gallery's **WebView** page (HTML content with `EvaluateJavaScriptAsync`, and a URL with back, forward, reload and
-the `Navigated` events) and **HybridWebView** page (the shared `SampleWeb/Resources/Raw/hybrid` page) exercise them.
+the `Navigated` events) and **HybridWebView** page (the shared `SampleGallery/Resources/Raw/hybrid` page) exercise them.
 
 ## Status
 

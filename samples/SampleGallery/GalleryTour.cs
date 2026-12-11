@@ -1,0 +1,78 @@
+using Microsoft.Maui.Controls;
+using Microsoft.Maui.Dispatching;
+
+namespace SampleGallery;
+
+/// <summary>
+/// Test hooks every head shares, whatever the backend. The browser heads read them from the page's URL
+/// (<see cref="StartFromQuery"/>):
+/// <list type="bullet">
+/// <item><c>?maui-gallery-page=Title</c>: opens that gallery page.</item>
+/// <item><c>?maui-gallery-tour=1</c>: opens every page of every tab in turn, writing <c>[tour] Title</c> to the console
+/// before each one, so whatever the backend logs while a page opens follows its marker; ends with
+/// <c>[tour] done: N pages, M failed to open</c>.</item>
+/// <item><c>?maui-gallery-essentials=1</c>: runs <see cref="EssentialsCheck"/> (one <c>[essentials]</c> line per call).</item>
+/// </list>
+/// The backends' own hooks (SKIA_TOUR, IMPELLER_TOUR, MG_TOUR, ...) still snapshot each page on the native heads.
+/// </summary>
+public static class GalleryTour
+{
+	/// <summary>Starts whatever <paramref name="query"/> (the URL's search part, "?a=b&amp;c=d") asks for.</summary>
+	public static void StartFromQuery(string? query)
+	{
+		var values = (query ?? string.Empty).TrimStart('?')
+			.Split('&', StringSplitOptions.RemoveEmptyEntries)
+			.Select(static pair => pair.Split('=', 2))
+			.ToDictionary(static p => Uri.UnescapeDataString(p[0]), static p => p.Length > 1 ? Uri.UnescapeDataString(p[1].Replace('+', ' ')) : string.Empty);
+		var dispatcher = Dispatcher.GetForCurrentThread();
+		if (dispatcher is null)
+			return;
+		if (values.TryGetValue("maui-gallery-essentials", out var essentials) && essentials is "1" or "true")
+			dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1.5), static () => _ = RunEssentialsAsync());
+		if (values.TryGetValue("maui-gallery-tour", out var tour) && tour is "1" or "true")
+			Run(dispatcher, TimeSpan.FromSeconds(1.2));
+		else if (values.TryGetValue("maui-gallery-page", out var page) && page.Length > 0)
+			dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1), () => MainShell.Current?.Navigate(page));
+	}
+
+	static async Task RunEssentialsAsync()
+	{
+		await EssentialsCheck.RunAsync(Path.Combine(Path.GetTempPath(), "gallery-essentials", "report.txt"));
+		Console.WriteLine("[essentials] done");
+	}
+
+	/// <summary>Opens every gallery page in turn, <paramref name="dwell"/> apart; <paramref name="afterEach"/> runs before the next one.</summary>
+	public static void Run(IDispatcher dispatcher, TimeSpan dwell, Action<int, string>? afterEach = null, Action? done = null)
+	{
+		var titles = MainShell.Tabs.SelectMany(static t => t.Items).Select(static i => i.Title).Distinct().ToList();
+		var index = 0;
+		var failed = 0;
+		void Next()
+		{
+			if (index >= titles.Count || MainShell.Current is not { } shell)
+			{
+				Console.WriteLine($"[tour] done: {titles.Count} pages, {failed} failed to open");
+				done?.Invoke();
+				return;
+			}
+			var number = index;
+			var title = titles[index++];
+			Console.WriteLine($"[tour] {title}");
+			try
+			{
+				shell.Navigate(title);
+			}
+			catch (Exception ex)
+			{
+				failed++;
+				Console.WriteLine($"[tour] {title} failed to open: {ex}");
+			}
+			dispatcher.DispatchDelayed(dwell, () =>
+			{
+				afterEach?.Invoke(number, title);
+				Next();
+			});
+		}
+		dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1.5), Next);
+	}
+}

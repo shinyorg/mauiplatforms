@@ -1,0 +1,33 @@
+<Project>
+  <!--
+    The gallery: one set of pages, view models and resources for every backend's sample, compiled into each of them as
+    linked source (not a library), so a page can say #if WEB / SKIA / IMPELLER / MAUIGRAPHICS / DRAWN where a backend
+    differs. Imported by SampleWeb (the DOM backend) and SampleSkia.Shared, SampleImpeller.Shared and
+    SampleGraphics.Shared; each of those adds Backend.cs (names and descriptions), BackendAliases.cs (the backend's
+    types under shared names), its MauiProgram and its own extras.
+
+    Set before importing:
+      SampleGalleryHasSkiaSharp  true where SKCanvasView draws (DOM and Skia): the SkiaSharp page, Office and FloorPlan.
+      SampleGalleryHasWebView    false where the backend has no web views (Maui.Graphics): WebView and HybridWebView.
+
+    Resources/ (fonts, images, raw assets) is shared too; each head adds it in its own platform's way.
+  -->
+  <PropertyGroup>
+    <SampleGalleryDir>$(MSBuildThisFileDirectory)</SampleGalleryDir>
+    <DefineConstants Condition="'$(SampleGalleryHasSkiaSharp)' == 'true'">$(DefineConstants);HAS_SKIASHARP</DefineConstants>
+    <DefineConstants Condition="'$(SampleGalleryHasWebView)' != 'false'">$(DefineConstants);HAS_WEBVIEW</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <_SampleGalleryExcluded Include="$(SampleGalleryDir)bin/**;$(SampleGalleryDir)obj/**;$(SampleGalleryDir)Resources/**" />
+    <_SampleGalleryExcluded Include="$(SampleGalleryDir)Pages/Shiny/Office/**;$(SampleGalleryDir)Pages/Shiny/FloorPlan/**;$(SampleGalleryDir)Pages/Gallery/SkiaSharpPage.cs"
+                            Condition="'$(SampleGalleryHasSkiaSharp)' != 'true'" />
+    <_SampleGalleryExcluded Include="$(SampleGalleryDir)Pages/WebViewPage.cs;$(SampleGalleryDir)Pages/Gallery/HybridWebViewPage.cs"
+                            Condition="'$(SampleGalleryHasWebView)' == 'false'" />
+
+    <Compile Include="$(SampleGalleryDir)**/*.cs" Exclude="@(_SampleGalleryExcluded)" Link="Gallery/%(RecursiveDir)%(Filename)%(Extension)" />
+    <MauiXaml Include="$(SampleGalleryDir)**/*.xaml" Exclude="@(_SampleGalleryExcluded)" Link="Gallery/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- The Images page's resource:// demo, under the name the controls sample gives it. -->
+    <EmbeddedResource Include="$(SampleGalleryDir)Assets/embedded-icon.svg" LogicalName="Sample.Assets.embedded-icon.svg" Link="Gallery/Assets/embedded-icon.svg" />
+  </ItemGroup>
+</Project>

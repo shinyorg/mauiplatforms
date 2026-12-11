@@ -28,7 +28,9 @@
     <ItemGroup>
         <!-- The accessibility conformance page, compiled as it is (plain MAUI Controls plus Platform.Maui.Impeller), and
              the golden tree it shares with the Skia and Maui.Graphics backends. -->
-        <Compile Include="..\..\samples\SampleImpeller\SampleImpeller.Shared\Pages\AccessibilityConformancePage.cs" Link="Accessibility\AccessibilityConformancePage.cs" />
+        <Compile Include="..\..\samples\SampleGallery\Pages\AccessibilityConformancePage.cs" Link="Accessibility\AccessibilityConformancePage.cs" />
+        <!-- The backend's types under the shared gallery's names, which the page uses. -->
+        <Compile Include="..\..\samples\SampleImpeller\SampleImpeller.Shared\BackendAliases.cs" Link="Accessibility\BackendAliases.cs" />
         <None Include="..\a11y\conformance.expected.json" Link="Accessibility\conformance.expected.json" />
     </ItemGroup>
 

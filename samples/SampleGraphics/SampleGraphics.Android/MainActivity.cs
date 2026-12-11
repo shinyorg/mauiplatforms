@@ -3,6 +3,8 @@ using Android.OS;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.MauiGraphics.Android;
 
+using SampleGallery;
+
 namespace SampleGraphics.Android;
 
 /// <summary>

@@ -1,10 +1,10 @@
 using Microsoft.Maui.Platform.Skia;
-using SampleSkia.Pages;
+using SampleGallery.Pages;
 
 namespace Platform.Maui.Skia.Tests.Accessibility;
 
 /// <summary>
-/// The conformance page (samples/SampleSkia/SampleSkia.Shared/Pages/AccessibilityConformancePage.cs, compiled in here as
+/// The conformance page (samples/SampleGallery/Pages/AccessibilityConformancePage.cs, compiled in here as
 /// it is) read by the core into its normalized tree, compared with tests/a11y/conformance.expected.json. Set
 /// UPDATE_A11Y_GOLDEN=1 to rewrite the golden file after an intended change (and review the diff).
 /// </summary>

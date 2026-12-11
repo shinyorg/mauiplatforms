@@ -2,6 +2,8 @@ using Microsoft.Maui.Essentials.Impeller.Linux;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Impeller.Linux;
 
+using SampleGallery;
+
 namespace SampleImpeller.Linux;
 
 public class SampleApp : LinuxImpellerApplication

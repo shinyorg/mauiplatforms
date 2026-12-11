@@ -2,7 +2,7 @@ using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Platform.Skia;
 using Microsoft.Maui.Platform.Skia.Controls;
 using Microsoft.Maui.Platform.Skia.Handlers;
-using SampleSkia.Pages;
+using SampleGallery.Pages;
 
 namespace Platform.Maui.Skia.Tests.Accessibility;
 

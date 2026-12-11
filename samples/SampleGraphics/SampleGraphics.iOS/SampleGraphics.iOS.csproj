@@ -20,15 +20,15 @@
 
     <!-- The gallery's fonts, images and raw assets, shared with the web sample, at the app bundle's root. -->
     <ItemGroup>
-        <BundleResource Include="..\..\SampleWeb\Resources\Fonts\*.ttf" Link="Resources\%(Filename)%(Extension)" />
-        <BundleResource Include="..\..\SampleWeb\Resources\Images\*" Link="Resources\%(Filename)%(Extension)" />
-        <BundleResource Include="..\..\SampleWeb\Resources\Raw\*.*" Link="Resources\%(Filename)%(Extension)" />
-        <BundleResource Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="Resources\hybrid\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleGallery\Resources\Fonts\*.ttf" Link="Resources\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleGallery\Resources\Images\*" Link="Resources\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleGallery\Resources\Raw\*.*" Link="Resources\%(Filename)%(Extension)" />
+        <BundleResource Include="..\..\SampleGallery\Resources\Raw\hybrid\*" Link="Resources\hybrid\%(Filename)%(Extension)" />
     </ItemGroup>
 
     <!-- The splash screen, as in a MAUI app: MAUI's Resizetizer makes the launch screen from it. -->
     <ItemGroup>
-        <MauiSplashScreen Include="..\..\SampleWeb\Resources\Splash\splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+        <MauiSplashScreen Include="..\..\SampleGallery\Resources\Splash\splash.svg" Color="#5B3FE0" BaseSize="128,128" />
     </ItemGroup>
 
     <ItemGroup>

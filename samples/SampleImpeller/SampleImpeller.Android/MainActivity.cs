@@ -4,6 +4,8 @@ using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Impeller;
 using Microsoft.Maui.Platform.Impeller.Android;
 
+using SampleGallery;
+
 namespace SampleImpeller.Android;
 
 /// <summary>

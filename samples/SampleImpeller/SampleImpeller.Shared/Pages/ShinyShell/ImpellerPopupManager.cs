@@ -6,7 +6,7 @@ using UXDivers.Popups;
 using UXDivers.Popups.Maui;
 using UXDivers.Popups.Services;
 
-namespace SampleImpeller.Pages.ShinyShellDemo;
+namespace SampleGallery.Pages.ShinyShellDemo;
 
 /// <summary>
 /// Shows UXDivers popups on the Impeller backend. UXDivers.Popups.Maui has no build for it: its neutral library throws

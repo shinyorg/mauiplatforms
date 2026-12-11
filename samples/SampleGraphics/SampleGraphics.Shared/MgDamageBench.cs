@@ -3,7 +3,7 @@ using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Platform.MauiGraphics;
 using Microsoft.Maui.Platform.MauiGraphics.Controls;
 
-namespace SampleGraphics;
+namespace SampleGallery;
 
 /// <summary>
 /// Drives a window with synthesized input, as its host would deliver it, to measure and check dirty-region repaint:

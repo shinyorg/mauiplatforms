@@ -21,11 +21,11 @@
 
     <!-- The gallery's fonts, images and raw assets, shared with the web sample, next to the executable. -->
     <ItemGroup>
-        <Content Include="..\..\SampleWeb\Resources\Fonts\*.ttf" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-        <Content Include="..\..\SampleWeb\Resources\Images\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-        <Content Include="..\..\SampleWeb\Resources\Raw\*.*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-        <Content Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="hybrid\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-        <Content Include="..\SampleGraphics.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="AgentRecordings\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleGallery\Resources\Fonts\*.ttf" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleGallery\Resources\Images\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleGallery\Resources\Raw\*.*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleGallery\Resources\Raw\hybrid\*" Link="hybrid\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleGallery\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="AgentRecordings\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>

@@ -2,6 +2,8 @@ using Microsoft.Maui.Essentials.Impeller.Windows;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Impeller.Windows;
 
+using SampleGallery;
+
 namespace SampleImpeller.Windows;
 
 /// <summary>

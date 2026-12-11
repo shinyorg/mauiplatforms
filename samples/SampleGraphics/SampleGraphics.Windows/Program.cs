@@ -2,6 +2,8 @@ using Microsoft.Maui.Essentials.MauiGraphics.Windows;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.MauiGraphics.Windows;
 
+using SampleGallery;
+
 namespace SampleGraphics.Windows;
 
 /// <summary>

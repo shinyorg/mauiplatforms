@@ -2,6 +2,8 @@ using Microsoft.Maui.Essentials.Skia.MacOS;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Skia.MacOS;
 
+using SampleGallery;
+
 namespace SampleSkia.MacOS;
 
 public class SampleApp : MacSkiaApplication

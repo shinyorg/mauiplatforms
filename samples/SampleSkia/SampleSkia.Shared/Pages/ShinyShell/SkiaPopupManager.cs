@@ -6,7 +6,7 @@ using UXDivers.Popups;
 using UXDivers.Popups.Maui;
 using UXDivers.Popups.Services;
 
-namespace SampleSkia.Pages.ShinyShellDemo;
+namespace SampleGallery.Pages.ShinyShellDemo;
 
 /// <summary>
 /// Shows UXDivers popups on the Skia backend. UXDivers.Popups.Maui has no build for it: its neutral library throws

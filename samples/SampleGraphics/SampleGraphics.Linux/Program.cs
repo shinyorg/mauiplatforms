@@ -2,6 +2,8 @@ using Microsoft.Maui.Essentials.MauiGraphics.Linux;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.MauiGraphics.Linux;
 
+using SampleGallery;
+
 namespace SampleGraphics.Linux;
 
 public class SampleApp : LinuxMgApplication

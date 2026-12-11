@@ -1,6 +1,8 @@
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Skia.iOS;
 
+using SampleGallery;
+
 namespace SampleSkia.iOS;
 
 /// <summary>

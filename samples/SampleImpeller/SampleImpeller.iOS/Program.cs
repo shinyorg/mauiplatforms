@@ -1,6 +1,8 @@
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Impeller.iOS;
 
+using SampleGallery;
+
 namespace SampleImpeller.iOS;
 
 /// <summary>

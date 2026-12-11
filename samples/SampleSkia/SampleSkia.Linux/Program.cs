@@ -2,6 +2,8 @@ using Microsoft.Maui.Essentials.Skia.Linux;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Skia.Linux;
 
+using SampleGallery;
+
 namespace SampleSkia.Linux;
 
 public class SampleApp : LinuxSkiaApplication

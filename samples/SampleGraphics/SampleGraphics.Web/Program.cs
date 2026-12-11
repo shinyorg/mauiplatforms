@@ -5,6 +5,8 @@ using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.MauiGraphics.Web;
 using Shiny;
 
+using SampleGallery;
+
 namespace SampleGraphics.Web;
 
 public class SampleApp : WebMgApplication
@@ -26,6 +28,8 @@ public class SampleApp : WebMgApplication
 	{
 		base.OnStarted();
 		MgVerification.Run(this, static () => { });
+		// ?maui-gallery-page, ?maui-gallery-tour and ?maui-gallery-essentials, as on every web head (see GalleryTour).
+		GalleryTour.StartFromQuery(System.Runtime.InteropServices.JavaScript.JSHost.GlobalThis.GetPropertyAsJSObject("location")?.GetPropertyAsString("search"));
 	}
 }
 

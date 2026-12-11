@@ -158,7 +158,7 @@ and an opaque scrim, and text with `TextStyle.AutoScale` (MAUI's `FontAutoScalin
 - `SkiaAccessibility.DumpTree(root)`: the normalized tree as JSON (role, name, automationId, value, states, actions,
   collection, position, range, live, landmark, customActions, children). `SKIA_A11Y_DUMP=path` writes it on every
   change on any head.
-- The conformance page (`SampleSkia.Shared/Pages/AccessibilityConformancePage.cs`, `conf-*` ids): open it alone with
+- The conformance page (`samples/SampleGallery/Pages/AccessibilityConformancePage.cs`, `conf-*` ids): open it alone with
   `SKIA_START_PAGE=conformance` (Android: an intent extra; web: `?maui-skia-start-page=conformance`), or from the
   gallery. `tests/a11y/conformance.expected.json` is its golden tree; `tests/Platform.Maui.Skia.Tests` hosts MAUI
   headless and compares (`UPDATE_A11Y_GOLDEN=1` rewrites it).

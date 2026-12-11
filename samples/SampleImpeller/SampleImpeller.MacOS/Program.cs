@@ -2,6 +2,8 @@ using Microsoft.Maui.Essentials.Impeller.MacOS;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Impeller.MacOS;
 
+using SampleGallery;
+
 namespace SampleImpeller.MacOS;
 
 /// <summary>

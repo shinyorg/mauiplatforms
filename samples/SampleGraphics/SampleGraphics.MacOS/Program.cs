@@ -2,6 +2,8 @@ using Microsoft.Maui.Essentials.MauiGraphics.MacOS;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.MauiGraphics.MacOS;
 
+using SampleGallery;
+
 namespace SampleGraphics.MacOS;
 
 /// <summary>

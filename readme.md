@@ -292,8 +292,10 @@ dark-mode values.
 For how the backend works (rendering, layout and measurement, threading), the lessons carried over from the
 maui-labs backends, and known limitations, see **[docs/web](docs/web/readme.md)**.
 
-[`samples/SampleWeb`](samples/SampleWeb) is a 32-page gallery whose pages are ported from the maui-labs
-[Linux GTK4 sample](https://github.com/dotnet/maui-labs/tree/main/platforms/Linux.Gtk4/samples).
+[`samples/SampleWeb`](samples/SampleWeb) is the gallery on the web backend. Its pages, ported from the maui-labs
+[Linux GTK4 sample](https://github.com/dotnet/maui-labs/tree/main/platforms/Linux.Gtk4/samples), and its Shiny Controls
+and Shiny Shell tabs live in [`samples/SampleGallery`](samples/SampleGallery), which every backend's sample (web, Skia,
+Impeller, Maui.Graphics) compiles.
 
 More web samples:
 
@@ -881,8 +883,9 @@ Resources: on macOS and the web, list `MauiImage`, `MauiFont` and `MauiAsset` it
 hosts bundle or serve them and load them by name (`"logo.png"` finds `logo.svg`, and SVGs are drawn as vectors, not
 rasterized). On iOS and Android, add the same files as `BundleResource` and `AndroidAsset` items, as above.
 
-[`samples/SampleSkia`](samples/SampleSkia) is the full gallery (MAUI controls plus the Shiny controls) with all four
-hosts sharing one project; its heads reference the source projects rather than the packages.
+[`samples/SampleSkia`](samples/SampleSkia) is the full gallery (MAUI controls plus the Shiny controls, from
+[`samples/SampleGallery`](samples/SampleGallery)) with every host sharing one project; its heads reference the source
+projects rather than the packages.
 
 ## Project Structure
 
@@ -913,15 +916,18 @@ src/
 samples/
   SampleTv/                         # tvOS sample app (a streaming-style catalog driven by the Siri Remote)
   SampleTv.TopShelf/                # SampleTv's Top Shelf app extension
-  SampleWeb/                        # Web gallery app (MAUI and Shiny Controls tabs)
+  SampleGallery/                    # The gallery's pages, view models and resources, compiled into every backend's sample
+  SampleWeb/                        # The gallery on the web (DOM) backend
   SampleSingle/                     # One MAUI project for Mac Catalyst and the browser (Platform.Maui.Web.Sdk)
   SampleLibrary/                    # Multi-targeted MAUI library shipping web assets (TypeScript, CSS, image)
-  SampleSkia/                       # The gallery on the Skia backend: one shared project, macOS/iOS/Android/web heads
+  SampleSkia/                       # The gallery on the Skia backend: one shared project, macOS/iOS/Android/Linux/Windows/web heads
+  SampleImpeller/                   # The gallery on the Impeller backend
+  SampleGraphics/                   # The gallery on the Maui.Graphics backend
 tools/
   MauiWebRunner/                    # MAUI Web Runner: an APK or IPA in the browser on the web backends, and its CLI
 tests/
   Platform.Maui.Web.Tests/          # Web unit tests (xUnit)
-  browser/                          # Web end-to-end smoke test (headless Chrome)
+  browser/                          # Web end-to-end smoke test and gallery tour (headless Chrome)
   playwright/                       # Web end-to-end suite (Playwright: Chromium, WebKit, phone)
 docs/
   web/                              # Web backend guide

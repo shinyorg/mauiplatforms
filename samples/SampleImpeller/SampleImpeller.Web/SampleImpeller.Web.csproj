@@ -40,20 +40,20 @@
     <!-- The gallery's fonts, images and raw assets, shared with the web sample and served from the site root, where the
          backend fetches them by name (FileImageSource "dotnet_bot.png" finds dotnet_bot.svg; fonts by file name). -->
     <ItemGroup>
-        <Content Include="..\..\SampleWeb\Resources\Fonts\*.ttf" Link="wwwroot\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-        <Content Include="..\..\SampleWeb\Resources\Images\*" Link="wwwroot\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-        <Content Include="..\..\SampleWeb\Resources\AppIcon\appicon.svg" Link="wwwroot\app_logo.svg" CopyToOutputDirectory="PreserveNewest" />
-        <Content Include="..\..\SampleWeb\Resources\Raw\*.*" Link="wwwroot\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-        <Content Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="wwwroot\hybrid\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleGallery\Resources\Fonts\*.ttf" Link="wwwroot\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleGallery\Resources\Images\*" Link="wwwroot\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleGallery\Resources\AppIcon\appicon.svg" Link="wwwroot\app_logo.svg" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleGallery\Resources\Raw\*.*" Link="wwwroot\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleGallery\Resources\Raw\hybrid\*" Link="wwwroot\hybrid\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <!-- The WebView page's app package page. -->
-        <Content Include="..\..\SampleWeb\Resources\Raw\webview\*" Link="wwwroot\webview\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleGallery\Resources\Raw\webview\*" Link="wwwroot\webview\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <!-- The agent page's AG-UI recordings (ReplayAgentSession opens "AgentRecordings/x.sse"). -->
-        <Content Include="..\SampleImpeller.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="wwwroot\AgentRecordings\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleGallery\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="wwwroot\AgentRecordings\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <!-- The splash screen, as on the other platforms: shown while .NET loads, until the gallery's first frame. -->
     <ItemGroup>
-        <MauiSplashScreen Include="..\..\SampleWeb\Resources\Splash\splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+        <MauiSplashScreen Include="..\..\SampleGallery\Resources\Splash\splash.svg" Color="#5B3FE0" BaseSize="128,128" />
     </ItemGroup>
 
     <!-- Package consumers get this from the package's build/ folder; a project reference must import it. -->

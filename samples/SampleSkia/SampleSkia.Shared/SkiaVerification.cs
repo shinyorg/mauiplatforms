@@ -1,7 +1,7 @@
 using Microsoft.Maui.Dispatching;
 using Microsoft.Maui.Platform.Skia;
 
-namespace SampleSkia;
+namespace SampleGallery;
 
 /// <summary>
 /// The verification hooks the mobile heads (iOS, Android) share, driven by environment variables:

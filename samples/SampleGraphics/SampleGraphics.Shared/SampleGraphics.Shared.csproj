@@ -1,10 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <!-- The gallery (the MAUI web sample's pages and its Shiny Controls tab, without the SkiaSharp-drawn controls (Office,
-         FloorPlan) and web views) and the Shiny Shell demo, shared by every Microsoft.Maui.Graphics host head. -->
+    <!-- The gallery (samples/SampleGallery: the MAUI pages, the Shiny Controls tab and the Shiny Shell demo, shared with every
+         backend's sample) for every Microsoft.Maui.Graphics host head, with this backend's Backend.cs, BackendAliases.cs, MauiProgram and
+         extras. It leaves out the SkiaSharp-drawn controls (Office, FloorPlan) and the web views. -->
     <PropertyGroup>
         <TargetFramework>$(BaseTargetFramework)</TargetFramework>
-        <RootNamespace>SampleGraphics</RootNamespace>
+        <RootNamespace>SampleGallery</RootNamespace>
         <IsPackable>false</IsPackable>
         <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
         <GenerateDocumentationFile>false</GenerateDocumentationFile>
@@ -14,11 +15,6 @@
         <ShinyMauiShell_GenerateAiExtensions>true</ShinyMauiShell_GenerateAiExtensions>
         <NoWarn>$(NoWarn);SHINY101;SHINY102;SHINY103;SHINY104;SHINY105</NoWarn>
     </PropertyGroup>
-
-    <ItemGroup>
-        <!-- The Images page's resource:// demo, under the name the controls sample gives it. -->
-        <EmbeddedResource Include="Assets\embedded-icon.svg" LogicalName="Sample.Assets.embedded-icon.svg" />
-    </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
@@ -77,5 +73,12 @@
         <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
     </PropertyGroup>
     <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- The gallery's pages, view models and resources, shared with every backend's sample (samples/SampleGallery). -->
+    <PropertyGroup>
+        <SampleGalleryHasSkiaSharp>false</SampleGalleryHasSkiaSharp>
+        <SampleGalleryHasWebView>false</SampleGalleryHasWebView>
+    </PropertyGroup>
+    <Import Project="../../SampleGallery/SampleGallery.props" />
 
 </Project>

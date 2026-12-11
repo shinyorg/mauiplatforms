@@ -2,6 +2,8 @@ using Microsoft.Maui.Essentials.Skia.Windows;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Skia.Windows;
 
+using SampleGallery;
+
 namespace SampleSkia.Windows;
 
 /// <summary>

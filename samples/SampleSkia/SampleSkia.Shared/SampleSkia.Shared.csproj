@@ -1,10 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <!-- The gallery (the MAUI web sample's pages, its Shiny Controls tab minus CameraView, MediaElement and VideoText) and
-         the Shiny Shell demo, shared by every Skia host head (web, macOS, ...). -->
+    <!-- The gallery (samples/SampleGallery: the MAUI pages, the Shiny Controls tab and the Shiny Shell demo, shared with every
+         backend's sample) for every Skia host head, with this backend's Backend.cs, BackendAliases.cs, MauiProgram and
+         extras. -->
     <PropertyGroup>
         <TargetFramework>$(BaseTargetFramework)</TargetFramework>
-        <RootNamespace>SampleSkia</RootNamespace>
+        <RootNamespace>SampleGallery</RootNamespace>
         <IsPackable>false</IsPackable>
         <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
         <GenerateDocumentationFile>false</GenerateDocumentationFile>
@@ -14,11 +15,6 @@
         <ShinyMauiShell_GenerateAiExtensions>true</ShinyMauiShell_GenerateAiExtensions>
         <NoWarn>$(NoWarn);SHINY101;SHINY102;SHINY103;SHINY104;SHINY105</NoWarn>
     </PropertyGroup>
-
-    <ItemGroup>
-        <!-- The Images page's resource:// demo, under the name the controls sample gives it. -->
-        <EmbeddedResource Include="Assets\embedded-icon.svg" LogicalName="Sample.Assets.embedded-icon.svg" />
-    </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
@@ -84,5 +80,12 @@
         <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
     </PropertyGroup>
     <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- The gallery's pages, view models and resources, shared with every backend's sample (samples/SampleGallery). -->
+    <PropertyGroup>
+        <SampleGalleryHasSkiaSharp>true</SampleGalleryHasSkiaSharp>
+        <SampleGalleryHasWebView>true</SampleGalleryHasWebView>
+    </PropertyGroup>
+    <Import Project="../../SampleGallery/SampleGallery.props" />
 
 </Project>

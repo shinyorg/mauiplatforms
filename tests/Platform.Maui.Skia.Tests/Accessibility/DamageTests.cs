@@ -1,6 +1,6 @@
 using Microsoft.Maui.Platform.Skia;
 using Microsoft.Maui.Platform.Skia.Handlers;
-using SampleSkia.Pages;
+using SampleGallery.Pages;
 using SkiaSharp;
 
 namespace Platform.Maui.Skia.Tests.Accessibility;

@@ -3,6 +3,8 @@ using Android.OS;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Skia.Android;
 
+using SampleGallery;
+
 namespace SampleSkia.Android;
 
 /// <summary>

@@ -7,7 +7,7 @@ using UXDivers.Popups;
 using UXDivers.Popups.Maui;
 using UXDivers.Popups.Services;
 
-namespace SampleWeb.Pages.ShinyShellDemo;
+namespace SampleGallery.Pages.ShinyShellDemo;
 
 /// <summary>
 /// Shows UXDivers popups in the browser. UXDivers.Popups.Maui has no browser build: its neutral
