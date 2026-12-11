@@ -11,7 +11,7 @@ export function onRuntimeConfigLoaded(config) {
 // the first frame is drawn. The same element, id and CSS properties as Platform.Maui.Web's, so an app's #maui-splash
 // styles carry over; a page that already has a #maui-splash element keeps its own.
 function showSplashScreen(options) {
-    const image = options['Platform.Maui.Skia.SplashScreen.Image'];
+    const image = options['Platform.Maui.Impeller.SplashScreen.Image'];
     if (!image)
         return;
     addSplashStyles();
@@ -21,17 +21,17 @@ function showSplashScreen(options) {
     const splash = document.createElement('div');
     splash.id = 'maui-splash';
     splash.setAttribute('aria-hidden', 'true');
-    const color = cssColor(options['Platform.Maui.Skia.SplashScreen.Color']);
+    const color = cssColor(options['Platform.Maui.Impeller.SplashScreen.Color']);
     if (color)
         splash.style.setProperty('--maui-splash-color', color);
-    const darkColor = cssColor(options['Platform.Maui.Skia.SplashScreen.DarkColor']);
+    const darkColor = cssColor(options['Platform.Maui.Impeller.SplashScreen.DarkColor']);
     if (darkColor)
         splash.style.setProperty('--maui-splash-dark-color', darkColor);
 
     const img = document.createElement('img');
     img.src = new URL(image, document.baseURI).href;
     img.alt = '';
-    const [width, height] = String(options['Platform.Maui.Skia.SplashScreen.BaseSize'] ?? '').split(',').map(v => parseFloat(v));
+    const [width, height] = String(options['Platform.Maui.Impeller.SplashScreen.BaseSize'] ?? '').split(',').map(v => parseFloat(v));
     if (width > 0) {
         img.style.width = `${width}px`;
         img.style.height = `${height > 0 ? height : width}px`;
