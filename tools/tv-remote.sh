@@ -24,9 +24,9 @@ device="${TV_DEVICE:-$(xcrun simctl list devices available | grep -m1 'Apple TV 
 [ -n "$device" ] || { echo "no Apple TV simulator found" >&2; exit 1; }
 
 if [ -z "${TV_NOBUILD:-}" ]; then
-  dotnet build "$root/samples/SampleTv/SampleTv.csproj" -c Debug -nologo -v q 2>&1 | grep -E " error |Error\(s\)" || true
+  dotnet build "$root/samples/SampleTv/SampleTv.csproj" -c "${TV_CONFIG:-Debug}" -nologo -v q 2>&1 | grep -E " error |Error\(s\)" || true
 fi
-app="$(ls -d "$root"/samples/SampleTv/bin/Debug/net*-tvos/tvossimulator-*/SampleTv.app | sort -r | head -1)"
+app="$(ls -d "$root"/samples/SampleTv/bin/${TV_CONFIG:-Debug}/net*-tvos/tvossimulator-*/SampleTv.app | sort -r | head -1)"
 
 driver="$root/tests/TvRemoteDriver"
 derived="$driver/build"

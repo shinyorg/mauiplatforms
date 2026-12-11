@@ -627,4 +627,28 @@ public class TvCaptionNativeView : TVCaptionButtonView, ITvLockupNativeView
         base.DidUpdateFocus(context, coordinator);
         TvLockupBehavior.Focus(this, context, FocusChanged);
     }
+
+    // TVCaptionButtonView highlights on Play/Pause as well as Select, and when Play/Pause comes back up it calls
+    // [self.target methodForSelector:self.action] with no nil check on a target nothing sets: a jump to address 0.
+    // Play/Pause skips it and goes straight on up the responder chain (TvRemote, a player's handler); every other
+    // press reaches TVUIKit as before.
+    public override void PressesBegan(NSSet<UIPress> presses, UIPressesEvent evt) =>
+        Route(presses, evt, (p, e) => base.PressesBegan(p, e), (r, p, e) => r.PressesBegan(p, e));
+
+    public override void PressesEnded(NSSet<UIPress> presses, UIPressesEvent evt) =>
+        Route(presses, evt, (p, e) => base.PressesEnded(p, e), (r, p, e) => r.PressesEnded(p, e));
+
+    public override void PressesCancelled(NSSet<UIPress> presses, UIPressesEvent evt) =>
+        Route(presses, evt, (p, e) => base.PressesCancelled(p, e), (r, p, e) => r.PressesCancelled(p, e));
+
+    void Route(NSSet<UIPress> presses, UIPressesEvent evt, Action<NSSet<UIPress>, UIPressesEvent> toSelf, Action<UIResponder, NSSet<UIPress>, UIPressesEvent> toNext)
+    {
+        var all = presses.ToArray();
+        var playPause = all.Where(p => p.Type == UIPressType.PlayPause).ToArray();
+        var others = all.Where(p => p.Type != UIPressType.PlayPause).ToArray();
+        if (others.Length > 0)
+            toSelf(new NSSet<UIPress>(others), evt);
+        if (playPause.Length > 0 && NextResponder is { } next)
+            toNext(next, new NSSet<UIPress>(playPause), evt);
+    }
 }
