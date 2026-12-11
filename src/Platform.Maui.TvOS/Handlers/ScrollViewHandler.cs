@@ -23,7 +23,7 @@ public partial class ScrollViewHandler : TvOSViewHandler<IScrollView, UIScrollVi
 
     protected override UIScrollView CreatePlatformView()
     {
-        return new UIScrollView();
+        return new TvOSScrollView { LayoutContent = () => LayoutContent(new Rect(0, 0, (double)PlatformView.Bounds.Width, (double)PlatformView.Bounds.Height)) };
     }
 
     protected override void ConnectHandler(UIScrollView platformView)
@@ -77,6 +77,13 @@ public partial class ScrollViewHandler : TvOSViewHandler<IScrollView, UIScrollVi
     public override void PlatformArrange(Rect rect)
     {
         base.PlatformArrange(rect);
+        LayoutContent(rect);
+    }
+
+    void LayoutContent(Rect rect)
+    {
+        if (rect.Width <= 0 || rect.Height <= 0)
+            return;
 
         if (VirtualView?.PresentedContent is IView content && content.Handler != null)
         {
@@ -145,5 +152,21 @@ public partial class ScrollViewHandler : TvOSViewHandler<IScrollView, UIScrollVi
     {
         var contentSize = scrollView.ContentSize;
         handler.PlatformView.ContentSize = new CGSize(contentSize.Width, contentSize.Height);
+    }
+}
+
+/// <summary>
+/// The ScrollView's platform view. Content that changes size after the first layout (rows added to a stack inside it)
+/// invalidates up to here with SetNeedsLayout, but nothing above re-runs MAUI layout for a ScrollView whose own frame
+/// didn't change: it measures and arranges its content again on every layout pass instead.
+/// </summary>
+public class TvOSScrollView : UIScrollView
+{
+    public Action? LayoutContent { get; set; }
+
+    public override void LayoutSubviews()
+    {
+        base.LayoutSubviews();
+        LayoutContent?.Invoke();
     }
 }

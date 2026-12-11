@@ -61,7 +61,26 @@ public static class TvOSViewProperties
             if (platformView is UICollectionViewCell)
                 break;
         }
+
+        // A view that isn't a layout (a Border, a ContentView) doesn't pass its content's invalidation on to its own
+        // parent, so a Border kept its old measure when rows were added to the stack inside it. Invalidate every MAUI
+        // ancestor once; the guard keeps their own invalidations (which come back here) from walking the chain again.
+        if (_invalidatingAncestors)
+            return;
+        _invalidatingAncestors = true;
+        try
+        {
+            for (var parent = view.Parent; parent is IView ancestor; parent = parent.Parent)
+                ancestor.InvalidateMeasure();
+        }
+        finally
+        {
+            _invalidatingAncestors = false;
+        }
     }
+
+    [ThreadStatic]
+    static bool _invalidatingAncestors;
 
     public static void MapBackground(IViewHandler handler, IView view)
     {
