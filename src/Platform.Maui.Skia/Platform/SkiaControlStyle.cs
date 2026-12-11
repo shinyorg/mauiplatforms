@@ -28,7 +28,7 @@ public enum SkiaSwitchShape
 {
 	/// <summary>A Material 3 switch: an outlined track while off, a thumb that grows when on.</summary>
 	Material,
-	/// <summary>A UISwitch: a filled pill without an outline and a white thumb with a shadow.</summary>
+	/// <summary>A UISwitch: a filled pill without an outline and a white thumb (<see cref="SkiaControlStyle.SwitchThumbWidth"/>, <see cref="SkiaControlStyle.SwitchThumbShadow"/>).</summary>
 	Cupertino,
 }
 
@@ -81,6 +81,15 @@ public sealed record SkiaControlStyle
 	/// <summary>Track of a switch that is off; null uses <see cref="SkiaTheme.SurfaceVariant"/>.</summary>
 	public SKColor? SwitchOffColor { get; init; }
 
+	/// <summary>
+	/// Width of a <see cref="SkiaSwitchShape.Cupertino"/> thumb; 0 draws a circle (the thumb's height). The iOS 26 UISwitch
+	/// has a capsule thumb wider than it is tall.
+	/// </summary>
+	public float SwitchThumbWidth { get; init; }
+
+	/// <summary>Draws a soft shadow under a <see cref="SkiaSwitchShape.Cupertino"/> thumb (the UISwitch before iOS 26).</summary>
+	public bool SwitchThumbShadow { get; init; } = true;
+
 	/// <summary>Thumb; null uses the Material thumb colors (<see cref="SkiaTheme.OnSurfaceMuted"/> off, <see cref="SkiaTheme.OnPrimary"/> on).</summary>
 	public SKColor? SwitchThumbColor { get; init; }
 
@@ -117,12 +126,33 @@ public sealed record SkiaControlStyle
 			NavigationBarSeparator = false,
 			NavigationBarTitleInsetWithButton = 72,
 		},
-		// iOS: MAUI's MauiCheckBox (an 18 circle with a 2 stroke in the tint color, filled with a white check when
-		// checked, in a 44 touch target) and UISwitch (51 x 31, a green track, SecondarySystemFill off, a white 27
-		// thumb with a shadow). The tint is the system blue.
-		SkiaControlLook.iOS => new SkiaControlStyle
+		SkiaControlLook.iOS => UIKit(dark, highContrast),
+		_ => new SkiaControlStyle(),
+	};
+
+	/// <summary>
+	/// True for the UISwitch of iOS / Mac Catalyst 26 and later, and for the iOS look drawn on any other platform.
+	/// </summary>
+	static bool IsModernUIKit
+		=> !OperatingSystem.IsIOS() || OperatingSystem.IsIOSVersionAtLeast(26) || OperatingSystem.IsMacCatalystVersionAtLeast(26);
+
+	// MAUI's MauiCheckBox (an 18 circle with a 2 stroke in the tint color, filled with a white check when checked, in a
+	// 44 touch target) and UISwitch, green when on (systemGreen). The tint is the system blue. The UISwitch of iOS 26 and
+	// later (measured on the iOS 27 simulator) is a 63 x 28 pill whose off track is UIColor.tertiaryLabel (#3C3C43 at 30%
+	// light, #EBEBF5 at 30% dark; 70% / 55% under increased contrast), with a 37 x 24 white capsule thumb inset 2 and no
+	// shadow. Before iOS 26 it is 51 x 31, its off track SecondarySystemFill (#787880 at 16% / 32%), with a white 27
+	// circle thumb with a shadow.
+	static SkiaControlStyle UIKit(bool dark, bool highContrast)
+	{
+		var modern = IsModernUIKit;
+		var offColor = modern
+			? dark
+				? new SKColor(0xEB, 0xEB, 0xF5, (byte)(highContrast ? 0x8C : 0x4C))
+				: new SKColor(0x3C, 0x3C, 0x43, (byte)(highContrast ? 0xB2 : 0x4C))
+			: new SKColor(0x78, 0x78, 0x80, (byte)(dark ? 0x52 : highContrast ? 0x3D : 0x29));
+		return new SkiaControlStyle
 		{
-			Look = look,
+			Look = SkiaControlLook.iOS,
 			CheckBoxShape = SkiaCheckBoxShape.Circle,
 			CheckBoxViewSize = 44,
 			CheckBoxSize = 18,
@@ -133,16 +163,19 @@ public sealed record SkiaControlStyle
 			CheckMarkColor = SKColors.White,
 			CheckBoxHalo = false,
 			SwitchShape = SkiaSwitchShape.Cupertino,
-			SwitchWidth = 51,
-			SwitchHeight = 31,
+			SwitchWidth = modern ? 63 : 51,
+			SwitchHeight = modern ? 28 : 31,
+			SwitchThumbWidth = modern ? 37 : 0,
+			SwitchThumbShadow = !modern,
+			// systemGreen; its increased-contrast variants changed in iOS 26.
 			SwitchOnColor = highContrast
-				? dark ? SKColor.Parse("#30DB5B") : SKColor.Parse("#248A3D")
+				? modern
+					? dark ? SKColor.Parse("#4AD968") : SKColor.Parse("#008932")
+					: dark ? SKColor.Parse("#30DB5B") : SKColor.Parse("#248A3D")
 				: dark ? SKColor.Parse("#30D158") : SKColor.Parse("#34C759"),
-			// UIColor.SecondarySystemFill: #787880 at 16% (light) or 32% (dark).
-			SwitchOffColor = new SKColor(0x78, 0x78, 0x80, (byte)(dark ? 0x52 : highContrast ? 0x3D : 0x29)),
+			SwitchOffColor = offColor,
 			SwitchThumbColor = SKColors.White,
 			SwitchFillAlignment = LayoutAlignment.Start,
-		},
-		_ => new SkiaControlStyle(),
-	};
+		};
+	}
 }

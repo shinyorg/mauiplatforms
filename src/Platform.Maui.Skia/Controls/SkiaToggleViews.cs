@@ -303,30 +303,32 @@ public class SkiaSwitchView : SkiaToggleBase
 		canvas.DrawCircle(center, thumb, paint);
 	}
 
-	// A UISwitch: a filled pill (no outline), the on color growing over the off track, a white thumb with a soft shadow
-	// that widens while pressed.
+	// A UISwitch: a filled pill (no outline), the on color growing over the off track, a white thumb (a circle with a soft
+	// shadow before iOS 26, a capsule without one since) that widens while pressed.
 	void DrawCupertino(SKCanvas canvas, SKRect track, SKColor onColor, SKColor offColor, float p, float visualP, float opacity, SkiaControlStyle style)
 	{
 		var radius = track.Height / 2;
 		using var paint = new SKPaint { IsAntialias = true };
-		paint.Color = offColor.WithOpacity(opacity * offColor.Alpha / 255f * (1 - p));
+		// WithOpacity scales the color's own alpha (a translucent off track keeps its alpha, not its square).
+		paint.Color = offColor.WithOpacity(opacity * (1 - p));
 		canvas.DrawRoundRect(track, radius, radius, paint);
 		if (p > 0)
 		{
-			paint.Color = onColor.WithOpacity(opacity * onColor.Alpha / 255f * p);
+			paint.Color = onColor.WithOpacity(opacity * p);
 			canvas.DrawRoundRect(track, radius, radius, paint);
 		}
 
 		const float inset = 2;
 		var thumbHeight = track.Height - inset * 2;
-		var thumbWidth = thumbHeight + (IsPressed ? 7 : 0);
+		var thumbWidth = (style.SwitchThumbWidth > 0 ? style.SwitchThumbWidth : thumbHeight) + (IsPressed ? 7 : 0);
 		var travel = track.Width - inset * 2 - thumbWidth;
 		var left = track.Left + inset + travel * visualP;
 		var thumb = new SKRect(left, track.Top + inset, left + thumbWidth, track.Top + inset + thumbHeight);
 		var thumbColor = ThumbColor?.ToSK() ?? style.SwitchThumbColor ?? SKColors.White;
 
-		using (var shadow = new SKPaint { IsAntialias = true, Color = SKColors.Black.WithOpacity(0.15 * opacity) })
+		if (style.SwitchThumbShadow)
 		{
+			using var shadow = new SKPaint { IsAntialias = true, Color = SKColors.Black.WithOpacity(0.15 * opacity) };
 			shadow.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 3);
 			canvas.DrawRoundRect(new SKRect(thumb.Left, thumb.Top + 3, thumb.Right, thumb.Bottom + 3), thumbHeight / 2, thumbHeight / 2, shadow);
 			shadow.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 0.5f);
