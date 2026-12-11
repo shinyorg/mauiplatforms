@@ -1,0 +1,5 @@
+:root { font: 15px/1.45 system-ui, sans-serif; }
+body { margin: 0; padding: 16px; display: flex; gap: 14px; align-items: center; background: #EFEBFF; color: #1B1530; }
+img { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; flex: none; }
+h1 { font-size: 18px; margin: 0 0 6px; }
+#styled { margin: 0; color: #5B3FE0; font-weight: 600; }

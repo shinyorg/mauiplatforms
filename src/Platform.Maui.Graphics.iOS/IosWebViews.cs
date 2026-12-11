@@ -62,13 +62,50 @@ sealed class IosWebView : IosWebViewBase, IMgWebView
 
 	public void LoadUrl(string url)
 	{
+		// A path to a file in the app package ("web/index.html", a MauiAsset) loads from the bundle, as .NET MAUI's
+		// WebView loads it on iOS, with read access to the whole bundle so the page's relative CSS, scripts and images
+		// (in its folder or beside it) load too. Web addresses and absolute file URLs load as they are.
+		if (AppPackageFile(url) is { } file)
+		{
+			WebView.LoadFileUrl(NSUrl.FromFilename(file), new NSUrl(BundleRoot, true));
+			return;
+		}
 		var target = NSUrl.FromString(url);
 		if (target is not null)
 			WebView.LoadRequest(new NSUrlRequest(target));
 	}
 
+	/// <summary>
+	/// Relative resources in the HTML resolve against <paramref name="baseUrl"/>, or the app bundle when there is none,
+	/// as in .NET MAUI: a base with a scheme is used as it is, an app package path is a folder in the bundle and any
+	/// other path a folder on disk.
+	/// </summary>
 	public void LoadHtml(string html, string? baseUrl)
-		=> WebView.LoadHtmlString(html, (string.IsNullOrEmpty(baseUrl) ? null : NSUrl.FromString(baseUrl))!);
+		=> WebView.LoadHtmlString(html, HtmlBaseUrl(baseUrl));
+
+	static string BundleRoot => NSBundle.MainBundle.ResourcePath ?? NSBundle.MainBundle.BundlePath;
+
+	/// <summary>Whether <paramref name="url"/> is a path in the app package: no scheme, and not rooted.</summary>
+	static bool IsAppPackagePath(string url) => !url.StartsWith('/') && !Uri.TryCreate(url, UriKind.Absolute, out _);
+
+	/// <summary>The bundle file an app package path names, or null for web addresses and files the bundle doesn't have.</summary>
+	static string? AppPackageFile(string url)
+	{
+		if (!IsAppPackagePath(url))
+			return null;
+		var path = Path.Combine(BundleRoot, url);
+		return File.Exists(path) ? path : null;
+	}
+
+	static NSUrl HtmlBaseUrl(string? baseUrl)
+	{
+		if (string.IsNullOrEmpty(baseUrl))
+			return new NSUrl(BundleRoot, true);
+		var url = NSUrl.FromString(baseUrl);
+		if (url is not null && !string.IsNullOrEmpty(url.Scheme))
+			return url;
+		return new NSUrl(IsAppPackagePath(baseUrl) ? Path.Combine(BundleRoot, baseUrl) : baseUrl, true);
+	}
 
 	public void GoBack() => WebView.GoBack();
 

@@ -22,6 +22,8 @@
         <Content Include="..\..\SampleWeb\Resources\Images\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\..\SampleWeb\Resources\Raw\*.*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="hybrid\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <!-- The WebView page's app package page. -->
+        <Content Include="..\..\SampleWeb\Resources\Raw\webview\*" Link="webview\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <!-- The Shiny Office pages' fonts and the agent page's AG-UI recordings, opened as app package files. -->
         <Content Include="..\..\SampleWeb\Resources\Raw\OfficeFonts\*.ttf" Link="OfficeFonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\SampleSkia.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="AgentRecordings\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

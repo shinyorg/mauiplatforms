@@ -20,6 +20,8 @@
         <BundleResource Include="..\..\SampleWeb\Resources\Images\*" Link="Resources\%(Filename)%(Extension)" />
         <BundleResource Include="..\..\SampleWeb\Resources\Raw\*.*" Link="Resources\%(Filename)%(Extension)" />
         <BundleResource Include="..\..\SampleWeb\Resources\Raw\hybrid\*" Link="Resources\hybrid\%(Filename)%(Extension)" />
+        <!-- The WebView page's app package page. -->
+        <BundleResource Include="..\..\SampleWeb\Resources\Raw\webview\*" Link="Resources\webview\%(Filename)%(Extension)" />
         <!-- The agent page's AG-UI recordings, opened as app package files. -->
         <BundleResource Include="..\SampleImpeller.Shared\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="Resources\AgentRecordings\%(Filename)%(Extension)" />
     </ItemGroup>

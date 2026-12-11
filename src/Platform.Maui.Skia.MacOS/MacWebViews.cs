@@ -96,8 +96,25 @@ sealed class MacWebView : MacWebViewBase, ISkiaWebView
 		return File.Exists(path) ? path : null;
 	}
 
+	/// <summary>
+	/// Relative resources in the HTML resolve against <paramref name="baseUrl"/>, or the bundle's Resources when there
+	/// is none, as in .NET MAUI: a base with a scheme is used as it is, an app package path is a folder in Resources
+	/// and any other path a folder on disk.
+	/// </summary>
 	public void LoadHtml(string html, string? baseUrl)
-		=> WebView.LoadHtmlString(html, string.IsNullOrEmpty(baseUrl) ? null : NSUrl.FromString(baseUrl));
+		=> WebView.LoadHtmlString(html, HtmlBaseUrl(baseUrl));
+
+	static NSUrl HtmlBaseUrl(string? baseUrl)
+	{
+		var resources = NSBundle.MainBundle.ResourcePath ?? NSBundle.MainBundle.BundlePath;
+		if (string.IsNullOrEmpty(baseUrl))
+			return new NSUrl(resources, true);
+		var url = NSUrl.FromString(baseUrl);
+		if (url is not null && !string.IsNullOrEmpty(url.Scheme))
+			return url;
+		var isPackagePath = !baseUrl.StartsWith('/') && !Uri.TryCreate(baseUrl, UriKind.Absolute, out _);
+		return new NSUrl(isPackagePath ? Path.Combine(resources, baseUrl) : baseUrl, true);
+	}
 
 	public void GoBack() => WebView.GoBack();
 

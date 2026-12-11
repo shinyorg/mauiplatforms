@@ -100,9 +100,28 @@ sealed class AndroidWebView : AndroidWebViewBase, ISkiaWebView
 
 	public event EventHandler<string?>? Navigated;
 
-	public void LoadUrl(string url) => WebView.LoadUrl(url);
+	// The app package's files (MauiAssets) as an Android WebView reaches them.
+	const string AssetBaseUrl = "file:///android_asset/";
 
-	public void LoadHtml(string html, string? baseUrl) => WebView.LoadDataWithBaseURL(baseUrl, html, "text/html", "utf-8", null);
+	/// <summary>
+	/// Loads <paramref name="url"/>; a path to a file in the app package ("web/index.html", a MauiAsset) loads from the
+	/// app's assets, as .NET MAUI's WebView loads it on Android, so the page's relative CSS, scripts and images load
+	/// too. Web addresses and absolute file URLs load as they are.
+	/// </summary>
+	public void LoadUrl(string url) => WebView.LoadUrl(IsAppPackagePath(url) ? AssetBaseUrl + url : url);
+
+	/// <summary>
+	/// Relative resources in the HTML resolve against <paramref name="baseUrl"/>, or the app's assets when there is
+	/// none, as in .NET MAUI; an app package path is a folder in the assets.
+	/// </summary>
+	public void LoadHtml(string html, string? baseUrl)
+	{
+		var resolved = string.IsNullOrEmpty(baseUrl) ? AssetBaseUrl : IsAppPackagePath(baseUrl) ? AssetBaseUrl + baseUrl : baseUrl;
+		WebView.LoadDataWithBaseURL(resolved, html, "text/html", "utf-8", null);
+	}
+
+	/// <summary>Whether <paramref name="url"/> is a path in the app package: no scheme, and not rooted.</summary>
+	static bool IsAppPackagePath(string url) => !url.StartsWith('/') && !Uri.TryCreate(url, UriKind.Absolute, out _);
 
 	public void GoBack() => WebView.GoBack();
 
