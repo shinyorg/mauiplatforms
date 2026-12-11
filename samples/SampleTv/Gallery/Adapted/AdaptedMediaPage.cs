@@ -99,7 +99,7 @@ public class AdaptedMediaPage : ContentPage
             WidthRequest = 760,
             HorizontalOptions = LayoutOptions.Start,
         };
-        picker.PhotoAdded += (_, _) => status.Text = $"Photos: {picker.Photos.Count}";
+        picker.PhotoAdded += (_, _) => { status.Text = $"Photos: {picker.Photos.Count}"; };
 
         Content = new ScrollView
         {

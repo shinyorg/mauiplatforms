@@ -53,6 +53,21 @@ static class ShinyCollectionChanges
         return new Subscription(() => source.CollectionChanged -= OnChanged);
     }
 
+    /// <summary>
+    /// For a control with no native view yet (a carousel inside another control that isn't shown): Shiny's
+    /// subscription is swapped for one that only refreshes the item automation ids, so a change made meanwhile doesn't
+    /// throw. It sits in Shiny's own field, so the handler takes it over (and disposes it) when the control is shown,
+    /// and reloads the items then.
+    /// </summary>
+    public static void Defuse(CollectionControlBase control)
+    {
+        if (control.Handler != null)
+            return;
+        ref var shiny = ref ShinySubscription(control);
+        var safe = Track(control, _ => { });
+        shiny = safe;
+    }
+
     sealed class Subscription(Action dispose) : IDisposable
     {
         Action? onDispose = dispose;

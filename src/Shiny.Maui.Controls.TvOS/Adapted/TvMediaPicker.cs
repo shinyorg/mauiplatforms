@@ -58,7 +58,10 @@ public sealed class TvMediaPicker : IMediaPicker
         if (status != PHAuthorizationStatus.Authorized)
             throw new PermissionException("Access to the photo library was not granted.");
 
-        var picked = await MainThread.InvokeOnMainThreadAsync(() => Present(type, title, limit));
+        // Essentials' MainThread has no tvOS implementation (it throws there): hop to the main queue ourselves
+        var presented = new TaskCompletionSource<Task<IReadOnlyList<PHAsset>>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        NSRunLoop.Main.BeginInvokeOnMainThread(() => presented.TrySetResult(Present(type, title, limit)));
+        var picked = await await presented.Task;
         var results = new List<FileResult>();
         foreach (var asset in picked)
         {
@@ -140,13 +143,76 @@ public sealed class TvMediaPicker : IMediaPicker
     }
 
     /// <summary>
-    /// Gives Shiny's photo strip the TV picker: it goes straight to the library (no camera to offer), and the TV
-    /// picker is MediaPicker.Default.
+    /// Gives Shiny's photo strip the TV picker: it goes straight to the library (no camera to offer), the TV
+    /// picker is MediaPicker.Default, and picked photos show.
     /// </summary>
     internal static void Attach(MediaPickerButton picker)
     {
         if (!picker.IsSet(MediaPickerButton.AllowCameraProperty))
             picker.AllowCamera = false;
+
+        // Shiny follows Photos with a handler that starts with Essentials' MainThread.IsMainThread, which has no tvOS
+        // implementation and throws, so a picked photo never showed: the subscription is taken over, as the ported
+        // grids do with their ItemsSource
+        TakeOverPhotos(picker);
+        picker.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == MediaPickerButton.PhotosProperty.PropertyName)
+                picker.Dispatcher.Dispatch(() => TakeOverPhotos(picker));
+        };
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "photosSubscription")]
+    static extern ref IDisposable? PhotosSubscription(MediaPickerButton picker);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "RaisePhotosChanged")]
+    static extern void RaisePhotosChanged(MediaPickerButton picker);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "UpdateView")]
+    static extern void UpdateView(MediaPickerButton picker);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "carousel")]
+    static extern ref CarouselGallery.CarouselGallery Carousel(MediaPickerButton picker);
+
+    static void TakeOverPhotos(MediaPickerButton picker)
+    {
+        // the strip's carousel follows Photos too, with Shiny's same MainThread check, before it is ever shown
+        ShinyCollectionChanges.Defuse(Carousel(picker));
+
+        ref var subscription = ref PhotosSubscription(picker);
+        subscription?.Dispose();
+        subscription = null;
+        if (picker.Photos is not System.Collections.Specialized.INotifyCollectionChanged source)
+            return;
+
+        var weak = new WeakReference<MediaPickerButton>(picker);
+        void Run()
+        {
+            if (!weak.TryGetTarget(out var target))
+                return;
+            RaisePhotosChanged(target);
+            UpdateView(target);
+        }
+        void OnChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        {
+            if (picker.Dispatcher.IsDispatchRequired)
+                picker.Dispatcher.Dispatch(Run);
+            else
+                Run();
+        }
+        source.CollectionChanged += OnChanged;
+        subscription = new Unsubscribe(() => source.CollectionChanged -= OnChanged);
+    }
+
+    sealed class Unsubscribe(Action dispose) : IDisposable
+    {
+        Action? onDispose = dispose;
+
+        public void Dispose()
+        {
+            onDispose?.Invoke();
+            onDispose = null;
+        }
     }
 }
 
