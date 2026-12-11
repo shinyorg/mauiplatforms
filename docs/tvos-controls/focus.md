@@ -37,6 +37,10 @@ item that was last focused there.
 row.Add(new FocusGuide { Target = playButton }, column: 2);
 ```
 
+Keep a FocusGuide off focusable views, and keep interactive containers (layouts) from lying over it: the focus engine
+treats a view on top as covering whatever is underneath, so buttons under a guide stop taking the focus and a guide
+under a layout is never found. Add it last when it shares a Grid cell with text.
+
 ## RemoteCatcher
 
 An invisible layer that, while `IsActive`, takes the focus and every remote press and swipe, and keeps the focus so

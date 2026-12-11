@@ -6,6 +6,8 @@ namespace Sample.Gallery.Focus;
 /// <summary>TvFocus.Effect on tap cards: lift, scale, glow, lift + glow, and none (a Focused visual state instead).</summary>
 public class FocusEffectsPage : ContentPage
 {
+    readonly Label status = Theme.Body("Move along the row; press Select on a card.");
+
     public FocusEffectsPage()
     {
         Background = Theme.PageBackground;
@@ -18,7 +20,7 @@ public class FocusEffectsPage : ContentPage
             (TvFocusEffect.LiftGlow, Theme.Amber), (TvFocusEffect.None, Theme.Emerald),
         })
         {
-            var card = Card(effect, color);
+            var card = Card(effect, color, () => status.Text = $"Selected {effect}");
             row.Children.Add(card);
             if (effect == TvFocusEffect.Glow)
                 preferred = card;
@@ -43,11 +45,12 @@ public class FocusEffectsPage : ContentPage
                     },
                 },
                 row,
+                status,
             },
         };
     }
 
-    static View Card(TvFocusEffect effect, Color color)
+    static View Card(TvFocusEffect effect, Color color, Action selected)
     {
         var label = new Label { Text = effect.ToString(), FontSize = 32, FontAttributes = FontAttributes.Bold, TextColor = Colors.White, HorizontalOptions = LayoutOptions.Center };
         var card = new Border
@@ -68,14 +71,24 @@ public class FocusEffectsPage : ContentPage
                 },
             },
         };
-        card.GestureRecognizers.Add(new TapGestureRecognizer());
-        TvFocus.SetEffect(card, effect);
-        TvFocus.SetGlowColor(card, color);
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += (_, _) => selected();
 
-        if (effect == TvFocusEffect.None)
+        if (effect != TvFocusEffect.None)
         {
-            // no built-in effect: the Focused visual state draws a white outline instead
-            VisualStateManager.SetVisualStateGroups(card,
+            // a Border clips to its shape, shadows and glows included: the focus takes a plain view around it, whose
+            // shadow follows the rounded card
+            var host = new ContentView { Content = card };
+            host.GestureRecognizers.Add(tap);
+            TvFocus.SetEffect(host, effect);
+            TvFocus.SetGlowColor(host, color);
+            return host;
+        }
+
+        // no built-in effect: the Focused visual state draws a white outline instead
+        card.GestureRecognizers.Add(tap);
+        TvFocus.SetEffect(card, effect);
+        VisualStateManager.SetVisualStateGroups(card,
             [
                 new VisualStateGroup
                 {
@@ -95,7 +108,6 @@ public class FocusEffectsPage : ContentPage
                     },
                 },
             ]);
-        }
         return card;
     }
 }

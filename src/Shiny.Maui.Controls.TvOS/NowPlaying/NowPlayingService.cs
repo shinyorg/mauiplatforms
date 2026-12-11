@@ -1,3 +1,4 @@
+using AVFoundation;
 using CoreGraphics;
 using Foundation;
 using MediaPlayer;
@@ -78,9 +79,24 @@ public sealed class NowPlayingCommandEventArgs(NowPlayingCommand command, TimeSp
 /// </summary>
 /// <remarks>
 /// tvOS only shows an app as Now Playing while it plays media through an active audio session (AVPlayer does this).
+/// An app with its own player has that already; one without (a demo, or video drawn some other way) can turn on
+/// <see cref="KeepsAudioSessionActive"/>.
 /// </remarks>
 public interface INowPlayingService
 {
+    /// <summary>
+    /// While info is published, keeps a playback <c>AVAudioSession</c> active and plays a silent, looping
+    /// <c>AVPlayer</c> item (paused with the rate) in an active <c>MPNowPlayingSession</c>, so tvOS treats the app as
+    /// the Now Playing app (the Control Center tile, and Play/Pause on the remote from anywhere) without a player of
+    /// its own. The info and the remote commands then go through that session. Off by default: an app that plays
+    /// its own media doesn't need it. tvOS shows the Control Center tile for audio only
+    /// (<see cref="NowPlayingMediaType.Audio"/>): a video is expected to be on screen.
+    /// </summary>
+    bool KeepsAudioSessionActive { get; set; }
+
+    /// <summary>Whether the silent session is running now (see <see cref="KeepsAudioSessionActive"/>).</summary>
+    bool IsAudioSessionActive { get; }
+
     /// <summary>What was published last, or null.</summary>
     NowPlayingInfo? Current { get; }
 
@@ -123,6 +139,31 @@ public class NowPlayingService(ITvImageLoader imageLoader) : INowPlayingService
 
     public event EventHandler<NowPlayingCommandEventArgs>? CommandReceived;
 
+    bool keepsSession;
+    AVQueuePlayer? silentPlayer;
+    AVPlayerLooper? silentLooper;
+    MPNowPlayingSession? session;
+
+    /// <summary>Where the info goes: the silent session's center while it runs, otherwise the default one.</summary>
+    public MPNowPlayingInfoCenter InfoCenter => session?.NowPlayingInfoCenter ?? MPNowPlayingInfoCenter.DefaultCenter;
+
+    MPRemoteCommandCenter Commands => session?.RemoteCommandCenter ?? MPRemoteCommandCenter.Shared;
+
+    public bool KeepsAudioSessionActive
+    {
+        get => keepsSession;
+        set
+        {
+            keepsSession = value;
+            if (value && Current != null)
+                StartSession();
+            else if (!value)
+                StopSession();
+        }
+    }
+
+    public bool IsAudioSessionActive => silentPlayer != null;
+
     public IReadOnlySet<NowPlayingCommand> EnabledCommands
     {
         get => enabled;
@@ -140,7 +181,7 @@ public class NowPlayingService(ITvImageLoader imageLoader) : INowPlayingService
         set
         {
             skipInterval = value;
-            var center = MPRemoteCommandCenter.Shared;
+            var center = Commands;
             center.SkipForwardCommand.PreferredIntervals = [value.TotalSeconds];
             center.SkipBackwardCommand.PreferredIntervals = [value.TotalSeconds];
         }
@@ -152,6 +193,8 @@ public class NowPlayingService(ITvImageLoader imageLoader) : INowPlayingService
         var token = ++version;
         Current = info;
         AttachCommands();
+        if (keepsSession)
+            StartSession();
 
         if (!string.Equals(artworkSource, info.ArtworkUrl, StringComparison.Ordinal))
         {
@@ -177,6 +220,7 @@ public class NowPlayingService(ITvImageLoader imageLoader) : INowPlayingService
             return;
         Current = Current with { Elapsed = elapsed, Rate = rate };
         Publish();
+        SyncSilentRate();
     }
 
     public void Clear()
@@ -185,8 +229,113 @@ public class NowPlayingService(ITvImageLoader imageLoader) : INowPlayingService
         Current = null;
         artwork = null;
         artworkSource = null;
-        MPNowPlayingInfoCenter.DefaultCenter.NowPlaying = new MPNowPlayingInfo();
+        InfoCenter.NowPlaying = new MPNowPlayingInfo();
         DetachCommands();
+        StopSession();
+    }
+
+    // ── The silent session ─────────────────────────────────────────────
+
+    void StartSession()
+    {
+        if (silentPlayer == null)
+        {
+            var audio = AVAudioSession.SharedInstance();
+            // long-form playback is what makes the system offer the app as Now Playing
+            audio.SetCategory(AVAudioSessionCategory.Playback.GetConstant()!, AVAudioSessionMode.MoviePlayback.GetConstant()!,
+                AVAudioSessionRouteSharingPolicy.LongFormAudio, 0, out var category);
+            if (category != null)
+                Console.Error.WriteLine($"[NowPlaying] audio session category: {category.LocalizedDescription}");
+            var activated = audio.SetActive(true);
+            if (activated != null)
+                Console.Error.WriteLine($"[NowPlaying] audio session: {activated.LocalizedDescription}");
+
+            var item = AVPlayerItem.FromUrl(NSUrl.FromFilename(SilenceFile()));
+            silentPlayer = new AVQueuePlayer { AllowsExternalPlayback = false };
+            silentLooper = AVPlayerLooper.FromPlayer(silentPlayer, item);
+
+            // the session's player is what tvOS reads the playing / paused state from; the info and the commands
+            // move over to the session's own centers
+            var attached = targets.Count > 0;
+            DetachCommands();
+            ClearInfo();
+            session = new MPNowPlayingSession([silentPlayer]) { AutomaticallyPublishesNowPlayingInfo = false };
+            session.BecomeActiveIfPossible(active =>
+            {
+                if (!active)
+                    Console.Error.WriteLine("[NowPlaying] the Now Playing session couldn't become active");
+            });
+            if (attached)
+                AttachCommands();
+            Publish();
+        }
+        SyncSilentRate();
+    }
+
+    void ClearInfo() => InfoCenter.NowPlaying = new MPNowPlayingInfo();
+
+    void SyncSilentRate()
+    {
+        if (silentPlayer == null)
+            return;
+        if (Current is { Rate: > 0 })
+            silentPlayer.Play();
+        else
+            silentPlayer.Pause();
+    }
+
+    void StopSession()
+    {
+        if (silentPlayer == null)
+            return;
+        silentLooper?.DisableLooping();
+        silentLooper?.Dispose();
+        silentLooper = null;
+        var attached = targets.Count > 0;
+        DetachCommands();
+        ClearInfo();
+        session?.Dispose();
+        session = null;
+
+        silentPlayer.Pause();
+        silentPlayer.RemoveAllItems();
+        silentPlayer.Dispose();
+        silentPlayer = null;
+        AVAudioSession.SharedInstance().SetActive(false, AVAudioSessionSetActiveOptions.NotifyOthersOnDeactivation, out _);
+
+        // still publishing: back on the default centers
+        if (attached && Current != null)
+        {
+            AttachCommands();
+            Publish();
+        }
+    }
+
+    // a second of 16-bit mono silence, written once to the caches folder (no bundled asset to ship)
+    static string SilenceFile()
+    {
+        var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "shiny-nowplaying-silence.wav");
+        if (File.Exists(path))
+            return path;
+
+        const int rate = 44100;
+        const int bytes = rate * 2;
+        using var stream = File.Create(path);
+        using var writer = new BinaryWriter(stream);
+        writer.Write("RIFF"u8);
+        writer.Write(36 + bytes);
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write((short)1);
+        writer.Write(rate);
+        writer.Write(rate * 2);
+        writer.Write((short)2);
+        writer.Write((short)16);
+        writer.Write("data"u8);
+        writer.Write(bytes);
+        writer.Write(new byte[bytes]);
+        return path;
     }
 
     public IDisposable Handle(NowPlayingCommand command, Action<NowPlayingCommandEventArgs> handler)
@@ -220,7 +369,7 @@ public class NowPlayingService(ITvImageLoader imageLoader) : INowPlayingService
             MediaType = info.MediaType == NowPlayingMediaType.Audio ? MPNowPlayingInfoMediaType.Audio : MPNowPlayingInfoMediaType.Video,
             Artwork = artwork,
         };
-        MPNowPlayingInfoCenter.DefaultCenter.NowPlaying = nowPlaying;
+        InfoCenter.NowPlaying = nowPlaying;
     }
 
     static MPMediaItemArtwork? ArtworkFrom(UIImage? image) =>
@@ -231,7 +380,7 @@ public class NowPlayingService(ITvImageLoader imageLoader) : INowPlayingService
         if (targets.Count > 0)
             return;
 
-        var center = MPRemoteCommandCenter.Shared;
+        var center = Commands;
         center.SkipForwardCommand.PreferredIntervals = [skipInterval.TotalSeconds];
         center.SkipBackwardCommand.PreferredIntervals = [skipInterval.TotalSeconds];
 
@@ -282,7 +431,7 @@ public class NowPlayingService(ITvImageLoader imageLoader) : INowPlayingService
 
     void ApplyEnabled()
     {
-        var center = MPRemoteCommandCenter.Shared;
+        var center = Commands;
         center.PlayCommand.Enabled = enabled.Contains(NowPlayingCommand.Play);
         center.PauseCommand.Enabled = enabled.Contains(NowPlayingCommand.Pause);
         center.TogglePlayPauseCommand.Enabled = enabled.Contains(NowPlayingCommand.TogglePlayPause);

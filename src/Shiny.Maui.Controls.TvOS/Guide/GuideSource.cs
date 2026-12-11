@@ -134,6 +134,20 @@ sealed class GuideSource(ProgramGuide guide, GuideLayout layout, ITvImageLoader 
             return false;
         }
 
+        // coming into the guide from outside (a button above it, say) onto a programme that started before the time
+        // shown: the engine picks whatever is nearest, which can be the sliver of one tucked under the channel column.
+        // The programme on at the left edge instead, as Up and Down inside the guide do
+        if (context.PreviouslyFocusedIndexPath == null && context.NextFocusedIndexPath is { Item: > 0 } entering)
+        {
+            var item = ItemAt(entering.Section, view.ContentOffset.X + M.HeaderWidth + 10);
+            var target = item > 0 && item != entering.Item ? view.CellForItem(NSIndexPath.FromItemSection(item, entering.Section)) : null;
+            if (target != null)
+            {
+                Redirect(view, target);
+                return false;
+            }
+        }
+
         // the remote doesn't leave the guide sideways off an edge; Up/Down off the first/last row and moves the app
         // makes (no heading) still can
         return context.FocusHeading == UIFocusHeading.None || context.PreviouslyFocusedIndexPath == null || context.NextFocusedIndexPath != null || IsVertical(heading);
@@ -177,8 +191,15 @@ sealed class GuideSource(ProgramGuide guide, GuideLayout layout, ITvImageLoader 
 
         var path = NSIndexPath.FromItemSection(ItemAt(section, anchorX.Value), section);
         var cell = path.Item > 0 ? view.CellForItem(path) : null;
-        if (cell != null)
+        if (cell == null)
+            return;
+        // a focus update the guide asks for only moves the focus within it: from a button outside (Back to Now) the
+        // root has to move it
+        var focused = TvFocus.FocusedView;
+        if (focused != null && focused.IsDescendantOfView(view))
             Redirect(view, cell);
+        else
+            TvOSFocusSystem.RequestFocus(cell);
     }
 
     /// <summary>The focus back on what airs at the remote's time in <paramref name="section"/>, after the row was reloaded.</summary>

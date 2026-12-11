@@ -156,10 +156,10 @@ public class LockupCardDemoPage : CardDemoPage
 
 public class MonogramDemoPage : CardDemoPage
 {
-    public MonogramDemoPage() : this(new HorizontalStackLayout { Spacing = 64, Padding = new Thickness(Theme.Gutter, 40, Theme.Gutter, 0), VerticalOptions = LayoutOptions.Center }) { }
+    public MonogramDemoPage() : this(new HorizontalStackLayout { Spacing = 60, Padding = new Thickness(Theme.Gutter, 40, Theme.Gutter, 0), VerticalOptions = LayoutOptions.Center }) { }
 
     MonogramDemoPage(HorizontalStackLayout row) : base(
-        "TVUIKit · TVMonogramView",
+        "MonogramView · profiles & cast",
         "MonogramView",
         "Profiles and cast: a photo, or the person's initials on the system monogram.",
         row)
@@ -173,6 +173,8 @@ public class MonogramDemoPage : CardDemoPage
                 Name = name,
                 Subtitle = roles[i],
                 Image = i is 1 or 4 ? $"https://picsum.photos/seed/cast{i}/300/300" : null,
+                // six across the title-safe width, with room for the focused lift at the ends
+                WidthRequest = 220,
                 VerticalOptions = LayoutOptions.Start,
             };
             person.Clicked += (_, _) => Echo($"Profile: {name}");
@@ -227,7 +229,7 @@ public class DigitEntryDemoPage : CardDemoPage
         pin.Clicked += async (_, _) =>
         {
             var digits = await Entry.RequestAsync("Enter PIN", "Enter the 4-digit PIN for Maya's profile.");
-            Echo(digits == null ? "Cancelled" : $"PIN entered ({digits.Length} digits)");
+            Echo(digits == null ? "Cancelled" : $"PIN entered: {digits} ({digits.Length} digits)");
         };
         TvFocus.SetIsPreferred(pin, true);
 
@@ -248,7 +250,7 @@ public class DigitEntryDemoPage : CardDemoPage
             {
                 await Task.Delay(800);
                 var digits = await Entry.RequestAsync("Enter PIN", "Enter the 4-digit PIN for Maya's profile.");
-                Echo(digits == null ? "Cancelled" : $"PIN entered ({digits.Length} digits)");
+                Echo(digits == null ? "Cancelled" : $"PIN entered: {digits} ({digits.Length} digits)");
             };
         }
     }

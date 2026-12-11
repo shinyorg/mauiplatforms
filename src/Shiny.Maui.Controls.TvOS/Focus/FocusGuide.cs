@@ -10,7 +10,8 @@ namespace Shiny.Maui.Controls.TvOS;
 /// An invisible region that sends the focus somewhere else. The focus engine only moves between views it can see
 /// in the direction pressed; put a FocusGuide in the gap (over empty space beside a short row, between a sidebar
 /// and content) and a move into it lands on <see cref="Target"/> instead. Point it at a CollectionView, a
-/// <see cref="ShelfStack"/> or the guide and it lands on the item last focused there.
+/// <see cref="ShelfStack"/> or the guide and it lands on the item last focused there. Keep it off focusable views:
+/// the focus engine treats a view laid over them as covering them, and they can no longer take the focus.
 /// </summary>
 public class FocusGuide : View
 {
@@ -22,10 +23,6 @@ public class FocusGuide : View
         set => SetValue(TargetProperty, value);
     }
 
-    public FocusGuide()
-    {
-        InputTransparent = true;
-    }
 }
 
 public class FocusGuideView : UIView
@@ -61,6 +58,9 @@ public class FocusGuideHandler() : TvOSViewHandler<FocusGuide, FocusGuideView>(M
     public static readonly IPropertyMapper<FocusGuide, FocusGuideHandler> Mapper = new PropertyMapper<FocusGuide, FocusGuideHandler>(ViewMapper)
     {
         [nameof(FocusGuide.Target)] = (h, v) => h.UpdateTarget(),
+        // the focus engine skips guides in views that don't take interaction (an InputTransparent guide did nothing);
+        // the view is clear and never focused, so it always takes it
+        [nameof(IView.InputTransparent)] = (h, v) => h.PlatformView.UserInteractionEnabled = true,
     };
 
     VisualElement? watched;
