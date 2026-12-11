@@ -8,11 +8,21 @@ namespace Microsoft.Maui.Platform.Impeller.Android;
 /// <summary>
 /// The process's OpenGL ES context and the Impeller context on it, shared by every window: one EGL context (ES 3, ES 2
 /// as a fallback) that each window's EGL window surface is made current with while it draws, and a 1×1 pbuffer that
-/// keeps it current when no window surface exists (snapshots, textures made before the first frame). Everything runs
-/// on the UI thread, where MAUI and the scene live.
+/// keeps it current when no window surface exists (snapshots). The EGL side (display, config, context, pbuffer, the
+/// GLES library) is made on a background thread from the activity's start (<see cref="Prepare"/>) while MAUI builds;
+/// Impeller's context is made on the UI thread the first time something needs GL (<see cref="EnsureContext"/>: the
+/// first window surface, a snapshot), because Impeller's GLES reactor only runs its GL work on the thread that made it.
+/// Everything after that runs on the UI thread, where MAUI and the scene live.
 /// </summary>
 internal static unsafe partial class AndroidGl
 {
+	/// <summary>What the background thread made: EGL objects, not current on any thread.</summary>
+	sealed record EglSetup(EGLDisplay Display, EGLConfig Config, EGLContext Context, EGLSurface Pbuffer, bool IsEs3, nint Gles);
+
+	static Thread? s_preparing;
+	static EglSetup? s_prepared;
+	static System.Runtime.ExceptionServices.ExceptionDispatchInfo? s_prepareError;
+
 	static EGLSurface? s_pbuffer;
 	static ImpellerContext s_impeller;
 	static nint s_gles;
@@ -26,11 +36,79 @@ internal static unsafe partial class AndroidGl
 	/// <summary>Whether the context is ES 3 (it has vertex array objects).</summary>
 	public static bool IsEs3 { get; private set; }
 
-	/// <summary>Makes the EGL context and Impeller's GLES context on it, once; current on the pbuffer afterwards.</summary>
+	/// <summary>
+	/// Starts making the EGL context on a background thread (once), so it's ready by the time the first window surface
+	/// needs it. UI thread only, like <see cref="EnsureContext"/>.
+	/// </summary>
+	public static void Prepare()
+	{
+		if (Context is not null || s_preparing is not null)
+			return;
+		var thread = new Thread(PrepareOnWorker) { IsBackground = true, Name = "maui-impeller-egl" };
+		s_preparing = thread;
+		thread.Start();
+	}
+
+	static void PrepareOnWorker()
+	{
+		try
+		{
+			s_prepared = CreateEgl(releaseFromThread: true);
+		}
+		catch (Exception ex)
+		{
+			s_prepareError = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex);
+		}
+	}
+
+	/// <summary>
+	/// Makes the EGL context and Impeller's GLES context on it, once; current on the pbuffer afterwards. Waits for
+	/// <see cref="Prepare"/>'s thread when one runs (or makes the EGL side here when none was started).
+	/// </summary>
 	public static void EnsureContext()
 	{
 		if (Context is not null)
 			return;
+		var setup = JoinPrepared() ?? CreateEgl(releaseFromThread: false);
+		// Current here before Impeller is made: its proc table reads the GL version and extensions, and its reactor
+		// belongs to this thread from now on (ReactorWorkerGLES compares thread ids).
+		if (!EGL14.EglMakeCurrent(setup.Display, setup.Pbuffer, setup.Pbuffer, setup.Context))
+			throw new PlatformNotSupportedException("OpenGL ES could not make its context current.");
+
+		IsEs3 = setup.IsEs3;
+		s_gles = setup.Gles;
+		var impeller = ImpellerContextCreateOpenGLESNew(ImpellerApi.Version, (nint)(delegate* unmanaged<byte*, void*, nint>)&GetProcAddress, 0);
+		if (impeller.IsNull)
+			throw new PlatformNotSupportedException("Impeller couldn't create an OpenGL ES context.");
+
+		Display = setup.Display;
+		Config = setup.Config;
+		Context = setup.Context;
+		s_pbuffer = setup.Pbuffer;
+		s_impeller = impeller;
+		ImpellerGraphics.SetContext(impeller);
+	}
+
+	/// <summary>The background thread's EGL objects once it's done (its failure rethrown here), or null when none ran.</summary>
+	static EglSetup? JoinPrepared()
+	{
+		if (s_preparing is not { } thread)
+			return null;
+		thread.Join();
+		s_preparing = null;
+		s_prepareError?.Throw();
+		var setup = s_prepared;
+		s_prepared = null;
+		return setup;
+	}
+
+	/// <summary>
+	/// The EGL display, config, context and pbuffer, and the GLES library and libimpeller loaded. The context is made
+	/// current once (drivers finish setting it up then); with <paramref name="releaseFromThread"/> it's released again so
+	/// the UI thread can take it (a context is current on one thread at a time).
+	/// </summary>
+	static EglSetup CreateEgl(bool releaseFromThread)
+	{
 		var display = EGL14.EglGetDisplay(EGL14.EglDefaultDisplay);
 		var version = new int[2];
 		if (display is null || !EGL14.EglInitialize(display, version, 0, version, 1))
@@ -49,11 +127,11 @@ internal static unsafe partial class AndroidGl
 		var count = new int[1];
 		if (!EGL14.EglChooseConfig(display, attributes, 0, configs, 0, 1, count, 0) || count[0] == 0)
 			throw new PlatformNotSupportedException("No EGL configuration for an RGBA8888 window surface.");
-		var config = configs[0];
+		var config = configs[0]!;
 
 		var context = EGL14.EglCreateContext(display, config, EGL14.EglNoContext, [EGL14.EglContextClientVersion, 3, EGL14.EglNone], 0);
-		IsEs3 = context is not null && context != EGL14.EglNoContext;
-		if (!IsEs3)
+		var isEs3 = context is not null && context != EGL14.EglNoContext;
+		if (!isEs3)
 			context = EGL14.EglCreateContext(display, config, EGL14.EglNoContext, [EGL14.EglContextClientVersion, 2, EGL14.EglNone], 0);
 		if (context is null || context == EGL14.EglNoContext)
 			throw new PlatformNotSupportedException("OpenGL ES could not create a context.");
@@ -61,19 +139,15 @@ internal static unsafe partial class AndroidGl
 		var pbuffer = EGL14.EglCreatePbufferSurface(display, config, [EGL14.EglWidth, 1, EGL14.EglHeight, 1, EGL14.EglNone], 0);
 		if (pbuffer is null || !EGL14.EglMakeCurrent(display, pbuffer, pbuffer, context))
 			throw new PlatformNotSupportedException("OpenGL ES could not make its context current.");
+		if (releaseFromThread)
+		{
+			EGL14.EglMakeCurrent(display, EGL14.EglNoSurface, EGL14.EglNoSurface, EGL14.EglNoContext);
+			EGL14.EglReleaseThread();
+		}
 
 		ImpellerGraphics.EnsureCompatibleLibrary();
-		s_gles = NativeLibrary.TryLoad(IsEs3 ? "libGLESv3.so" : "libGLESv2.so", out var gles) ? gles : NativeLibrary.Load("libGLESv2.so");
-		var impeller = ImpellerContextCreateOpenGLESNew(ImpellerApi.Version, (nint)(delegate* unmanaged<byte*, void*, nint>)&GetProcAddress, 0);
-		if (impeller.IsNull)
-			throw new PlatformNotSupportedException("Impeller couldn't create an OpenGL ES context.");
-
-		Display = display;
-		Config = config;
-		Context = context;
-		s_pbuffer = pbuffer;
-		s_impeller = impeller;
-		ImpellerGraphics.SetContext(impeller);
+		var gles = NativeLibrary.TryLoad(isEs3 ? "libGLESv3.so" : "libGLESv2.so", out var library) ? library : NativeLibrary.Load("libGLESv2.so");
+		return new EglSetup(display, config, context, pbuffer, isEs3, gles);
 	}
 
 	/// <summary>Makes the context current on <paramref name="surface"/> (a window's), false when EGL refuses.</summary>
