@@ -12,6 +12,9 @@ namespace Microsoft.Maui.Platform.Skia.Controls;
 /// </summary>
 public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	// It draws its own focus indicator.
 	protected internal override bool DrawsDefaultFocusRing => false;
 

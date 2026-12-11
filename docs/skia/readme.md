@@ -119,6 +119,15 @@ Caching across deploys: static hosts let browsers keep a script under the same U
   scroll views outside that ancestor (rules in [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md)). On touch: momentum scrolling, nested scroll views (the inner one keeps the drag
   until its edge), edge swipe to open and swipe to close the FlyoutPage and Shell flyouts, and the focused field is
   scrolled above the on-screen keyboard.
+- **Hover** (mouse, trackpad, the iPad pointer, Android mice): buttons, image buttons, check boxes, switches, radio
+  buttons, the stepper's halves, the slider's thumb, tabs, toolbar buttons, menu bar titles, Shell flyout rows and
+  selectable list items draw a hover state layer (their content color at 8%, 6% for the iOS look, 5% on macOS), text
+  fields and pickers darken their outline, and the pointer turns to a hand over clickable things. Only the control
+  the pointer enters or leaves repaints. `SkiaControlStyle.HoverHighlight = false` (in the theme's `Controls`) turns
+  the highlights off; `HoverOpacity` / `PressedOpacity` tune them. MAUI's PointerOver visual state
+  (`VisualElement.IsPointerOver`) and `PointerGestureRecognizer`'s entered / moved / exited follow the pointer on every
+  host, through MAUI's own recognizer, as on the native backends. The same holds for the Impeller and Maui.Graphics
+  backends (`ImpellerControlStyle`, `MgControlStyle`).
 - **Accessibility**: every window's scene is read as a semantics tree (`SkiaAccessibility`); the web host mirrors it
   as transparent ARIA elements over the canvas, and a screen reader's activation taps the control. VoiceOver on macOS
   (NSAccessibility) and iOS (UIAccessibility, also what XCUITest reads) works over the same tree: roles, labels,

@@ -188,6 +188,19 @@ public class SkiaMenuBarView : SkiaView
 		var index = TitleAt(e.Position);
 		if (_open >= 0 && index >= 0 && index != _open)
 			Open(index);
+		SetHover(index);
+	}
+
+	protected override void OnPointerExited(SkiaPointerEventArgs e) => SetHover(-1);
+
+	int _hover = -1;
+
+	// Repaints only when the title under the pointer changes.
+	void SetHover(int index)
+	{
+		if (index == _hover)
+			return;
+		_hover = index;
 		Invalidate();
 	}
 
@@ -210,6 +223,12 @@ public class SkiaMenuBarView : SkiaView
 			if (i == _open)
 			{
 				paint.Color = theme.PrimaryContainer;
+				using var shape = SkiaPaints.RoundRect(rect, 4);
+				canvas.DrawRoundRect(shape, paint);
+			}
+			else if (i == _hover && _items[i].IsEnabled && theme.Controls.HoverLayerOpacity > 0)
+			{
+				paint.Color = theme.OnSurface.WithOpacity(theme.Controls.HoverLayerOpacity);
 				using var shape = SkiaPaints.RoundRect(rect, 4);
 				canvas.DrawRoundRect(shape, paint);
 			}

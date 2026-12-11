@@ -155,6 +155,32 @@ public sealed record MgControlStyle
 	/// <summary>The overscroll in effect: <see cref="Overscroll"/>, else the platform's.</summary>
 	public MgOverscrollStyle EffectiveOverscroll => Overscroll ?? MgOverscrollStyle.ForPlatform();
 
+	// ── Hover and press ─────────────────────────────────────────────────────
+
+	/// <summary>
+	/// Draws a highlight on interactive controls while the pointer (a mouse, a trackpad, an iPad pointer) is over them:
+	/// buttons, check boxes, switches, radio buttons, steppers, the slider thumb, tabs, toolbar buttons, menu bar titles
+	/// and selectable list items. False turns the hover highlights off (press feedback stays); MAUI's PointerOver visual
+	/// state and PointerGestureRecognizer still follow the pointer.
+	/// </summary>
+	public bool HoverHighlight { get; init; } = true;
+
+	/// <summary>
+	/// Opacity of the hover state layer: the control's content color washed over it (Material's 8% hover state layer; a
+	/// subtler wash on iOS and macOS, whose controls barely change under the pointer).
+	/// </summary>
+	public double HoverOpacity { get; init; } = 0.08;
+
+	/// <summary>Opacity of the pressed state layer.</summary>
+	public double PressedOpacity { get; init; } = 0.16;
+
+	/// <summary>The state layer's opacity for a control in these states: pressed, else hovered (when <see cref="HoverHighlight"/>), else 0.</summary>
+	public double StateLayerOpacity(bool enabled, bool pressed, bool hovered)
+		=> !enabled ? 0 : pressed ? PressedOpacity : hovered && HoverHighlight ? HoverOpacity : 0;
+
+	/// <summary>The hover state layer's opacity (0 when <see cref="HoverHighlight"/> is off).</summary>
+	public double HoverLayerOpacity => HoverHighlight ? HoverOpacity : 0;
+
 	/// <summary>The look of the platform this process runs on: Android, iOS / Mac Catalyst, else the drawn look.</summary>
 	public static MgControlLook CurrentLook
 		=> OperatingSystem.IsBrowser() ? MgControlLook.Drawn
@@ -181,6 +207,8 @@ public sealed record MgControlStyle
 				: dark ? new RenderColor(0xFF, 0xFF, 0xFF, 0xB3) : new RenderColor(0, 0, 0, 0x8A),
 		},
 		MgControlLook.iOS => UIKit(dark, highContrast),
+		// macOS: AppKit controls barely react to the pointer; a faint wash says what a click would hit.
+		_ when OperatingSystem.IsMacOS() => new MgControlStyle { HoverOpacity = 0.05 },
 		_ => new MgControlStyle(),
 	};
 
@@ -240,6 +268,8 @@ public sealed record MgControlStyle
 			PickerFrameWidth = 0.5f,
 			PickerCornerRadius = 5,
 			PickerFill = dark ? new RenderColor(0, 0, 0) : RenderColors.White,
+			// The iPad pointer's highlight: a faint platter under what the pointer is over.
+			HoverOpacity = 0.06,
 		};
 	}
 }

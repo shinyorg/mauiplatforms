@@ -11,6 +11,9 @@ namespace Microsoft.Maui.Platform.Impeller.Controls;
 /// </summary>
 public class ImpellerTextBoxView : ImpellerView, IImpellerTextInputClient, IImpellerSemanticText
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	// It draws its own focus indicator.
 	protected internal override bool DrawsDefaultFocusRing => false;
 

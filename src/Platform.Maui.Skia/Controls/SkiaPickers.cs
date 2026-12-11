@@ -11,6 +11,9 @@ namespace Microsoft.Maui.Platform.Skia.Controls;
 /// </summary>
 public class SkiaPickerFieldView : SkiaView
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	string _text = "";
 	string _placeholder = "";
 	Color? _textColor;

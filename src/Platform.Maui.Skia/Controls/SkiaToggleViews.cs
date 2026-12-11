@@ -6,6 +6,9 @@ namespace Microsoft.Maui.Platform.Skia.Controls;
 /// <summary>Shared behavior of small interactive controls: focusable, click to activate, Space to toggle, an animated 0..1 state.</summary>
 public abstract class SkiaToggleBase : SkiaView
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	// It draws its own focus indicator.
 	protected internal override bool DrawsDefaultFocusRing => false;
 
@@ -78,7 +81,7 @@ public abstract class SkiaToggleBase : SkiaView
 	/// <summary>The hover/press halo around a control's knob, as Material draws it.</summary>
 	protected void DrawHalo(SKCanvas canvas, SKPoint center, float radius, SKColor color)
 	{
-		var alpha = !IsEffectivelyEnabled ? 0 : IsPressed ? 0.16 : IsPointerOver ? 0.08 : 0;
+		var alpha = SkiaControlChrome.StateLayer(this);
 		if (alpha <= 0)
 			return;
 		using var paint = new SKPaint { IsAntialias = true, Color = color.WithOpacity(alpha) };
@@ -132,7 +135,8 @@ public class SkiaCheckBoxView : SkiaToggleBase
 		var accent = Color?.ToSK() ?? style.CheckBoxColor ?? theme.Primary;
 		var opacity = EnabledOpacity(this);
 		var center = new SKPoint((float)Width / 2, (float)Height / 2);
-		if (style.CheckBoxHalo)
+		// The Material halo shows hover and press; without it (UIKit) the pointer's hover still gets a faint one.
+		if (style.CheckBoxHalo || !IsPressed)
 			DrawHalo(canvas, center, 18, accent);
 
 		var size = style.CheckBoxSize;
@@ -337,6 +341,13 @@ public class SkiaSwitchView : SkiaToggleBase
 		}
 		paint.Color = thumbColor.WithOpacity(opacity);
 		canvas.DrawRoundRect(thumb, thumbHeight / 2, thumbHeight / 2, paint);
+
+		// Hover (an iPad pointer, a mouse): a faint wash of the label color over the whole switch.
+		if (IsPointerOver && !IsPressed && IsEffectivelyEnabled && style.HoverLayerOpacity > 0)
+		{
+			paint.Color = SkiaTheme.Current.OnSurface.WithOpacity(style.HoverLayerOpacity);
+			canvas.DrawRoundRect(track, radius, radius, paint);
+		}
 	}
 
 	static SKColor Lerp(SKColor a, SKColor b, float t) => new(
@@ -423,6 +434,7 @@ public class SkiaSliderView : SkiaView
 	{
 		e.Handled = true;
 		_dragging = true;
+		Invalidate();
 		DragStarted?.Invoke(this, EventArgs.Empty);
 		SetFromPosition(e.Position.X);
 	}
@@ -431,9 +443,56 @@ public class SkiaSliderView : SkiaView
 	{
 		if (_dragging)
 			SetFromPosition(e.Position.X);
+		else
+			ThumbHovered = OverThumb(e.Position);
 	}
 
-	protected override void OnPointerReleased(SkiaPointerEventArgs e) => EndDrag();
+	protected override void OnPointerExited(SkiaPointerEventArgs e) => ThumbHovered = false;
+
+	bool _thumbHovered;
+
+	/// <summary>True while the pointer hovers the thumb (the slider highlights its thumb, not the whole track).</summary>
+	public bool ThumbHovered
+	{
+		get => _thumbHovered;
+		private set
+		{
+			if (_thumbHovered == value)
+				return;
+			_thumbHovered = value;
+			Invalidate();
+		}
+	}
+
+	// The thumb hovers how Material's handle does: within the halo around it.
+	const float HaloRadius = 20;
+
+	float ThumbX
+	{
+		get
+		{
+			var left = ThumbRadius;
+			var right = (float)Width - ThumbRadius;
+			var fraction = (float)(IsRightToLeft ? 1 - Fraction : Fraction);
+			return left + (right - left) * fraction;
+		}
+	}
+
+	bool OverThumb(Point p)
+	{
+		var dx = p.X - ThumbX;
+		var dy = p.Y - Height / 2;
+		return dx * dx + dy * dy <= HaloRadius * HaloRadius;
+	}
+
+	// Only the thumb shows the pointer: entering the slider elsewhere repaints nothing.
+	protected internal override bool DrawsPointerState => false;
+
+	protected override void OnPointerReleased(SkiaPointerEventArgs e)
+	{
+		EndDrag();
+		ThumbHovered = e.Device == SkiaPointerDevice.Mouse && OverThumb(e.Position);
+	}
 
 	protected override void OnPointerCanceled(SkiaPointerEventArgs e) => EndDrag();
 
@@ -442,6 +501,7 @@ public class SkiaSliderView : SkiaView
 		if (!_dragging)
 			return;
 		_dragging = false;
+		Invalidate();
 		DragCompleted?.Invoke(this, EventArgs.Empty);
 	}
 
@@ -475,8 +535,7 @@ public class SkiaSliderView : SkiaView
 		var y = (float)Height / 2;
 		var left = ThumbRadius;
 		var right = (float)Width - ThumbRadius;
-		var fraction = (float)(IsRightToLeft ? 1 - Fraction : Fraction);
-		var x = left + (right - left) * fraction;
+		var x = ThumbX;
 		var accent = MinimumTrackColor?.ToSK() ?? theme.Primary;
 
 		using var paint = new SKPaint { IsAntialias = true, StrokeCap = SKStrokeCap.Round, StrokeWidth = 4 };
@@ -485,11 +544,11 @@ public class SkiaSliderView : SkiaView
 		paint.Color = accent.WithOpacity(opacity);
 		canvas.DrawLine(IsRightToLeft ? x : left, y, IsRightToLeft ? right : x, y, paint);
 
-		var halo = !IsEffectivelyEnabled ? 0 : _dragging ? 0.16 : IsPointerOver ? 0.08 : 0;
+		var halo = theme.Controls.StateLayerOpacity(IsEffectivelyEnabled, _dragging, _thumbHovered);
 		if (halo > 0)
 		{
 			using var haloPaint = new SKPaint { IsAntialias = true, Color = accent.WithOpacity(halo) };
-			canvas.DrawCircle(x, y, 20, haloPaint);
+			canvas.DrawCircle(x, y, HaloRadius, haloPaint);
 		}
 		paint.Color = (ThumbColor?.ToSK() ?? accent).WithOpacity(opacity);
 		canvas.DrawCircle(x, y, ThumbRadius, paint);
