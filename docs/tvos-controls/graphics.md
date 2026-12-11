@@ -123,15 +123,14 @@ These are verified in SampleTv's `shiny-drawn` demo, with Shiny.Maui.Controls 3.
 | `AnimatedBackground` (Aurora, Starfield, Waves) | ✅ | Ticks from Shiny's dispatcher-timer clock; drawn through the canvas |
 | `Gauge` | ✅ | Ranges, value arc, ticks, labels, needle, readout. Its default size is 220 × 220: set Width/HeightRequest for 10-foot use |
 | `BorderBeam`, `ShineBorder` | ✅ | Around a focusable card: the card takes the tvOS focus lift inside the animated border |
-| `Confetti` (`IConfettiService`) | ✅ | Use `FireFromAsync(element, ...)` in a modal page: `FireAsync` targets the window's root page |
+| `Confetti` (`IConfettiService`, `Trigger="Tap"`) | ✅ | `FireAsync` shows over modal pages too (see [adapted](adapted.md)); `Trigger="Tap"` fires from Select |
 | `SkeletonView` | ✅ | The shimmer is a gradient Border moved by a MAUI `Animation`, so it runs on the ticker |
 | `ProgressLine` | ✅ | Docks itself to the page's top edge. Composed of Borders, so it doesn't use the canvas |
 
-- **Confetti in modals.** `IConfettiService.FireAsync` finds "the current page" from `Application.Windows[0].Page`,
-  which ignores the modal stack. In the SampleTv gallery (demos are pushed modally) that is the page underneath, so
-  the demo fires from one of its own elements.
-- **Taps and drags.** Controls driven by touch input inside a GraphicsView (`SignaturePad`, `ScratchCard`, the
-  `ColorPicker` spectrum, `ImageEditor` gestures) draw, but can't be used with the Siri Remote.
+- **Touch drawing.** Controls whose job is a touch gesture inside a GraphicsView (`SignaturePad`, `ScratchCard`, the
+  `ColorPicker` spectrum, `ImageEditor` gestures) draw, but drawing with a finger has no Siri Remote equivalent. Select
+  on a focused GraphicsView does raise a touch at its centre (see Input).
+
 ## Platform limits
 
 These follow from tvOS or from Microsoft.Maui.Graphics itself, not from this canvas:
