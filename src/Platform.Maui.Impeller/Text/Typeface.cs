@@ -69,7 +69,10 @@ public sealed unsafe class Typeface
 		var wght = position.FirstOrDefault(c => c.Axis == Tags.Wght);
 		FontWeight = wght.Axis == Tags.Wght ? (int)Math.Round(wght.Value) : weight;
 		FontWidth = width;
-		FontSlant = (selection & 1) != 0 ? TypefaceSlant.Italic : (selection & (1 << 9)) != 0 ? TypefaceSlant.Oblique : TypefaceSlant.Upright;
+		// A variable font's italic instance (Roboto's ital axis at 1) is italic, though its OS/2 table describes the default.
+		var ital = position.FirstOrDefault(c => c.Axis == Tags.Ital);
+		var italicInstance = ital.Axis == Tags.Ital && ital.Value >= 0.5f;
+		FontSlant = (selection & 1) != 0 || italicInstance ? TypefaceSlant.Italic : (selection & (1 << 9)) != 0 ? TypefaceSlant.Oblique : TypefaceSlant.Upright;
 		var maxp = GetTableData(Tags.Maxp);
 		GlyphCount = maxp.Length >= 6 ? BinaryPrimitives.ReadUInt16BigEndian(maxp.AsSpan(4)) : _face.GlyphCount;
 		FamilyName = ReadFamilyName(GetTableData(Tags.Name)) ?? "";
@@ -517,6 +520,7 @@ public sealed unsafe class Typeface
 		public const uint Name = 0x6E616D65; // 'name'
 		public const uint Fvar = 0x66766172; // 'fvar'
 		public const uint Wght = 0x77676874; // 'wght'
+		public const uint Ital = 0x6974616c; // 'ital'
 	}
 }
 
