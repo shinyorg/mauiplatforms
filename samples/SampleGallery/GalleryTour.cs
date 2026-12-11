@@ -10,7 +10,7 @@ namespace SampleGallery;
 /// <item><c>?maui-gallery-page=Title</c>: opens that gallery page.</item>
 /// <item><c>?maui-gallery-tour=1</c>: opens every page of every tab in turn, writing <c>[tour] Title</c> to the console
 /// before each one, so whatever the backend logs while a page opens follows its marker; ends with
-/// <c>[tour] done: N pages, M failed to open</c>.</item>
+/// <c>[tour] done: N pages, M failed to open</c>. <c>&amp;maui-gallery-tour-skip=N</c> starts at the page after the first N.</item>
 /// <item><c>?maui-gallery-essentials=1</c>: runs <see cref="EssentialsCheck"/> (one <c>[essentials]</c> line per call).</item>
 /// </list>
 /// The backends' own hooks (SKIA_TOUR, IMPELLER_TOUR, MG_TOUR, ...) still snapshot each page on the native heads.
@@ -30,7 +30,7 @@ public static class GalleryTour
 		if (values.TryGetValue("maui-gallery-essentials", out var essentials) && essentials is "1" or "true")
 			dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1.5), static () => _ = RunEssentialsAsync());
 		if (values.TryGetValue("maui-gallery-tour", out var tour) && tour is "1" or "true")
-			Run(dispatcher, TimeSpan.FromSeconds(1.2));
+			Run(dispatcher, TimeSpan.FromSeconds(1.2), skip: values.TryGetValue("maui-gallery-tour-skip", out var skip) && int.TryParse(skip, out var count) ? count : 0);
 		else if (values.TryGetValue("maui-gallery-page", out var page) && page.Length > 0)
 			dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1), () => MainShell.Current?.Navigate(page));
 	}
@@ -42,10 +42,10 @@ public static class GalleryTour
 	}
 
 	/// <summary>Opens every gallery page in turn, <paramref name="dwell"/> apart; <paramref name="afterEach"/> runs before the next one.</summary>
-	public static void Run(IDispatcher dispatcher, TimeSpan dwell, Action<int, string>? afterEach = null, Action? done = null)
+	public static void Run(IDispatcher dispatcher, TimeSpan dwell, Action<int, string>? afterEach = null, Action? done = null, int skip = 0)
 	{
 		var titles = MainShell.Tabs.SelectMany(static t => t.Items).Select(static i => i.Title).Distinct().ToList();
-		var index = 0;
+		var index = Math.Clamp(skip, 0, titles.Count);
 		var failed = 0;
 		void Next()
 		{

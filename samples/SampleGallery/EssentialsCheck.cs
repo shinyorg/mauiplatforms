@@ -22,6 +22,8 @@ public static class EssentialsCheck
 	{
 		var folder = Path.GetDirectoryName(Path.GetFullPath(reportPath)) ?? ".";
 		Directory.CreateDirectory(folder);
+		// The Share check shares the report file itself, so it has to exist before the report is written.
+		await File.WriteAllTextAsync(reportPath, string.Empty);
 		var lines = new List<string>();
 		async Task Check(string name, Func<Task<string>> call)
 		{
