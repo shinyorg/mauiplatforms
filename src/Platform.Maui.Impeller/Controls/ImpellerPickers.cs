@@ -103,56 +103,11 @@ public class ImpellerPickerFieldView : ImpellerView
 
 	protected override void DrawBackground(ImpellerCanvas canvas)
 	{
-		if (!_showFrame)
-		{
+		var frame = ImpellerTheme.Current.Controls.PickerFrame;
+		if (!_showFrame || !frame.FillsField)
 			base.DrawBackground(canvas);
-			return;
-		}
-
-		var theme = ImpellerTheme.Current;
-		var style = theme.Controls;
-		switch (style.PickerFrame)
-		{
-			case ImpellerPickerFrame.Underline:
-				DrawUnderline(canvas, theme, style);
-				break;
-			case ImpellerPickerFrame.RoundedRect:
-				DrawBox(canvas, theme, style, active: false);
-				break;
-			default:
-				DrawBox(canvas, theme, style, active: IsOpen || IsFocused);
-				break;
-		}
-	}
-
-	// A filled, outlined box; an active one (Outline only) gets a 2 wide primary outline.
-	void DrawBox(ImpellerCanvas canvas, ImpellerTheme theme, ImpellerControlStyle style, bool active)
-	{
-		var radius = style.PickerCornerRadius ?? theme.CornerRadius;
-		var width = active ? 2 : style.PickerFrameWidth;
-		var shape = ImpellerPaints.RoundRect(Bounds.Inflate(-width / 2, -width / 2), radius);
-		var fill = new RenderPaint { IsAntialias = true, Color = style.PickerFill ?? theme.Surface };
-		if (Background is not null && !Background.IsNullOrEmpty())
-			ImpellerPaints.Apply(fill, Background, Bounds);
-		canvas.DrawRoundRect(shape, fill);
-		var outline = new RenderPaint
-		{
-			IsAntialias = true,
-			Style = RenderPaintStyle.Stroke,
-			StrokeWidth = width,
-			Color = active ? theme.Primary : IsPointerOver && style.PickerFrame == ImpellerPickerFrame.Outline ? theme.OnSurfaceMuted : style.PickerFrameColor ?? theme.Outline,
-		};
-		canvas.DrawRoundRect(shape, outline);
-	}
-
-	// The Material EditText underline: inset 4 from the sides, 8 above the bottom; the app's Background fills the view under it.
-	void DrawUnderline(ImpellerCanvas canvas, ImpellerTheme theme, ImpellerControlStyle style)
-	{
-		base.DrawBackground(canvas);
-		var active = IsOpen || IsFocused;
-		var height = active ? 2 : style.PickerFrameWidth;
-		var line = new RenderPaint { IsAntialias = true, Color = active ? theme.Primary : style.PickerFrameColor ?? theme.Outline };
-		canvas.DrawRect(4, (float)Height - 8 - height, (float)Math.Max(0, Width - 8), height, line);
+		if (_showFrame)
+			frame.Draw(canvas, new Size(Width, Height), Background, active: IsOpen || IsFocused, hovered: IsPointerOver, IsRightToLeft);
 	}
 
 	protected override void OnDraw(ImpellerCanvas canvas)

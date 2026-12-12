@@ -32,23 +32,6 @@ public enum SkiaSwitchShape
 	Cupertino,
 }
 
-/// <summary>How a picker field (Picker, DatePicker, TimePicker) draws its frame.</summary>
-public enum SkiaPickerFrame
-{
-	/// <summary>A box filled with the surface and outlined, the outline in the primary color while open or focused (the drawn look; WinUI's ComboBox).</summary>
-	Outline,
-	/// <summary>
-	/// UITextField's RoundedRect border, which MAUI's iOS MauiPicker, MauiDatePicker and MauiTimePicker use: an opaque
-	/// box with a hairline edge that doesn't change while the picker is open.
-	/// </summary>
-	RoundedRect,
-	/// <summary>
-	/// The Material EditText underline (abc_edit_text_material) under MAUI's Android pickers: no box, a line under the
-	/// text, thicker and in the primary color while open or focused. An app's Background fills the view under the line.
-	/// </summary>
-	Underline,
-}
-
 /// <summary>
 /// The look of the drawn CheckBox, Switch and navigation bar per platform: on iOS they follow the native UIKit controls
 /// (a round check box, a UISwitch), on Android and the other hosts the backend's Material look. A color left null falls
@@ -124,25 +107,41 @@ public sealed record SkiaControlStyle
 	/// </summary>
 	public double NavigationBarTitleInsetWithButton { get; init; }
 
-	// ── Picker field ────────────────────────────────────────────────────────
+	// ── Text and picker fields ──────────────────────────────────────────────
 
 	/// <summary>
-	/// The frame of a Picker, DatePicker or TimePicker field. An app removes it from one field with
-	/// <see cref="SkiaViewProperties.ShowFrameProperty"/> (false).
+	/// The frame of an Entry (and the prompt dialog's field): the drawn outlined box, UITextField's RoundedRect border on
+	/// iOS (MauiTextField), the EditText underline on Android. An app removes it from one field with
+	/// <see cref="SkiaViewProperties.ShowFrameProperty"/> (false), from every field with <see cref="WithoutFieldFrames"/>.
 	/// </summary>
-	public SkiaPickerFrame PickerFrame { get; init; } = SkiaPickerFrame.Outline;
+	public SkiaFieldFrameStyle EntryFrame { get; init; } = new();
 
-	/// <summary>The frame's edge or underline at rest; null uses <see cref="SkiaTheme.Outline"/>.</summary>
-	public SKColor? PickerFrameColor { get; init; }
+	/// <summary>The frame of an Editor: the outlined box, none on iOS (a UITextView has no border), the EditText underline on Android.</summary>
+	public SkiaFieldFrameStyle EditorFrame { get; init; } = new();
 
-	/// <summary>Width of the frame's edge or underline at rest.</summary>
-	public float PickerFrameWidth { get; init; } = 1;
+	/// <summary>
+	/// The frame of a SearchBar: the outlined box, UISearchBar's capsule search field with a magnifying glass on iOS, the
+	/// SearchView's magnifying glass and underline on Android.
+	/// </summary>
+	public SkiaFieldFrameStyle SearchBarFrame { get; init; } = new() { Padding = new Thickness(16, 8) };
 
-	/// <summary>Corner radius of an <see cref="SkiaPickerFrame.Outline"/> or <see cref="SkiaPickerFrame.RoundedRect"/> frame; null uses <see cref="SkiaTheme.CornerRadius"/>.</summary>
-	public float? PickerCornerRadius { get; init; }
+	/// <summary>
+	/// The frame of a Picker, DatePicker or TimePicker field: the outlined box, UITextField's RoundedRect border on iOS
+	/// (MAUI's MauiPicker), the EditText underline on Android.
+	/// </summary>
+	public SkiaFieldFrameStyle PickerFrame { get; init; } = new();
 
-	/// <summary>Fill of an <see cref="SkiaPickerFrame.Outline"/> or <see cref="SkiaPickerFrame.RoundedRect"/> frame; null uses <see cref="SkiaTheme.Surface"/>. The picker's own Background wins.</summary>
-	public SKColor? PickerFill { get; init; }
+	/// <summary>
+	/// These tokens with no frame on any Entry, Editor, SearchBar or picker field (each keeps its text padding and the
+	/// SearchBar its magnifying glass): set as a theme's <see cref="SkiaTheme.Controls"/> to theme the frames away.
+	/// </summary>
+	public SkiaControlStyle WithoutFieldFrames() => this with
+	{
+		EntryFrame = EntryFrame.WithoutFrame(),
+		EditorFrame = EditorFrame.WithoutFrame(),
+		SearchBarFrame = SearchBarFrame.WithoutFrame(),
+		PickerFrame = PickerFrame.WithoutFrame(),
+	};
 
 	// ── Scrolling ───────────────────────────────────────────────────────────
 
@@ -194,24 +193,49 @@ public sealed record SkiaControlStyle
 	{
 		// Android: the Material controls, placed as SwitchCompat places its track (at the end of a wide view), and the
 		// Material Toolbar's title (72 from the start after the navigation button, no line under the bar).
-		SkiaControlLook.Android => new SkiaControlStyle
-		{
-			Look = look,
-			SwitchFillAlignment = LayoutAlignment.End,
-			NavigationBarSeparator = false,
-			NavigationBarTitleInsetWithButton = 72,
-			// The EditText underline of MAUI's Android pickers, tinted colorControlNormal (textColorSecondary:
-			// black at 54% light, white at 70% dark) and colorControlActivated while open.
-			PickerFrame = SkiaPickerFrame.Underline,
-			PickerFrameColor = highContrast
-				? dark ? SKColors.White : new SKColor(0, 0, 0, 0xFF)
-				: dark ? new SKColor(0xFF, 0xFF, 0xFF, 0xB3) : new SKColor(0, 0, 0, 0x8A),
-		},
+		SkiaControlLook.Android => Material(dark, highContrast),
 		SkiaControlLook.iOS => UIKit(dark, highContrast),
 		// macOS: AppKit controls barely react to the pointer; a faint wash says what a click would hit.
 		_ when OperatingSystem.IsMacOS() => new SkiaControlStyle { HoverOpacity = 0.05 },
 		_ => new SkiaControlStyle(),
 	};
+
+	// Android: the Material controls, placed as SwitchCompat places its track (at the end of a wide view), and the
+	// Material Toolbar's title (72 from the start after the navigation button, no line under the bar). MAUI's Entry,
+	// Editor and pickers are AppCompat EditTexts and its SearchBar a SearchView (iconifiedByDefault false): the
+	// abc_edit_text_material / abc_textfield_search_material underline, inset 4 from the sides and 8 above the bottom,
+	// tinted colorControlNormal (textColorSecondary: black at 54% light, white at 70% dark) and colorControlActivated
+	// while focused; the SearchView puts its magnifying glass (search_mag_icon, a 32 wide slot) before the underline.
+	static SkiaControlStyle Material(bool dark, bool highContrast)
+	{
+		var line = highContrast
+			? dark ? SKColors.White : new SKColor(0, 0, 0, 0xFF)
+			: dark ? new SKColor(0xFF, 0xFF, 0xFF, 0xB3) : new SKColor(0, 0, 0, 0x8A);
+		var editText = new SkiaFieldFrameStyle
+		{
+			Kind = SkiaFieldFrame.Underline,
+			Color = line,
+			// The EditText's text: 4 in from the underline's ends, clear of the line under it.
+			Padding = new Thickness(8, 10, 8, 13),
+		};
+		return new SkiaControlStyle
+		{
+			Look = SkiaControlLook.Android,
+			SwitchFillAlignment = LayoutAlignment.End,
+			NavigationBarSeparator = false,
+			NavigationBarTitleInsetWithButton = 72,
+			EntryFrame = editText,
+			EditorFrame = editText,
+			SearchBarFrame = editText with
+			{
+				Inset = new Thickness(36, 0, 0, 0),
+				Padding = new Thickness(44, 10, 8, 13),
+				IconCenter = 24,
+				IconColor = line,
+			},
+			PickerFrame = new SkiaFieldFrameStyle { Kind = SkiaFieldFrame.Underline, Color = line },
+		};
+	}
 
 	/// <summary>
 	/// True for the UISwitch of iOS / Mac Catalyst 26 and later, and for the iOS look drawn on any other platform.
@@ -226,10 +250,55 @@ public sealed record SkiaControlStyle
 	// shadow. Before iOS 26 it is 51 x 31, its off track SecondarySystemFill (#787880 at 16% / 32%), with a white 27
 	// circle thumb with a shadow. MAUI's iOS pickers are UITextFields with the RoundedRect border (measured on the iOS 27
 	// simulator): a 5 radius box filled with the system background (white / black, even with a clear BackgroundColor)
-	// and a one-pixel edge, #CCCCCC light and #333333 dark.
+	// and a one-pixel edge, #CCCCCC light and #333333 dark; MAUI's Entry (MauiTextField, BorderStyle RoundedRect) is the
+	// same box with its text 7 in. Its Editor is a UITextView: no border, the text 5 in (lineFragmentPadding) and 8 down
+	// (textContainerInset). Its SearchBar is a UISearchBar; on iOS 26 and later (measured on the iOS 27 simulator) a 70
+	// tall bar holding a capsule field inset 9, filled #FAFAFA light / #202020 dark with a hairline rim (#E5E5E5 /
+	// #5A5A5A), a label-colored magnifying glass centered 26.5 from the start and the text 44 in. Before iOS 26 (UIKit's
+	// documented look, not measured) a 56 tall bar with a 36 tall field inset 8 x 10, radius 10, filled tertiarySystemFill
+	// with no edge, and a secondaryLabel glass.
 	static SkiaControlStyle UIKit(bool dark, bool highContrast)
 	{
 		var modern = IsModernUIKit;
+		var roundedRect = new SkiaFieldFrameStyle
+		{
+			Kind = SkiaFieldFrame.RoundedRect,
+			Color = highContrast
+				// Increased contrast: a systemGray edge (a stronger edge than the measured one; not measured).
+				? new SKColor(0x8E, 0x8E, 0x93)
+				: dark ? new SKColor(0x33, 0x33, 0x33) : new SKColor(0xCC, 0xCC, 0xCC),
+			Width = 0.5f,
+			CornerRadius = 5,
+			Fill = dark ? new SKColor(0, 0, 0) : SKColors.White,
+		};
+		var searchField = modern
+			? new SkiaFieldFrameStyle
+			{
+				Kind = SkiaFieldFrame.Filled,
+				Fill = dark ? new SKColor(0x20, 0x20, 0x20) : new SKColor(0xFA, 0xFA, 0xFA),
+				Color = highContrast
+					? new SKColor(0x8E, 0x8E, 0x93)
+					: dark ? new SKColor(0x5A, 0x5A, 0x5A) : new SKColor(0xE5, 0xE5, 0xE5),
+				Width = 0.5f,
+				CornerRadius = 1000,
+				Inset = new Thickness(9),
+				Padding = new Thickness(44, 9, 25, 9),
+				MinHeight = 70,
+				IconCenter = 26.5,
+				IconColor = dark ? SKColors.White : SKColors.Black,
+			}
+			: new SkiaFieldFrameStyle
+			{
+				Kind = SkiaFieldFrame.Filled,
+				Fill = dark ? new SKColor(0x76, 0x76, 0x80, 0x3D) : new SKColor(0x76, 0x76, 0x80, 0x1F),
+				Width = 0,
+				CornerRadius = 10,
+				Inset = new Thickness(8, 10),
+				Padding = new Thickness(36, 10, 16, 10),
+				MinHeight = 56,
+				IconCenter = 22,
+				IconColor = dark ? new SKColor(0xEB, 0xEB, 0xF5, 0x99) : new SKColor(0x3C, 0x3C, 0x43, 0x99),
+			};
 		var offColor = modern
 			? dark
 				? new SKColor(0xEB, 0xEB, 0xF5, (byte)(highContrast ? 0x8C : 0x4C))
@@ -261,14 +330,10 @@ public sealed record SkiaControlStyle
 			SwitchOffColor = offColor,
 			SwitchThumbColor = SKColors.White,
 			SwitchFillAlignment = LayoutAlignment.Start,
-			PickerFrame = SkiaPickerFrame.RoundedRect,
-			PickerFrameColor = highContrast
-				// Increased contrast: a systemGray edge (a stronger edge than the measured one; not measured).
-				? new SKColor(0x8E, 0x8E, 0x93)
-				: dark ? new SKColor(0x33, 0x33, 0x33) : new SKColor(0xCC, 0xCC, 0xCC),
-			PickerFrameWidth = 0.5f,
-			PickerCornerRadius = 5,
-			PickerFill = dark ? new SKColor(0, 0, 0) : SKColors.White,
+			EntryFrame = roundedRect with { Padding = new Thickness(7, 6) },
+			EditorFrame = SkiaFieldFrameStyle.None with { Padding = new Thickness(5, 8) },
+			SearchBarFrame = searchField,
+			PickerFrame = roundedRect,
 			// The iPad pointer's highlight: a faint platter under what the pointer is over.
 			HoverOpacity = 0.06,
 		};

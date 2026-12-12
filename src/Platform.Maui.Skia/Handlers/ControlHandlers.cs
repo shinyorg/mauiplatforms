@@ -334,7 +334,7 @@ public class EditorHandler : TextInputHandler<IEditor>, Microsoft.Maui.Handlers.
 	{
 	}
 
-	protected override SkiaTextBoxView CreatePlatformView() => new() { IsMultiline = true, VerticalTextAlignment = TextAlignment.Start };
+	protected override SkiaTextBoxView CreatePlatformView() => new() { FieldKind = SkiaTextFieldKind.Editor, IsMultiline = true, VerticalTextAlignment = TextAlignment.Start };
 
 	protected override void ConnectHandler(SkiaTextBoxView platformView)
 	{
@@ -368,7 +368,7 @@ public class SearchBarHandler : TextInputHandler<ISearchBar>, Microsoft.Maui.Han
 	{
 	}
 
-	protected override SkiaTextBoxView CreatePlatformView() => new() { Padding = new Thickness(16, 8) };
+	protected override SkiaTextBoxView CreatePlatformView() => new() { FieldKind = SkiaTextFieldKind.SearchBar };
 
 	protected override void OnCompleted(object? sender, EventArgs e) => CurrentView?.SearchButtonPressed();
 }

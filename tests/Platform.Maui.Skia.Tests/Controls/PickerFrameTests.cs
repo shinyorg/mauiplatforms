@@ -5,7 +5,7 @@ using SkiaSharp;
 
 namespace Platform.Maui.Skia.Tests.Controls;
 
-/// <summary>The picker field's frame per platform look (SkiaControlStyle.PickerFrame) and ShowFrame.</summary>
+/// <summary>The picker field's frame per platform look (SkiaControlStyle.PickerFrame), themed away (WithoutFieldFrames) and ShowFrame.</summary>
 public class PickerFrameTests
 {
 	sealed class Field : SkiaPickerFieldView
@@ -16,12 +16,13 @@ public class PickerFrameTests
 	const int Width = 200;
 	const int Height = 48;
 
-	static SKBitmap Draw(SkiaControlLook look, bool showFrame = true)
+	static SKBitmap Draw(SkiaControlLook look, bool showFrame = true, bool themedAway = false)
 	{
 		var light = SkiaTheme.Light;
 		try
 		{
-			SkiaTheme.Light = light with { Controls = SkiaControlStyle.For(look, dark: false) };
+			var controls = SkiaControlStyle.For(look, dark: false);
+			SkiaTheme.Light = light with { Controls = themedAway ? controls.WithoutFieldFrames() : controls };
 			var field = new Field { Frame = new Rect(0, 0, Width, Height), ShowFrame = showFrame };
 			var bitmap = new SKBitmap(Width, Height);
 			using var canvas = new SKCanvas(bitmap);
@@ -70,6 +71,17 @@ public class PickerFrameTests
 	public void ShowFrameFalseDrawsNoFrame(SkiaControlLook look)
 	{
 		using var bitmap = Draw(look, showFrame: false);
+		var drawn = Enumerable.Range(0, Height).SelectMany(y => Enumerable.Range(0, Width).Select(x => bitmap.GetPixel(x, y))).Any(c => c.Alpha != 0);
+		Assert.False(drawn);
+	}
+
+	[Theory]
+	[InlineData(SkiaControlLook.Drawn)]
+	[InlineData(SkiaControlLook.iOS)]
+	[InlineData(SkiaControlLook.Android)]
+	public void ThemedAwayDrawsNoFrame(SkiaControlLook look)
+	{
+		using var bitmap = Draw(look, themedAway: true);
 		var drawn = Enumerable.Range(0, Height).SelectMany(y => Enumerable.Range(0, Width).Select(x => bitmap.GetPixel(x, y))).Any(c => c.Alpha != 0);
 		Assert.False(drawn);
 	}

@@ -12,7 +12,8 @@ public static class ImpellerViewProperties
 	/// <summary>
 	/// False removes the drawn frame (background, outline and focus ring) of an Entry, Editor, SearchBar, Picker, DatePicker or
 	/// TimePicker, for a field inside a container that draws its own outline (an outlined text input layout). Only a
-	/// value the app sets is applied: a field whose frame a control library turned off keeps it off.
+	/// value the app sets is applied: a field whose frame a control library turned off keeps it off. To drop the frames
+	/// of every field, theme them away instead (<see cref="ImpellerControlStyle.WithoutFieldFrames"/>).
 	/// </summary>
 	public static readonly BindableProperty ShowFrameProperty =
 		BindableProperty.CreateAttached("ImpellerShowFrame", typeof(bool), typeof(ImpellerViewProperties), true);
