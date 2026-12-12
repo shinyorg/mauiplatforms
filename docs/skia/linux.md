@@ -121,7 +121,8 @@ Works:
   files next to the executable), Clipboard, Connectivity (`/sys/class/net`), Launcher/Browser/Map/Email/SMS/phone
   (`xdg-open`), Share, FilePicker and MediaPicker (`GtkFileDialog`, GStreamer capture), Geolocation (GeoClue's where-am-i),
   Battery (`/sys/class/power_supply`), TextToSpeech (`spd-say` / `espeak-ng`), Screenshot (GSK), SemanticScreenReader, VersionTracking,
-  WebAuthenticator (loopback), sensors (iio-sensor-proxy where present). Adapted from dotnet/maui-labs without
+  WebAuthenticator (the default browser and a loopback redirect; a custom-scheme callback such as `myapp://callback`
+  becomes `http://127.0.0.1:<port>/callback`, and a result in the fragment is sent back by a small page), sensors (iio-sensor-proxy where present). Adapted from dotnet/maui-labs without
   reflection (its JSON preferences are written with `Utf8JsonWriter`; System.Text.Json's source generator emits
   reflection the build bans).
 

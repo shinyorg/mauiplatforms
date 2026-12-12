@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Merged into the app's Info.plist (PartialAppManifest) by Platform.Maui.Skia.iOS.targets: UIKit requires the scene life
-  cycle (iOS 27 SDK), and the Skia host connects each window from SkiaSceneDelegate. Apps don't need to write this.
+  Merged into the app's Info.plist (PartialAppManifest) by Platform.Maui.Impeller.iOS.targets: UIKit requires the scene life
+  cycle (iOS 27 SDK), and the Impeller host connects each window from ImpellerSceneDelegate. Apps don't need to write this.
 -->
 <plist version="1.0">
 <dict>
@@ -18,7 +18,7 @@
 					<key>UISceneConfigurationName</key>
 					<string>Default Configuration</string>
 					<key>UISceneDelegateClassName</key>
-					<string>SkiaSceneDelegate</string>
+					<string>ImpellerSceneDelegate</string>
 				</dict>
 			</array>
 		</dict>

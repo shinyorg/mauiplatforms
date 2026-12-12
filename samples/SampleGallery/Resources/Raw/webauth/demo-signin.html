@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demo identity provider</title>
+    <style>
+        html, body { margin: 0; height: 100%; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1b1530; background: #f6f5fa; }
+        @media (prefers-color-scheme: dark) { html, body { color: #eeeafb; background: #141218; } .card { background: #1f1b2b !important; } }
+        body { display: grid; place-items: center; }
+        .card { width: min(360px, 90vw); padding: 28px; border-radius: 16px; background: #fff; box-shadow: 0 10px 40px rgba(27, 21, 48, .15); }
+        h1 { margin: 0 0 4px; font-size: 20px; }
+        p { margin: 0 0 20px; opacity: .75; }
+        label { display: block; margin-bottom: 6px; font-size: 13px; opacity: .8; }
+        input { box-sizing: border-box; width: 100%; padding: 10px 12px; margin-bottom: 16px; border: 1px solid #c9c4dc; border-radius: 10px; font: inherit; }
+        button { width: 100%; padding: 11px; border: 0; border-radius: 10px; font: 600 15px system-ui, sans-serif; color: #fff; background: #5b3fe0; cursor: pointer; }
+        button.secondary { margin-top: 8px; color: inherit; background: transparent; border: 1px solid #c9c4dc; }
+    </style>
+</head>
+<body>
+    <!--
+      The gallery's stand-in for an identity provider (Essentials page, "Web authentication"): no accounts, no server.
+      Signing in sends the browser to redirect_uri with a made-up code, the state it was given and the name typed here,
+      as an OAuth authorization server would; Cancel sends error=access_denied.
+    -->
+    <form class="card" id="form">
+        <h1>Demo identity provider</h1>
+        <p>Stands in for a real sign-in page. Nothing is checked or stored.</p>
+        <label for="name">Name</label>
+        <input id="name" value="Ada Lovelace" autocomplete="off" />
+        <button type="submit">Sign in</button>
+        <button type="button" class="secondary" id="cancel">Cancel</button>
+    </form>
+    <script>
+        const params = new URLSearchParams(location.search);
+        const redirect = params.get('redirect_uri');
+        function back(values) {
+            if (!redirect) { document.body.textContent = 'No redirect_uri was given.'; return; }
+            const target = new URL(redirect, location.href);
+            const state = params.get('state');
+            if (state) values.state = state;
+            for (const [key, value] of Object.entries(values)) target.searchParams.set(key, value);
+            location.replace(target.href);
+        }
+        document.getElementById('form').addEventListener('submit', e => {
+            e.preventDefault();
+            back({ code: 'demo-' + Math.random().toString(36).slice(2, 10), name: document.getElementById('name').value });
+        });
+        document.getElementById('cancel').addEventListener('click', () => back({ error: 'access_denied' }));
+    </script>
+</body>
+</html>

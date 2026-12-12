@@ -127,7 +127,8 @@ Caching across deploys: static hosts let browsers keep a script under the same U
   equivalents), WebView and HybridWebView as WKWebViews placed and clipped over the canvas (with .NET MAUI's
   window.HybridWebView bridge), Essentials (`Platform.Maui.Skia.MacOS.Essentials`, adapted from dotnet/maui-labs'
   AppKit Essentials: preferences, keychain secure storage, device info, connectivity, clipboard, pickers, geolocation,
-  text to speech and more), and portable assets for libraries whose macOS builds target a native AppKit backend
+  text to speech, WebAuthenticator through `ASWebAuthenticationSession` (copied from .NET MAUI's unbuilt
+  `WebAuthenticator.macos.cs`) and more), and portable assets for libraries whose macOS builds target a native AppKit backend
   (`SkiaPortablePackage`, see the host's buildTransitive props).
 - **Integrations**: Maps (`Platform.Maui.Skia.Maps`, OpenStreetMap/Esri tiles), SkiaSharp's SKCanvasView
   (`Platform.Maui.Skia.SkiaSharp`), web Essentials (`Platform.Maui.Web.Essentials`, shared with the DOM, Impeller and Maui.Graphics web backends).

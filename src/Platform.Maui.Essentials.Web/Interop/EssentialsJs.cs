@@ -147,6 +147,18 @@ internal static partial class EssentialsJs
 
 	[JSImport("announce", Module)]
 	public static partial void Announce(string text);
+
+	[JSImport("authPopup", Module)]
+	public static partial Task<string?> AuthPopup(string url, string callbackUrl, int width, int height);
+
+	[JSImport("authCancel", Module)]
+	public static partial void AuthCancel();
+
+	[JSImport("authRedirect", Module)]
+	public static partial void AuthRedirect(string url, string callbackUrl);
+
+	[JSImport("authPrefersRedirect", Module)]
+	public static partial bool AuthPrefersRedirect();
 }
 
 /// <summary>
@@ -166,6 +178,12 @@ internal static partial class BrowserJs
 
 	[JSImport("globalThis.localStorage.key")]
 	public static partial string? StorageKey(int index);
+
+	[JSImport("globalThis.sessionStorage.getItem")]
+	public static partial string? SessionGet(string key);
+
+	[JSImport("globalThis.sessionStorage.removeItem")]
+	public static partial void SessionRemove(string key);
 
 	public static int StorageLength => Global("localStorage")?.GetPropertyAsInt32("length") ?? 0;
 

@@ -46,6 +46,8 @@
         <Content Include="..\..\SampleGallery\Resources\AppIcon\appicon.svg" Link="wwwroot\app_logo.svg" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\..\SampleGallery\Resources\Raw\*.*" Link="wwwroot\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\..\SampleGallery\Resources\Raw\hybrid\*" Link="wwwroot\hybrid\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <!-- The web authentication demo's identity provider (GalleryAuth). -->
+        <Content Include="..\..\SampleGallery\Resources\Raw\webauth\*" Link="wwwroot\webauth\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <!-- The agent page's AG-UI recordings (ReplayAgentSession opens "AgentRecordings/x.sse"). -->
         <Content Include="..\..\SampleGallery\Pages\Shiny\Agents\AgentRecordings\*.sse" Link="wwwroot\AgentRecordings\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>

@@ -13,6 +13,11 @@ public class SampleApp : WebMgApplication
 {
 	protected override MauiApp CreateMauiApp()
 	{
+		// The Essentials page's web authentication demo and the tour's ?maui-gallery-auth= hook (GalleryAuth).
+		GalleryAuth.Browser = new(
+			static () => WebAuthenticatorWeb.CallbackUrl,
+			static redirect => WebAuthenticatorWeb.Mode = redirect ? WebAuthenticatorMode.Redirect : WebAuthenticatorMode.Auto,
+			static () => WebAuthenticatorWeb.TryGetRedirectResult(out var result) ? result : null);
 		var builder = MauiApp.CreateBuilder();
 		builder
 			.UseMauiAppMgWeb(_ => new App())

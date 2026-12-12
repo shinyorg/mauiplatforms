@@ -213,8 +213,17 @@ indicator).
 ## Running and verifying
 
 The heads share the verification hooks of `SampleSkia.Shared/SkiaVerification.cs`: `SKIA_SNAPSHOT` (first window to
-a PNG), `SKIA_PAGE` (open a gallery page) and `SKIA_TOUR` (every page to a PNG, then quit). Relative paths go to the
-app's own folder.
+a PNG), `SKIA_PAGE` (open a gallery page), `SKIA_TOUR` (every page to a PNG, then quit). Relative paths go to the app's own
+folder. `SKIA_AUTH` (`IMPELLER_AUTH`, `MG_AUTH` on the other backends) is the gallery's own
+(`SampleGallery/GalleryAuth.cs`, on every native head): a WebAuthenticator sign-in against the given provider URL,
+calling back to `skiagallery://callback` (`impellergallery://`, `mggallery://`), logged as an `[auth]` line.
+
+WebAuthenticator is .NET MAUI's own on both hosts (the system sheet on iOS, a Custom Tab on Android): the hosts make
+the lifecycle calls it needs. The app registers its callback scheme as any MAUI app does, in Info.plist's
+`CFBundleURLTypes` and with a `WebAuthenticatorCallbackActivity` subclass (both in the sample heads). `SKIA_AUTH` uses
+an ephemeral session, so iOS shows no "wants to use … to sign in" prompt. Point it at a provider that answers with a
+server redirect: Chrome on Android won't follow a script redirect to a custom scheme. On a fresh emulator, Chrome's
+first-run screen comes up once before the Custom Tab.
 
 iOS simulator:
 

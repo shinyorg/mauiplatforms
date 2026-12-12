@@ -35,6 +35,10 @@ public class App : Application
 		}
 #endif
 		var window = new Window(new MainShell()) { Title = Backend.GalleryTitle };
+#if DRAWN
+		// <BACKEND>_AUTH: a WebAuthenticator sign-in on a native head.
+		GalleryAuth.StartFromEnvironment(window);
+#endif
 		// The animated app background picked on the Animated Backgrounds page, behind every page.
 		AppBackground.Attach(window);
 		return window;

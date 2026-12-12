@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Accessibility;
+using Microsoft.Maui.Authentication;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.ApplicationModel.Communication;
 using Microsoft.Maui.ApplicationModel.DataTransfer;
@@ -37,6 +38,7 @@ internal sealed class MacEssentialsServiceProviderFactory : IServiceProviderFact
 		Rebind(services, static () => Launcher.Default);
 		Rebind(services, static () => Map.Default);
 		Rebind(services, static () => AppActions.Current);
+		Rebind(services, static () => WebAuthenticator.Default);
 
 		Rebind(services, static () => DeviceInfo.Current);
 		Rebind(services, static () => DeviceDisplay.Current);

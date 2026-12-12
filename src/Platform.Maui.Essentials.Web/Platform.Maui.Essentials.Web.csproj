@@ -37,6 +37,29 @@
         </ItemGroup>
     </Target>
 
+    <!--
+      WebAuthenticator's callback page, served from the app's site root (next to index.html) rather than under
+      _content/: it's the redirect URI apps register with identity providers (WebAuthenticatorWeb.CallbackUrl). It lives
+      outside wwwroot/ so the SDK doesn't also serve it under _content/. The asset is defined with BasePath "/" in this
+      library's own build, so it reaches apps through a project reference and the package alike.
+    -->
+    <Target Name="_EssentialsAuthCallbackPage" AfterTargets="ResolveProjectStaticWebAssets">
+        <ItemGroup>
+            <_EssentialsAuthCallback Include="$(MSBuildThisFileDirectory)AuthCallback\maui-auth-callback.html">
+                <RelativePath>maui-auth-callback.html</RelativePath>
+                <ContentRoot>$(MSBuildThisFileDirectory)AuthCallback\</ContentRoot>
+            </_EssentialsAuthCallback>
+        </ItemGroup>
+        <DefineStaticWebAssets CandidateAssets="@(_EssentialsAuthCallback)" SourceType="Discovered" SourceId="$(PackageId)"
+                               ContentRoot="$(MSBuildThisFileDirectory)AuthCallback\" BasePath="/">
+            <Output TaskParameter="Assets" ItemName="StaticWebAsset" />
+            <Output TaskParameter="Assets" ItemName="_EssentialsAuthCallbackAsset" />
+        </DefineStaticWebAssets>
+        <DefineStaticWebAssetEndpoints CandidateAssets="@(_EssentialsAuthCallbackAsset)" ContentTypeMappings="@(StaticWebAssetContentTypeMapping)">
+            <Output TaskParameter="Endpoints" ItemName="StaticWebAssetEndpoint" />
+        </DefineStaticWebAssetEndpoints>
+    </Target>
+
     <!-- Zero reflection, enforced at build time (the drawn backends' rule, which this library shares). -->
     <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
 

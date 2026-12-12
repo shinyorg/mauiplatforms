@@ -4,6 +4,18 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>MAUI Skia</string>
+	<!-- WebAuthenticator's callback scheme (SKIA_AUTH in SkiaVerification): .NET MAUI's iOS sign-in checks it's registered. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>org.shiny.skia.sample.auth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>skiagallery</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<!-- The CameraView page (and its recordings with sound). Without these the system ends the app when access is asked for. -->

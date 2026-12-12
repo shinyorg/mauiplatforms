@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Maui.Accessibility;
+using Microsoft.Maui.Authentication;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.ApplicationModel.Communication;
 using Microsoft.Maui.ApplicationModel.DataTransfer;
@@ -8,6 +9,7 @@ using Microsoft.Maui.Devices;
 using Microsoft.Maui.Devices.Sensors;
 using Microsoft.Maui.Essentials.Web.Accessibility;
 using Microsoft.Maui.Essentials.Web.AppModel;
+using Microsoft.Maui.Essentials.Web.Authentication;
 using Microsoft.Maui.Essentials.Web.Communication;
 using Microsoft.Maui.Essentials.Web.DataTransfer;
 using Microsoft.Maui.Essentials.Web.Devices;
@@ -57,6 +59,8 @@ public static class EssentialsHostBuilderExtensions
 		services.TryAddSingleton<ILauncher>(static _ => new WebLauncher());
 		services.TryAddSingleton<IMap>(static sp => new WebMap(sp.GetRequiredService<IBrowser>()));
 		services.TryAddSingleton<IAppActions>(static _ => new WebAppActions());
+		// A popup (or redirect) back to WebAuthenticatorWeb.CallbackUrl, a page this package serves from the site root.
+		services.TryAddSingleton<IWebAuthenticator>(static _ => new WebWebAuthenticator());
 
 		// Devices
 		services.TryAddSingleton<IDeviceInfo>(static _ => new WebDeviceInfo());

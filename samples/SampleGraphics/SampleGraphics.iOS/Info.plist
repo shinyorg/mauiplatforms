@@ -4,6 +4,18 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>MAUI Mg</string>
+	<!-- WebAuthenticator's callback scheme (MG_AUTH, GalleryAuth.NativeCallbackUrl): .NET MAUI's iOS sign-in checks it's registered. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>org.shiny.mauigraphics.sample.auth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>mggallery</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<!-- The CameraView page (and its recordings with sound). Without these the system ends the app when access is asked for. -->

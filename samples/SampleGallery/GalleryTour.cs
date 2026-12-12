@@ -1,3 +1,4 @@
+using Microsoft.Maui.Authentication;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Dispatching;
 
@@ -12,6 +13,11 @@ namespace SampleGallery;
 /// before each one, so whatever the backend logs while a page opens follows its marker; ends with
 /// <c>[tour] done: N pages, M failed to open</c>. <c>&amp;maui-gallery-tour-skip=N</c> starts at the page after the first N.</item>
 /// <item><c>?maui-gallery-essentials=1</c>: runs <see cref="EssentialsCheck"/> (one <c>[essentials]</c> line per call).</item>
+/// <item><c>?maui-gallery-auth=popup|redirect|blocked|cancel&amp;maui-gallery-auth-provider=URL</c>: a WebAuthenticator
+/// sign-in against that identity provider (the demo one without it), logged as <c>[auth] ...</c> lines. Popup mode logs
+/// <c>[auth] ready</c> and starts 2 s later, so a test can click the page first (a popup needs user activation);
+/// <c>blocked</c> expects no click, <c>cancel</c> cancels after 4 s. A redirect sign-in's result is logged on the next
+/// start, as <c>[auth] redirect result: ...</c>.</item>
 /// </list>
 /// The backends' own hooks (SKIA_TOUR, IMPELLER_TOUR, MG_TOUR, ...) still snapshot each page on the native heads.
 /// </summary>
@@ -27,12 +33,42 @@ public static class GalleryTour
 		var dispatcher = Dispatcher.GetForCurrentThread();
 		if (dispatcher is null)
 			return;
+		if (GalleryAuth.TakeRedirectResult())
+		{
+			Console.WriteLine($"[auth] redirect result: {GalleryAuth.Describe(GalleryAuth.RedirectResult!)}");
+			dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1), static () => MainShell.Current?.Navigate("Location, Sensors & Speech"));
+		}
+		else if (values.TryGetValue("maui-gallery-auth", out var auth) && GalleryAuth.Browser is { } browser)
+			StartAuth(dispatcher, browser, auth, values.TryGetValue("maui-gallery-auth-provider", out var provider) ? provider : null);
 		if (values.TryGetValue("maui-gallery-essentials", out var essentials) && essentials is "1" or "true")
 			dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1.5), static () => _ = RunEssentialsAsync());
 		if (values.TryGetValue("maui-gallery-tour", out var tour) && tour is "1" or "true")
 			Run(dispatcher, TimeSpan.FromSeconds(1.2), skip: values.TryGetValue("maui-gallery-tour-skip", out var skip) && int.TryParse(skip, out var count) ? count : 0);
 		else if (values.TryGetValue("maui-gallery-page", out var page) && page.Length > 0)
 			dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1), () => MainShell.Current?.Navigate(page));
+	}
+
+	static void StartAuth(IDispatcher dispatcher, GalleryAuth.BrowserHooks browser, string mode, string? provider)
+	{
+		var callback = browser.CallbackUrl();
+		var url = provider is { Length: > 0 } ? GalleryAuth.ProviderUrl(provider, callback, "tour") : GalleryAuth.DemoProviderUrl(callback, "tour");
+		browser.UseRedirect(mode == "redirect");
+		Console.WriteLine("[auth] ready");
+		dispatcher.DispatchDelayed(TimeSpan.FromSeconds(2), async () =>
+		{
+			using var cancel = new CancellationTokenSource();
+			if (mode == "cancel")
+				cancel.CancelAfter(TimeSpan.FromSeconds(4));
+			try
+			{
+				var result = await WebAuthenticator.Default.AuthenticateAsync(new WebAuthenticatorOptions { Url = url, CallbackUrl = callback }, cancel.Token);
+				Console.WriteLine($"[auth] result: {GalleryAuth.Describe(result)}");
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine($"[auth] failed: {GalleryAuth.Describe(ex)}");
+			}
+		});
 	}
 
 	static async Task RunEssentialsAsync()

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Signing in…</title>
+    <style>
+        html, body { margin: 0; height: 100%; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #444; background: #fff; }
+        @media (prefers-color-scheme: dark) { html, body { color: #ccc; background: #111; } }
+        body { display: grid; place-items: center; text-align: center; }
+    </style>
+    <!--
+      WebAuthenticator's callback page (Platform.Maui.Web.Essentials), served from the site root. The identity provider
+      redirects here; the page hands its URL (query and fragment) back to the app and gets out of the way. Nothing here
+      loads .NET.
+      - Redirect mode: the app left a marker in this tab's sessionStorage. The result goes in sessionStorage and the tab
+        returns to the app, which reads it with WebAuthenticatorWeb.TryGetRedirectResult.
+      - Popup mode: the URL goes out on a BroadcastChannel and into localStorage (for a browser where the channel doesn't
+        connect), and the popup closes.
+      Keep the names in sync with the "web authentication" section of maui-web-essentials.js.
+    -->
+    <script>
+        (function () {
+            var url = location.href;
+            var marker = null;
+            try { marker = JSON.parse(sessionStorage.getItem('maui-web-auth-redirect') || 'null'); } catch (e) { }
+            if (marker && marker.returnUrl) {
+                sessionStorage.removeItem('maui-web-auth-redirect');
+                sessionStorage.setItem('maui-web-auth-result', JSON.stringify({ url: url, callback: marker.callback }));
+                location.replace(marker.returnUrl);
+                return;
+            }
+            try { localStorage.setItem('maui-web-auth', JSON.stringify({ url: url, t: Date.now() })); } catch (e) { }
+            try {
+                var channel = new BroadcastChannel('maui-web-auth');
+                channel.postMessage({ type: 'maui-web-auth', url: url });
+                channel.close();
+            } catch (e) { }
+            // The tokens shouldn't linger in this window's address bar or history.
+            try { history.replaceState(null, '', location.pathname); } catch (e) { }
+            setTimeout(function () { window.close(); }, 50);
+        })();
+    </script>
+</head>
+<body>
+    <p>Signed in. You can close this window.</p>
+</body>
+</html>

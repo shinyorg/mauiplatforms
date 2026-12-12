@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Maui.Accessibility;
+using Microsoft.Maui.Authentication;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.ApplicationModel.Communication;
 using Microsoft.Maui.ApplicationModel.DataTransfer;
@@ -38,6 +39,8 @@ public static class MgMacOSEssentialsHostBuilderExtensions
 		services.TryAddSingleton<ILauncher>(static _ => new LauncherImplementation());
 		services.TryAddSingleton<IMap>(static _ => new MapImplementation());
 		services.TryAddSingleton<IAppActions>(static _ => new MacAppActions());
+		// ASWebAuthenticationSession, the system sign-in sheet (WebAuthenticatorImplementation.cs).
+		services.TryAddSingleton<IWebAuthenticator>(static _ => new WebAuthenticatorImplementation());
 
 		// Devices
 		services.TryAddSingleton<IDeviceInfo>(static _ => new DeviceInfoImplementation());

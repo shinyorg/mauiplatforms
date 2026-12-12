@@ -446,3 +446,109 @@ export function announce(text) {
     }
     liveRegion.textContent = text;
 }
+
+// ---- web authentication ------------------------------------------------------
+// WebAuthenticator in the browser (Authentication/WebWebAuthenticator.cs). The sign-in runs in a popup; the identity
+// provider redirects it to maui-auth-callback.html, which hands its URL back on a BroadcastChannel (and in
+// localStorage, should the channel not connect) and closes. A BroadcastChannel reaches every same-origin page whatever
+// Cross-Origin-Opener-Policy did to the popup's opener, which the big identity providers sever. Keep the channel,
+// key and message names in sync with wwwroot/maui-auth-callback.html.
+
+const authChannelName = 'maui-web-auth';
+const authResultKey = 'maui-web-auth';
+const authRedirectKey = 'maui-web-auth-redirect';
+const authRedirectResultKey = 'maui-web-auth-result';
+let authPending = null;
+
+function authFinish(url) {
+    const pending = authPending;
+    if (!pending)
+        return;
+    authPending = null;
+    pending.cleanup();
+    pending.resolve(url);
+}
+
+function authMatches(pending, url) {
+    try {
+        const received = new URL(url);
+        return received.origin === pending.callback.origin && received.pathname === pending.callback.pathname;
+    } catch {
+        return false;
+    }
+}
+
+function authReadStored(pending) {
+    const raw = localStorage.getItem(authResultKey);
+    if (!raw)
+        return;
+    let url = null;
+    try { url = JSON.parse(raw).url; } catch { }
+    if (url && authMatches(pending, url)) {
+        localStorage.removeItem(authResultKey);
+        authFinish(url);
+    }
+}
+
+// Opens `url` in a popup centred over the page and resolves with the callback URL the popup lands on, or null when
+// authCancel() ends the wait. Rejects with 'popup-blocked' when the browser refused the popup (no user activation).
+// Runs synchronously up to window.open, so the caller's user activation still counts.
+export function authPopup(url, callbackUrl, width, height) {
+    authCancel();
+    // A redirect abandoned with the back button left its marker; the popup gets a copy of this page's sessionStorage
+    // in some browsers, and the callback page would take the marker for its own.
+    sessionStorage.removeItem(authRedirectKey);
+    localStorage.removeItem(authResultKey);
+
+    const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - width) / 2));
+    const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - height) / 2));
+    const popup = window.open(url, 'maui-web-auth', `popup,width=${width},height=${height},left=${left},top=${top}`);
+    if (!popup)
+        return Promise.reject(new Error('popup-blocked'));
+    try { popup.focus(); } catch { }
+
+    return new Promise(resolve => {
+        const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(authChannelName) : null;
+        const pending = { callback: new URL(callbackUrl), popup, resolve, cleanup: null };
+        const onMessage = e => {
+            if (e.data?.type === authChannelName && typeof e.data.url === 'string' && authMatches(pending, e.data.url)) {
+                localStorage.removeItem(authResultKey);
+                authFinish(e.data.url);
+            }
+        };
+        const onStorage = e => { if (e.key === authResultKey && e.newValue) authReadStored(pending); };
+        const onFocus = () => authReadStored(pending);
+        channel?.addEventListener('message', onMessage);
+        window.addEventListener('storage', onStorage);
+        window.addEventListener('focus', onFocus);
+        pending.cleanup = () => {
+            channel?.close();
+            window.removeEventListener('storage', onStorage);
+            window.removeEventListener('focus', onFocus);
+        };
+        authPending = pending;
+    });
+}
+
+// Ends a pending authPopup (its promise resolves with null) and closes the popup where the browser still allows it.
+export function authCancel() {
+    const pending = authPending;
+    if (!pending)
+        return;
+    try { pending.popup.close(); } catch { }
+    authFinish(null);
+}
+
+// Redirect mode: remembers where to come back to and navigates this tab to the identity provider. The callback page
+// stores the result in sessionStorage and returns here, where authTakeRedirectResult() picks it up.
+export function authRedirect(url, callbackUrl) {
+    sessionStorage.removeItem(authRedirectResultKey);
+    sessionStorage.setItem(authRedirectKey, JSON.stringify({ callback: callbackUrl, returnUrl: location.href }));
+    location.assign(url);
+}
+
+// iOS opens popups from a home-screen web app in a separate Safari context with its own storage, which no channel
+// reaches: the one place the popup can't work.
+export function authPrefersRedirect() {
+    return navigator.standalone === true;
+}

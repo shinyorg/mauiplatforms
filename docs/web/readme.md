@@ -279,13 +279,48 @@ focus, VisualStateManager (PointerOver, Focused, Disabled, Selected).
 
 | Supported | Unsupported (throws / `IsSupported == false`) |
 |---|---|
-| AppInfo, DeviceInfo, DeviceDisplay (incl. KeepScreenOn via Wake Lock), Preferences (localStorage), FileSystem (in-memory VFS + package files over HTTP), VersionTracking, Connectivity, Battery, Clipboard, Browser, Launcher, Share (Web Share API, with fallbacks), Map, Email/PhoneDialer/Sms (URI schemes), Geolocation, Accelerometer, Gyroscope, Compass, OrientationSensor, Magnetometer (Generic Sensor API), TextToSpeech, Vibration, HapticFeedback, FilePicker, MediaPicker, Contacts.PickContactAsync (Contact Picker API), SemanticScreenReader | SecureStorage, Barometer, Screenshot, Flashlight, Geocoding, AppActions, Contacts.GetAllAsync, WebAuthenticator (not registered) |
+| AppInfo, DeviceInfo, DeviceDisplay (incl. KeepScreenOn via Wake Lock), Preferences (localStorage), FileSystem (in-memory VFS + package files over HTTP), VersionTracking, Connectivity, Battery, Clipboard, Browser, Launcher, Share (Web Share API, with fallbacks), Map, Email/PhoneDialer/Sms (URI schemes), Geolocation, Accelerometer, Gyroscope, Compass, OrientationSensor, Magnetometer (Generic Sensor API), TextToSpeech, Vibration, HapticFeedback, FilePicker, MediaPicker, Contacts.PickContactAsync (Contact Picker API), SemanticScreenReader, WebAuthenticator (popup or redirect, see below) | SecureStorage, Barometer, Screenshot, Flashlight, Geocoding, AppActions, Contacts.GetAllAsync, AppleSignInAuthenticator (not registered) |
 
 Browser rules apply: file/media pickers, clipboard reads, sharing and motion-sensor permission
 prompts (iOS) must start from a user gesture. FileSystem directories live in memory and are lost
 on reload. Filter FilePicker with an `<input accept>` string: `FilePicker.Default.PickAsync("image/*")`
 (`WebFilePickerExtensions`). MAUI's `FilePickerFileType` can't be created on `net11.0` (its type
 initializer throws), so `PickOptions.FileTypes` can't carry a filter there.
+
+### WebAuthenticator
+
+`WebAuthenticator.Default.AuthenticateAsync` works in every browser backend (DOM, Skia, Impeller, Maui.Graphics). A
+browser has no custom URL schemes and nothing to listen on, so the identity provider redirects to a page on the app's
+own origin: `maui-auth-callback.html`, which `Platform.Maui.Web.Essentials` serves from the site root.
+`WebAuthenticatorWeb.CallbackUrl` resolves it against the page's base URI (`https://example.com/maui-auth-callback.html`,
+or `/myapp/maui-auth-callback.html` under a sub-path). Pass it as the callback and register it with the identity
+provider, or have your auth server redirect there instead of to `myapp://`:
+
+```csharp
+var callback = OperatingSystem.IsBrowser() ? WebAuthenticatorWeb.CallbackUrl : new Uri("myapp://");
+var result = await WebAuthenticator.Default.AuthenticateAsync(new Uri(authUrl), callback);
+var code = result.Properties["code"];   // query and fragment values both land in Properties
+```
+
+- **Popup (the default).** The sign-in opens in a popup window, the browser's version of the native sign-in sheet.
+  The callback page hands its URL back on a `BroadcastChannel` (with `localStorage` as a fallback) and closes. That
+  works even when the provider sends `Cross-Origin-Opener-Policy: same-origin`, which cuts the popup off from
+  `window.opener`, as Google and Microsoft do. **Call it from a tap or click.** Without a recent user gesture the
+  browser blocks the popup, and the call throws `WebAuthenticatorPopupBlockedException` (a `TaskCanceledException`).
+- **Redirect.** Set `WebAuthenticatorWeb.Mode = WebAuthenticatorMode.Redirect` and the tab itself goes to the provider
+  and comes back. The app starts again, so the task `AuthenticateAsync` returned never completes: read the result as
+  the app starts with `WebAuthenticatorWeb.TryGetRedirectResult(out var result)`, which returns it once. The default
+  mode, `Auto`, uses a popup everywhere except a web app added to an iOS home screen, where popups open in a separate
+  Safari context that can't hand the result back.
+- **Cancelling.** Pass a `CancellationToken`. Once the popup reaches most identity providers the browser no longer
+  says whether it's still open, so closing it isn't noticed. A sign-in left that way ends after
+  `WebAuthenticatorWeb.Timeout` (10 minutes; `Timeout.InfiniteTimeSpan` turns it off). A second call cancels the first.
+- The authentication URL is used as given (unlike the Windows and Linux loopback implementations, nothing is added
+  to `redirect_uri`), and `PrefersEphemeralWebBrowserSession` is ignored. A callback with a custom scheme, or on
+  another origin, throws `ArgumentException` naming `WebAuthenticatorWeb.CallbackUrl`.
+- The gallery's Essentials page (Location, Sensors & Speech) signs in against a demo provider (`webauth/demo-signin.html`), and
+  `tests/browser/auth-tour.mjs` covers popup, fragment, COOP, blocked, cancelled and redirect sign-ins on any
+  published head.
 
 ## Single project: the browser as another target framework
 
@@ -604,6 +639,7 @@ dotnet run --project samples/SampleSingle -f net11.0-browser   # the single-proj
 
 dotnet publish samples/SampleWeb -c Release -o artifacts/SampleWeb
 node tests/browser/smoke.mjs artifacts/SampleWeb/wwwroot   # quick end-to-end check, no npm (CHROME=path to override)
+node tests/browser/auth-tour.mjs artifacts/SampleWeb/wwwroot   # WebAuthenticator against a fake identity provider
 
 cd tests/playwright                                     # full end-to-end suite (Chromium, WebKit, phone)
 npm ci && npx playwright install chromium webkit

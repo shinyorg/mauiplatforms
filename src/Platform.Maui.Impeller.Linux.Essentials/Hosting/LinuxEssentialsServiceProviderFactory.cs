@@ -3,6 +3,7 @@ using Microsoft.Maui.Accessibility;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.ApplicationModel.Communication;
 using Microsoft.Maui.ApplicationModel.DataTransfer;
+using Microsoft.Maui.Authentication;
 using Microsoft.Maui.Devices;
 using Microsoft.Maui.Devices.Sensors;
 using Microsoft.Maui.Media;
@@ -37,6 +38,7 @@ internal sealed class LinuxEssentialsServiceProviderFactory : IServiceProviderFa
 		Rebind(services, static () => Launcher.Default);
 		Rebind(services, static () => Map.Default);
 		Rebind(services, static () => AppActions.Current);
+		Rebind(services, static () => WebAuthenticator.Default);
 
 		Rebind(services, static () => DeviceInfo.Current);
 		Rebind(services, static () => DeviceDisplay.Current);

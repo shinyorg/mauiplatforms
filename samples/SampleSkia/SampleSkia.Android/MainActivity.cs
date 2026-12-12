@@ -1,4 +1,6 @@
 using Android.App;
+using Android.Content;
+using Android.Content.PM;
 using Android.OS;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Skia.Android;
@@ -16,7 +18,7 @@ namespace SampleSkia.Android;
 	Theme = "@style/Maui.SplashTheme", ConfigurationChanges = HandledConfigurationChanges)]
 public class MainActivity : SkiaActivity
 {
-	static readonly string[] HookNames = ["SKIA_SNAPSHOT", "SKIA_PAGE", "SKIA_TOUR", "SKIA_START_PAGE", "SKIA_A11Y_DUMP"];
+	static readonly string[] HookNames = ["SKIA_SNAPSHOT", "SKIA_PAGE", "SKIA_TOUR", "SKIA_START_PAGE", "SKIA_A11Y_DUMP", "SKIA_AUTH"];
 
 	protected override void OnCreate(Bundle? savedInstanceState)
 	{
@@ -35,4 +37,14 @@ public class MainActivity : SkiaActivity
 			.ConfigureSampleSkia();
 		return builder.Build();
 	}
+}
+
+/// <summary>
+/// Receives WebAuthenticator's callback (skiagallery://callback, SKIA_AUTH in GalleryAuth) and hands it to .NET
+/// MAUI's sign-in, as in any MAUI app.
+/// </summary>
+[Activity(NoHistory = true, LaunchMode = LaunchMode.SingleTop, Exported = true)]
+[IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable], DataScheme = "skiagallery")]
+public class WebAuthenticationCallbackActivity : Microsoft.Maui.Authentication.WebAuthenticatorCallbackActivity
+{
 }

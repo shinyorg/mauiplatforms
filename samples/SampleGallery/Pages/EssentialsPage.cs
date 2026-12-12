@@ -2,6 +2,7 @@ using Microsoft.Maui;
 using Microsoft.Maui.Accessibility;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.ApplicationModel.DataTransfer;
+using Microsoft.Maui.Authentication;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Devices;
 using Microsoft.Maui.Devices.Sensors;
@@ -171,6 +172,30 @@ public class EssentialsPage : SpecimenPage
 			shot.IsVisible = true;
 			return $"{result.Width} by {result.Height} pixels, {bytes.Length:N0} bytes as PNG";
 		});
+
+		// WebAuthenticator against the gallery's demo identity provider (Resources/Raw/webauth/demo-signin.html). The
+		// browser heads set GalleryAuth.Browser; elsewhere a sign-in needs a registered URL scheme and a real provider.
+		if (GalleryAuth.Browser is { } browserAuth)
+		{
+			var signIn = Specimen("Web authentication", "WebAuthenticator in a popup, the browser's version of the native sign-in sheet, or by redirecting the whole tab and coming back. The identity provider is a demo page that checks nothing.",
+				ActionRow(out var popupSignIn, "Sign in", out var redirectSignIn, "Sign in by redirect"),
+				GalleryAuth.RedirectResult is { } redirected ? $"Back from the redirect: {GalleryAuth.Describe(redirected)}" : "Choose an action.");
+			Run(popupSignIn, signIn, async () =>
+			{
+				browserAuth.UseRedirect(false);
+				var callback = browserAuth.CallbackUrl();
+				var result = await WebAuthenticator.Default.AuthenticateAsync(GalleryAuth.DemoProviderUrl(callback, "gallery"), callback);
+				return $"Signed in: {GalleryAuth.Describe(result)}";
+			});
+			Run(redirectSignIn, signIn, async () =>
+			{
+				browserAuth.UseRedirect(true);
+				var callback = browserAuth.CallbackUrl();
+				// The page goes to the provider and the app starts again, showing the result here (GalleryTour.StartFromQuery).
+				await WebAuthenticator.Default.AuthenticateAsync(GalleryAuth.DemoProviderUrl(callback, "gallery"), callback);
+				return "Redirecting…";
+			});
+		}
 
 		var speech = Specimen("Speech & feedback", "TextToSpeech uses the browser's voices; Vibration works on phones that allow it; announcements reach screen readers.",
 			ActionRow(out var speak, "Speak", out var vibrate, "Vibrate", out var announce, "Announce"), "Choose an action.");

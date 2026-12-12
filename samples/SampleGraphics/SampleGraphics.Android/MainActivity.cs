@@ -1,4 +1,6 @@
 using Android.App;
+using Android.Content;
+using Android.Content.PM;
 using Android.OS;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.MauiGraphics.Android;
@@ -16,7 +18,7 @@ namespace SampleGraphics.Android;
 	Theme = "@style/Maui.SplashTheme", ConfigurationChanges = HandledConfigurationChanges)]
 public class MainActivity : MgActivity
 {
-	static readonly string[] HookNames = ["MG_SNAPSHOT", "MG_PAGE", "MG_TOUR", "MG_START_PAGE", "MG_A11Y_DUMP"];
+	static readonly string[] HookNames = ["MG_SNAPSHOT", "MG_PAGE", "MG_TOUR", "MG_START_PAGE", "MG_A11Y_DUMP", "MG_AUTH"];
 
 	protected override void OnCreate(Bundle? savedInstanceState)
 	{
@@ -35,4 +37,14 @@ public class MainActivity : MgActivity
 			.ConfigureSampleGraphics();
 		return builder.Build();
 	}
+}
+
+/// <summary>
+/// Receives WebAuthenticator's callback (mggallery://callback, MG_AUTH in GalleryAuth) and hands it to .NET MAUI's
+/// sign-in, as in any MAUI app.
+/// </summary>
+[Activity(NoHistory = true, LaunchMode = LaunchMode.SingleTop, Exported = true)]
+[IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable], DataScheme = "mggallery")]
+public class WebAuthenticationCallbackActivity : Microsoft.Maui.Authentication.WebAuthenticatorCallbackActivity
+{
 }

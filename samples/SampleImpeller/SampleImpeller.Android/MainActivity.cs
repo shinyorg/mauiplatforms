@@ -1,4 +1,6 @@
 using Android.App;
+using Android.Content;
+using Android.Content.PM;
 using Android.OS;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Impeller;
@@ -21,6 +23,7 @@ namespace SampleImpeller.Android;
 /// (<c>adb exec-out run-as org.shiny.impeller.sample cat files/a11y.json</c>), for comparing with
 /// tests/a11y/conformance.expected.json.</item>
 /// <item>IMPELLER_LAYER_AA=0: draws without the antialiasing layer (stair-stepped path edges), to compare.</item>
+/// <item>IMPELLER_AUTH=https://provider/authorize: a WebAuthenticator sign-in (GalleryAuth.StartFromEnvironment).</item>
 /// </list>
 /// e.g. <c>adb shell am start -n org.shiny.impeller.sample/sampleimpeller.MainActivity -e IMPELLER_PAGE Controls</c>.
 /// </summary>
@@ -29,7 +32,7 @@ namespace SampleImpeller.Android;
 public class MainActivity : ImpellerActivity
 {
 	/// <summary>The hooks the shared app and the core read as environment variables (an intent extra can't set one).</summary>
-	static readonly string[] EnvironmentHooks = ["IMPELLER_START_PAGE", "IMPELLER_A11Y_DUMP", "IMPELLER_LAYER_AA"];
+	static readonly string[] EnvironmentHooks = ["IMPELLER_START_PAGE", "IMPELLER_A11Y_DUMP", "IMPELLER_LAYER_AA", "IMPELLER_AUTH"];
 
 	protected override void OnCreate(Bundle? savedInstanceState)
 	{
@@ -112,4 +115,14 @@ public class MainActivity : ImpellerActivity
 			.ConfigureSampleImpeller();
 		return builder.Build();
 	}
+}
+
+/// <summary>
+/// Receives WebAuthenticator's callback (impellergallery://callback, IMPELLER_AUTH in GalleryAuth) and hands it to .NET MAUI's
+/// sign-in, as in any MAUI app.
+/// </summary>
+[Activity(NoHistory = true, LaunchMode = LaunchMode.SingleTop, Exported = true)]
+[IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable], DataScheme = "impellergallery")]
+public class WebAuthenticationCallbackActivity : Microsoft.Maui.Authentication.WebAuthenticatorCallbackActivity
+{
 }

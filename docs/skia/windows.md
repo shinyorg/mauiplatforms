@@ -170,7 +170,9 @@ It also registers (the Impeller and Maui.Graphics Windows Essentials are the sam
 - **Geolocation** (`Windows.Devices.Geolocation.Geolocator`, which honors the desktop-apps location setting; listening
   polls), **Permissions** (granted, except location, which follows that setting), **TextToSpeech** (SAPI 5, the
   registered voices), **Share** (text and links through the Windows share sheet; files throw
-  `FeatureNotSupportedException`) and **WebAuthenticator** (default browser plus a loopback redirect).
+  `FeatureNotSupportedException`) and **WebAuthenticator** (default browser plus a loopback redirect: a
+  custom-scheme callback such as `myapp://callback` becomes `http://127.0.0.1:<port>/callback`, so the mobile heads'
+  callback works unchanged, and a result in the fragment is sent back by a small page).
 - These answer "unsupported" the way MAUI does: Flashlight, Contacts, Geocoding (no map service key), AppActions (no
   jump list yet), Passkeys and AppleSignInAuthenticator.
 
