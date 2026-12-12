@@ -230,6 +230,40 @@ A control's own MAUI properties (`TextColor`, `BackgroundColor`, `Color`, `OnCol
 `CornerRadius`, `ControlHeight`, `FocusRingWidth`, `FontFamily`, `FontSize` and `DisabledOpacity` are tokens too, and
 `FlyoutItem` (`SkiaFlyoutItemStyle`) styles the Shell flyout rows.
 
+### Field frames
+
+Text and picker fields draw their platform's native frame, from the theme's `Controls` (`SkiaControlStyle.EntryFrame`,
+`EditorFrame`, `SearchBarFrame`, `PickerFrame`, each a `SkiaFieldFrameStyle`):
+
+| Field | iOS / Mac Catalyst | Android | Desktop and web |
+|---|---|---|---|
+| Entry | UITextField's RoundedRect box (`RoundedRect`) | EditText underline (`Underline`) | Outlined box (`Outline`) |
+| Editor | None: a UITextView has no border | EditText underline | Outlined box |
+| SearchBar | UISearchBar: a 70 tall bar with a capsule field and a magnifying glass (`Filled`; a rounded grey field before iOS 26) | SearchView: magnifying glass, then an underline | Outlined box |
+| Picker, DatePicker, TimePicker | RoundedRect box | EditText underline | Outlined box |
+
+A frame style sets the frame (`Kind`: `None`, `Outline`, `RoundedRect`, `Underline`, `Filled`), its `Color`, `Width`,
+`CornerRadius`, `Fill` and `Inset`, and where the text sits (`Padding`, `MinHeight`, the search glass's `IconCenter`).
+To theme the frames away for the whole app, replace the themes' control styles with `WithoutFieldFrames()` (every
+field keeps its text placement), or change one kind of field with `with`:
+
+```csharp
+SkiaTheme.Light = SkiaTheme.Light with { Controls = SkiaTheme.Light.Controls.WithoutFieldFrames() };
+SkiaTheme.Dark = SkiaTheme.Dark with { Controls = SkiaTheme.Dark.Controls.WithoutFieldFrames() };
+// HighContrastLight / HighContrastDark too, to keep it under the system's increased contrast setting.
+
+// Or only the Entry, everywhere:
+SkiaTheme.Light = SkiaTheme.Light with
+{
+    Controls = SkiaTheme.Light.Controls with { EntryFrame = SkiaFieldFrameStyle.None },
+};
+```
+
+`SkiaViewProperties.ShowFrame="False"` (or `SkiaViewProperties.SetShowFrame(view, false)`) still bares a single field,
+for one inside a container that draws its own border: no frame, no search glass and the field's own 12 x 8 padding.
+The Impeller and Maui.Graphics backends have the same tokens (`ImpellerControlStyle` / `ImpellerFieldFrameStyle` /
+`ImpellerViewProperties`, `MgControlStyle` / `MgFieldFrameStyle` / `MgViewProperties`).
+
 ## Control libraries with platform code: portable packages and stubs
 
 A control library ships an assembly per platform (`lib/net11.0-ios`, `-android`, `-maccatalyst`...) written for MAUI's
