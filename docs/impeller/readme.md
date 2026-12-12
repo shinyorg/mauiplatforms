@@ -71,6 +71,7 @@ Then extract the archive into `artifacts/impeller/osx-arm64`.
 (device and simulator frameworks) carry the natives in the `artifacts/impeller` layout under `native/`. Their props
 set `ImpellerNativeRoot`, which the hosts' build targets read, and each host package depends on its native package.
 In this repo the hosts use `artifacts/impeller` directly. `ImpellerNativeDirectory` overrides both.
+`Platform.Maui.Impeller.Native.Web` does the same for the web host (`native/browser-wasm/lib/libimpeller.a`).
 
 ## Running
 
@@ -88,6 +89,25 @@ dotnet build samples/SampleImpeller/SampleImpeller.iOS -r iossimulator-arm64
 xcrun simctl install booted samples/SampleImpeller/SampleImpeller.iOS/bin/Debug/net11.0-ios/iossimulator-arm64/SampleImpeller.iOS.app
 xcrun simctl launch booted org.shiny.impeller.sample      # SIMCTL_CHILD_IMPELLER_PAGE="Controls" opens a page
 ```
+
+Web (needs the wasm-tools workload; libimpeller.a is linked into `dotnet.native.wasm`, so every build links natively):
+
+```bash
+eng/impeller/fetch-natives.sh browser-wasm
+dotnet publish samples/SampleImpeller/SampleImpeller.Web -c Release -o artifacts/SampleImpeller   # AOT; add -p:RunAOTCompilation=false for a quicker interpreted build
+# serve artifacts/SampleImpeller/wwwroot with any static server
+```
+
+In a git worktree, `artifacts/` is empty: fetch the natives there, symlink the main checkout's
+(`ln -s <main checkout>/artifacts/impeller artifacts/impeller`), or pass `-p:ImpellerArtifacts=<main checkout>/artifacts/impeller`,
+which both the native package project and the web host's targets read (`ImpellerNativeRoot` alone isn't enough
+here: it sets the host's, but the referenced `Platform.Maui.Impeller.Native.Web` project reads `ImpellerArtifacts`).
+A build without libimpeller.a fails (`libimpeller.a wasn't found`). It used to warn and succeed, and because the
+host's targets allow undefined symbols (`WasmAllowUndefinedSymbols`, for a few functions it never calls), the app then exited at startup with
+`missing function: hb_blob_create`, HarfBuzzSharp's first call: the web host has no HarfBuzz of its own.
+HarfBuzzSharp's P/Invokes bind to the HarfBuzz inside libimpeller.a (`native/libHarfBuzzSharp.c` only names the
+`libHarfBuzzSharp` module for .NET's P/Invoke table), so HarfBuzzSharp.NativeAssets.WebAssembly isn't referenced:
+its archive would duplicate every `hb_*` symbol.
 
 Environment variables on the macOS executable:
 - `IMPELLER_PAGE="Page title"`: open a gallery page at launch.
@@ -228,8 +248,8 @@ Impeller has its own release process, separate from tvOS/web (`v*`) and Skia (`s
 `impeller-vX.Y.Z` runs only the `impeller-release` job in `.github/workflows/build.yml`. It fetches every platform's
 natives from the impeller-builder release pinned in `eng/impeller/impeller.lock.json`, builds `impeller-release.slnf`
 with `ImpellerReleaseVersion=X.Y.Z`, checks that only `Platform.Maui.Impeller*` packages at that version came out,
-publishes them to nuget.org and creates a GitHub Release. A successful Impeller release also deploys the web gallery
-at `/impeller/` on GitHub Pages. Between releases, builds are `$(ImpellerNextVersion)-<preview label>`.
+publishes them to nuget.org and creates a GitHub Release. The web gallery at `/impeller/` on GitHub Pages is deployed
+separately, by running the Web Samples workflow (`.github/workflows/web-samples.yml`, by hand) from main. Between releases, builds are `$(ImpellerNextVersion)-<preview label>`.
 
 ## Maps
 
