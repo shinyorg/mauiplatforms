@@ -128,6 +128,9 @@ public class ProgramGuide : View
     /// <summary>Call when loading some rows failed, so they're asked for again when next in view.</summary>
     public void ChannelsFailed(IReadOnlyCollection<int> indexes) => platform?.ForgetRequested(indexes);
 
+    /// <summary>The time at the left edge of what's shown (just right of the channel column); <see cref="WindowStart"/> until it's on screen.</summary>
+    public DateTimeOffset VisibleStart => platform?.VisibleStart ?? WindowStart;
+
     /// <summary>Scrolls row <paramref name="index"/> into view (a third of the way down).</summary>
     public void ScrollToChannel(int index) => platform?.ScrollToRow(index);
 
@@ -179,6 +182,7 @@ public class ProgramGuide : View
 
 interface IProgramGuidePlatform
 {
+    DateTimeOffset VisibleStart { get; }
     void ReloadAll();
     void ReloadRows(IReadOnlyCollection<int> indexes);
     void ScrollToRow(int index);

@@ -40,7 +40,7 @@ guide.ProgramSelected += (_, focus) => Play(focus.Channel);
 
 | Type | What it is |
 |------|------------|
-| `GuideChannel` | A row: `Name`, `Number`, `Logo` (URL, file or bundle image), `IsFavorite`, `Tag`, and `Programs` (null until loaded). |
+| `GuideChannel` | A row: `Name`, `Number`, `Logo` (URL, file or bundle image), `FillLogo` (fill and crop, for a picture such as a channel still, rather than fit), `IsFavorite`, `Tag`, and `Programs` (null until loaded). |
 | `IGuideProgram` / `GuideProgram` | `Start`, `End`, `Title`, `Subtitle`. The record adds `Description`, `Category` and `Tag`. |
 | `GuideFocus` | The `Channel`, `ChannelIndex`, `Program` (null on a "no information" gap), `Start` and `End`. |
 | `GuideSegments.Build` | Turns a row's programmes into cells: clipped to the window, overlaps resolved, gaps filled with clock-aligned "no information" fillers so every part of a row can take focus. |
@@ -48,7 +48,7 @@ guide.ProgramSelected += (_, focus) => Play(focus.Channel);
 ### Methods
 
 `SetChannels`, `ChannelsUpdated`, `ChannelsFailed`, `ScrollToChannel`, `FocusFirstProgram`, `ShowNowOn(index)`,
-`RefreshNow`, and `ProgramGuide.SlotStart(now)`.
+`RefreshNow`, and `ProgramGuide.SlotStart(now)`. `VisibleStart` is the time at the left edge of what's shown.
 
 ### Appearance
 

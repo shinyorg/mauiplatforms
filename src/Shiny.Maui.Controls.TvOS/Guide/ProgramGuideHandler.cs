@@ -79,6 +79,8 @@ public class ProgramGuideHandler() : TvOSViewHandler<ProgramGuide, UICollectionV
 
     GuideCollectionView Guide => (GuideCollectionView)PlatformView;
 
+    public DateTimeOffset VisibleStart => layout != null ? layout.LeftEdge(PlatformView) : VirtualView.WindowStart;
+
     protected override UICollectionView CreatePlatformView()
     {
         layout = new GuideLayout(VirtualView);

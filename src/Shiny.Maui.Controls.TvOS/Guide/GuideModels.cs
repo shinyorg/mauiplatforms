@@ -36,6 +36,12 @@ public class GuideChannel(string name)
     /// <summary>A URL, file path or bundle image name for the logo (loaded through <see cref="ITvImageLoader"/>).</summary>
     public string? Logo { get; set; }
 
+    /// <summary>
+    /// Fills the logo space with <see cref="Logo"/>, cropping it, for a picture rather than a logo (a still of the
+    /// channel, say). Off: the logo fits inside the space.
+    /// </summary>
+    public bool FillLogo { get; set; }
+
     /// <summary>Marks the row with a star.</summary>
     public bool IsFavorite { get; set; }
 

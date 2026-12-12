@@ -156,6 +156,7 @@ sealed class GuideChannelCell : UICollectionViewCell
 
         var source = channel.Logo;
         logoSource = source;
+        logo.ContentMode = channel.FillLogo ? UIViewContentMode.ScaleAspectFill : UIViewContentMode.ScaleAspectFit;
         logo.Image = source == null ? null : loader.GetCached(source);
         ShowLogoOrName();
         if (source != null && logo.Image == null)
