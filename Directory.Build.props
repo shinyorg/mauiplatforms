@@ -21,7 +21,7 @@
             - pushing a tag vX.Y.Z publishes exactly X.Y.Z (ReleaseVersion, set by CI from the tag): only tags publish
             - local builds are $(NextVersion)-dev, so they never look like a release
         -->
-        <NextVersion>0.8.2</NextVersion>
+        <NextVersion>0.9.1</NextVersion>
         <PreviewLabel Condition="'$(PreviewLabel)' == ''">dev</PreviewLabel>
         <PlatformsPackageVersion Condition="'$(ReleaseVersion)' != ''">$(ReleaseVersion)</PlatformsPackageVersion>
         <PlatformsPackageVersion Condition="'$(ReleaseVersion)' == ''">$(NextVersion)-$(PreviewLabel)</PlatformsPackageVersion>
@@ -35,12 +35,12 @@
             - a vX.Y.Z tag never publishes them, and a skia-v tag never publishes tvOS or web
             - other builds are $(SkiaNextVersion)-$(PreviewLabel)
         -->
-        <SkiaNextVersion>0.2.4</SkiaNextVersion>
+        <SkiaNextVersion>0.3.1</SkiaNextVersion>
         <SkiaPackageVersion Condition="'$(SkiaReleaseVersion)' != ''">$(SkiaReleaseVersion)</SkiaPackageVersion>
         <SkiaPackageVersion Condition="'$(SkiaReleaseVersion)' == ''">$(SkiaNextVersion)-$(PreviewLabel)</SkiaPackageVersion>
 
         <!-- The Impeller-drawn backend (Platform.Maui.Impeller*): its own version, released by impeller-vX.Y.Z tags. -->
-        <ImpellerNextVersion>0.2.2</ImpellerNextVersion>
+        <ImpellerNextVersion>0.3.1</ImpellerNextVersion>
         <ImpellerPackageVersion Condition="'$(ImpellerReleaseVersion)' != ''">$(ImpellerReleaseVersion)</ImpellerPackageVersion>
         <ImpellerPackageVersion Condition="'$(ImpellerReleaseVersion)' == ''">$(ImpellerNextVersion)-$(PreviewLabel)</ImpellerPackageVersion>
         <!--
@@ -49,7 +49,7 @@
             - a vX.Y.Z or skia-vX.Y.Z tag never publishes them, and an mg-v tag never publishes anything else
             - other builds are $(MgNextVersion)-$(PreviewLabel)
         -->
-        <MgNextVersion>0.1.2</MgNextVersion>
+        <MgNextVersion>0.2.1</MgNextVersion>
         <MgPackageVersion Condition="'$(MgReleaseVersion)' != ''">$(MgReleaseVersion)</MgPackageVersion>
         <MgPackageVersion Condition="'$(MgReleaseVersion)' == ''">$(MgNextVersion)-$(PreviewLabel)</MgPackageVersion>
         <Description>MAUI Platforms</Description>
