@@ -330,6 +330,78 @@ public class OverscrollSceneTests
 	}
 
 	[Fact]
+	public void TrackpadStretchesLessThanAFinger()
+	{
+		var view = TallScrollView();
+		var root = TestSkiaApplication.Instance.Open(() => new ContentPage { Content = view });
+		var scroll = Node(view);
+		var style = SkiaOverscrollStyle.ForPlatform();
+
+		// However hard the fingers push on the trackpad, the content stays within the trackpad's limit.
+		for (var i = 0; i < 200; i++)
+			root.OnPointerWheel(new Point(200, 300), new Vector2(0, -30), SkiaKeyModifiers.None, precise: true, SkiaWheelPhase.Changed);
+		Assert.True(scroll.ScrollOffset.Y < 0);
+		Assert.True(scroll.ScrollOffset.Y > -style.WheelLimit * scroll.Height, $"{scroll.ScrollOffset.Y} past the trackpad's limit");
+		root.OnPointerWheel(new Point(200, 300), new Vector2(0, 0), SkiaKeyModifiers.None, precise: true, SkiaWheelPhase.Ended);
+	}
+
+	[Fact]
+	public void MomentumWithoutPhasesBouncesInsteadOfPulling()
+	{
+		var view = TallScrollView();
+		var root = TestSkiaApplication.Instance.Open(() => new ContentPage { Content = view });
+		var scroll = Node(view);
+		var style = SkiaOverscrollStyle.ForPlatform();
+		var limit = style.ForWheel().FlingBounceLimit * scroll.Height + 1;
+		scroll.ScrollTo(0, 100, animated: false);
+
+		// A browser's trackpad momentum (no phases): shrinking deltas, carrying on well past the top.
+		foreach (var delta in new[] { 30.0, 28, 26, 24, 22, 20, 18, 16, 14, 12, 10, 8, 6, 4, 2 })
+		{
+			root.OnPointerWheel(new Point(200, 300), new Vector2(0, (float)-delta), SkiaKeyModifiers.None, precise: true);
+			Assert.True(scroll.ScrollOffset.Y > -limit, $"{scroll.ScrollOffset.Y}: momentum pulled past the edge");
+		}
+
+		var deepest = 0.0;
+		Animate(root, scroll, () =>
+		{
+			deepest = Math.Min(deepest, scroll.ScrollOffset.Y);
+			return scroll.IsOverscrolled || deepest == 0;
+		});
+		Assert.True(deepest > -limit, $"the momentum bounces a little ({deepest}), not a trackpad pull");
+		Assert.Equal(0, scroll.ScrollOffset.Y);
+	}
+
+	[Fact]
+	public void MomentumThatStartedAsAPullBouncesOnce()
+	{
+		var view = TallScrollView();
+		var root = TestSkiaApplication.Instance.Open(() => new ContentPage { Content = view });
+		var scroll = Node(view);
+		scroll.ScrollTo(0, 20, animated: false);
+
+		// Momentum (no phases), a delta a frame, so near the top that its first deltas, not yet known to be momentum,
+		// pull past it; it carries on long after the bounce has settled.
+		using var surface = SKSurface.Create(new SKImageInfo(400, 800));
+		var bumps = 0;
+		var wasPast = false;
+		for (var i = 0; i < 90; i++)
+		{
+			var delta = Math.Max(0.5, 30 * Math.Pow(0.96, i));
+			root.OnPointerWheel(new Point(200, 300), new Vector2(0, (float)-delta), SkiaKeyModifiers.None, precise: true);
+			root.RenderFrame(surface.Canvas);
+			var past = scroll.ScrollOffset.Y < -0.5;
+			if (past && !wasPast)
+				bumps++;
+			wasPast = past;
+			Thread.Sleep(16);
+		}
+		Animate(root, scroll);
+		Assert.Equal(1, bumps);
+		Assert.Equal(0, scroll.ScrollOffset.Y);
+	}
+
+	[Fact]
 	public void MouseWheelNotchesDoNotOverscroll()
 	{
 		var view = TallScrollView();

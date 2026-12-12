@@ -286,6 +286,40 @@ public class OverscrollSceneTests
 	}
 
 	[Fact]
+	public void TrackpadStretchesLessThanAFinger()
+	{
+		var view = TallScrollView();
+		var root = TestImpellerApplication.Instance.Open(() => new ContentPage { Content = view });
+		var scroll = Node(view);
+		var style = ImpellerOverscrollStyle.ForPlatform();
+
+		// However hard the fingers push on the trackpad, the content stays within the trackpad's limit.
+		for (var i = 0; i < 200; i++)
+			root.OnPointerWheel(new Point(200, 300), new Vector2(0, -30), ImpellerKeyModifiers.None, precise: true, ImpellerWheelPhase.Changed);
+		Assert.True(scroll.ScrollOffset.Y < 0);
+		Assert.True(scroll.ScrollOffset.Y > -style.WheelLimit * scroll.Height, $"{scroll.ScrollOffset.Y} past the trackpad's limit");
+		root.OnPointerWheel(new Point(200, 300), new Vector2(0, 0), ImpellerKeyModifiers.None, precise: true, ImpellerWheelPhase.Ended);
+	}
+
+	[Fact]
+	public void MomentumWithoutPhasesBouncesInsteadOfPulling()
+	{
+		var view = TallScrollView();
+		var root = TestImpellerApplication.Instance.Open(() => new ContentPage { Content = view });
+		var scroll = Node(view);
+		var style = ImpellerOverscrollStyle.ForPlatform();
+		var limit = style.ForWheel().FlingBounceLimit * scroll.Height + 1;
+		scroll.ScrollTo(0, 100, animated: false);
+
+		// A browser's trackpad momentum (no phases): shrinking deltas, carrying on well past the top.
+		foreach (var delta in new[] { 30.0, 28, 26, 24, 22, 20, 18, 16, 14, 12, 10, 8, 6, 4, 2 })
+		{
+			root.OnPointerWheel(new Point(200, 300), new Vector2(0, (float)-delta), ImpellerKeyModifiers.None, precise: true);
+			Assert.True(scroll.ScrollOffset.Y > -limit, $"{scroll.ScrollOffset.Y}: momentum pulled past the edge");
+		}
+	}
+
+	[Fact]
 	public void RefreshViewStillPullsToRefresh()
 	{
 		var view = TallScrollView();

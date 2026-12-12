@@ -4,8 +4,9 @@ namespace Microsoft.Maui.Platform.MauiGraphics;
 /// How a drawn scroll view behaves past its edges: a touch drag (and a trackpad scroll) pulls the content past the edge
 /// against a resistance, a fling that reaches the edge carries past it, and both spring back.
 /// <list type="bullet">
-/// <item>Apple (iOS, Mac Catalyst, macOS and a browser on an Apple device): UIScrollView's rubber band, which can pull
-/// up to a viewport away (<see cref="Limit"/> 1) and bounces a fling.</item>
+/// <item>Apple (iOS, Mac Catalyst, macOS and a browser on an Apple device): UIScrollView's rubber band, which a finger
+/// can pull up to a viewport away (<see cref="Limit"/> 1) and bounces a fling; a trackpad stretches only a little
+/// (<see cref="WheelLimit"/>), as NSScrollView's does.</item>
 /// <item>Android: a light rubber band, about as far as Android 12's stretch reaches.</item>
 /// <item>Windows, Linux and the other browsers: a slight bounce for touch and precise (trackpad) scrolling.</item>
 /// </list>
@@ -35,6 +36,19 @@ public sealed record MgOverscrollStyle
 	/// <summary>Precise (trackpad) scrolling overscrolls too. Mouse wheel notches never do.</summary>
 	public bool PreciseWheel { get; init; } = true;
 
+	/// <summary>
+	/// The <see cref="Limit"/> of a trackpad's pull past the edge, as a fraction of the viewport: a trackpad stretches
+	/// far less than a finger on the screen. Its momentum bounces at most half of it.
+	/// </summary>
+	public double WheelLimit { get; init; } = 0.08;
+
+	/// <summary>This style for a trackpad: <see cref="Limit"/> is <see cref="WheelLimit"/>, and a bounce carries half of it at most.</summary>
+	public MgOverscrollStyle ForWheel() => this with
+	{
+		Limit = WheelLimit,
+		FlingBounceLimit = Math.Min(FlingBounceLimit, WheelLimit / 2),
+	};
+
 	/// <summary>UIScrollView's rubber band (its 0.55 coefficient, a viewport-sized limit) and bounce.</summary>
 	public static MgOverscrollStyle Apple { get; } = new()
 	{
@@ -42,6 +56,7 @@ public sealed record MgOverscrollStyle
 		Limit = 1,
 		Stiffness = 11,
 		FlingBounceLimit = 0.12,
+		WheelLimit = 0.12,
 	};
 
 	/// <summary>A light rubber band, about as far as the stretch of Android 12 and later.</summary>

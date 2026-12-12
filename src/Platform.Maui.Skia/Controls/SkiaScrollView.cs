@@ -42,6 +42,17 @@ public class SkiaScrollView : SkiaView
 	bool _momentumSpent;
 	TimeSpan _lastWheel = TimeSpan.MinValue;
 	static readonly TimeSpan WheelIdle = TimeSpan.FromMilliseconds(120);
+	// The overscroll past the edge is a trackpad's (its tighter limit, SkiaOverscrollStyle.ForWheel), until it settles.
+	bool _wheelPulling;
+	SkiaOverscrollStyle? _wheelSource;
+	SkiaOverscrollStyle? _wheelStyle;
+	// A host without phases: the last precise deltas, how many shrank in a row, and whether they are the momentum.
+	double _lastWheelDx;
+	double _lastWheelDy;
+	int _wheelDecays;
+	bool _wheelCoasting;
+	// Shrinking deltas this many times in a row are the system's momentum, not the fingers.
+	const int CoastingDecays = 3;
 	(Point From, Point To, TimeSpan Start, TimeSpan Duration)? _animation;
 	TimeSpan _barsShownAt = TimeSpan.FromDays(-1);
 	bool _barsFading;
@@ -75,7 +86,16 @@ public class SkiaScrollView : SkiaView
 			if (!Bounces)
 				return null;
 			var style = SkiaTheme.Current.Controls.EffectiveOverscroll;
-			return style.Enabled ? style : null;
+			if (!style.Enabled)
+				return null;
+			if (!_wheelPulling)
+				return style;
+			if (!ReferenceEquals(style, _wheelSource))
+			{
+				_wheelSource = style;
+				_wheelStyle = style.ForWheel();
+			}
+			return _wheelStyle;
 		}
 	}
 
@@ -265,6 +285,7 @@ public class SkiaScrollView : SkiaView
 	{
 		_flinging = false;
 		_wheelHold = false;
+		_wheelPulling = false;
 		var target = new Point(Math.Clamp(x, 0, MaxX), Math.Clamp(y, 0, MaxY));
 		if (!animated || Root is null || SkiaAccessibilitySettings.ReduceMotion)
 		{
@@ -326,9 +347,10 @@ public class SkiaScrollView : SkiaView
 	}
 
 	/// <summary>
-	/// A trackpad scroll (pixel deltas): past an edge it pulls the content against the resistance, as a drag does, and
-	/// the content springs back when the fingers lift (<see cref="SkiaWheelPhase.Ended"/>) or, without phases, once the
-	/// deltas stop. The system's momentum reaching an edge bounces. Returns whether this view used the deltas.
+	/// A trackpad scroll (pixel deltas): past an edge it pulls the content against the resistance (a trackpad's, which
+	/// stretches far less than a finger's on a screen), and the content springs back when the fingers lift
+	/// (<see cref="SkiaWheelPhase.Ended"/>) or, without phases, once the deltas stop or start to coast. The system's
+	/// momentum reaching an edge bounces, a little. Returns whether this view used the deltas.
 	/// </summary>
 	bool OnPreciseWheel(double dx, double dy, SkiaWheelPhase phase)
 	{
@@ -336,7 +358,8 @@ public class SkiaScrollView : SkiaView
 		var sinceLast = _lastWheel == TimeSpan.MinValue ? 0 : (now - _lastWheel).TotalSeconds;
 		_lastWheel = now;
 		var before = ChildrenOffset;
-		if (phase != SkiaWheelPhase.Momentum)
+		var coasting = phase == SkiaWheelPhase.Momentum || (phase == SkiaWheelPhase.None && Coasting(dx, dy, sinceLast));
+		if (!coasting)
 			_momentumSpent = false;
 		if (phase == SkiaWheelPhase.Ended)
 		{
@@ -345,7 +368,7 @@ public class SkiaScrollView : SkiaView
 				StartMotion(Vector2.Zero);
 			return IsOverscrolled;
 		}
-		if (phase == SkiaWheelPhase.Momentum)
+		if (coasting)
 			return OnWheelMomentum(before, dx, dy, sinceLast);
 
 		// Fingers on the trackpad (or a host without phases): at an edge an outer scroll view that can still move takes
@@ -355,6 +378,7 @@ public class SkiaScrollView : SkiaView
 			return false;
 		_animation = null;
 		_flinging = false;
+		_wheelPulling = true;
 		var raw = RawOffset(before);
 		SetOffset(VisibleOffset(new Point(raw.X + dx, raw.Y + dy)), overscroll: true);
 		// Without phases nothing says the fingers lifted: spring back once the deltas stop.
@@ -366,12 +390,46 @@ public class SkiaScrollView : SkiaView
 		return ChildrenOffset != before || IsOverscrolled;
 	}
 
+	/// <summary>
+	/// Whether the deltas of a host without phases (a browser) are the system's momentum: nothing says the fingers
+	/// lifted, but momentum shrinks event after event while fingers rarely do. A pause, a reversal or a fresh push ends it.
+	/// </summary>
+	bool Coasting(double dx, double dy, double sinceLast)
+	{
+		var (px, py) = (_lastWheelDx, _lastWheelDy);
+		(_lastWheelDx, _lastWheelDy) = (dx, dy);
+		var magnitude = Math.Sqrt(dx * dx + dy * dy);
+		var previous = Math.Sqrt(px * px + py * py);
+		// Coalesced events make momentum uneven: once coasting, only a pause or a reversal ends it.
+		var newStroke = sinceLast <= 0 || sinceLast * 1000 > WheelIdle.TotalMilliseconds
+			|| dx * px + dy * py < 0
+			|| (!_wheelCoasting && magnitude > previous * 1.5 + 1);
+		if (newStroke)
+		{
+			_wheelDecays = 0;
+			_wheelCoasting = false;
+			return false;
+		}
+		if (_wheelCoasting)
+			return true;
+		_wheelDecays = magnitude < previous ? _wheelDecays + 1 : 0;
+		_wheelCoasting = _wheelDecays >= CoastingDecays;
+		return _wheelCoasting;
+	}
+
 	/// <summary>The system's momentum after the fingers lifted: reaching an edge it bounces with its speed.</summary>
 	bool OnWheelMomentum(Point before, double dx, double dy, double sinceLast)
 	{
-		// The momentum of a scroll that was pulled past the edge, or that is bouncing, is spent on the bounce.
+		_wheelPulling = true;
+		// The momentum of a scroll that was pulled past the edge, or that is bouncing, is spent on the bounce (all of
+		// it: once the spring has settled, the rest mustn't bounce again). A host without phases held the pull until
+		// the deltas stopped: the momentum lets it go now.
 		if (_momentumSpent || IsOverscrolled || _flinging)
+		{
+			_momentumSpent = true;
+			_wheelHold = false;
 			return true;
+		}
 		var target = new Point(before.X + dx, before.Y + dy);
 		SetOffset(target);
 		if (target == Clamped(target))
@@ -486,6 +544,7 @@ public class SkiaScrollView : SkiaView
 		{
 			_flinging = false;
 			_animation = null;
+			_wheelPulling = false;
 		}
 		_wheelHold = false;
 		_samples = [(e.WindowPosition, CurrentTime())];
@@ -657,6 +716,8 @@ public class SkiaScrollView : SkiaView
 		_flinging = !(settledX && settledY);
 		if (_flinging)
 			RequestAnimationFrame(Animate);
+		else
+			_wheelPulling = false;
 	}
 
 	// ── Scroll bars ─────────────────────────────────────────────────────────
