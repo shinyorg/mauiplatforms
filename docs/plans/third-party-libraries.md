@@ -489,6 +489,25 @@ Design rules:
 - `ICanvas` (Microsoft.Maui.Graphics) is the shared drawing API. All three backends already implement it for
   `GraphicsView`, so integration drawing code is written once.
 
+### 6.2.1 Field evidence: Telepathic's Syncfusion handlers (2026-12-11)
+
+David Ortinau's Telepathic benchmark ([drawn-backends-benchmark-report.md](https://github.com/davidortinau/telepathy/blob/davidortinau-net11-skia-migration/docs/drawn-backends-benchmark-report.md),
+note 8) runs Syncfusion.Maui.Toolkit's portable build on all three backends. Its heads supply the handlers itself
+(`SyncfusionDrawnHandlers.cs`), written once against the three backends' type names through a `Backend.cs` of aliases
+(`SkiaView` / `ImpellerView` / `MgView`...), as this repo's own SampleGallery does. What those handlers needed is the
+minimum this contract has to hold:
+
+| Need | In the sketch above |
+|---|---|
+| A drawable view (draw, invalidate, measure) | `CreateDrawableHandler`, `IDrawnHandler.Invalidate` / `InvalidateMeasure` |
+| A drawable layout (draws and hosts children) | `CreateDrawableLayoutHandler` |
+| Pointer events (press, move, release, cancel) | `DrawnDrawableSpec.Pointer`, `HandlesInput` |
+| Text measured and drawn with the backend's text engine (HarfBuzz shaping, fallback, the platform's fonts), without SkiaSharp | **Missing.** `ICanvas.DrawString` draws, but `ICanvas` has no measure that matches what the backend draws. Add a text service to `IDrawnBackend` (for example `IDrawnText Text { get; }` with measure, line layout and draw into the `ICanvas`), backed by each core's `TextLayout`. |
+
+Telepathic's own workaround for the gap (Impeller and Maui.Graphics heads measure and draw through each backend's text
+layout by name) is the duplication this contract removes. The one Telepathic view that is a SkiaSharp canvas (its
+animated "thinking" header) falls back to a label on Impeller and Maui.Graphics: category D (section 5.4).
+
 ### 6.3 Backend-specific add-ons
 
 Some things are inherently per backend: media textures (`ISkiaMediaPlatform` and the Impeller and Maui.Graphics

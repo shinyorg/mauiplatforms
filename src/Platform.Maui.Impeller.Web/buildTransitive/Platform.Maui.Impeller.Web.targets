@@ -14,9 +14,12 @@
       which gives Impeller's OpenGL ES backend Emscripten's WebGL2 functions. The host creates the WebGL2 context through
       Emscripten's GL object, so it is exported on Module. The archive comes from the Platform.Maui.Impeller.Native.Web
       package (ImpellerNativeRoot), or in this repo from artifacts/impeller (eng/impeller/fetch-natives.sh browser-wasm).
+      A build that points the native package projects at another checkout's natives (-p:ImpellerArtifacts=...) uses
+      them here too.
     -->
     <PropertyGroup Condition="'$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true'">
         <WasmBuildNative>true</WasmBuildNative>
+        <ImpellerNativeRoot Condition="'$(ImpellerNativeRoot)' == '' and '$(ImpellerArtifacts)' != ''">$(ImpellerArtifacts)</ImpellerNativeRoot>
         <ImpellerNativeRoot Condition="'$(ImpellerNativeRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../artifacts/impeller'))</ImpellerNativeRoot>
         <_ImpellerWebArchive>$(ImpellerNativeRoot)/browser-wasm/lib/libimpeller.a</_ImpellerWebArchive>
         <EmccExtraLDFlags>$(EmccExtraLDFlags) -sMAX_WEBGL_VERSION=2 -sMIN_WEBGL_VERSION=2 -sGL_ENABLE_GET_PROC_ADDRESS=1</EmccExtraLDFlags>
@@ -35,8 +38,13 @@
         <!-- HarfBuzzSharp binds to the HarfBuzz inside libimpeller.a (see the file). -->
         <NativeFileReference Include="$(MSBuildThisFileDirectory)../native/libHarfBuzzSharp.c" />
     </ItemGroup>
+    <!--
+      Without libimpeller.a the app can't start, and nothing at link time says so: WasmAllowUndefinedSymbols turns every
+      Impeller and HarfBuzz function into a stub, and the app exits at startup with "missing function: hb_blob_create"
+      (HarfBuzzSharp's first call). So a missing archive fails the build.
+    -->
     <Target Name="_ImpellerCheckWebArchive" BeforeTargets="Build" Condition="('$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true') and !Exists('$(_ImpellerWebArchive)')">
-        <Warning Text="libimpeller.a wasn't found at $(_ImpellerWebArchive): run eng/impeller/fetch-natives.sh browser-wasm." />
+        <Error Text="libimpeller.a wasn't found at $(_ImpellerWebArchive), and without it the app exits at startup (missing function: hb_blob_create). Reference the Platform.Maui.Impeller.Native.Web package, set ImpellerNativeRoot to a folder laid out as artifacts/impeller, or in this repo run eng/impeller/fetch-natives.sh browser-wasm." />
     </Target>
 
     <!--

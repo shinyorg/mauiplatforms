@@ -71,6 +71,10 @@ public class PickersPage : ContentPage
 					new Label { Text = "Picker (Dropdown)", FontSize = 16, FontAttributes = FontAttributes.Bold },
 					picker,
 					pickerLabel,
+#if DRAWN
+					BuildFramelessPicker(),
+					BuildFramelessEntry(),
+#endif
 
 					new BoxView { HeightRequest = 1, Color = Colors.LightGray },
 
@@ -81,4 +85,38 @@ public class PickersPage : ContentPage
 			}
 		};
 	}
+#if DRAWN
+
+	// A picker inside the app's own Border: ShowFrame false drops the drawn field's frame, as a borderless native
+	// picker (UITextField.BorderStyle None, a null Android background) would.
+	static View BuildFramelessPicker()
+	{
+		var picker = new Picker { Title = "Frameless, in a Border", ItemsSource = new[] { "Low", "Medium", "High" } };
+		BackendViewProperties.SetShowFrame(picker, false);
+		return new Border
+		{
+			Stroke = Colors.DodgerBlue,
+			StrokeThickness = 1,
+			StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 12 },
+			Padding = new Thickness(4, 0),
+			Content = picker,
+		};
+	}
+
+	// An Entry in the same Border, its frame (UITextField's box on iOS, the EditText underline on Android, the outlined
+	// box elsewhere) dropped the same way. A theme drops every field's frame with its control style's WithoutFieldFrames().
+	static View BuildFramelessEntry()
+	{
+		var entry = new Entry { Placeholder = "Frameless Entry, in a Border" };
+		BackendViewProperties.SetShowFrame(entry, false);
+		return new Border
+		{
+			Stroke = Colors.DodgerBlue,
+			StrokeThickness = 1,
+			StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 12 },
+			Padding = new Thickness(4, 0),
+			Content = entry,
+		};
+	}
+#endif
 }

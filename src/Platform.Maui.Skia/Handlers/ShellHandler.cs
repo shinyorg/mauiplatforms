@@ -287,7 +287,7 @@ public class SkiaShellFlyoutList : SkiaScrollView
 	void DrawRow(SKCanvas canvas, SkiaTheme theme, SkiaFlyoutItemStyle style, int index, Rect rect, SKPaint paint)
 	{
 		var row = _rows[index];
-		if (row.IsSelected || index == _hover)
+		if (row.IsSelected || index == _hover && theme.Controls.HoverHighlight)
 		{
 			paint.Color = row.IsSelected
 				? style.SelectedBackground ?? theme.PrimaryContainer

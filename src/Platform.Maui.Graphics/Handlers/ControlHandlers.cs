@@ -333,7 +333,7 @@ public class EditorHandler : TextInputHandler<IEditor>, Microsoft.Maui.Handlers.
 	{
 	}
 
-	protected override MgTextBoxView CreatePlatformView() => new() { IsMultiline = true, VerticalTextAlignment = TextAlignment.Start };
+	protected override MgTextBoxView CreatePlatformView() => new() { FieldKind = MgTextFieldKind.Editor, IsMultiline = true, VerticalTextAlignment = TextAlignment.Start };
 
 	protected override void ConnectHandler(MgTextBoxView platformView)
 	{
@@ -367,7 +367,7 @@ public class SearchBarHandler : TextInputHandler<ISearchBar>, Microsoft.Maui.Han
 	{
 	}
 
-	protected override MgTextBoxView CreatePlatformView() => new() { Padding = new Thickness(16, 8) };
+	protected override MgTextBoxView CreatePlatformView() => new() { FieldKind = MgTextFieldKind.SearchBar };
 
 	protected override void OnCompleted(object? sender, EventArgs e) => CurrentView?.SearchButtonPressed();
 }

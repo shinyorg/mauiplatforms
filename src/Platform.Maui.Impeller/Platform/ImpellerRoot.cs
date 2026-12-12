@@ -55,6 +55,25 @@ public sealed class ImpellerRoot : ImpellerView
 	/// <summary>The MAUI window shown here.</summary>
 	public IWindow? VirtualWindow { get; set; }
 
+	RenderColor? _statusBarColor;
+
+	/// <summary>
+	/// The color a page's navigation bar draws in the part of it under the system status bar, set by a host whose
+	/// native MAUI apps color that strip (Android: the theme's colorPrimary, the AppBarLayout's background). A flyout
+	/// and its scrim cover it, as they cover the native app bar; a page without a navigation bar shows its own content.
+	/// </summary>
+	public RenderColor? StatusBarColor
+	{
+		get => _statusBarColor;
+		set
+		{
+			if (_statusBarColor == value)
+				return;
+			_statusBarColor = value;
+			InvalidateVisual();
+		}
+	}
+
 	public ImpellerView? FocusedView { get; private set; }
 
 	/// <summary>True after keyboard navigation, false after a click: controls draw focus rings only when it is set.</summary>
@@ -629,7 +648,7 @@ public sealed class ImpellerRoot : ImpellerView
 			BeginAntialiasedLayer(canvas, RenderRect.Create(width, height));
 			canvas.Scale(s);
 			canvas.DrawRect(Bounds.ToRenderRect(), new RenderPaint { Color = background });
-			foreach (var layer in Children)
+			foreach (var layer in DrawnLayers())
 				layer.Render(canvas, null);
 			canvas.RestoreToCount(save);
 			return;
@@ -646,7 +665,7 @@ public sealed class ImpellerRoot : ImpellerView
 			canvas.DrawRect(device, fill);
 			canvas.Scale(s);
 			var cull = new RenderRect(rect.Left / s, rect.Top / s, rect.Right / s, rect.Bottom / s);
-			foreach (var layer in Children)
+			foreach (var layer in DrawnLayers())
 				layer.Render(canvas, cull);
 			canvas.RestoreToCount(save);
 		}
@@ -699,6 +718,23 @@ public sealed class ImpellerRoot : ImpellerView
 		}
 	}
 
+	/// <summary>
+	/// The layers a frame draws, bottom to top: all of them, or, while a full-window modal page covers the window
+	/// opaquely (its theme backdrop, <see cref="ImpellerView.CoversWindow"/>), that modal and what's above it only. The pages
+	/// under it can't show, so drawing them would be overdraw.
+	/// </summary>
+	internal IEnumerable<ImpellerView> DrawnLayers()
+	{
+		var modals = _modalLayer.Children;
+		var cover = -1;
+		for (var i = modals.Count - 1; i >= 0 && cover < 0; i--)
+		{
+			if (modals[i].CoversWindow && modals[i].Frame.Contains(Bounds))
+				cover = i;
+		}
+		return cover < 0 ? Children : modals.Skip(cover).Append(_overlayLayer);
+	}
+
 	/// <summary>Runs the paint pass over every layer: each node's painted area now, and the damage since last frame.</summary>
 	void UpdatePaintRects()
 	{
@@ -730,7 +766,7 @@ public sealed class ImpellerRoot : ImpellerView
 		BeginAntialiasedLayer(canvas, size);
 		canvas.DrawRect(size, new RenderPaint { Color = ImpellerTheme.Current.Background });
 		canvas.Scale(s);
-		foreach (var layer in Children)
+		foreach (var layer in DrawnLayers())
 			layer.Render(canvas, null);
 		return canvas.EndRecording();
 	}
@@ -1157,12 +1193,23 @@ public sealed class ImpellerRoot : ImpellerView
 		ClearHover(e);
 	}
 
-	public bool OnPointerWheel(Point position, Vector2 delta, ImpellerKeyModifiers modifiers)
+	/// <summary>
+	/// A wheel or trackpad scroll. <paramref name="precise"/>: the device scrolls by pixels (a trackpad), so scroll views
+	/// may overscroll; <paramref name="phase"/>: where that gesture is, when the host knows.
+	/// </summary>
+	public bool OnPointerWheel(Point position, Vector2 delta, ImpellerKeyModifiers modifiers, bool precise = false, ImpellerWheelPhase phase = ImpellerWheelPhase.None)
 	{
 		UpdateLayout();
 		var target = HitTestActive(position);
-		var e = new ImpellerPointerEventArgs(0, position, ImpellerPointerDevice.Mouse, ImpellerPointerButtons.None, modifiers) { WheelDelta = delta };
-		return Bubble(target, e, static (v, args) => v.RaisePointerWheel(args)) is not null;
+		var e = new ImpellerPointerEventArgs(0, position, ImpellerPointerDevice.Mouse, ImpellerPointerButtons.None, modifiers) { WheelDelta = delta, WheelPrecise = precise, WheelPhase = phase };
+		var scrolled = Bubble(target, e, static (v, args) => v.RaisePointerWheel(args)) is not null;
+		// The content moved under a still pointer: what it hovers changes with it (a list's rows).
+		if (scrolled && _pointers.Count == 0)
+		{
+			UpdateLayout();
+			UpdateHover(position, new ImpellerPointerEventArgs(0, position, ImpellerPointerDevice.Mouse, ImpellerPointerButtons.None, modifiers));
+		}
+		return scrolled;
 	}
 
 	/// <summary>Raises an event on <paramref name="target"/> and its ancestors until one handles it; returns that node.</summary>

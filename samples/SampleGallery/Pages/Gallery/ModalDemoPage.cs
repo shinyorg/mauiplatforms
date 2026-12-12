@@ -9,6 +9,13 @@ namespace SampleGallery.Pages;
 /// </summary>
 class ModalDemoPage : ContentPage
 {
+	/// <summary>
+	/// A modal to push when the page first appears, for snapshots where input can't be scripted: <c>popup</c>,
+	/// <c>translucent</c>, <c>dialog</c>, <c>full</c> or <c>stacked</c>. Set by <c>&lt;BACKEND&gt;_MODAL</c> (IMPELLER_MODAL, SKIA_MODAL,
+	/// MG_MODAL; SIMCTL_CHILD_ on the iOS simulator) or the browser heads' <c>?maui-gallery-modal=</c>.
+	/// </summary>
+	public static string? AutoOpen { get; set; } = Environment.GetEnvironmentVariable(Backend.EnvironmentPrefix + "_MODAL");
+
 	private readonly Label _statusLabel;
 
 	public ModalDemoPage()
@@ -35,8 +42,7 @@ class ModalDemoPage : ContentPage
 				"A centered dialog with the default size.\n"
 				+ "Click outside it to dismiss.");
 			BackendPage.SetModalPresentationStyle(modal, BackendModalPresentationStyle.Dialog);
-			await Navigation.PushModalAsync(modal);
-			_statusLabel.Text = "Default dialog was dismissed.";
+			await PushModalAsync(modal, "Default dialog was dismissed.");
 		};
 
 		// --- Custom size (400×300) ---
@@ -55,8 +61,7 @@ class ModalDemoPage : ContentPage
 			BackendPage.SetModalHeight(modal, 300);
 			BackendPage.SetModalMinWidth(modal, 300);
 			BackendPage.SetModalMinHeight(modal, 200);
-			await Navigation.PushModalAsync(modal);
-			_statusLabel.Text = "Custom size dialog was dismissed.";
+			await PushModalAsync(modal, "Custom size dialog was dismissed.");
 		};
 
 		// --- Sizes to content ---
@@ -74,8 +79,7 @@ class ModalDemoPage : ContentPage
 			BackendPage.SetModalSizesToContent(modal, true);
 			BackendPage.SetModalMinWidth(modal, 250);
 			BackendPage.SetModalMinHeight(modal, 150);
-			await Navigation.PushModalAsync(modal);
-			_statusLabel.Text = "Content-sized dialog was dismissed.";
+			await PushModalAsync(modal, "Content-sized dialog was dismissed.");
 		};
 
 		// --- Inline (legacy) ---
@@ -90,8 +94,7 @@ class ModalDemoPage : ContentPage
 			var modal = CreateModalContent("Full-Window Modal",
 				"Full-window presentation style.\n"
 				+ "Covers the current content, as on a phone.");
-			await Navigation.PushModalAsync(modal);
-			_statusLabel.Text = "Inline modal was dismissed.";
+			await PushModalAsync(modal, "Inline modal was dismissed.");
 		};
 
 		// --- Transparent (popup over the current page) ---
@@ -103,8 +106,19 @@ class ModalDemoPage : ContentPage
 		};
 		transparentModalBtn.Clicked += async (s, e) =>
 		{
-			await Navigation.PushModalAsync(CreatePopupPage());
-			_statusLabel.Text = "Transparent modal was dismissed.";
+			await PushModalAsync(CreatePopupPage(), "Transparent modal was dismissed.");
+		};
+
+		// --- Translucent (a dialog drawn by the page itself) ---
+		var translucentModalBtn = new Button
+		{
+			Text = "Translucent Modal (Dimmed Page)",
+			AutomationId = "btnTranslucentModal",
+			Margin = new Thickness(0, 4),
+		};
+		translucentModalBtn.Clicked += async (s, e) =>
+		{
+			await PushModalAsync(CreateTranslucentPage(), "Translucent modal was dismissed.");
 		};
 
 		// --- Stacked ---
@@ -141,8 +155,23 @@ class ModalDemoPage : ContentPage
 			if (first.Content is VerticalStackLayout vsl)
 				vsl.Children.Insert(vsl.Children.Count - 1, pushAnotherBtn);
 
-			await Navigation.PushModalAsync(first);
-			_statusLabel.Text = "Stacked modals were dismissed.";
+			await PushModalAsync(first, "Stacked modals were dismissed.");
+		};
+
+		Appearing += (s, e) =>
+		{
+			var button = AutoOpen switch
+			{
+				"popup" => transparentModalBtn,
+				"translucent" => translucentModalBtn,
+				"dialog" => nativeModalBtn,
+				"full" => inlineModalBtn,
+				"stacked" => stackedModalBtn,
+				_ => null,
+			};
+			AutoOpen = null;
+			if (button is not null)
+				Dispatcher.DispatchDelayed(TimeSpan.FromSeconds(0.5), () => ((IButtonController)button).SendClicked());
 		};
 
 		Content = new ScrollView
@@ -172,6 +201,7 @@ class ModalDemoPage : ContentPage
 					new Label { Text = "Other Styles", FontSize = 16, FontAttributes = FontAttributes.Bold, TextColor = Colors.CornflowerBlue },
 					inlineModalBtn,
 					transparentModalBtn,
+					translucentModalBtn,
 					stackedModalBtn,
 
 					new Border { HeightRequest = 1, BackgroundColor = Colors.Gray, Opacity = 0.3, StrokeThickness = 0 },
@@ -182,13 +212,82 @@ class ModalDemoPage : ContentPage
 							+ "• Custom size sets explicit dialog dimensions\n"
 							+ "• Content-sized measures the MAUI content\n"
 							+ "• Full-window is the default PushModalAsync presentation\n"
-							+ "• A full-window page with a transparent background shows the page below it",
+							+ "• A full-window page with a transparent or translucent background shows the page below it",
 						FontSize = 12,
 						TextColor = Colors.Gray,
 					},
 				}
 			}
 		};
+	}
+
+	/// <summary>
+	/// Pushes <paramref name="modal"/> and shows <paramref name="dismissed"/> once it's popped (PushModalAsync
+	/// completes as soon as the page is shown).
+	/// </summary>
+	private async Task PushModalAsync(Page modal, string dismissed)
+	{
+		var window = Window;
+		void OnPopped(object? sender, ModalPoppedEventArgs e)
+		{
+			if (e.Modal != modal)
+				return;
+			window.ModalPopped -= OnPopped;
+			_statusLabel.Text = dismissed;
+		}
+		window.ModalPopped += OnPopped;
+		await Navigation.PushModalAsync(modal);
+	}
+
+	/// <summary>
+	/// A full-window modal whose BackgroundColor is translucent (black at 50%): the page dims what's under it itself,
+	/// with a card in the middle, as dialog-style popups built from a page do.
+	/// </summary>
+	private static ContentPage CreateTranslucentPage()
+	{
+		var dismissBtn = new Button
+		{
+			Text = "Dismiss",
+			AutomationId = "btnDismissModal",
+			BackgroundColor = Colors.Tomato,
+			TextColor = Colors.White,
+		};
+
+		var card = new Border
+		{
+			Padding = new Thickness(24),
+			StrokeThickness = 0,
+			StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 14 },
+			HorizontalOptions = LayoutOptions.Center,
+			VerticalOptions = LayoutOptions.End,
+			Margin = new Thickness(0, 0, 0, 48),
+			WidthRequest = 300,
+			Content = new VerticalStackLayout
+			{
+				Spacing = 12,
+				Children =
+				{
+					new Label { Text = "Translucent", FontSize = 20, FontAttributes = FontAttributes.Bold, HorizontalOptions = LayoutOptions.Center },
+					new Label
+					{
+						Text = "This page's BackgroundColor is black at 50%,\nso it dims the page below.",
+						HorizontalTextAlignment = TextAlignment.Center,
+					},
+					dismissBtn,
+				}
+			}
+		};
+		Theme.Bind(card, VisualElement.BackgroundColorProperty, Theme.Paper);
+
+		var page = new ContentPage
+		{
+			Title = "Translucent",
+			BackgroundColor = Color.FromRgba(0, 0, 0, 0.5),
+			Content = card,
+		};
+
+		dismissBtn.Clicked += async (s, e) => await page.Navigation.PopModalAsync();
+		return page;
 	}
 
 	/// <summary>

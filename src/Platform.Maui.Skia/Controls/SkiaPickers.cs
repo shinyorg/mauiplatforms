@@ -11,6 +11,9 @@ namespace Microsoft.Maui.Platform.Skia.Controls;
 /// </summary>
 public class SkiaPickerFieldView : SkiaView
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	string _text = "";
 	string _placeholder = "";
 	Color? _textColor;
@@ -101,28 +104,11 @@ public class SkiaPickerFieldView : SkiaView
 
 	protected override void DrawBackground(SKCanvas canvas)
 	{
-		if (!_showFrame)
-		{
+		var frame = SkiaTheme.Current.Controls.PickerFrame;
+		if (!_showFrame || !frame.FillsField)
 			base.DrawBackground(canvas);
-			return;
-		}
-
-		var theme = SkiaTheme.Current;
-		using var shape = SkiaPaints.RoundRect(Bounds.Inflate(-0.5, -0.5), theme.CornerRadius);
-		using var fill = new SKPaint { IsAntialias = true, Color = theme.Surface };
-		if (Background is not null && !Background.IsNullOrEmpty())
-			SkiaPaints.Apply(fill, Background, Bounds);
-		canvas.DrawRoundRect(shape, fill);
-		var active = IsOpen || IsFocused;
-		using var outline = new SKPaint
-		{
-			IsAntialias = true,
-			Style = SKPaintStyle.Stroke,
-			StrokeWidth = active ? 2 : 1,
-			Color = active ? theme.Primary : IsPointerOver ? theme.OnSurfaceMuted : theme.Outline,
-		};
-		using var ring = SkiaPaints.RoundRect(Bounds.Inflate(active ? -1 : -0.5, active ? -1 : -0.5), theme.CornerRadius);
-		canvas.DrawRoundRect(ring, outline);
+		if (_showFrame)
+			frame.Draw(canvas, new Size(Width, Height), Background, active: IsOpen || IsFocused, hovered: IsPointerOver, IsRightToLeft);
 	}
 
 	protected override void OnDraw(SKCanvas canvas)

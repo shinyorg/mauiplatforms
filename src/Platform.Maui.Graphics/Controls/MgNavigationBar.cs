@@ -15,6 +15,9 @@ public enum MgBarButtonKind
 /// <summary>A round icon button for bars: back chevron, menu (hamburger), overflow (⋮), or an image.</summary>
 public class MgIconButton : MgView
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	// It draws its own focus indicator.
 	protected internal override bool DrawsDefaultFocusRing => false;
 
@@ -66,7 +69,7 @@ public class MgIconButton : MgView
 		var color = (Color?.ToRender() ?? theme.OnSurface).WithOpacity(IsEffectivelyEnabled ? 1 : theme.DisabledOpacity);
 		var c = new RenderPoint((float)Width / 2, (float)Height / 2);
 		var radius = (float)Math.Min(20, Math.Min(Width, Height) / 2);
-		var state = !IsEffectivelyEnabled ? 0 : IsPressed ? 0.16 : IsPointerOver ? 0.08 : 0;
+		var state = MgControlChrome.StateLayer(this);
 		var paint = new RenderPaint { IsAntialias = true };
 		if (state > 0)
 		{
@@ -137,6 +140,9 @@ public class MgIconButton : MgView
 /// <summary>A text button for bars (a toolbar item without an icon).</summary>
 public class MgTextBarButton : MgView
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	// It draws its own focus indicator.
 	protected internal override bool DrawsDefaultFocusRing => false;
 
@@ -180,7 +186,7 @@ public class MgTextBarButton : MgView
 
 	protected override void OnDraw(MgCanvas canvas)
 	{
-		var state = !IsEffectivelyEnabled ? 0 : IsPressed ? 0.16 : IsPointerOver ? 0.08 : 0;
+		var state = MgControlChrome.StateLayer(this);
 		if (state > 0)
 		{
 			var wash = new RenderPaint { IsAntialias = true, Color = (Color?.ToRender() ?? MgTheme.Current.Primary).WithOpacity(state) };
@@ -257,7 +263,7 @@ public class MgNavigationBar : MgView
 
 	Color? _barTextColor;
 
-	/// <summary>Draws the hairline under the bar.</summary>
+	/// <summary>Draws the hairline under the bar (where the theme's <see cref="MgControlStyle.NavigationBarSeparator"/> asks for one).</summary>
 	public bool ShowSeparator { get; set; } = true;
 
 	protected override bool HitTestSelf(Point point) => true;
@@ -370,7 +376,8 @@ public class MgNavigationBar : MgView
 		if (Leading.IsVisible)
 		{
 			Leading.Frame = new Rect(Place(left, 48), top + (height - 48) / 2, 48, 48);
-			left += 52;
+			// Material's Toolbar starts the title 72 from the start after a navigation button (contentInsetStartWithNavigation).
+			left = Math.Max(left + 52, MgTheme.Current.Controls.NavigationBarTitleInsetWithButton);
 		}
 		else
 		{
@@ -412,7 +419,10 @@ public class MgNavigationBar : MgView
 		if (BarBackground is null && BarBackgroundColor is not null)
 			paint.Color = BarBackgroundColor.ToRender();
 		canvas.DrawRect(Bounds.ToRenderRect(), paint);
-		if (ShowSeparator)
+		// The strip under the status bar, in the host's color (Android: colorPrimary, as MAUI's AppBarLayout draws it).
+		if (SafeInsets.Top > 0 && Root?.StatusBarColor is { } statusBar)
+			canvas.DrawRect(0, 0, (float)Width, (float)SafeInsets.Top, new RenderPaint { Color = statusBar });
+		if (ShowSeparator && theme.Controls.NavigationBarSeparator)
 		{
 			var line = new RenderPaint { Color = theme.Outline.WithOpacity(0.6) };
 			canvas.DrawRect(0, (float)Height - 1, (float)Width, 1, line);

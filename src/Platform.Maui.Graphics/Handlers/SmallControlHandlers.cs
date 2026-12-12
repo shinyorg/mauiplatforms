@@ -341,12 +341,15 @@ public class MgStepperView : MgView
 		var paint = new RenderPaint { IsAntialias = true, Color = theme.Surface };
 		canvas.DrawRoundRect(shape, paint);
 		var mid = (float)(control.X + control.Width / 2);
-		if (_pressedHalf != 0)
+		// The state layer of the half under the press, or else under the pointer.
+		var half = _pressedHalf != 0 ? _pressedHalf : _hoverHalf;
+		var state = half == 0 ? 0 : theme.Controls.StateLayerOpacity(IsEffectivelyEnabled && CanStep(half), _pressedHalf != 0, _hoverHalf != 0);
+		if (state > 0)
 		{
 			var save = canvas.Save();
 			canvas.ClipRoundRect(shape, antialias: true);
-			paint.Color = theme.OnSurface.WithOpacity(0.08);
-			canvas.DrawRect(_pressedHalf < 0 ? (float)control.X : mid, 0, (float)control.Width / 2, (float)Height, paint);
+			paint.Color = theme.OnSurface.WithOpacity(state);
+			canvas.DrawRect(half < 0 ? (float)control.X : mid, 0, (float)control.Width / 2, (float)Height, paint);
 			canvas.RestoreToCount(save);
 		}
 		paint.Style = RenderPaintStyle.Stroke;
@@ -369,6 +372,31 @@ public class MgStepperView : MgView
 			MgControlChrome.DrawFocusRing(canvas, control, theme.CornerRadius);
 	}
 
+	int _hoverHalf;
+
+	// It shows the pointer per half (see _hoverHalf), so entering and leaving repaint nothing by themselves.
+	protected internal override bool DrawsPointerState => false;
+
+	bool CanStep(int half) => half < 0 ? CanDecrement : CanIncrement;
+
+	int HalfAt(Point p) => !Control.Contains(p) ? 0 : p.X < Control.X + Control.Width / 2 ? -1 : 1;
+
+	void SetHoverHalf(int half)
+	{
+		if (_hoverHalf == half)
+			return;
+		_hoverHalf = half;
+		Invalidate();
+	}
+
+	protected override void OnPointerMoved(MgPointerEventArgs e)
+	{
+		if (_pressedHalf == 0)
+			SetHoverHalf(HalfAt(e.Position));
+	}
+
+	protected override void OnPointerExited(MgPointerEventArgs e) => SetHoverHalf(0);
+
 	protected override void OnPointerPressed(MgPointerEventArgs e)
 	{
 		e.Handled = true;
@@ -380,6 +408,7 @@ public class MgStepperView : MgView
 	{
 		var half = _pressedHalf;
 		_pressedHalf = 0;
+		_hoverHalf = e.Device == MgPointerDevice.Mouse ? HalfAt(e.Position) : 0;
 		Invalidate();
 		var inside = e.Position.X >= 0 && e.Position.Y >= 0 && e.Position.X <= Width && e.Position.Y <= Height;
 		if (inside && half != 0)
@@ -451,6 +480,9 @@ public class StepperHandler : MgViewHandler<IStepper, MgStepperView>
 /// <summary>ImageButton: an image with the button's press feedback, stroke, corner radius and padding.</summary>
 public class MgImageButtonView : MgImageView
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	// It draws its own focus indicator.
 	protected internal override bool DrawsDefaultFocusRing => false;
 
@@ -493,7 +525,7 @@ public class MgImageButtonView : MgImageView
 		DrawImageIn(canvas, new Rect(0, 0, Math.Max(0, Width - Padding.HorizontalThickness), Math.Max(0, Height - Padding.VerticalThickness)));
 		canvas.RestoreToCount(save);
 
-		var state = !IsEffectivelyEnabled ? 0 : IsPressed ? 0.16 : IsPointerOver ? 0.08 : 0;
+		var state = MgControlChrome.StateLayer(this);
 		if (state > 0)
 		{
 			var wash = new RenderPaint { IsAntialias = true, Color = MgTheme.Current.OnSurface.WithOpacity(state) };

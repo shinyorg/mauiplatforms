@@ -10,6 +10,9 @@ namespace Microsoft.Maui.Platform.Skia.Controls;
 /// </summary>
 public class SkiaButtonView : SkiaView
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	// It draws its own focus indicator.
 	protected internal override bool DrawsDefaultFocusRing => false;
 
@@ -108,7 +111,7 @@ public class SkiaButtonView : SkiaView
 		canvas.DrawRoundRect(shape, fill);
 
 		// State layer: a translucent wash of the foreground color, as Material does.
-		var state = !IsEffectivelyEnabled ? 0 : IsPressed ? 0.16 : IsPointerOver ? 0.08 : 0;
+		var state = SkiaControlChrome.StateLayer(this);
 		if (state > 0)
 		{
 			using var wash = new SKPaint { IsAntialias = true, Color = ForegroundColor.WithOpacity(state) };
@@ -191,6 +194,13 @@ public class SkiaButtonView : SkiaView
 /// <summary>Drawing shared by the controls.</summary>
 public static class SkiaControlChrome
 {
+	/// <summary>
+	/// The opacity of a control's state layer (its content color washed over it): pressed, hovered, or 0 when neither or
+	/// disabled, from the theme's <see cref="SkiaControlStyle"/>.
+	/// </summary>
+	public static double StateLayer(SkiaView view)
+		=> SkiaTheme.Current.Controls.StateLayerOpacity(view.IsEffectivelyEnabled, view.IsPressed, view.IsPointerOver);
+
 	public static void DrawFocusRing(SKCanvas canvas, Rect bounds, double radius)
 	{
 		var theme = SkiaTheme.Current;

@@ -42,6 +42,12 @@ public sealed record MgTheme
 	/// </summary>
 	public MgFlyoutItemStyle FlyoutItem { get; init; } = new();
 
+	/// <summary>
+	/// The look of the CheckBox, Switch and navigation bar. The built-in themes use the native controls' look on iOS
+	/// (a round check box, a UISwitch) and the Material look, placed as on Android, elsewhere (<see cref="MgControlStyle.For"/>).
+	/// </summary>
+	public MgControlStyle Controls { get; init; } = new();
+
 	public static MgTheme Light { get; set; } = new()
 	{
 		Background = RenderColor.Parse("#FEFBFF"),
@@ -56,6 +62,7 @@ public sealed record MgTheme
 		Error = RenderColor.Parse("#B3261E"),
 		Scrim = new RenderColor(0, 0, 0, 0x66),
 		FlyoutItem = MgFlyoutItemStyle.For(MgFlyoutItemStyle.CurrentLook, dark: false),
+		Controls = MgControlStyle.For(MgControlStyle.CurrentLook, dark: false),
 	};
 
 	public static MgTheme Dark { get; set; } = new()
@@ -72,6 +79,7 @@ public sealed record MgTheme
 		Error = RenderColor.Parse("#F2B8B5"),
 		Scrim = new RenderColor(0, 0, 0, 0x99),
 		FlyoutItem = MgFlyoutItemStyle.For(MgFlyoutItemStyle.CurrentLook, dark: true),
+		Controls = MgControlStyle.For(MgControlStyle.CurrentLook, dark: true),
 	};
 
 	/// <summary>The theme the system asks for (reported by the host).</summary>
@@ -100,6 +108,7 @@ public sealed record MgTheme
 		Error = RenderColor.Parse("#8C0009"),
 		Scrim = new RenderColor(0, 0, 0, 0xB3),
 		FlyoutItem = MgFlyoutItemStyle.For(MgFlyoutItemStyle.CurrentLook, dark: false, highContrast: true),
+		Controls = MgControlStyle.For(MgControlStyle.CurrentLook, dark: false, highContrast: true),
 		FocusRingWidth = 3,
 	};
 
@@ -118,6 +127,7 @@ public sealed record MgTheme
 		Error = RenderColor.Parse("#FFD2CC"),
 		Scrim = new RenderColor(0, 0, 0, 0xCC),
 		FlyoutItem = MgFlyoutItemStyle.For(MgFlyoutItemStyle.CurrentLook, dark: true, highContrast: true),
+		Controls = MgControlStyle.For(MgControlStyle.CurrentLook, dark: true, highContrast: true),
 		FocusRingWidth = 3,
 	};
 

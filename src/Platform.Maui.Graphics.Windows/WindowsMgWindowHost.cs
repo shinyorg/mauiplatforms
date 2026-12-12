@@ -565,8 +565,9 @@ public sealed unsafe class WindowsMgWindowHost : IMgWindowHost, IMgPositionedWin
 		var screen = new POINT { X = WinApi.SignedLoWord(lParam), Y = WinApi.SignedHiWord(lParam) };
 		uint lines = 3;
 		User32.SystemParametersInfoW(horizontal ? WinApi.SPI_GETWHEELSCROLLCHARS : WinApi.SPI_GETWHEELSCROLLLINES, 0, &lines, 0);
-		var delta = WindowsUnits.WheelDelta(WinApi.SignedHiWord(wParam), horizontal, lines == uint.MaxValue ? -1 : (int)lines, horizontal ? Size.Width : Size.Height);
-		root.OnPointerWheel(ClientDips(screen), delta, Modifiers());
+		var raw = WinApi.SignedHiWord(wParam);
+		var delta = WindowsUnits.WheelDelta(raw, horizontal, lines == uint.MaxValue ? -1 : (int)lines, horizontal ? Size.Width : Size.Height);
+		root.OnPointerWheel(ClientDips(screen), delta, Modifiers(), WindowsUnits.IsPreciseWheel(raw));
 	}
 
 	/// <summary>Asks for one WM_MOUSELEAVE when the mouse next leaves the client area.</summary>

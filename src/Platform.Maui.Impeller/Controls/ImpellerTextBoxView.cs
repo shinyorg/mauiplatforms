@@ -11,6 +11,9 @@ namespace Microsoft.Maui.Platform.Impeller.Controls;
 /// </summary>
 public class ImpellerTextBoxView : ImpellerView, IImpellerTextInputClient, IImpellerSemanticText
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	// It draws its own focus indicator.
 	protected internal override bool DrawsDefaultFocusRing => false;
 
@@ -27,6 +30,8 @@ public class ImpellerTextBoxView : ImpellerView, IImpellerTextInputClient, IImpe
 	TextAlignment _horizontalAlignment = TextAlignment.Start;
 	TextAlignment _verticalAlignment = TextAlignment.Center;
 	Thickness _padding = new(12, 8);
+	bool _paddingSet;
+	ImpellerTextFieldKind _fieldKind;
 	bool _showFrame = true;
 	int _caret;
 	int _anchor;
@@ -118,11 +123,59 @@ public class ImpellerTextBoxView : ImpellerView, IImpellerTextInputClient, IImpe
 	public int MaxLength { get => _maxLength; set => _maxLength = value < 0 ? int.MaxValue : value; }
 	public TextAlignment HorizontalTextAlignment { get => _horizontalAlignment; set { _horizontalAlignment = value; TextChanged(); } }
 	public TextAlignment VerticalTextAlignment { get => _verticalAlignment; set => Set(ref _verticalAlignment, value); }
-	public Thickness Padding { get => _padding; set { _padding = value; TextChanged(); InvalidateLayout(); } }
+	/// <summary>
+	/// Where the text sits inside the field. Until it is set, a field showing its frame takes the padding of its frame
+	/// style (<see cref="ImpellerFieldFrameStyle.Padding"/>), else 12 x 8.
+	/// </summary>
+	public Thickness Padding { get => _padding; set { _padding = value; _paddingSet = true; TextChanged(); InvalidateLayout(); } }
+
+	/// <summary>Which field this is, so it takes that field's frame from <see cref="ImpellerControlStyle"/>: an Entry (the default), an Editor or a SearchBar.</summary>
+	public ImpellerTextFieldKind FieldKind { get => _fieldKind; set { _fieldKind = value; TextChanged(); InvalidateLayout(); } }
+
+	/// <summary>The frame this field draws, from the theme's <see cref="ImpellerControlStyle"/>.</summary>
+	ImpellerFieldFrameStyle FrameStyle
+	{
+		get
+		{
+			var controls = ImpellerTheme.Current.Controls;
+			return _fieldKind switch
+			{
+				ImpellerTextFieldKind.Editor => controls.EditorFrame,
+				ImpellerTextFieldKind.SearchBar => controls.SearchBarFrame,
+				_ => controls.EntryFrame,
+			};
+		}
+	}
+
+	// The padding in effect: the app's, else the frame style's (mirrored right to left), else 12 x 8.
+	Thickness EffectivePadding
+	{
+		get
+		{
+			if (_paddingSet || !_showFrame || FrameStyle.Padding is not { } padding)
+				return _padding;
+			return IsRightToLeft ? new Thickness(padding.Right, padding.Top, padding.Left, padding.Bottom) : padding;
+		}
+	}
 	public Keyboard? Keyboard { get; set; }
 
-	/// <summary>Draws the field's own background and outline. Off for a bare text area inside another control.</summary>
-	public bool ShowFrame { get => _showFrame; set => Set(ref _showFrame, value); }
+	/// <summary>
+	/// Draws the field's frame (<see cref="FieldKind"/>'s in <see cref="ImpellerControlStyle"/>), its padding, height and a
+	/// SearchBar's magnifying glass. Off for a bare text area inside another control: no frame, the field's own padding.
+	/// </summary>
+	public bool ShowFrame
+	{
+		get => _showFrame;
+		set
+		{
+			if (_showFrame == value)
+				return;
+			_showFrame = value;
+			// The frame style's padding and height apply only to a framed field.
+			TextChanged();
+			InvalidateLayout();
+		}
+	}
 
 	/// <summary>
 	/// MAUI's CursorPosition: where the selection starts (the caret when nothing is selected), so it round-trips with
@@ -165,6 +218,8 @@ public class ImpellerTextBoxView : ImpellerView, IImpellerTextInputClient, IImpe
 	{
 		base.OnThemeChanged();
 		TextChanged();
+		// The frame style (its padding and height) comes with the theme.
+		InvalidateLayout();
 	}
 
 	void TextChanged()
@@ -187,7 +242,14 @@ public class ImpellerTextBoxView : ImpellerView, IImpellerTextInputClient, IImpe
 		}
 	}
 
-	Rect ContentRect => new(_padding.Left, _padding.Top, Math.Max(0, Width - _padding.HorizontalThickness), Math.Max(0, Height - _padding.VerticalThickness));
+	Rect ContentRect
+	{
+		get
+		{
+			var padding = EffectivePadding;
+			return new(padding.Left, padding.Top, Math.Max(0, Width - padding.HorizontalThickness), Math.Max(0, Height - padding.VerticalThickness));
+		}
+	}
 
 	TextLayout LayoutFor(double width)
 	{
@@ -209,7 +271,8 @@ public class ImpellerTextBoxView : ImpellerView, IImpellerTextInputClient, IImpe
 
 	public override Size Measure(double widthConstraint, double heightConstraint)
 	{
-		var contentWidth = widthConstraint - _padding.HorizontalThickness;
+		var padding = EffectivePadding;
+		var contentWidth = widthConstraint - padding.HorizontalThickness;
 		var text = new TextLayout(DisplayText, Style, new TextLayoutOptions
 		{
 			MaxWidth = _isMultiline ? (float)contentWidth : float.PositiveInfinity,
@@ -218,9 +281,10 @@ public class ImpellerTextBoxView : ImpellerView, IImpellerTextInputClient, IImpe
 		});
 		var placeholder = new TextLayout(_placeholder, Style, new TextLayoutOptions { MaxWidth = _isMultiline ? (float)contentWidth : float.PositiveInfinity, BreakStrategy = TextBreakStrategy.Simple });
 		var oneLine = new TextLayout("Xg", Style, new TextLayoutOptions()).Size.Height;
-		var width = Math.Max(Math.Max(text.Size.Width, placeholder.Size.Width), 100) + _padding.HorizontalThickness + 2;
-		var height = Math.Max(_isMultiline ? Math.Max(text.Size.Height, placeholder.Size.Height) : oneLine, oneLine) + _padding.VerticalThickness;
-		return new Size(width, Math.Max(height, ImpellerTheme.Current.ControlHeight));
+		var width = Math.Max(Math.Max(text.Size.Width, placeholder.Size.Width), 100) + padding.HorizontalThickness + 2;
+		var height = Math.Max(_isMultiline ? Math.Max(text.Size.Height, placeholder.Size.Height) : oneLine, oneLine) + padding.VerticalThickness;
+		var minHeight = _showFrame && FrameStyle.MinHeight > 0 ? FrameStyle.MinHeight : ImpellerTheme.Current.ControlHeight;
+		return new Size(width, Math.Max(height, minHeight));
 	}
 
 	protected override void OnSizeChanged()
@@ -247,30 +311,14 @@ public class ImpellerTextBoxView : ImpellerView, IImpellerTextInputClient, IImpe
 
 	protected override void DrawBackground(ImpellerCanvas canvas)
 	{
-		if (!_showFrame)
-		{
+		var frame = FrameStyle;
+		if (!_showFrame || !frame.FillsField)
 			base.DrawBackground(canvas);
+		if (!_showFrame)
 			return;
-		}
-
-		var theme = ImpellerTheme.Current;
-		var bounds = Bounds;
-		var shape = ImpellerPaints.RoundRect(bounds.Inflate(-0.5, -0.5), theme.CornerRadius);
-		var fill = new RenderPaint { IsAntialias = true, Color = theme.Surface };
-		if (Background is not null && !Background.IsNullOrEmpty())
-			ImpellerPaints.Apply(fill, Background, bounds);
-		canvas.DrawRoundRect(shape, fill);
-
-		var focused = IsFocused;
-		var outline = new RenderPaint
-		{
-			IsAntialias = true,
-			Style = RenderPaintStyle.Stroke,
-			StrokeWidth = focused ? 2 : 1,
-			Color = focused ? theme.Primary : IsPointerOver ? theme.OnSurfaceMuted : theme.Outline,
-		};
-		var ring = ImpellerPaints.RoundRect(bounds.Inflate(focused ? -1 : -0.5, focused ? -1 : -0.5), theme.CornerRadius);
-		canvas.DrawRoundRect(ring, outline);
+		var size = new Size(Width, Height);
+		frame.Draw(canvas, size, Background, active: IsFocused, hovered: IsPointerOver, IsRightToLeft);
+		frame.DrawSearchIcon(canvas, size, IsRightToLeft, IsEffectivelyEnabled ? 1f : ImpellerTheme.Current.DisabledOpacity);
 	}
 
 	protected override void OnDraw(ImpellerCanvas canvas)
@@ -284,7 +332,8 @@ public class ImpellerTextBoxView : ImpellerView, IImpellerTextInputClient, IImpe
 		var boxWidth = (float)content.Width;
 
 		var save = canvas.Save();
-		canvas.ClipRect(new RenderRect((float)content.Left - 1, (float)_padding.Top / 2, (float)content.Right + 1, (float)(Height - _padding.Bottom / 2)));
+		var padding = EffectivePadding;
+		canvas.ClipRect(new RenderRect((float)content.Left - 1, (float)padding.Top / 2, (float)content.Right + 1, (float)(Height - padding.Bottom / 2)));
 
 		if (_text.Length == 0 && _composition.Length == 0 && _placeholder.Length > 0)
 		{
@@ -937,4 +986,15 @@ public class ImpellerTextBoxView : ImpellerView, IImpellerTextInputClient, IImpe
 /// </summary>
 public interface IBrowserClipboard : IImpellerClipboard
 {
+}
+
+/// <summary>Which MAUI field a <see cref="ImpellerTextBoxView"/> draws, choosing its frame in <see cref="ImpellerControlStyle"/>.</summary>
+public enum ImpellerTextFieldKind
+{
+	/// <summary>An Entry (and the prompt dialog's field): <see cref="ImpellerControlStyle.EntryFrame"/>.</summary>
+	Entry,
+	/// <summary>An Editor: <see cref="ImpellerControlStyle.EditorFrame"/>.</summary>
+	Editor,
+	/// <summary>A SearchBar: <see cref="ImpellerControlStyle.SearchBarFrame"/>.</summary>
+	SearchBar,
 }

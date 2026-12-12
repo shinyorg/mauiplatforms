@@ -8,7 +8,7 @@
     Kept native on purpose:
     - Microsoft.Maui.Essentials and Microsoft.Maui.Graphics: Essentials doesn't depend on MAUI's handlers, so its Android
       build (preferences, secure storage, device info, sensors, ...) works under the drawn backend as it is.
-    - SkiaSharp and HarfBuzzSharp: their Android builds load the native libraries packaged in the APK.
+    - HarfBuzzSharp: its Android build loads the native library packaged in the APK.
 
     These are props so an app can change the list in its project file:
 
@@ -72,10 +72,9 @@
   <ItemGroup Condition="'$(MgReadyToRunBackend)' == 'true'">
     <MgReadyToRunAssembly Include="Platform.Maui.Graphics" />
     <MgReadyToRunAssembly Include="Platform.Maui.Graphics.Android" />
-    <MgReadyToRunAssembly Include="SkiaSharp" />
     <MgReadyToRunAssembly Include="HarfBuzzSharp" />
-    <MgReadyToRunAssembly Include="SkiaSharp.HarfBuzz" />
-    <MgReadyToRunAssembly Include="Microsoft.Maui.Graphics.Skia" />
+    <!-- The canvas everything is drawn through (PlatformCanvas over the hardware canvas). -->
+    <MgReadyToRunAssembly Include="Microsoft.Maui.Graphics" />
     <!-- MAUI's portable builds: the code paths the drawn backend takes through them aren't in MAUI's profiles either. -->
     <MgReadyToRunAssembly Include="Microsoft.Maui" />
     <MgReadyToRunAssembly Include="Microsoft.Maui.Controls" />

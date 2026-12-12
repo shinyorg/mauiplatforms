@@ -280,9 +280,12 @@ public class SkiaView
 
 	/// <summary>
 	/// Whether the node's drawing depends on <see cref="IsPointerOver"/> or <see cref="IsPressed"/>: the window repaints
-	/// it when they change. Plain containers (layouts, borders, pages), which every hover enters and leaves, say no.
+	/// it when they change. Only the controls that draw a hover or press state say yes, so the pointer moving across a
+	/// page repaints just the control it enters and the one it leaves (not the labels, layouts and scroll views around
+	/// them). A control that tracks the part under the pointer itself (a stepper's halves, a slider's thumb) says no and
+	/// invalidates when that part changes.
 	/// </summary>
-	protected internal virtual bool DrawsPointerState => true;
+	protected internal virtual bool DrawsPointerState => false;
 
 	/// <summary>True while a press that started on this node is held.</summary>
 	public bool IsPressed { get; internal set; }
@@ -640,6 +643,12 @@ public class SkiaView
 	/// is repainted, since it must not read back the pixels it drew over last frame.
 	/// </summary>
 	protected virtual bool ReadsBackdrop => false;
+
+	/// <summary>
+	/// True for a node that paints the whole window with an opaque fill (the theme backdrop under a full-window modal
+	/// page): the root then draws nothing under it.
+	/// </summary>
+	internal virtual bool CoversWindow => false;
 
 	/// <summary>Window-unit area the node itself painted in the last frame (empty when hidden or not drawn yet).</summary>
 	internal SKRect PaintRect;

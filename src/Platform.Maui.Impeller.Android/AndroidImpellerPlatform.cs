@@ -45,6 +45,8 @@ public abstract class ImpellerActivity : Activity
 
 	protected override void OnCreate(Bundle? savedInstanceState)
 	{
+		// The EGL context is made on a background thread while MAUI builds and lays out the first page (see AndroidGl).
+		AndroidGl.Prepare();
 		base.OnCreate(savedInstanceState);
 		// MAUI's own Android Essentials (kept by the host: they don't depend on MAUI's handlers) track the activity.
 		Microsoft.Maui.ApplicationModel.Platform.Init(this, savedInstanceState);
@@ -214,13 +216,18 @@ public sealed class AndroidImpellerApplication : ImpellerMauiApplication
 	}
 
 	/// <summary>
-	/// What the Impeller core asks of the host: the GL context (made now, so textures can be made before the first
-	/// frame), the system's fonts (Roboto, the platform's sans-serif, for text that sets no family), Android's image
-	/// codecs, and color emoji drawn by Android's text stack.
+	/// What the Impeller core asks of the host: the system's fonts (Roboto, the platform's sans-serif, for text that sets
+	/// no family), Android's image codecs, color emoji drawn by Android's text stack, and snapshots drawn off screen. The
+	/// GL context isn't needed for any of it: it's made when the first window surface (or a snapshot) needs it, the
+	/// EGL side on a background thread meanwhile (AndroidGl.Prepare). Images upload to textures on their first draw.
 	/// </summary>
 	static void ConfigureFonts()
 	{
-		AndroidGl.EnsureContext();
+		ImpellerGraphics.Rasterizer ??= static (picture, width, height) =>
+		{
+			AndroidGl.EnsureContext();
+			return ImpellerGraphics.RasterizeOffscreen(picture, width, height);
+		};
 		ImpellerFonts.DefaultFamily = "sans-serif";
 		ImpellerFonts.Provider ??= new AndroidFontProvider();
 		ImpellerImaging.Codec ??= new AndroidImageCodec();

@@ -62,10 +62,32 @@ public sealed class MgPointerEventArgs : EventArgs
 	/// <summary>Wheel or trackpad scroll, in device-independent units; positive Y scrolls the content up (reveals what is below).</summary>
 	public Vector2 WheelDelta { get; init; }
 
+	/// <summary>
+	/// The wheel event came from a device that scrolls by pixels (a trackpad, a precision touchpad, a touch screen's
+	/// scroll), not by a mouse wheel's notches: it may overscroll.
+	/// </summary>
+	public bool WheelPrecise { get; init; }
+
+	/// <summary>Where a precise scroll is in its gesture, when the host knows (macOS reports it).</summary>
+	public MgWheelPhase WheelPhase { get; init; }
+
 	public bool Handled { get; set; }
 
 	/// <summary>Position of the same event in another node's coordinates.</summary>
 	public Point GetPosition(MgView view) => view.FromRoot(WindowPosition);
+}
+
+/// <summary>The phase of a precise (trackpad) scroll gesture.</summary>
+public enum MgWheelPhase
+{
+	/// <summary>Unknown: the host doesn't report phases (an overscroll springs back once the deltas stop).</summary>
+	None,
+	/// <summary>The fingers are on the trackpad and scrolling (or just touched it).</summary>
+	Changed,
+	/// <summary>The fingers lifted, or the system's momentum ended.</summary>
+	Ended,
+	/// <summary>The system's momentum after the fingers lifted.</summary>
+	Momentum,
 }
 
 public readonly record struct Vector2(double X, double Y)

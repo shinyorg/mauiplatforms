@@ -12,7 +12,7 @@ public sealed unsafe class AppleFontProvider : IMgFontProvider
 {
 	readonly object _gate = new();
 	readonly Dictionary<(string Family, int Weight, bool Italic), Typeface?> _families = new();
-	readonly Dictionary<(string Path, string PostScript), Typeface?> _files = new();
+	readonly Dictionary<(string Path, string Instance), Typeface?> _files = new();
 	readonly Dictionary<(int Codepoint, int Weight, bool Italic), Typeface?> _characters = new();
 
 	/// <summary>The family name of the platform's UI font (San Francisco), for <see cref="MgFonts.DefaultFamily"/>.</summary>
@@ -137,8 +137,8 @@ public sealed unsafe class AppleFontProvider : IMgFontProvider
 	};
 
 	/// <summary>
-	/// The font's file as a typeface. A variable font (San Francisco) comes back at its default instance: the
-	/// renderer draws only that, so text shapes and draws alike and the backend synthesizes a missing bold.
+	/// The font's file as a typeface, at the instance CoreText chose for a variable font (San Francisco's weight and
+	/// optical size): HarfBuzz shapes and AppleCanvas draws at the same coordinates, so ".SFUI-SemiBold" is semibold.
 	/// </summary>
 	Typeface? Load(CTFont font)
 	{
@@ -150,7 +150,9 @@ public sealed unsafe class AppleFontProvider : IMgFontProvider
 		if (descriptor.GetAttribute(CTFontDescriptorAttributeKey.Url) is not NSUrl { Path: { } path })
 			return null;
 		var postScript = font.PostScriptName ?? "";
-		if (_files.TryGetValue((path, postScript), out var cached))
+		var variations = Variations(font);
+		var key = (path, postScript + string.Concat(variations.Select(v => $"|{v.Axis:x}={v.Value}")));
+		if (_files.TryGetValue(key, out var cached))
 			return cached;
 
 		Typeface? result = null;
@@ -159,8 +161,21 @@ public sealed unsafe class AppleFontProvider : IMgFontProvider
 			var bytes = File.ReadAllBytes(path);
 			result = FaceIndex(bytes, postScript) is { } index ? Typeface.FromData(bytes, index) : Typeface.FromData(bytes);
 		}
-		_files[(path, postScript)] = result;
+		if (result is not null && variations.Count > 0)
+			result = result.Clone(variations);
+		_files[key] = result;
 		return result;
+	}
+
+	/// <summary>The variation coordinates of a CoreText font instance (empty for a static font).</summary>
+	static List<TypefaceCoordinate> Variations(CTFont font)
+	{
+		if (font.GetVariation()?.Dictionary is not { } dictionary)
+			return [];
+		return dictionary
+			.Where(entry => entry.Key is NSNumber && entry.Value is NSNumber)
+			.Select(entry => new TypefaceCoordinate(((NSNumber)entry.Key).UInt32Value, ((NSNumber)entry.Value).FloatValue))
+			.ToList();
 	}
 
 	/// <summary>The face of a collection (.ttc) whose PostScript name matches, or null for a single font.</summary>

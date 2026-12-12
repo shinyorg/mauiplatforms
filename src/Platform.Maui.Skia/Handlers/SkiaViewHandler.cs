@@ -55,6 +55,8 @@ public static class SkiaViewHandler
 		["SkiaIsTabStop"] = MapTabOrder,
 		// The drawn frame of a text field or picker (SkiaViewProperties.ShowFrame).
 		["SkiaShowFrame"] = MapShowFrame,
+		// Overscroll of a ScrollView or an items view (CollectionView, CarouselView) (SkiaViewProperties.Bounces).
+		["SkiaBounces"] = MapBounces,
 		[nameof(IView.AutomationId)] = MapAutomationId,
 		[nameof(IView.Shadow)] = MapShadow,
 		[nameof(IView.InputTransparent)] = MapInputTransparent,
@@ -109,6 +111,12 @@ public static class SkiaViewHandler
 	{
 		if (Node(handler) is { } node && view is MauiControls.BindableObject bindable)
 			SkiaViewProperties.ApplyShowFrame(bindable, node);
+	}
+
+	public static void MapBounces(IViewHandler handler, IView view)
+	{
+		if (Node(handler) is { } node && view is MauiControls.BindableObject bindable)
+			SkiaViewProperties.ApplyBounces(bindable, node);
 	}
 
 	static SkiaView? Node(IViewHandler handler) => (handler as ISkiaViewHandler)?.Node;
@@ -316,48 +324,21 @@ public abstract class SkiaViewHandler<TVirtualView, TPlatformView> : ViewHandler
 		base.ConnectHandler(platformView);
 		platformView.VirtualView = VirtualView;
 		if (VirtualView is MauiControls.VisualElement)
-		{
-			platformView.PointerEntered += OnPointerEntered;
-			platformView.PointerExited += OnPointerExited;
 			platformView.FocusChanged += OnNodeFocusChanged;
-		}
+		// The PointerOver visual state comes through the view's gesture manager: MAUI's own PointerGestureRecognizer
+		// for it sets VisualElement.IsPointerOver and changes the state, keeping Selected, Disabled and Focused right.
 		if (VirtualView is MauiControls.View view)
 			_gestures = new SkiaGestureManager(view, platformView);
 	}
 
 	protected override void DisconnectHandler(TPlatformView platformView)
 	{
-		platformView.PointerEntered -= OnPointerEntered;
-		platformView.PointerExited -= OnPointerExited;
 		platformView.FocusChanged -= OnNodeFocusChanged;
 		_gestures?.Dispose();
 		_gestures = null;
 		platformView.VirtualView = null;
 		base.DisconnectHandler(platformView);
 	}
-
-	void OnPointerEntered(object? sender, SkiaPointerEventArgs e)
-	{
-		if (VirtualView is MauiControls.VisualElement { IsEnabled: true } ve && !IsSelected(ve))
-			MauiControls.VisualStateManager.GoToState(ve, MauiControls.VisualStateManager.CommonStates.PointerOver);
-	}
-
-	void OnPointerExited(object? sender, SkiaPointerEventArgs e)
-	{
-		if (VirtualView is MauiControls.VisualElement ve && !IsSelected(ve))
-		{
-			MauiControls.VisualStateManager.GoToState(ve,
-				!ve.IsEnabled ? MauiControls.VisualStateManager.CommonStates.Disabled
-				: ve.IsFocused ? MauiControls.VisualStateManager.CommonStates.Focused
-				: MauiControls.VisualStateManager.CommonStates.Normal);
-		}
-	}
-
-	// A selected item owns its CommonStates state: hovering in and out must not drop it back to Normal.
-	static bool IsSelected(MauiControls.VisualElement ve)
-		=> MauiControls.VisualStateManager.HasVisualStateGroups(ve)
-			&& MauiControls.VisualStateManager.GetVisualStateGroups(ve).Any(g =>
-				g.CurrentState?.Name == MauiControls.VisualStateManager.CommonStates.Selected);
 
 	void OnNodeFocusChanged(object? sender, bool focused)
 	{

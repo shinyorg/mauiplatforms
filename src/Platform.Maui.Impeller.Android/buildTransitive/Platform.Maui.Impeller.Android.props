@@ -8,7 +8,7 @@
     Kept native on purpose:
     - Microsoft.Maui.Essentials and Microsoft.Maui.Graphics: Essentials doesn't depend on MAUI's handlers, so its Android
       build (preferences, secure storage, device info, sensors, ...) works under the drawn backend as it is.
-    - ImpellerSharp and HarfBuzzSharp: their Android builds load the native libraries packaged in the APK.
+    - HarfBuzzSharp: its Android build loads the native library packaged in the APK.
 
     These are props so an app can change the list in its project file:
 
@@ -30,9 +30,6 @@
     <ImpellerPortablePackage Include="Microsoft.Maui.Controls.Xaml" />
     <ImpellerPortablePackage Include="Microsoft.Maui.Controls.Maps" />
     <ImpellerPortablePackage Include="Microsoft.Maui.Maps" />
-    <ImpellerPortablePackage Include="Microsoft.Maui.Graphics.Impeller" />
-    <ImpellerPortablePackage Include="ImpellerSharp.Views.Maui.Core" />
-    <ImpellerPortablePackage Include="ImpellerSharp.Views.Maui.Controls" />
     <!-- Shiny -->
     <ImpellerPortablePackage Include="Shiny.Maui.Shell" />
     <ImpellerPortablePackage Include="Shiny.Maui.Controls" />
@@ -72,10 +69,10 @@
   <ItemGroup Condition="'$(ImpellerReadyToRunBackend)' == 'true'">
     <ImpellerReadyToRunAssembly Include="Platform.Maui.Impeller" />
     <ImpellerReadyToRunAssembly Include="Platform.Maui.Impeller.Android" />
-    <ImpellerReadyToRunAssembly Include="ImpellerSharp" />
+    <!-- The binding: its LibraryImport stubs run while the host makes the GL context during the app builder. -->
+    <ImpellerReadyToRunAssembly Include="Platform.Maui.Impeller.Interop" />
     <ImpellerReadyToRunAssembly Include="HarfBuzzSharp" />
-    <ImpellerReadyToRunAssembly Include="ImpellerSharp.HarfBuzz" />
-    <ImpellerReadyToRunAssembly Include="Microsoft.Maui.Graphics.Impeller" />
+    <ImpellerReadyToRunAssembly Include="Microsoft.Maui.Graphics" />
     <!-- MAUI's portable builds: the code paths the drawn backend takes through them aren't in MAUI's profiles either. -->
     <ImpellerReadyToRunAssembly Include="Microsoft.Maui" />
     <ImpellerReadyToRunAssembly Include="Microsoft.Maui.Controls" />

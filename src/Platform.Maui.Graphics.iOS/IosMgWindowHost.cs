@@ -2,6 +2,7 @@ using CoreAnimation;
 using CoreGraphics;
 using Foundation;
 using Microsoft.Maui.Graphics.Platform;
+using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Graphics;
 using ObjCRuntime;
 using Microsoft.Maui.Platform.MauiGraphics.Apple.Media;
@@ -38,6 +39,8 @@ public sealed class IosMgWindowHost : IMgWindowHost, IMgNativeViews, IMgFullScre
 			sceneDelegate.Host = this;
 		}
 		_keyboardObserver = UIKeyboard.Notifications.ObserveWillChangeFrame(OnKeyboardFrameChanged);
+		ApplyUserTheme();
+		MgTheme.Changed += OnMgThemeChangedForWindow;
 		_window.MakeKeyAndVisible();
 		_controller.BecomeFirstResponder();
 		// Essentials (MAUI's own iOS build) presents its pickers and sheets from the current view controller.
@@ -185,7 +188,31 @@ public sealed class IosMgWindowHost : IMgWindowHost, IMgNativeViews, IMgFullScre
 			CoreFoundation.DispatchQueue.MainQueue.DispatchAsync(() => _root?.RevealTextInput());
 	}
 
-	internal void OnThemeChanged(UITraitCollection traits) => _application.SetSystemTheme(IosTheme.Current(traits));
+	/// <summary>
+	/// The system's light/dark setting may have changed. It is read from the window scene, which the window's
+	/// override (<see cref="ApplyUserTheme"/>) doesn't reach, so a forced app theme isn't taken for the system's.
+	/// </summary>
+	internal void OnThemeChanged() => _application.SetSystemTheme(IosTheme.Current(SystemTraits));
+
+	UITraitCollection SystemTraits => _window.WindowScene?.TraitCollection ?? UIScreen.MainScreen.TraitCollection;
+
+	void OnMgThemeChangedForWindow(object? sender, EventArgs e) => ApplyUserTheme();
+
+	/// <summary>
+	/// Application.UserAppTheme as the window's interface style, as MAUI does on iOS, so the parts UIKit draws (the
+	/// keyboard, context menus, system sheets) follow the app's theme; unspecified follows the system again.
+	/// </summary>
+	void ApplyUserTheme()
+	{
+		var style = MgTheme.UserTheme switch
+		{
+			AppTheme.Light => UIUserInterfaceStyle.Light,
+			AppTheme.Dark => UIUserInterfaceStyle.Dark,
+			_ => UIUserInterfaceStyle.Unspecified,
+		};
+		if (_window.OverrideUserInterfaceStyle != style)
+			_window.OverrideUserInterfaceStyle = style;
+	}
 
 	internal void OnSceneActivated()
 	{
@@ -202,6 +229,7 @@ public sealed class IosMgWindowHost : IMgWindowHost, IMgNativeViews, IMgFullScre
 	internal void OnSceneDisconnected()
 	{
 		_closed = true;
+		MgTheme.Changed -= OnMgThemeChangedForWindow;
 		_keyboardObserver.Dispose();
 		_view.Accessibility?.Dispose();
 		_view.Accessibility = null;
@@ -263,7 +291,7 @@ sealed class MgViewController : UIViewController
 	{
 		base.TraitCollectionDidChange(previousTraitCollection);
 		if (previousTraitCollection is null || previousTraitCollection.UserInterfaceStyle != TraitCollection.UserInterfaceStyle)
-			_host.OnThemeChanged(TraitCollection);
+			_host.OnThemeChanged();
 	}
 #pragma warning restore CA1422
 
@@ -410,6 +438,36 @@ sealed class MgCanvasUIView : UIView
 				MinimumPressDuration = 0.5,
 			};
 			AddGestureRecognizer(longPress);
+		}
+
+		// The iPad pointer (a trackpad or mouse) and a hovering Apple Pencil: hover highlights, the PointerOver visual
+		// state and PointerGestureRecognizer's entered / moved / exited. Touches don't hover.
+		var hover = new UIHoverGestureRecognizer(OnHover);
+		AddGestureRecognizer(hover);
+	}
+
+	// Hover isn't a touch: it has an id of its own (touch ids start at 1).
+	const long HoverPointerId = 0;
+
+	void OnHover(UIHoverGestureRecognizer recognizer)
+	{
+		if (_host.Root is not { } root)
+			return;
+		try
+		{
+			if (recognizer.State is UIGestureRecognizerState.Began or UIGestureRecognizerState.Changed)
+			{
+				var modifiers = OperatingSystem.IsIOSVersionAtLeast(13, 4) || OperatingSystem.IsMacCatalyst()
+					? IosKeys.Modifiers(recognizer.ModifierFlags)
+					: MgKeyModifiers.None;
+				root.OnPointerMoved(HoverPointerId, _host.ToScene(recognizer.LocationInView(this)), MgPointerDevice.Mouse, MgPointerButtons.None, modifiers);
+			}
+			else
+				root.OnPointerExitedWindow();
+		}
+		catch (Exception ex)
+		{
+			MgDiagnostics.ReportUnhandled("hover", ex);
 		}
 	}
 

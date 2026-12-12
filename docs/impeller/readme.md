@@ -12,7 +12,7 @@ Platform.Maui.Skia, which is unchanged. An Impeller app ships no libSkiaSharp.
 | `src/Platform.Maui.Impeller.Apple` | Shared by the Apple hosts: the Metal context, CoreText font matching and fallback, the ImageIO codec, the CoreText emoji rasterizer and AVFoundation media. |
 | `src/Platform.Maui.Impeller.iOS` | The UIKit host: a `UIWindowScene` per window with an `MTKView`, touch and the keyboard, MAUI's iOS Essentials. It bundles `impeller.framework`, and the interop's iOS build imports `@rpath/impeller.framework/impeller`. |
 | `src/Platform.Maui.Impeller.MacOS` (+ `.Essentials`) | The AppKit host: an `MTKView` per window whose drawables Impeller wraps, with input, IME, menus and accessibility, plus macOS Essentials. |
-| `src/Platform.Maui.Impeller.Android` | The Android host: one process-wide EGL context (OpenGL ES 3) with Impeller's GLES context on it and an EGL window surface per activity. Fonts from the NDK's `AFontMatcher` (Android 10+, `fonts.xml` before), images through `BitmapFactory`, color emoji drawn by Android's text stack, and decoder/camera frames copied from their external OES texture into a 2D texture Impeller adopts. |
+| `src/Platform.Maui.Impeller.Android` | The Android host: one process-wide EGL context (OpenGL ES 3) with Impeller's GLES context on it and an EGL window surface per activity. The EGL side is made on a background thread while MAUI builds the first page; Impeller's context is made on the UI thread at the first window surface (its GLES reactor only works on the thread that made it). Fonts from the NDK's `AFontMatcher` (Android 10+, `fonts.xml` before), images through `BitmapFactory`, color emoji drawn by Android's text stack, and decoder/camera frames copied from their external OES texture into a 2D texture Impeller adopts. |
 | `src/Platform.Maui.Impeller.Linux` (+ `.Essentials`) | The GTK 4 host, on Wayland and X11: a `GtkGLArea` asked for an OpenGL ES context (EGL on both). Fonts through fontconfig, images through GdkPixbuf. Noto Color Emoji draws directly. |
 | `src/Platform.Maui.Impeller.Windows` (+ `.Essentials`) | The Win32 host (no Windows App SDK), ported from the Skia Windows host: an HWND per window with an EGL window surface on Google's ANGLE (Direct3D 11, WARP when there is no GPU), Impeller's OpenGL ES backend drawing through a retained surface. Fonts through DirectWrite, images through WIC. |
 | `src/Platform.Maui.Impeller.Web` (+ `.Essentials`) | The browser host: WebGL2, with libimpeller.a linked into `dotnet.native.wasm` (built with .NET's own Emscripten). |
@@ -71,6 +71,7 @@ Then extract the archive into `artifacts/impeller/osx-arm64`.
 (device and simulator frameworks) carry the natives in the `artifacts/impeller` layout under `native/`. Their props
 set `ImpellerNativeRoot`, which the hosts' build targets read, and each host package depends on its native package.
 In this repo the hosts use `artifacts/impeller` directly. `ImpellerNativeDirectory` overrides both.
+`Platform.Maui.Impeller.Native.Web` does the same for the web host (`native/browser-wasm/lib/libimpeller.a`).
 
 ## Running
 
@@ -89,8 +90,30 @@ xcrun simctl install booted samples/SampleImpeller/SampleImpeller.iOS/bin/Debug/
 xcrun simctl launch booted org.shiny.impeller.sample      # SIMCTL_CHILD_IMPELLER_PAGE="Controls" opens a page
 ```
 
+Web (needs the wasm-tools workload; libimpeller.a is linked into `dotnet.native.wasm`, so every build links natively):
+
+```bash
+eng/impeller/fetch-natives.sh browser-wasm
+dotnet publish samples/SampleImpeller/SampleImpeller.Web -c Release -o artifacts/SampleImpeller   # AOT; add -p:RunAOTCompilation=false for a quicker interpreted build
+# serve artifacts/SampleImpeller/wwwroot with any static server
+```
+
+In a git worktree, `artifacts/` is empty: fetch the natives there, symlink the main checkout's
+(`ln -s <main checkout>/artifacts/impeller artifacts/impeller`), or pass `-p:ImpellerArtifacts=<main checkout>/artifacts/impeller`,
+which both the native package project and the web host's targets read (`ImpellerNativeRoot` alone isn't enough
+here: it sets the host's, but the referenced `Platform.Maui.Impeller.Native.Web` project reads `ImpellerArtifacts`).
+A build without libimpeller.a fails (`libimpeller.a wasn't found`). It used to warn and succeed, and because the
+host's targets allow undefined symbols (`WasmAllowUndefinedSymbols`, for a few functions it never calls), the app then exited at startup with
+`missing function: hb_blob_create`, HarfBuzzSharp's first call: the web host has no HarfBuzz of its own.
+HarfBuzzSharp's P/Invokes bind to the HarfBuzz inside libimpeller.a (`native/libHarfBuzzSharp.c` only names the
+`libHarfBuzzSharp` module for .NET's P/Invoke table), so HarfBuzzSharp.NativeAssets.WebAssembly isn't referenced:
+its archive would duplicate every `hb_*` symbol.
+
 Environment variables on the macOS executable:
 - `IMPELLER_PAGE="Page title"`: open a gallery page at launch.
+- `IMPELLER_MODAL=popup` (with `IMPELLER_PAGE="Modal Pages"`): push one of that page's modals when it opens: `popup`
+  (transparent page), `translucent` (50% black page), `dialog`, `full` or `stacked` (SKIA_MODAL and MG_MODAL on the
+  other drawn samples, `?maui-gallery-modal=` on the web heads).
 - `IMPELLER_WINDOW_SHOT=/tmp/w.png`: capture the window after 4 seconds (add `IMPELLER_QUIT=1` to quit afterwards).
 - `IMPELLER_TOUR=/tmp/tour`: open every page, capture each window to a PNG and log backend errors after `[tour] <page>`.
 
@@ -225,8 +248,8 @@ Impeller has its own release process, separate from tvOS/web (`v*`) and Skia (`s
 `impeller-vX.Y.Z` runs only the `impeller-release` job in `.github/workflows/build.yml`. It fetches every platform's
 natives from the impeller-builder release pinned in `eng/impeller/impeller.lock.json`, builds `impeller-release.slnf`
 with `ImpellerReleaseVersion=X.Y.Z`, checks that only `Platform.Maui.Impeller*` packages at that version came out,
-publishes them to nuget.org and creates a GitHub Release. A successful Impeller release also deploys the web gallery
-at `/impeller/` on GitHub Pages. Between releases, builds are `$(ImpellerNextVersion)-<preview label>`.
+publishes them to nuget.org and creates a GitHub Release. The web gallery at `/impeller/` on GitHub Pages is deployed
+separately, by running the Web Samples workflow (`.github/workflows/web-samples.yml`, by hand) from main. Between releases, builds are `$(ImpellerNextVersion)-<preview label>`.
 
 ## Maps
 

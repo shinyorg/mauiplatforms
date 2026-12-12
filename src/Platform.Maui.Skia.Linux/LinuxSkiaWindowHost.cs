@@ -502,9 +502,10 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 		scroll.OnScroll += (controller, args) =>
 		{
 			// Touchpads report pixels (smooth scrolling); mouse wheels report steps.
-			var factor = controller.GetUnit() == Gdk.ScrollUnit.Surface ? 1 : 48;
+			var precise = controller.GetUnit() == Gdk.ScrollUnit.Surface;
+			var factor = precise ? 1 : 48;
 			var delta = new Vector2(args.Dx * factor, args.Dy * factor);
-			return _root?.OnPointerWheel(_pointer, delta, Modifiers(controller.GetCurrentEventState())) ?? false;
+			return _root?.OnPointerWheel(_pointer, delta, Modifiers(controller.GetCurrentEventState()), precise) ?? false;
 		};
 		_surface.AddController(scroll);
 

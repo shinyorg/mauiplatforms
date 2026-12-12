@@ -153,8 +153,8 @@ public static partial class MgWebExports
 		=> Guard("pointer", () => Host?.OnPointer(kind, id, x, y, device, buttons, modifiers) ?? false);
 
 	[JSExport]
-	public static bool OnWheel(double x, double y, double deltaX, double deltaY, int modifiers)
-		=> Guard("wheel", () => Host?.OnWheel(x, y, deltaX, deltaY, (MgKeyModifiers)modifiers) ?? false);
+	public static bool OnWheel(double x, double y, double deltaX, double deltaY, int modifiers, bool precise)
+		=> Guard("wheel", () => Host?.OnWheel(x, y, deltaX, deltaY, (MgKeyModifiers)modifiers, precise) ?? false);
 
 	[JSExport]
 	public static bool OnKey(bool down, string key, string code, int modifiers, bool repeat)

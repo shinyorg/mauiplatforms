@@ -56,6 +56,8 @@ internal sealed class ImpellerGestureManager : IDisposable
 		_node = node;
 		if (_view.GestureRecognizers is INotifyCollectionChanged observable)
 			observable.CollectionChanged += OnGesturesChanged;
+		if (Composite is INotifyCollectionChanged composite)
+			composite.CollectionChanged += OnGesturesChanged;
 		_node.PointerPressed += OnPressed;
 		_node.PointerMoved += OnMoved;
 		_node.PointerReleased += OnReleased;
@@ -72,6 +74,12 @@ internal sealed class ImpellerGestureManager : IDisposable
 
 	IList<IGestureRecognizer> Recognizers => _view.GestureRecognizers;
 
+	/// <summary>
+	/// The app's recognizers plus MAUI's own: a view whose visual states include PointerOver gets a PointerGestureRecognizer
+	/// there that sets VisualElement.IsPointerOver and moves it to (and out of) that state, as on the native backends.
+	/// </summary>
+	IList<IGestureRecognizer> Composite => ((Microsoft.Maui.Controls.Internals.IGestureController)_view).CompositeGestureRecognizers;
+
 	bool HasPressGestures => Recognizers.Any(r => r is TapGestureRecognizer or PanGestureRecognizer or SwipeGestureRecognizer or PinchGestureRecognizer or DragGestureRecognizer);
 
 	/// <summary>
@@ -86,7 +94,8 @@ internal sealed class ImpellerGestureManager : IDisposable
 
 	void Update()
 	{
-		if (Recognizers.Count > 0)
+		// A PointerOver visual state needs the pointer too: the view is hit (and hovered) even without a background.
+		if (Recognizers.Count > 0 || Composite.Any(r => r is PointerGestureRecognizer))
 			_node.HandlesInput = true;
 		var drags = Recognizers.Any(r => r is PanGestureRecognizer or SwipeGestureRecognizer);
 		_node.TakesOverDescendantDrags = drags;
@@ -482,11 +491,14 @@ internal sealed class ImpellerGestureManager : IDisposable
 
 	void SendPointer(PointerKind kind, ImpellerPointerEventArgs e)
 	{
-		var pointers = Recognizers.OfType<PointerGestureRecognizer>().ToList();
+		var pointers = Composite.OfType<PointerGestureRecognizer>().ToList();
 		if (pointers.Count == 0)
 			return;
 		var getPosition = ImpellerGesturePositions.From(e.WindowPosition);
 		var button = e.Buttons.HasFlag(ImpellerPointerButtons.Secondary) ? ButtonsMask.Secondary : ButtonsMask.Primary;
+		// A selected list or flyout item keeps Selected: MAUI's PointerOver recognizer recomputes the state from its
+		// internal IsItemSelected, which the drawn handlers can't set (they go to the Selected state instead).
+		var keepSelected = kind is PointerKind.Entered or PointerKind.Exited && IsInSelectedState(_view);
 		foreach (var pointer in pointers)
 		{
 			switch (kind)
@@ -508,12 +520,20 @@ internal sealed class ImpellerGestureManager : IDisposable
 					break;
 			}
 		}
+		if (keepSelected && !IsInSelectedState(_view))
+			VisualStateManager.GoToState(_view, VisualStateManager.CommonStates.Selected);
 	}
+
+	static bool IsInSelectedState(VisualElement view)
+		=> VisualStateManager.HasVisualStateGroups(view)
+			&& VisualStateManager.GetVisualStateGroups(view).Any(g => g.CurrentState?.Name == VisualStateManager.CommonStates.Selected);
 
 	public void Dispose()
 	{
 		if (_view.GestureRecognizers is INotifyCollectionChanged observable)
 			observable.CollectionChanged -= OnGesturesChanged;
+		if (Composite is INotifyCollectionChanged composite)
+			composite.CollectionChanged -= OnGesturesChanged;
 		_node.PointerPressed -= OnPressed;
 		_node.PointerMoved -= OnMoved;
 		_node.PointerReleased -= OnReleased;

@@ -10,6 +10,9 @@ namespace Microsoft.Maui.Platform.Impeller.Controls;
 /// </summary>
 public class ImpellerPickerFieldView : ImpellerView
 {
+	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
+	protected internal override bool DrawsPointerState => true;
+
 	string _text = "";
 	string _placeholder = "";
 	Color? _textColor;
@@ -56,6 +59,14 @@ public class ImpellerPickerFieldView : ImpellerView
 	public double CharacterSpacing { get => _characterSpacing; set { _characterSpacing = value; Changed(); } }
 	public TextAlignment HorizontalTextAlignment { get => _alignment; set { _alignment = value; Changed(); } }
 
+	bool _showFrame = true;
+
+	/// <summary>
+	/// Draws the field's own background and outline (and its focus ring). Off for a field inside a control that draws
+	/// its own frame (an outlined input layout); apps set it with <see cref="ImpellerViewProperties.ShowFrameProperty"/>.
+	/// </summary>
+	public bool ShowFrame { get => _showFrame; set => Set(ref _showFrame, value); }
+
 	void Changed()
 	{
 		_layout = null;
@@ -92,22 +103,11 @@ public class ImpellerPickerFieldView : ImpellerView
 
 	protected override void DrawBackground(ImpellerCanvas canvas)
 	{
-		var theme = ImpellerTheme.Current;
-		var shape = ImpellerPaints.RoundRect(Bounds.Inflate(-0.5, -0.5), theme.CornerRadius);
-		var fill = new RenderPaint { IsAntialias = true, Color = theme.Surface };
-		if (Background is not null && !Background.IsNullOrEmpty())
-			ImpellerPaints.Apply(fill, Background, Bounds);
-		canvas.DrawRoundRect(shape, fill);
-		var active = IsOpen || IsFocused;
-		var outline = new RenderPaint
-		{
-			IsAntialias = true,
-			Style = RenderPaintStyle.Stroke,
-			StrokeWidth = active ? 2 : 1,
-			Color = active ? theme.Primary : IsPointerOver ? theme.OnSurfaceMuted : theme.Outline,
-		};
-		var ring = ImpellerPaints.RoundRect(Bounds.Inflate(active ? -1 : -0.5, active ? -1 : -0.5), theme.CornerRadius);
-		canvas.DrawRoundRect(ring, outline);
+		var frame = ImpellerTheme.Current.Controls.PickerFrame;
+		if (!_showFrame || !frame.FillsField)
+			base.DrawBackground(canvas);
+		if (_showFrame)
+			frame.Draw(canvas, new Size(Width, Height), Background, active: IsOpen || IsFocused, hovered: IsPointerOver, IsRightToLeft);
 	}
 
 	protected override void OnDraw(ImpellerCanvas canvas)

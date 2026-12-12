@@ -75,7 +75,7 @@
   <!--
     ReadyToRun for the drawn backend. A CoreCLR Release build is composite ReadyToRun, and MAUI makes it partial
     (crossgen2 in partial mode): only the methods named in MAUI's own profiles are precompiled, and those were recorded from
-    MAUI's native Android backend. The drawn backend's code (and ImpellerSharp's) is in none of them, so it was all JIT
+    MAUI's native Android backend. The drawn backend's code (and its binding's) is in none of them, so it was all JIT
     compiled at startup. Each ImpellerReadyToRunAssembly (list and opt-out: Platform.Maui.Impeller.Android.props) gets a profile
     naming every one of its methods, which compiles it in full, like the Android SDK does for the app's main assembly.
   -->

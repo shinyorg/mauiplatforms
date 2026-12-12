@@ -8,7 +8,7 @@
     Kept native on purpose:
     - Microsoft.Maui.Essentials and Microsoft.Maui.Graphics: Essentials doesn't depend on MAUI's handlers, so its iOS
       build (preferences, secure storage, device info, sensors, ...) works under the drawn backend as it is.
-    - ImpellerSharp and HarfBuzzSharp: their iOS builds load the native library linked into the app.
+    - HarfBuzzSharp: its iOS build loads the native library linked into the app.
 
     These are props so an app can change the list in its project file:
 
@@ -30,9 +30,6 @@
     <ImpellerPortablePackage Include="Microsoft.Maui.Controls.Xaml" />
     <ImpellerPortablePackage Include="Microsoft.Maui.Controls.Maps" />
     <ImpellerPortablePackage Include="Microsoft.Maui.Maps" />
-    <ImpellerPortablePackage Include="Microsoft.Maui.Graphics.Impeller" />
-    <ImpellerPortablePackage Include="ImpellerSharp.Views.Maui.Core" />
-    <ImpellerPortablePackage Include="ImpellerSharp.Views.Maui.Controls" />
     <!-- Shiny -->
     <ImpellerPortablePackage Include="Shiny.Maui.Shell" />
     <ImpellerPortablePackage Include="Shiny.Maui.Controls" />

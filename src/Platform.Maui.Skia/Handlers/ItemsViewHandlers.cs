@@ -120,12 +120,23 @@ public class SkiaItemContainer : SkiaView
 		if (!DrawsHighlight || !IsSelectable)
 			return;
 		var theme = SkiaTheme.Current;
-		var alpha = _isSelected ? 1.0 : IsPointerOver ? 0.4 : 0;
-		if (alpha <= 0)
-			return;
-		using var paint = new SKPaint { IsAntialias = true, Color = theme.PrimaryContainer.WithOpacity(alpha) };
-		canvas.DrawRect(Bounds.ToSKRect(), paint);
+		using var paint = new SKPaint { IsAntialias = true };
+		if (_isSelected)
+		{
+			paint.Color = theme.PrimaryContainer;
+			canvas.DrawRect(Bounds.ToSKRect(), paint);
+		}
+		// The state layer of a selectable item under the pointer or the press (as a native list row highlights).
+		var state = SkiaControlChrome.StateLayer(this);
+		if (state > 0)
+		{
+			paint.Color = theme.OnSurface.WithOpacity(state);
+			canvas.DrawRect(Bounds.ToSKRect(), paint);
+		}
 	}
+
+	// Only a selectable item with the default highlight shows hover and press.
+	protected internal override bool DrawsPointerState => DrawsHighlight && IsSelectable;
 
 	protected override void OnPointerPressed(SkiaPointerEventArgs e)
 	{
