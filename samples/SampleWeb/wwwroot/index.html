@@ -54,6 +54,7 @@
         }
         #backend-switch .renderers > a:hover { background: rgba(255, 255, 255, .14); }
         #backend-switch small { font-size: 10px; font-weight: 500; opacity: .72; }
+        #backend-switch small.nuget { font: 500 9px/1.15 ui-monospace, SFMono-Regular, Menlo, monospace; opacity: .6; }
         #backend-switch .renderers > span[aria-current="page"] { background: #9B87FF; color: #120F1E; }
         #backend-switch .brand {
             display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 14px;
@@ -101,13 +102,30 @@
         </div>
         <div class="renderers" role="group" aria-label="The same gallery, rendered with">
             <span class="label">Rendered with</span>
-            <span aria-current="page" title="The MAUI gallery rendered as HTML elements (Platform.Maui.Web)">DOM<small>HTML elements</small></span>
-            <a href="skia/" title="The MAUI gallery drawn by Skia on WebGPU (Platform.Maui.Skia.Web)">Skia<small>WebGPU</small></a>
-            <a href="graphics/" title="The MAUI gallery drawn through Microsoft.Maui.Graphics on Canvas 2D (Platform.Maui.Graphics.Web)">Graphics<small>Canvas 2D</small></a>
-            <a href="impeller/" title="The MAUI gallery drawn by Flutter's Impeller on WebGL2 (Platform.Maui.Impeller.Web)">Impeller<small>WebGL2</small></a>
+            <span aria-current="page" data-nuget="Platform.Maui.Web" title="The MAUI gallery rendered as HTML elements (Platform.Maui.Web)">DOM<small>HTML elements</small></span>
+            <a href="skia/" data-nuget="Platform.Maui.Skia.Web" title="The MAUI gallery drawn by Skia on WebGPU (Platform.Maui.Skia.Web)">Skia<small>WebGPU</small></a>
+            <a href="graphics/" data-nuget="Platform.Maui.Graphics.Web" title="The MAUI gallery drawn through Microsoft.Maui.Graphics on Canvas 2D (Platform.Maui.Graphics.Web)">Graphics<small>Canvas 2D</small></a>
+            <a href="impeller/" data-nuget="Platform.Maui.Impeller.Web" title="The MAUI gallery drawn by Flutter's Impeller on WebGL2 (Platform.Maui.Impeller.Web)">Impeller<small>WebGL2</small></a>
         </div>
         <a class="runner" href="runner/" title="Run your own MAUI app's Android APK or iOS IPA in the browser">▶ Try your APK/IPA<small>MAUI Web Runner</small></a>
     </nav>
     <div id="maui-loading">Starting .NET…</div>
+    <script>
+        // Each renderer tab shows the newest version of its package on nuget.org (the flat container answers any origin).
+        for (const tab of document.querySelectorAll('#backend-switch [data-nuget]')) {
+            fetch(`https://api.nuget.org/v3-flatcontainer/${tab.dataset.nuget.toLowerCase()}/index.json`)
+                .then(response => response.ok ? response.json() : null)
+                .then(index => {
+                    const version = index?.versions?.at(-1);
+                    if (!version) return;
+                    const label = document.createElement('small');
+                    label.className = 'nuget';
+                    label.textContent = `v${version}`;
+                    tab.append(label);
+                    tab.title += ` · ${tab.dataset.nuget} ${version} on NuGet`;
+                })
+                .catch(() => { });
+        }
+    </script>
 </body>
 </html>
