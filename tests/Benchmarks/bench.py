@@ -163,7 +163,7 @@ class IosSim:
             os.remove(out)
         run(["xcrun", "simctl", "terminate", self.udid, BUNDLE[head]], check=False, quiet=True)
         time.sleep(1.5)
-        env = dict(os.environ, SIMCTL_CHILD_BENCH_EXIT="1", SIMCTL_CHILD_BENCH_OUT=out, SIMCTL_CHILD_BENCH_MODE=mode)
+        env = dict(os.environ, SIMCTL_CHILD_BENCH_EXIT="1", SIMCTL_CHILD_BENCH_OUT=out, SIMCTL_CHILD_BENCH_MODE=mode, **{"SIMCTL_CHILD_" + k: v for k, v in EXTRA_ENV.items()})
         run(["xcrun", "simctl", "launch", self.udid, BUNDLE[head]], env=env, quiet=True)
         result = wait_file(out, 120 if mode == "full" else 45)
         run(["xcrun", "simctl", "terminate", self.udid, BUNDLE[head]], check=False, quiet=True)
@@ -237,13 +237,16 @@ class Android:
         self.adb("shell", "am", "force-stop", BUNDLE[head], quiet=True)
         time.sleep(1.5)
         self.adb("logcat", "-c", check=False, quiet=True)
-        p = self.adb("shell", "am", "start", "-W", "-n", f"{BUNDLE[head]}/bench.MainActivity", "--es", "BENCH_EXIT", "1", "--es", "BENCH_MODE", mode, quiet=True, timeout=120)
+        extras = [x for k, v in EXTRA_ENV.items() for x in ("--es", k, v)]
+        p = self.adb("shell", "am", "start", "-W", "-n", f"{BUNDLE[head]}/bench.MainActivity", "--es", "BENCH_EXIT", "1", "--es", "BENCH_MODE", mode, *extras, quiet=True, timeout=120)
         total = re.search(r"TotalTime:\s*(\d+)", p.stdout)
         end = time.time() + (120 if mode == "full" else 45)
         result = None
         while time.time() < end and result is None:
             out = self.adb("logcat", "-d", "-v", "raw", check=False, quiet=True).stdout
             hit = [l for l in out.splitlines() if "[bench-result] " in l]
+            if hit and os.environ.get("BENCH_LOGCAT_GREP"):
+                log("\n".join(l for l in out.splitlines() if os.environ["BENCH_LOGCAT_GREP"] in l))
             if hit:
                 result = json.loads(hit[-1].split("[bench-result] ", 1)[1])
             else:
@@ -275,7 +278,7 @@ class Mac:
         out = os.path.join(work, f"out-{head}.json")
         if os.path.exists(out):
             os.remove(out)
-        env = dict(os.environ, BENCH_EXIT="1", BENCH_OUT=out, BENCH_MODE=mode)
+        env = dict(os.environ, BENCH_EXIT="1", BENCH_OUT=out, BENCH_MODE=mode, **EXTRA_ENV)
         p = subprocess.Popen([exe], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         result = wait_file(out, 120 if mode == "full" else 45)
         try:
@@ -338,6 +341,9 @@ def full_runs(target, head, record, a, work):
             log(f"{head}: full {r + 1}: nav {res.get('nav', {}).get('median')} scroll p95 {res.get('scroll', {}).get('p95')} list p95 {res.get('collection', {}).get('p95')}")
 
 
+EXTRA_ENV = {}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--platform", required=True, choices=["ios-sim", "android", "macos", "web"])
@@ -349,7 +355,10 @@ def main():
     ap.add_argument("--device", default=None, help="Android: an adb serial instead of the bench emulator")
     ap.add_argument("--no-build", action="store_true", help="reuse the last build (paths in the results)")
     ap.add_argument("--full-only", action="store_true", help="only the full runs, kept with the saved startup runs of each head")
+    ap.add_argument("--env", action="append", default=[], metavar="NAME=VALUE",
+                    help="a backend switch for the app (SKIA_PICTURE_CACHE=0, ...); repeat for more (not on the web)")
     a = ap.parse_args()
+    EXTRA_ENV.update(e.split("=", 1) for e in a.env)
 
     heads = (a.heads or ("dom,skia,impeller,graphics" if a.platform == "web" else "native,skia,impeller,graphics")).split(",")
     out_dir = os.path.join(a.out, a.platform)
