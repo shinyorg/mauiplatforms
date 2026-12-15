@@ -9,7 +9,7 @@ namespace Microsoft.Maui.Platform.Drawn.Impeller;
 /// Hosts a <see cref="DrawnRenderer"/> in the Skia tree: every <see cref="DrawnView"/> and every view type registered
 /// with <c>AddDrawnRenderer</c>. The backend's view mapper still applies the view's common properties to the node.
 /// </summary>
-public sealed class ImpellerDrawnHandler : ImpellerViewHandler<IView, ImpellerDrawnNode>, IDrawnAdapterHandler
+public sealed class ImpellerDrawnHandler : ImpellerViewHandler<IView, ImpellerDrawnNode>, IDrawnAdapterHandler, IImpellerDrawnOwner
 {
 	DrawnRenderer? _renderer;
 
@@ -78,13 +78,13 @@ public sealed class ImpellerDrawnHandler : ImpellerViewHandler<IView, ImpellerDr
 		}
 	}
 
-	internal void InvalidateDrawnMeasure()
+	void IImpellerDrawnOwner.InvalidateDrawnMeasure()
 	{
 		InvalidateNativeMeasure();
 		(VirtualView as IView)?.InvalidateMeasure();
 	}
 
-	internal ImpellerView ToContentNode(IView content) => ToPlatform(content);
+	ImpellerView IImpellerDrawnOwner.ToContentNode(IView content) => ToPlatform(content);
 }
 
 /// <summary>The backend's content view handler with a <see cref="DrawnDecorator"/> drawing around the view.</summary>

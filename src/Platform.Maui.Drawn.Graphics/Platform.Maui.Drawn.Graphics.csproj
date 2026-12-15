@@ -8,7 +8,10 @@
     <PropertyGroup>
         <TargetFramework>$(BaseTargetFramework)</TargetFramework>
         <RootNamespace>Microsoft.Maui.Platform.Drawn.Graphics</RootNamespace>
-        <IsPackable>false</IsPackable>
+        <PackageId>Platform.Maui.Drawn.Graphics</PackageId>
+        <PackageVersion>$(DrawnPackageVersion)</PackageVersion>
+        <Description>The Microsoft.Maui.Graphics backend's adapter for Platform.Maui.Drawn: hosts drawn controls, renderers and decorators in Platform.Maui.Graphics' scene (UseDrawnGraphics).</Description>
+        <PackageTags>$(PackageTags) drawn controls maui-graphics</PackageTags>
         <IsTrimmable>true</IsTrimmable>
     </PropertyGroup>
 

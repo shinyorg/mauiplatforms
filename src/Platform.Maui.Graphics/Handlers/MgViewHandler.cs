@@ -119,7 +119,51 @@ public static class MgViewHandler
 			MgViewProperties.ApplyBounces(bindable, node);
 	}
 
-	static MgView? Node(IViewHandler handler) => (handler as IMgViewHandler)?.Node;
+	// A handler of another type (a library's own, implementing an interface its control casts its Handler to) hosts
+	// one of this backend's nodes as its platform view: see ConnectNode.
+	static MgView? Node(IViewHandler handler) => (handler as IMgViewHandler)?.Node ?? handler.PlatformView as MgView;
+
+	/// <summary>
+	/// Wires <paramref name="node"/> to <paramref name="view"/> as this backend's own handlers do (the node's view, focus,
+	/// gesture recognizers), for a handler that isn't one of them but hosts one of its nodes as its platform view and
+	/// chains <see cref="ViewMapper"/>. Dispose the result when the handler disconnects.
+	/// </summary>
+	public static IDisposable ConnectNode(IView view, MgView node)
+	{
+		node.VirtualView = view;
+		return new NodeConnection(view, node);
+	}
+
+	sealed class NodeConnection : IDisposable
+	{
+		readonly IView _view;
+		readonly MgView _node;
+		MgGestureManager? _gestures;
+
+		public NodeConnection(IView view, MgView node)
+		{
+			_view = view;
+			_node = node;
+			if (view is MauiControls.VisualElement)
+				node.FocusChanged += OnFocusChanged;
+			if (view is MauiControls.View controlsView)
+				_gestures = new MgGestureManager(controlsView, node);
+		}
+
+		void OnFocusChanged(object? sender, bool focused)
+		{
+			if (_view.IsFocused != focused)
+				_view.IsFocused = focused;
+		}
+
+		public void Dispose()
+		{
+			_node.FocusChanged -= OnFocusChanged;
+			_gestures?.Dispose();
+			_gestures = null;
+			_node.VirtualView = null;
+		}
+	}
 
 	public static void MapBackground(IViewHandler handler, IView view)
 	{

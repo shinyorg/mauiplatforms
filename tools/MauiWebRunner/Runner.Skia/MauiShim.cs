@@ -7,6 +7,7 @@ using Microsoft.Maui.Platform.Skia.Maps;
 using Microsoft.Maui.Platform.Skia.SkiaSharpViews;
 using Microsoft.Maui.Platform.Skia.Web;
 using Shiny;
+using Microsoft.Maui.Platform.Drawn.Skia;
 
 namespace MauiApkRunner;
 
@@ -24,10 +25,10 @@ public static class MauiShim
 	[
 		new("SkiaSharp.Views.Maui.Controls", "UseSkiaSharpSkia()", b => b.UseSkiaSharpSkia()),
 		new("Microsoft.Maui.Controls.Maps", "UseMauiMapsSkia()", b => b.UseMauiMapsSkia()),
-		new("Shiny.Maui.Controls", "UseShinyControlsSkia().UseShinyControlsSkiaHandlers().UseShinyControlsSkiaWeb()",
-			b => b.UseShinyControlsSkia().UseShinyControlsSkiaHandlers().UseShinyControlsSkiaWeb()),
-		new("Shiny.Maui.Controls.Camera", "UseShinyCameraSkia()", b => b.UseShinyCameraSkia()),
-		new("Shiny.Maui.Controls.MediaElement", "UseShinyMediaElementSkia()", b => b.UseShinyMediaElementSkia()),
+		new("Shiny.Maui.Controls", "UseDrawnSkia().UseShinyControlsDrawn()",
+			b => b.UseDrawnSkia().UseShinyControlsDrawn()),
+		new("Shiny.Maui.Controls.Camera", "UseShinyCameraDrawn()", b => b.UseShinyCameraDrawn()),
+		new("Shiny.Maui.Controls.MediaElement", "UseShinyMediaElementDrawn()", b => b.UseShinyMediaElementDrawn()),
 	];
 
 	public static MauiAppBuilder UseMauiApp<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TApp>(

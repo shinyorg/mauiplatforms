@@ -10,8 +10,10 @@
     <PropertyGroup>
         <TargetFramework>$(BaseTargetFramework)</TargetFramework>
         <RootNamespace>Microsoft.Maui.Platform.Drawn</RootNamespace>
-        <!-- Off NuGet until it is decided otherwise. -->
-        <IsPackable>false</IsPackable>
+        <PackageId>Platform.Maui.Drawn</PackageId>
+        <PackageVersion>$(DrawnPackageVersion)</PackageVersion>
+        <Description>Write a .NET MAUI control once and draw it on every drawn backend (Skia, Impeller, Microsoft.Maui.Graphics) and on stock .NET MAUI: DrawnView, DrawnRenderer and DrawnDecorator over Microsoft.Maui.Graphics' ICanvas, with pointer, keyboard, focus and screen reader support. Add the adapter for your backend.</Description>
+        <PackageTags>$(PackageTags) drawn controls canvas</PackageTags>
         <IsTrimmable>true</IsTrimmable>
     </PropertyGroup>
 

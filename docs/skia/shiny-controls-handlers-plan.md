@@ -6,12 +6,12 @@ draws. What the backend adds:
 
 | Piece | Where | How |
 |---|---|---|
-| Keyboard shortcuts (`KeyboardShortcuts.Shortcuts`, the Keyboard Shortcuts page, Ribbon/editor accelerators) | `Shiny.Maui.Controls.Skia/SkiaKeyboardShortcuts.cs` | Feeds every window's keys from `SkiaRoot.PreviewKeyDown/Up` to `KeyboardShortcutManager.Process` (`UnsafeAccessor`). |
-| Borderless text fields (TextEntry, TagEntry, AutoComplete, TableView EntryCell, quick-entry box) | `Shiny.Maui.Controls.Skia/SkiaBorderlessFields.cs` | Sets the package's `BorderlessEntryPolish.Handler` hook (`UnsafeAccessor`) and turns the drawn field frame off. |
-| Window file drop (File Drop page) | `Shiny.Maui.Controls.Skia.Web/SkiaWebFileDropService.cs` | `IFileDropService` over the document's drag events. |
-| Office File menu (open, save, export, print, recent files) | `Shiny.Maui.Controls.Skia.Web/SkiaWebOfficeDocumentStore.cs` | `IOfficeDocumentStore` over the browser's file dialogs and downloads. |
+| Keyboard shortcuts (`KeyboardShortcuts.Shortcuts`, the Keyboard Shortcuts page, Ribbon/editor accelerators) | `Shiny.Maui.Controls.Drawn/DrawnKeyboardShortcuts.cs` | Feeds every window's keys from `SkiaRoot.PreviewKeyDown/Up` to `KeyboardShortcutManager.Process` (`UnsafeAccessor`). |
+| Borderless text fields (TextEntry, TagEntry, AutoComplete, TableView EntryCell, quick-entry box) | `Shiny.Maui.Controls.Drawn/BorderlessFields.cs` | Sets the package's `BorderlessEntryPolish.Handler` hook (`UnsafeAccessor`) and turns the drawn field frame off. |
+| Window file drop (File Drop page) | `Shiny.Maui.Controls.Drawn/Browser/BrowserFileDropService.cs` | `IFileDropService` over the document's drag events. |
+| Office File menu (open, save, export, print, recent files) | `Shiny.Maui.Controls.Office.Skia/Browser/BrowserOfficeDocumentStore.cs` | `IOfficeDocumentStore` over the browser's file dialogs and downloads. |
 | Pinch, drag and drop (Zoom & Pan, Image Viewer, Kanban, TableView drag sort) | `Platform.Maui.Skia/Platform/SkiaGestureManager.cs`, `SkiaDragDrop.cs` | Backend support for MAUI's `PinchGestureRecognizer`, `DragGestureRecognizer` and `DropGestureRecognizer`. |
-| The handlers below | `Shiny.Maui.Controls.Skia.Handlers` | `UseShinyControlsSkiaHandlers()`, after `UseShinyControlsSkia()` and `UseShinyOfficeSkia()`. |
+| The handlers below | `Shiny.Maui.Controls.Drawn`; the Office and Spreadsheet keyboard in `Shiny.Maui.Controls.Office.Skia` | `UseShinyControlsDrawn()` and `UseShinyOfficeSkia()`. |
 
 > **2026-12-14:** everything below except the Office and Spreadsheet keyboard moved to `Shiny.Maui.Controls.Drawn`,
 > written once on the drawn controls layer for Skia, Impeller and Maui.Graphics. See [../drawn/readme.md](../drawn/readme.md).

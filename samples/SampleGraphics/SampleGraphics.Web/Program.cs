@@ -22,9 +22,7 @@ public class SampleApp : WebMgApplication
 		builder
 			.UseMauiAppMgWeb(_ => new App())
 			.UseWebEssentials()
-			.ConfigureSampleGraphics()
-			// The Shiny Controls tab's browser pieces: window file drop and the Office editors' File menu.
-			.UseShinyControlsMgWeb();
+			.ConfigureSampleGraphics();
 		return builder.Build();
 	}
 

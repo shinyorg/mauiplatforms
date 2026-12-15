@@ -6,6 +6,7 @@ using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.MauiGraphics.Maps;
 using Microsoft.Maui.Platform.MauiGraphics.Web;
 using Shiny;
+using Microsoft.Maui.Platform.Drawn.Graphics;
 
 namespace MauiApkRunner;
 
@@ -22,10 +23,10 @@ public static class MauiShim
 	static readonly Companion[] Companions =
 	[
 		new("Microsoft.Maui.Controls.Maps", "UseMauiMapsMg()", b => b.UseMauiMapsMg()),
-		new("Shiny.Maui.Controls", "UseShinyControlsMg().UseShinyControlsMgWeb()",
-			b => b.UseShinyControlsMg().UseShinyControlsMgWeb()),
-		new("Shiny.Maui.Controls.Camera", "UseShinyCameraMg()", b => b.UseShinyCameraMg()),
-		new("Shiny.Maui.Controls.MediaElement", "UseShinyMediaElementMg()", b => b.UseShinyMediaElementMg()),
+		new("Shiny.Maui.Controls", "UseDrawnGraphics().UseShinyControlsDrawn()",
+			b => b.UseDrawnGraphics().UseShinyControlsDrawn()),
+		new("Shiny.Maui.Controls.Camera", "UseShinyCameraDrawn()", b => b.UseShinyCameraDrawn()),
+		new("Shiny.Maui.Controls.MediaElement", "UseShinyMediaElementDrawn()", b => b.UseShinyMediaElementDrawn()),
 	];
 
 	public static MauiAppBuilder UseMauiApp<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TApp>(

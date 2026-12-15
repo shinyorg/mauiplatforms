@@ -9,7 +9,7 @@ namespace Microsoft.Maui.Platform.Drawn.Graphics;
 /// Hosts a <see cref="DrawnRenderer"/> in the Skia tree: every <see cref="DrawnView"/> and every view type registered
 /// with <c>AddDrawnRenderer</c>. The backend's view mapper still applies the view's common properties to the node.
 /// </summary>
-public sealed class MgDrawnHandler : MgViewHandler<IView, MgDrawnNode>, IDrawnAdapterHandler
+public sealed class MgDrawnHandler : MgViewHandler<IView, MgDrawnNode>, IDrawnAdapterHandler, IMgDrawnOwner
 {
 	DrawnRenderer? _renderer;
 
@@ -78,13 +78,13 @@ public sealed class MgDrawnHandler : MgViewHandler<IView, MgDrawnNode>, IDrawnAd
 		}
 	}
 
-	internal void InvalidateDrawnMeasure()
+	void IMgDrawnOwner.InvalidateDrawnMeasure()
 	{
 		InvalidateNativeMeasure();
 		(VirtualView as IView)?.InvalidateMeasure();
 	}
 
-	internal MgView ToContentNode(IView content) => ToPlatform(content);
+	MgView IMgDrawnOwner.ToContentNode(IView content) => ToPlatform(content);
 }
 
 /// <summary>The backend's content view handler with a <see cref="DrawnDecorator"/> drawing around the view.</summary>

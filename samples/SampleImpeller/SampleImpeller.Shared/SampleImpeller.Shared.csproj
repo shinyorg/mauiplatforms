@@ -31,7 +31,7 @@
     <!-- The Shiny Controls tab: the packages the MAUI web sample uses. -->
     <ItemGroup>
         <PackageReference Include="Shiny.Maui.Controls" Version="$(ShinyControlsVersion)" />
-        <!-- CameraView, MediaElement and VideoText, drawn by Shiny.Maui.Controls.Camera.Impeller / .MediaElement.Impeller. -->
+        <!-- CameraView, MediaElement and VideoText, drawn by Shiny.Maui.Controls.Camera.Drawn / .MediaElement.Drawn. -->
         <PackageReference Include="Shiny.Maui.Controls.Camera" Version="$(ShinyControlsVersion)" />
         <!-- The CameraView page's barcode scanner: ZXing on the luminance frames the backend reads back. -->
         <PackageReference Include="Shiny.Maui.Controls.Analysis.Barcode" Version="$(ShinyControlsVersion)" />
@@ -61,10 +61,11 @@
         <!-- MAUI's Map, drawn from OpenStreetMap / Esri tiles. -->
         <ProjectReference Include="..\..\..\src\Platform.Maui.Impeller.Maps\Platform.Maui.Impeller.Maps.csproj" />
         <!-- The Shiny controls on the drawn controls layer (Shiny.Maui.Controls.Drawn over Platform.Maui.Drawn). -->
-        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Impeller\Shiny.Maui.Controls.Impeller.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Drawn.Impeller\Platform.Maui.Drawn.Impeller.csproj" />
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Drawn\Shiny.Maui.Controls.Drawn.csproj" />
         <!-- MediaElement and VideoText: video frames drawn as textures in the scene, players from the host. -->
-        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.MediaElement.Impeller\Shiny.Maui.Controls.MediaElement.Impeller.csproj" />
-        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Camera.Impeller\Shiny.Maui.Controls.Camera.Impeller.csproj" />
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.MediaElement.Drawn\Shiny.Maui.Controls.MediaElement.Drawn.csproj" />
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Camera.Drawn\Shiny.Maui.Controls.Camera.Drawn.csproj" />
     </ItemGroup>
 
     <!-- ZERO reflection: an absolute rule for the Impeller backend, enforced at build time (see NoReflection.props for samples). -->

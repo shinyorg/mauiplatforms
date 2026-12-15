@@ -31,10 +31,8 @@
       "src\\Platform.Maui.Drawn\\Platform.Maui.Drawn.csproj",
       "src\\Platform.Maui.Drawn.Impeller\\Platform.Maui.Drawn.Impeller.csproj",
       "src\\Shiny.Maui.Controls.Drawn\\Shiny.Maui.Controls.Drawn.csproj",
-      "src\\Shiny.Maui.Controls.Impeller\\Shiny.Maui.Controls.Impeller.csproj",
-      "src\\Shiny.Maui.Controls.Impeller.Web\\Shiny.Maui.Controls.Impeller.Web.csproj",
-      "src\\Shiny.Maui.Controls.Camera.Impeller\\Shiny.Maui.Controls.Camera.Impeller.csproj",
-      "src\\Shiny.Maui.Controls.MediaElement.Impeller\\Shiny.Maui.Controls.MediaElement.Impeller.csproj",
+      "src\\Shiny.Maui.Controls.Camera.Drawn\\Shiny.Maui.Controls.Camera.Drawn.csproj",
+      "src\\Shiny.Maui.Controls.MediaElement.Drawn\\Shiny.Maui.Controls.MediaElement.Drawn.csproj",
       "tests\\Platform.Maui.Impeller.Tests\\Platform.Maui.Impeller.Tests.csproj"
     ]
   }

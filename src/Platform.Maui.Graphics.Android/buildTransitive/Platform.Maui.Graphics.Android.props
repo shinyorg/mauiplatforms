@@ -47,7 +47,7 @@
     <MgPortablePackage Include="Shiny.Maui.Controls.Office" />
     <MgPortablePackage Include="Shiny.Gamepad" />
     <!-- Their net11.0-android builds bring native handlers (Media3, CameraX); the portable builds go through the
-         backend's Mg adapters (Shiny.Maui.Controls.Camera.Graphics / .MediaElement.Mg) and the host's AndroidMediaPlatform. -->
+         drawn adapters (Shiny.Maui.Controls.Camera.Drawn / .MediaElement.Drawn) and the host's AndroidMediaPlatform. -->
     <MgPortablePackage Include="Shiny.Maui.Controls.Camera" />
     <MgPortablePackage Include="Shiny.Maui.Controls.MediaElement" />
     <MgPortablePackage Include="Shiny.Maui.Controls.Analysis" />

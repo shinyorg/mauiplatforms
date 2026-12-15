@@ -45,11 +45,10 @@
     <ItemGroup>
         <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Skia.SkiaSharp\Platform.Maui.Skia.SkiaSharp.csproj" />
         <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Skia.Maps\Platform.Maui.Skia.Maps.csproj" />
-        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Skia\Shiny.Maui.Controls.Skia.csproj" />
-        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Skia.Handlers\Shiny.Maui.Controls.Skia.Handlers.csproj" />
-        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Skia.Web\Shiny.Maui.Controls.Skia.Web.csproj" />
-        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Camera.Skia\Shiny.Maui.Controls.Camera.Skia.csproj" />
-        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.MediaElement.Skia\Shiny.Maui.Controls.MediaElement.Skia.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Drawn.Skia\Platform.Maui.Drawn.Skia.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Drawn\Shiny.Maui.Controls.Drawn.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Camera.Drawn\Shiny.Maui.Controls.Camera.Drawn.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.MediaElement.Drawn\Shiny.Maui.Controls.MediaElement.Drawn.csproj" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Shiny.Maui.Shell" Version="8.0.1" />

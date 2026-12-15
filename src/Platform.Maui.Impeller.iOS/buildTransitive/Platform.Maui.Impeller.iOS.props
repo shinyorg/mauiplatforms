@@ -43,7 +43,7 @@
     <ImpellerPortablePackage Include="Shiny.Maui.Controls.Markdown" />
     <ImpellerPortablePackage Include="Shiny.Maui.Controls.Office" />
     <!-- Their iOS builds carry AVFoundation UIView handlers for MAUI's UIKit backend; the portable builds take the
-         backend's Impeller adapters (Shiny.Maui.Controls.Camera.Impeller / .MediaElement.Impeller). -->
+         drawn adapters (Shiny.Maui.Controls.Camera.Drawn / .MediaElement.Drawn). -->
     <ImpellerPortablePackage Include="Shiny.Maui.Controls.Camera" />
     <ImpellerPortablePackage Include="Shiny.Maui.Controls.MediaElement" />
     <ImpellerPortablePackage Include="Shiny.Maui.Controls.Analysis" />

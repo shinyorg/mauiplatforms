@@ -15,7 +15,9 @@
 # - Pushing a tag impeller-vX.Y.Z (e.g. impeller-v0.1.0-beta.1) runs only the impeller-release job: it publishes the
 #   Impeller-drawn backend's packages (Platform.Maui.Impeller*, impeller-release.slnf) at exactly X.Y.Z, with the native
 #   packages made from the shinyorg/impeller-natives release pinned in eng/impeller/impeller.lock.json, and nothing else.
-# NextVersion, SkiaNextVersion, MgNextVersion and ImpellerNextVersion live in Directory.Build.props.
+# - Pushing a tag drawn-vX.Y.Z (e.g. drawn-v0.1.0-beta.1) runs only the drawn-release job: it publishes the drawn
+#   controls layer (Platform.Maui.Drawn*, Shiny.Maui.Controls.Drawn, drawn.slnf) at exactly X.Y.Z, on the backends' newest released versions.
+# NextVersion, SkiaNextVersion, MgNextVersion, ImpellerNextVersion and DrawnNextVersion live in Directory.Build.props.
 
 on:
   workflow_dispatch:
@@ -29,6 +31,7 @@ on:
     - 'skia-v*'
     - 'mg-v*'
     - 'impeller-v*'
+    - 'drawn-v*'
   pull_request:
     branches:
     - 'v*'
@@ -40,9 +43,9 @@ concurrency:
 
 jobs:
   build:
-    # A skia-v, mg-v or impeller-v tag is that backend's packages' release alone (skia-release, mg-release and
-    # impeller-release below).
-    if: ${{ !startsWith(github.ref, 'refs/tags/skia-v') && !startsWith(github.ref, 'refs/tags/mg-v') && !startsWith(github.ref, 'refs/tags/impeller-v') }}
+    # A skia-v, mg-v, impeller-v or drawn-v tag is that family's packages' release alone (skia-release, mg-release,
+    # impeller-release and drawn-release below).
+    if: ${{ !startsWith(github.ref, 'refs/tags/skia-v') && !startsWith(github.ref, 'refs/tags/mg-v') && !startsWith(github.ref, 'refs/tags/impeller-v') && !startsWith(github.ref, 'refs/tags/drawn-v') }}
     permissions:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create GitHub Releases for tags
@@ -417,3 +420,68 @@ jobs:
         flags=(--title "$GITHUB_REF_NAME" --generate-notes)
         if [[ "${{ steps.version.outputs.prerelease }}" == "true" ]]; then flags+=(--prerelease); fi
         gh release create "$GITHUB_REF_NAME" "${flags[@]}" artifacts/nuget/*.nupkg $(ls artifacts/nuget/*.snupkg 2>/dev/null)
+
+  # The drawn controls layer's release: only for a drawn-vX.Y.Z tag, publishing exactly X.Y.Z of the packages in
+  # drawn.slnf (Platform.Maui.Drawn, its .Skia, .Impeller and .Graphics adapters, and Shiny.Maui.Controls.Drawn). Each adapter depends on its
+  # backend's newest released version (the newest skia-v, impeller-v and mg-v tags), so tag the backends first. The
+  # backend packages this build also packs are not published.
+  drawn-release:
+    if: ${{ startsWith(github.ref, 'refs/tags/drawn-v') }}
+    permissions:
+      id-token: write   # required for NuGet trusted publishing (OIDC)
+      contents: write   # required to create the GitHub Release
+
+    runs-on: xcode-27
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+          fetch-depth: 0
+
+    - name: Setup .NET 11.0
+      uses: actions/setup-dotnet@v6
+      with:
+          dotnet-version: '11.0.x'
+
+    - name: Version
+      id: version
+      run: |
+        version="${GITHUB_REF_NAME#drawn-v}"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        if [[ "$version" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
+        # The backends' newest releases (a prerelease sorts before its release: versionsort.suffix).
+        latest() { git -c versionsort.suffix=- tag --list "$1*" --sort=-v:refname | head -1 | sed "s/^$1//"; }
+        skia=$(latest skia-v); impeller=$(latest impeller-v); mg=$(latest mg-v)
+        if [[ -z "$skia" || -z "$impeller" || -z "$mg" ]]; then echo "A backend has no release tag"; exit 1; fi
+        echo "backends=-p:SkiaReleaseVersion=$skia -p:ImpellerReleaseVersion=$impeller -p:MgReleaseVersion=$mg" >> "$GITHUB_OUTPUT"
+        echo "Drawn release $version on Skia $skia, Impeller $impeller, Maui.Graphics $mg"
+
+    - name: Build and Pack
+      run: dotnet build drawn.slnf -c Release -p:DrawnReleaseVersion=${{ steps.version.outputs.version }} ${{ steps.version.outputs.backends }}
+
+    - name: Check Package Versions
+      # The five drawn packages at the tag's version; the backend packages built alongside are left out.
+      run: |
+        mkdir -p artifacts/drawn
+        mv artifacts/nuget/Platform.Maui.Drawn*.${{ steps.version.outputs.version }}.*nupkg artifacts/nuget/Shiny.Maui.Controls.Drawn.${{ steps.version.outputs.version }}.*nupkg artifacts/drawn/
+        ls artifacts/drawn
+        count=$(ls artifacts/drawn/*.nupkg | wc -l)
+        if [[ "$count" -ne 5 ]]; then echo "Expected 5 drawn packages, found $count"; exit 1; fi
+
+    - name: NuGet Login (OIDC)
+      id: nuget-login
+      uses: NuGet/login@v1
+      with:
+        user: aritchie
+
+    - name: Publish NuGets
+      run: dotnet nuget push "artifacts/drawn/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }} --skip-duplicate
+
+    - name: Create GitHub Release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        flags=(--title "$GITHUB_REF_NAME" --generate-notes)
+        if [[ "${{ steps.version.outputs.prerelease }}" == "true" ]]; then flags+=(--prerelease); fi
+        gh release create "$GITHUB_REF_NAME" "${flags[@]}" artifacts/drawn/*.nupkg $(ls artifacts/drawn/*.snupkg 2>/dev/null)

@@ -7,7 +7,7 @@ namespace SampleGallery.Pages.Shiny;
 
 /// <summary>
 /// The Shiny MediaElement on this repo's backends: an HTML video element on the DOM backend (Shiny.Maui.Controls.MediaElement.Web),
-/// video drawn inside the scene on the drawn ones (Shiny.Maui.Controls.MediaElement.Skia / .Impeller / .Graphics).
+/// video drawn inside the scene on the drawn ones (Shiny.Maui.Controls.MediaElement.Drawn).
 /// </summary>
 public class MediaElementPage : SpecimenPage
 {

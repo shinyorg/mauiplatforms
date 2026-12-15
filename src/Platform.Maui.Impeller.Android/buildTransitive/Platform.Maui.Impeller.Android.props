@@ -44,7 +44,7 @@
     <ImpellerPortablePackage Include="Shiny.Maui.Controls.Office" />
     <ImpellerPortablePackage Include="Shiny.Gamepad" />
     <!-- Their net11.0-android builds bring native handlers (Media3, CameraX); the portable builds go through the
-         backend's Impeller adapters (Shiny.Maui.Controls.Camera.Impeller / .MediaElement.Impeller) and the host's AndroidMediaPlatform. -->
+         drawn adapters (Shiny.Maui.Controls.Camera.Drawn / .MediaElement.Drawn) and the host's AndroidMediaPlatform. -->
     <ImpellerPortablePackage Include="Shiny.Maui.Controls.Camera" />
     <ImpellerPortablePackage Include="Shiny.Maui.Controls.MediaElement" />
     <ImpellerPortablePackage Include="Shiny.Maui.Controls.Analysis" />

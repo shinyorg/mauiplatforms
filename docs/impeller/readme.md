@@ -283,11 +283,11 @@ builder.UseMauiMapsImpeller(o => o.StreetTiles = ImpellerMapTileLayer.OpenStreet
 ## Shiny Controls and Shiny Shell
 
 The gallery's Shiny Controls and Shiny Shell tabs are copied from the Skia gallery and run on integration libraries
-local to this repo and never packed: `Shiny.Maui.Controls.Impeller` (`UseDrawnImpeller()` plus
-`Shiny.Maui.Controls.Drawn`, written once for every drawn backend: StaggeredGrid, VirtualizedGrid, CarouselGallery,
-FrostedGlassView's backdrop blur, keyboard shortcut keys, borderless fields, the chat editor, Gantt drags; see
-[../drawn/readme.md](../drawn/readme.md)), `.Impeller.Web` (browser file drop), `Shiny.Maui.Controls.Camera.Impeller` and
-`Shiny.Maui.Controls.MediaElement.Impeller`. The SkiaSharp-drawn controls (Office, FloorPlan) are left out.
+in this repo: `Shiny.Maui.Controls.Drawn` (`UseDrawnImpeller().UseShinyControlsDrawn()`, written once for every drawn
+backend: StaggeredGrid, VirtualizedGrid, CarouselGallery, FrostedGlassView's backdrop blur, keyboard shortcut keys,
+borderless fields, the chat editor, Gantt drags, and browser file drop; see [../drawn/readme.md](../drawn/readme.md)),
+`Shiny.Maui.Controls.Camera.Drawn` and `Shiny.Maui.Controls.MediaElement.Drawn` (`UseShinyCameraDrawn()`,
+`UseShinyMediaElementDrawn()`, also written once for every drawn backend). The SkiaSharp-drawn controls (Office, FloorPlan) are left out.
 Other third-party libraries: see the plan in [../plans/third-party-libraries.md](../plans/third-party-libraries.md).
 
 ## Next

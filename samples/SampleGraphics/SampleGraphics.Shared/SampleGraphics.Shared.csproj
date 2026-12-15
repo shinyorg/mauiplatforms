@@ -30,7 +30,7 @@
     <!-- The Shiny Controls tab: the packages the MAUI web sample uses. -->
     <ItemGroup>
         <PackageReference Include="Shiny.Maui.Controls" Version="$(ShinyControlsVersion)" />
-        <!-- CameraView, MediaElement and VideoText, drawn by Shiny.Maui.Controls.Camera.Graphics / .MediaElement.Mg. -->
+        <!-- CameraView, MediaElement and VideoText, drawn by Shiny.Maui.Controls.Camera.Drawn / .MediaElement.Drawn. -->
         <PackageReference Include="Shiny.Maui.Controls.Camera" Version="$(ShinyControlsVersion)" />
         <!-- The CameraView page's barcode scanner: ZXing on the luminance frames the backend reads back. -->
         <PackageReference Include="Shiny.Maui.Controls.Analysis.Barcode" Version="$(ShinyControlsVersion)" />
@@ -59,10 +59,11 @@
         <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics\Platform.Maui.Graphics.csproj" />
         <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics.Maps\Platform.Maui.Graphics.Maps.csproj" />
         <!-- The Shiny controls on the drawn controls layer (Shiny.Maui.Controls.Drawn over Platform.Maui.Drawn). -->
-        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Graphics\Shiny.Maui.Controls.Graphics.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Drawn.Graphics\Platform.Maui.Drawn.Graphics.csproj" />
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Drawn\Shiny.Maui.Controls.Drawn.csproj" />
         <!-- MediaElement and VideoText: video frames drawn as textures in the scene, players from the host. -->
-        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.MediaElement.Graphics\Shiny.Maui.Controls.MediaElement.Graphics.csproj" />
-        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Camera.Graphics\Shiny.Maui.Controls.Camera.Graphics.csproj" />
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.MediaElement.Drawn\Shiny.Maui.Controls.MediaElement.Drawn.csproj" />
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Camera.Drawn\Shiny.Maui.Controls.Camera.Drawn.csproj" />
     </ItemGroup>
 
     <!-- ZERO reflection: an absolute rule for the Mg backend, enforced at build time (see NoReflection.props for samples). -->

@@ -8,7 +8,10 @@
     <PropertyGroup>
         <TargetFramework>$(BaseTargetFramework)</TargetFramework>
         <RootNamespace>Microsoft.Maui.Platform.Drawn.Impeller</RootNamespace>
-        <IsPackable>false</IsPackable>
+        <PackageId>Platform.Maui.Drawn.Impeller</PackageId>
+        <PackageVersion>$(DrawnPackageVersion)</PackageVersion>
+        <Description>The Impeller backend's adapter for Platform.Maui.Drawn: hosts drawn controls, renderers and decorators in Platform.Maui.Impeller's scene (UseDrawnImpeller).</Description>
+        <PackageTags>$(PackageTags) drawn controls impeller</PackageTags>
         <IsTrimmable>true</IsTrimmable>
     </PropertyGroup>
 

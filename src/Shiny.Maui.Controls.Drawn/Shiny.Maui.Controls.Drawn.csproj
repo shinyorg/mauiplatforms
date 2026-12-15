@@ -1,21 +1,42 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.StaticWebAssets">
 
     <!--
         Shiny.Maui.Controls on every drawn backend, written once on Platform.Maui.Drawn: StaggeredGrid, VirtualizedGrid
         and CarouselGallery (ordinary MAUI views the backends already draw), FrostedGlassView's backdrop blur, the Gantt
-        chart's bar drags, the borderless text fields and editor, and the keyboard shortcut key source. The Skia,
-        Impeller and Maui.Graphics adapters (Shiny.Maui.Controls.Skia / .Impeller / .Graphics) only add their backend.
+        chart's bar drags, the borderless text fields and editor, and the keyboard shortcut key source. An app adds its
+        backend's adapter (UseDrawnSkia(), UseDrawnImpeller() or UseDrawnGraphics()) and UseShinyControlsDrawn().
         Portable net11.0: the iOS, Android and macOS hosts swap Shiny's packages to their portable net11.0 builds,
-        which are the assemblies the UnsafeAccessors here bind to.
+        which are the assemblies the UnsafeAccessors here bind to. The net11.0-browser build adds the browser's window
+        file drop (Browser/, wwwroot/shiny-controls-web.js served under _content/Shiny.Maui.Controls.Drawn/).
     -->
     <PropertyGroup>
-        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <TargetFrameworks>$(BaseTargetFramework);$(WebTargetFramework)</TargetFrameworks>
         <RootNamespace>Shiny.Maui.Controls.Drawn</RootNamespace>
-        <!-- Local to this repo, never published to NuGet. -->
-        <IsPackable>false</IsPackable>
+        <!-- Released with the drawn controls layer (drawn-vX.Y.Z tags, DrawnPackageVersion). -->
+        <PackageId>Shiny.Maui.Controls.Drawn</PackageId>
+        <PackageVersion>$(DrawnPackageVersion)</PackageVersion>
+        <Description>Shiny.Maui.Controls on every drawn .NET MAUI backend (Skia, Impeller, Microsoft.Maui.Graphics), written once on Platform.Maui.Drawn: StaggeredGrid, VirtualizedGrid, CarouselGallery, FrostedGlassView's backdrop blur, Gantt bar drags, borderless fields and keyboard shortcuts (UseShinyControlsDrawn). Built against Shiny.Maui.Controls $(ShinyControlsVersion).</Description>
+        <PackageTags>$(PackageTags) shiny controls drawn skia impeller maui-graphics</PackageTags>
         <IsTrimmable>true</IsTrimmable>
         <NoWarn>$(NoWarn);CS1591</NoWarn>
+        <!-- The [JSImport] source generator emits unsafe code. -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <StaticWebAssetsDisableProjectBuildPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>true</StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>
     </PropertyGroup>
+
+    <PropertyGroup Condition="'$(TargetFramework)' == '$(WebTargetFramework)'">
+        <DefineConstants>$(DefineConstants);BROWSER</DefineConstants>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(TargetFramework)' != '$(WebTargetFramework)'">
+        <Compile Remove="Browser/**" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(TargetFramework)' == '$(WebTargetFramework)'">
+        <PackageReference Include="Shiny.Maui.Controls.Desktop" Version="$(ShinyControlsVersion)" />
+    </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="Shiny.Maui.Controls" Version="$(ShinyControlsVersion)" />
@@ -26,5 +47,8 @@
     </ItemGroup>
 
     <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- WebModuleVersion.Query: a content version on the browser build's JavaScript module URLs. -->
+    <Import Project="../Platform.Maui.Graphics.Web/MgWebModuleVersion.targets" Condition="'$(TargetFramework)' == '$(WebTargetFramework)'" />
 
 </Project>

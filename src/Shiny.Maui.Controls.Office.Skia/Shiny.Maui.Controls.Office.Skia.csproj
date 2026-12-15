@@ -1,25 +1,50 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<!--
+    The Shiny Office controls on the Skia-drawn backend: registration in the order the SkiaSharp handlers need, the
+    editors' and the Spreadsheet's keyboard (Office/), and in a browser the File menu through the browser's open and
+    save dialogs (Browser/, wwwroot/shiny-office-files.js under _content/Shiny.Maui.Controls.Office.Skia/). Portable
+    net11.0 plus net11.0-browser; the hosts swap Shiny's packages to their portable net11.0 builds, which are the
+    assemblies the UnsafeAccessors here bind to.
+-->
+<Project Sdk="Microsoft.NET.Sdk.StaticWebAssets">
 
     <PropertyGroup>
-        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <TargetFrameworks>$(BaseTargetFramework);$(WebTargetFramework)</TargetFrameworks>
         <RootNamespace>Shiny.Maui.Controls.Office.Skia</RootNamespace>
         <!-- Local to this repo: built as part of SampleSkia, never published to NuGet. -->
         <IsPackable>false</IsPackable>
-        <Description>The Shiny Office controls on the Skia-drawn backend: registration in the order the SkiaSharp handlers need. The editors' and the Spreadsheet's keyboard handlers are in Shiny.Maui.Controls.Skia.Handlers.</Description>
+        <Description>The Shiny Office controls on the Skia-drawn backend: registration, the editors' and the Spreadsheet's keyboard, and the browser's File menu.</Description>
+        <!-- The [JSImport] source generator emits unsafe code. -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <StaticWebAssetsDisableProjectBuildPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>true</StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>
         <IsTrimmable>true</IsTrimmable>
         <NoWarn>$(NoWarn);CS1591</NoWarn>
     </PropertyGroup>
 
+    <PropertyGroup Condition="'$(TargetFramework)' == '$(WebTargetFramework)'">
+        <DefineConstants>$(DefineConstants);BROWSER</DefineConstants>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(TargetFramework)' != '$(WebTargetFramework)'">
+        <Compile Remove="Browser/**" />
+    </ItemGroup>
+
     <ItemGroup>
+        <PackageReference Include="Shiny.Maui.Controls" Version="$(ShinyControlsVersion)" />
         <PackageReference Include="Shiny.Maui.Controls.Office" Version="$(ShinyControlsVersion)" />
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
+        <!-- The Spreadsheet's grid is an SKCanvasView: its keyboard handler extends the backend's canvas handler. -->
         <ProjectReference Include="..\Platform.Maui.Skia.SkiaSharp\Platform.Maui.Skia.SkiaSharp.csproj" />
     </ItemGroup>
 
     <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
     <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+    <!-- WebModuleVersion.Query: a content version on the browser build's JavaScript module URLs. -->
+    <Import Project="../Platform.Maui.Graphics.Web/MgWebModuleVersion.targets" Condition="'$(TargetFramework)' == '$(WebTargetFramework)'" />
 
 </Project>

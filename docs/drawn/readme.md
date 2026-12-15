@@ -10,7 +10,11 @@ a small adapter project, and the backends themselves are unchanged.
 | `src/Platform.Maui.Drawn.Skia` / `.Impeller` / `.Graphics` | The adapters: one handler that hosts any renderer in a node of the backend's tree, one decorated content view handler, the backend's `IDrawnPlatform`, and `UseDrawnSkia()` / `UseDrawnImpeller()` / `UseDrawnGraphics()`. These are the only files in the layer that name backend types. |
 | `src/Shiny.Maui.Controls.Drawn` | The Shiny controls the backends lacked, written once on the layer (see below). |
 
-None of these is packed to NuGet (`IsPackable=false`). Every project imports `NoReflection.props`.
+`Platform.Maui.Drawn`, the three adapters and `Shiny.Maui.Controls.Drawn` are NuGet packages with their own version
+(`DrawnNextVersion`), published by a `drawn-vX.Y.Z` tag (the `drawn-release` job, `drawn.slnf`). Each adapter depends
+on its backend's newest released version, so tag the backends first. `Shiny.Maui.Controls.Drawn` reaches into
+Shiny.Maui.Controls with UnsafeAccessors: it is built against `ShinyControlsVersion`, so check it when that moves.
+Every project imports `NoReflection.props`.
 
 ## Writing a control
 
@@ -84,10 +88,27 @@ control sees them), `SetFieldFrame` (shows or hides the backend's frame around a
 | Borderless text fields | `BorderlessEntryPolish` hook, plus `SetFieldFrame` |
 | Keyboard shortcuts key source | `IDrawnPlatform.PreviewKey` |
 
-`UseShinyControlsSkia()`, `UseShinyControlsImpeller()` and `UseShinyControlsMg()` are now `UseDrawn<Backend>()` +
-`UseShinyControlsDrawn()`. `Shiny.Maui.Controls.Impeller.Handlers` and `.Graphics.Handlers` are gone.
-`Shiny.Maui.Controls.Skia.Handlers` keeps only the Skia-only Office and Spreadsheet keyboard handlers, because those
-controls are drawn with SkiaSharp itself.
+An app calls its backend's adapter and `UseShinyControlsDrawn()` (`UseDrawnSkia().UseShinyControlsDrawn()`); there are
+no per-backend Shiny controls libraries. `Shiny.Maui.Controls.Drawn` also targets `net11.0-browser`, where
+`UseShinyControlsDrawn()` adds the window file drop (`Browser/`, `wwwroot/shiny-controls-web.js`). The Skia-only Office
+and Spreadsheet keyboard handlers and the browser's Office File menu are in `Shiny.Maui.Controls.Office.Skia`
+(`UseShinyOfficeSkia()`), because those controls are drawn with SkiaSharp itself.
+
+### CameraView, MediaElement and VideoText
+
+`Shiny.Maui.Controls.Camera.Drawn` (`UseShinyCameraDrawn()`) and `Shiny.Maui.Controls.MediaElement.Drawn`
+(`UseShinyMediaElementDrawn()`) are also written once for every drawn backend, on these pieces of the drawn layer:
+
+| Piece | What it is |
+|---|---|
+| `IDrawnPlatform.Media` (`IDrawnMediaPlatform`) | The host's players and cameras, wrapped by each adapter over its backend's `I<Backend>MediaPlatform`; `ApplyColorMatrix` bakes a colour matrix into a JPEG with the backend's codec |
+| `DrawnVideoView` | A view drawing an `IDrawnVideoSource` (a player's or camera session's frames): aspect, mirror, colour matrix, and a mask (`Inside`: the video only where `DrawMask` draws, `KnockOut`: a `MaskColor` sheet with the mask cut out of it), which is how VideoText puts video inside its letters |
+| `DrawnViewHandler<TView>` | A handler of the app's own whose node the adapter builds (`IDrawnHandlerFactory.CreateHandlerBridge`), drawing a `DrawnRenderer`. For views that look for an interface on their handler: CameraView finds its `ICameraViewController` there, so a renderer registered for it would be replaced |
+| `IDrawnHost.FullScreenWindow` | The window's fullscreen, where the host has one (macOS, iOS, the browser): MediaElement's fullscreen page makes the window fullscreen too |
+
+The backends find a child's node from its handler's `PlatformView` as well as from their own handler type, and
+`<Backend>ViewHandler.ConnectNode(view, node)` gives a node made outside a backend handler its view, focus and
+gestures; that's what the bridges use.
 
 ## Verifying
 

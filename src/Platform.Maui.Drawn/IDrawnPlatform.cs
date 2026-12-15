@@ -32,6 +32,9 @@ public interface IDrawnPlatform
 	/// <paramref name="target"/> is the ScrollView's handler or platform view. False when it isn't a scroll view of this backend.
 	/// </summary>
 	bool SetScrollMouseDrag(object target, bool allow);
+
+	/// <summary>The host's video players and cameras, or null on a host without them (and on stock .NET MAUI).</summary>
+	Media.IDrawnMediaPlatform? Media { get; }
 }
 
 /// <summary>The app's <see cref="IDrawnPlatform"/>, and facts about the platform drawn controls run on.</summary>
@@ -54,6 +57,9 @@ public static class DrawnPlatform
 
 	/// <summary>Called by a backend adapter when the app is set up.</summary>
 	public static void SetCurrent(IDrawnPlatform platform) => s_current = platform;
+
+	/// <summary>The app's backend adapter's handler factory, or null before one is set up.</summary>
+	internal static IDrawnHandlerFactory? Factory { get; set; }
 
 	/// <summary>The view's ancestors, nearest first.</summary>
 	public static IEnumerable<Element> Ancestors(this Element element)
