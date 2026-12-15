@@ -893,55 +893,77 @@ The same app, built from the same sources for stock .NET MAUI and for each drawn
 [`tests/Benchmarks`](tests/Benchmarks/readme.md). The app is a Shell with a dashboard page (cards, progress bars, a
 chart, task rows), a ScrollView page, a CollectionView page and a form page. It measures the metrics of the
 [drawn backends benchmark report](https://github.com/davidortinau/telepathy/blob/davidortinau-net11-skia-migration/docs/drawn-backends-benchmark-report.md),
-plus memory, page navigation and scrolling. Full results:
-[`results/2026-12-15/report.md`](tests/Benchmarks/results/2026-12-15/report.md) (iOS simulator, Android emulator,
-Release builds, 20 kept cold launches per build, none failed).
+plus memory, page navigation, scrolling and what each frame costs to draw. Full results:
+[`results/perf-wave2/report.md`](tests/Benchmarks/results/perf-wave2/report.md) (iOS simulator, Android emulator,
+Release builds, 20 kept cold launches per build, none failed); the run before the rendering work is in
+[`results/2026-12-15`](tests/Benchmarks/results/2026-12-15/report.md) and, with frame costs, in
+[`results/perf-baseline`](tests/Benchmarks/results/perf-baseline/report.md) (Android).
 
 **Cold start**, OS process start to the main page's first frame, median ms:
 
 | | .NET MAUI | Skia | Impeller | Maui.Graphics |
 |---|---|---|---|---|
-| iOS simulator | 1,422 | 1,380 (−3%) | 1,408 (−1%) | **1,328 (−7%)** |
-| Android emulator | 253 | **222 (−12%)** | 463 (+83%) | 237 (−6%) |
+| iOS simulator | 1,575 | 1,602 (+2%) | 1,549 (−2%) | **1,484 (−6%)** |
+| Android emulator | 256 | **211 (−18%)** | 361 (+41%)* | 224 (−12%) |
 
-About 1.2 s of every iOS simulator number is the runtime starting before `Main`, so compare the builds with each
-other there, not with a device.
+About 1.3 s of every iOS simulator number is the runtime starting before `Main`, so compare the builds with each
+other there, not with a device. \*Impeller on Android makes its context (and compiles its shader pipelines) on a
+background thread while MAUI starts, which needs impeller-natives with patch 0003
+(`ImpellerContextGLESAdoptCurrentThread`); with an older native build it makes it on the UI thread at the first frame,
+as before (about 445 ms here).
+
+**Frame cost while scrolling** the ScrollView page, per frame, median ms: the scene's render on the UI thread, then
+the host's whole frame without the wait for a free buffer (Android's swap blocks until the display takes the previous
+frame, up to a refresh interval: idle time, not cost):
+
+| | Skia | Impeller | Maui.Graphics |
+|---|---|---|---|
+| iOS simulator, scene / host | 0.54 / 2.03 | 0.25 / 1.58 | **0.09 / 0.36** |
+| Android emulator, scene / host | 0.31 / 1.78 | 0.16 / 1.81 | **0.11 / 0.67** |
+| Android before, scene / host (with the wait) | 2.20 / 3.80 | 2.82 / 4.20 | 1.75 / 23.31 |
 
 **Page navigation**, a warm push of the form page to its first frame, median ms:
 
 | | .NET MAUI | Skia | Impeller | Maui.Graphics |
 |---|---|---|---|---|
-| iOS simulator | 89 | 10 | 10 | 13 |
-| Android emulator | 30 | 10 | 11 | 11 |
+| iOS simulator | 86 | 11 | 11 | 13 |
+| Android emulator | 30 | 11 | 11 | 11 |
 
 **Memory at first frame** (physical footprint on iOS, resident set on Android):
 
 | | .NET MAUI | Skia | Impeller | Maui.Graphics |
 |---|---|---|---|---|
-| iOS simulator | 50.8 MB | **33.1 MB** | 78.8 MB | 120.3 MB |
-| Android emulator | **213.6 MB** | 229.1 MB | 240.7 MB | 245.9 MB |
+| iOS simulator | 50.6 MB | 33.0 MB | **26.8 MB** | 38.1 MB |
+| Android emulator | **214.8 MB** | 230.5 MB | 237.0 MB | 230.9 MB |
 
 **Scrolling**, one step per display frame for 240 frames (60 Hz), frames dropped (ScrollView / CollectionView):
 
 | | .NET MAUI | Skia | Impeller | Maui.Graphics |
 |---|---|---|---|---|
-| iOS simulator | 0 / 3 | 1 / 0 | 1 / 1 | 2 / 1 |
-| Android emulator | 0 / 2 | 1 / 1 | 1 / 1 | 100 / 1 |
+| iOS simulator | 0 / 3 | 0 / 0 | 1 / 1 | 1 / 1 |
+| Android emulator | 0 / 2 | 1 / 1 | 1 / 1 | 2 / 2 |
 
 **App size** (trimmed simulator .app; signed APK):
 
 | | .NET MAUI | Skia | Impeller | Maui.Graphics |
 |---|---|---|---|---|
-| iOS simulator | 67.7 MB | 87.7 MB | 82.1 MB | 77.4 MB |
-| Android emulator | 26.4 MB | 39.3 MB | 35.9 MB | 30.3 MB |
+| iOS simulator | 67.7 MB | 87.8 MB | 82.1 MB | 77.5 MB |
+| Android emulator | 26.4 MB | 39.3 MB | 35.9 MB | 30.4 MB |
 
-What stands out:
+What the drawn backends do for it:
 
-- The drawn backends push a page 3–9× faster than stock MAUI, because no native views are created.
-- Impeller on Android takes about twice as long to start: about 320 ms from the main page's constructor to its first
-  frame, against about 110 ms for the others.
-- Maui.Graphics on Android drops 100 of 240 frames scrolling the ScrollView page; its CollectionView is smooth.
-- Maui.Graphics on iOS has the largest footprint (120 MB at first frame); Skia the smallest (33 MB).
+- **Picture cache**: a subtree that stays unchanged for two frames is recorded once (an SKPicture, an Impeller display
+  list, a Maui.Graphics recording) and replayed; any change below a node drops the recordings above it. On Android,
+  Maui.Graphics turns each recording into a RenderNode: one call a frame instead of one JNI call per draw.
+- **Window culling and whole-subtree moves**: full frames skip what's off screen, and the paint pass moves an
+  unchanged subtree as one box instead of visiting its nodes.
+- **Shape shadows**: the shadow of an opaque, clipped shape is a blurred shape (an analytic draw on the GPU), not a
+  layer blurred every frame.
+- **Fonts read in place**: font files are memory-mapped, not copied into the managed heap and native memory (on iOS,
+  Impeller's footprint went from 78.8 to 26.8 MB, Maui.Graphics' from 120.3 to 38.1 MB).
+
+Each can be turned off for comparison: `SKIA_PICTURE_CACHE=0`, `SKIA_SHAPE_SHADOWS=0`, and the same with `IMPELLER_`
+and `MG_`, plus `MG_RENDER_NODES=0` (`bench.py --env NAME=VALUE` passes them to the app).
 
 Run it yourself (builds every head, boots a dedicated simulator or a headless emulator, then writes the report):
 
