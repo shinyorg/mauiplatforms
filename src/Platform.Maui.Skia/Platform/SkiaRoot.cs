@@ -656,8 +656,11 @@ public sealed class SkiaRoot : SkiaView
 			canvas.Scale(s);
 			using (var paint = new SKPaint { Color = background })
 				canvas.DrawRect(Bounds.ToSKRect(), paint);
+			// Culled to the window: nodes the paint pass found off screen (rows scrolled away) are skipped here, not
+			// one by one in Skia after a save, a transform and a draw call each.
+			var window = Bounds.ToSKRect();
 			foreach (var layer in DrawnLayers())
-				layer.Render(canvas, null);
+				layer.Render(canvas, window);
 			canvas.RestoreToCount(save);
 			return;
 		}

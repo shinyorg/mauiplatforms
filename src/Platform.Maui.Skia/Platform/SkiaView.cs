@@ -414,6 +414,7 @@ public class SkiaView
 		// Changes made while detached invalidate nothing: start over when attached again.
 		DropPicture();
 		_contentDirty = true;
+		_paintSubtreeDirty = true;
 		_root = null;
 		root?.OnViewDetached(this);
 		OnDetached();
@@ -632,8 +633,10 @@ public class SkiaView
 			ClipChildren(canvas);
 			if (_childrenOffset != Point.Zero)
 				canvas.Translate((float)-_childrenOffset.X, (float)-_childrenOffset.Y);
+			// Descendants of a subtree the paint pass moved whole hold old painted areas: don't cull with them.
+			var childCull = _descendantsStale ? null : cull;
 			foreach (var child in ChildrenInDrawOrder())
-				child.Render(canvas, cull);
+				child.Render(canvas, childCull);
 			canvas.RestoreToCount(childSave);
 		}
 
@@ -691,6 +694,7 @@ public class SkiaView
 		for (var v = this; v is not null; v = v.Parent)
 		{
 			v._contentDirty = true;
+			v._paintSubtreeDirty = true;
 			v.DropPicture();
 		}
 	}
@@ -819,10 +823,32 @@ public class SkiaView
 		}
 
 		var self = SkiaDamage.Clip(m.MapRect(PaintBounds.ToSKRect()), clip, shadowClip, shadowOutset);
-		// The old area first: the children's own changes inside it then add nothing.
-		if (PaintDirty)
+
+		// A subtree unchanged inside since its last full pass moves (a row scrolling) as one box, its descendants
+		// unvisited: when it's recorded (it draws as one picture) or when it's wholly clipped away (it isn't drawn).
+		var moved = _paintSubtreeDirty || PaintDirty ? SKRect.Empty : SkiaDamage.Clip(m.MapRect(_localSubtreeBounds), clip, shadowClip, shadowOutset);
+		if (!_paintSubtreeDirty && !PaintDirty && (_picture is not null || moved.IsEmpty))
+		{
+			if (moved != SubtreePaintRect || self != PaintRect)
+			{
+				damage.Add(SubtreePaintRect);
+				damage.Add(moved);
+			}
+			_descendantsStale = true;
+			_cacheable = !self.IsEmpty;
+			PaintRect = self;
+			SubtreePaintRect = moved;
+			return moved;
+		}
+
+		// The old area first: the children's own changes inside it then add nothing. Descendants skipped while the
+		// subtree was recorded hold old areas: this node's area covers wherever they were.
+		if (PaintDirty || _descendantsStale)
 			damage.Add(SubtreePaintRect);
+		var stale = _descendantsStale;
+		_descendantsStale = false;
 		var subtree = self;
+		var local = PaintBounds.ToSKRect();
 		// Only a subtree wholly on screen is recorded: one with parts scrolled away (a ScrollView's content) would record
 		// rows nobody sees. Its visible rows are recorded on their own.
 		var cacheable = !self.IsEmpty && CachesPicture && !ReadsBackdrop;
@@ -830,15 +856,23 @@ public class SkiaView
 		{
 			var childClip = ChildClipBounds is { } bounds ? SkiaDamage.Intersect(clip, m.MapRect(bounds.ToSKRect())) : clip;
 			var childMatrix = _childrenOffset == Point.Zero ? m : m.PreConcat(SKMatrix.CreateTranslation((float)-_childrenOffset.X, (float)-_childrenOffset.Y));
+			var children = SKRect.Empty;
 			foreach (var child in _children)
 			{
 				subtree = SkiaDamage.Union(subtree, child.UpdatePaint(damage, childMatrix, childClip, shadowClip, shadowOutset));
 				cacheable &= child._cacheable;
+				if (child._isVisible && child._opacity > 0)
+					children = SkiaDamage.Union(children, child.ExtentInParent());
 			}
+			if (ChildClipBounds is { } childBounds)
+				children = SkiaDamage.Intersect(children, childBounds.ToSKRect());
+			local = SkiaDamage.Union(local, children);
 		}
 		_cacheable = cacheable;
+		_localSubtreeBounds = local;
+		_paintSubtreeDirty = false;
 
-		if (PaintDirty)
+		if (PaintDirty || stale)
 		{
 			damage.Trace?.Add($"{VirtualView?.ToString() ?? ToString()} {subtree}");
 			damage.Add(subtree);
@@ -856,10 +890,35 @@ public class SkiaView
 		return subtree;
 	}
 
+	/// <summary>Where this node and its descendants can paint, in local coordinates, ignoring the ancestors' clips.</summary>
+	SKRect _localSubtreeBounds;
+
+	/// <summary>Set while the paint pass moves this subtree as a whole: the descendants' painted areas are old.</summary>
+	bool _descendantsStale;
+
+	/// <summary>Something in the subtree was invalidated since its last full paint pass (<see cref="_localSubtreeBounds"/> may be out of date).</summary>
+	bool _paintSubtreeDirty = true;
+
+	/// <summary><see cref="_localSubtreeBounds"/> in the parent's child coordinates: clipped, spread by the shadow, transformed.</summary>
+	SKRect ExtentInParent()
+	{
+		var local = _localSubtreeBounds;
+		if (_clip is not null)
+		{
+			using var path = SkiaPaints.ShapePath(_clip, Bounds);
+			if (path is not null)
+				local = SkiaDamage.Intersect(local, path.Bounds);
+		}
+		if (_shadow is not null && SkiaDamage.ShadowExtent(_shadow) is var extent and > 0)
+			local.Inflate(extent, extent);
+		return LocalTransform.MapRect(local);
+	}
+
 	/// <summary>The node (or an ancestor) is hidden: damage what it painted last and forget it.</summary>
 	void ClearPaint(SkiaDamage damage)
 	{
 		PaintDirty = false;
+		_descendantsStale = false;
 		if (SubtreePaintRect.IsEmpty && PaintRect.IsEmpty)
 			return;
 		damage.Add(SubtreePaintRect);
