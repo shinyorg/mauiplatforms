@@ -248,7 +248,9 @@ class Android:
             if hit and os.environ.get("BENCH_LOGCAT_GREP"):
                 log("\n".join(l for l in out.splitlines() if os.environ["BENCH_LOGCAT_GREP"] in l))
             if hit:
-                result = json.loads(hit[-1].split("[bench-result] ", 1)[1])
+                # Long results come in parts (logcat cuts lines): [bench-part] ... then [bench-result] with the end.
+                parts = [l.split("[bench-part] ", 1)[1] for l in out.splitlines() if "[bench-part] " in l]
+                result = json.loads("".join(parts) + hit[-1].split("[bench-result] ", 1)[1])
             else:
                 time.sleep(0.5)
         self.adb("shell", "am", "force-stop", BUNDLE[head], quiet=True)

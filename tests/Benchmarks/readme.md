@@ -63,6 +63,17 @@ emulator awake (the telepathy report found a sleeping screen skews Impeller by ~
   frame), 240 frames each, timed with the platform's display clock (Choreographer, CADisplayLink, the screen's display
   link on macOS, requestAnimationFrame). A frame the UI thread is late for comes late, so the intervals are the frame
   times; dropped frames are those longer than 1.5× the idle refresh interval measured first.
+- **Frame cost while scrolling** (drawn heads): what each of those frames cost, from the backend's own frame
+  statistics, p50 and p95 in ms. Scene is the scene's render on the UI thread; Host the host's whole frame (render,
+  GPU submit, present); Work the host's frame without its present; Present the wait in it. On Android
+  `eglSwapBuffers` and `unlockCanvasAndPost` block for a free buffer when the host is ahead of the display, so a
+  vsync-paced host shows up to a refresh interval there: idle time, not cost. The display clock caps every build at
+  the refresh rate; this shows how much of each frame was used.
+
+**Backend switches.** `--env NAME=VALUE` (repeatable) passes a backend's switch to the app: an environment variable on
+Apple platforms and the desktop, an intent extra the Android heads turn into one. For instance
+`--env SKIA_PICTURE_CACHE=0` turns Skia's picture cache off for an A/B run; the switches are listed in each backend's
+`RenderDebug` (`SKIA_`, `IMPELLER_`, `MG_` prefixes).
 
 ## Caveats
 

@@ -22,6 +22,9 @@ public static class BenchDriver
 {
 	public const string ResultPrefix = "[bench-result] ";
 
+	/// <summary>Android: the result's leading parts, as logcat cuts long lines (bench.py joins them).</summary>
+	public const string PartPrefix = "[bench-part] ";
+
 	static bool s_started;
 
 	/// <summary>Settings from the head (Android intent extras, the browser's query string), before the environment.</summary>
@@ -73,7 +76,15 @@ public static class BenchDriver
 
 	static void Report(string json)
 	{
-		Console.WriteLine(ResultPrefix + json);
+		// Logcat splits a long line: on Android the JSON goes out in parts, the last one with the result prefix.
+		const int Part = 600;
+		var tail = json;
+		while (OperatingSystem.IsAndroid() && tail.Length > Part)
+		{
+			Console.WriteLine(PartPrefix + tail[..Part]);
+			tail = tail[Part..];
+		}
+		Console.WriteLine(ResultPrefix + tail);
 		if (Setting("BENCH_OUT") is { } path)
 		{
 			try
