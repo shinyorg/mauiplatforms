@@ -1,0 +1,806 @@
+{
+ "head": "graphics",
+ "platform": "android",
+ "size": {
+  "bytes": 31836190
+ },
+ "date": "2026-12-15T13:35:38",
+ "runs": 10,
+ "sets": 3,
+ "startup": [
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 67.422,
+    "create-maui-app": 75.976,
+    "maui-app-built": 92.149,
+    "mainpage-ctor": 112.264,
+    "first-frame": 208.616
+   },
+   "memory": {
+    "processMB": 232.672,
+    "managedMB": 12.209,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 212
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 69.305,
+    "create-maui-app": 80.19,
+    "maui-app-built": 96.789,
+    "mainpage-ctor": 117.14,
+    "first-frame": 216.663
+   },
+   "memory": {
+    "processMB": 232.855,
+    "managedMB": 12.206,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 220
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 77.181,
+    "create-maui-app": 88.587,
+    "maui-app-built": 106.266,
+    "mainpage-ctor": 127.324,
+    "first-frame": 229.71
+   },
+   "memory": {
+    "processMB": 232.773,
+    "managedMB": 12.206,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 235
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 64.943,
+    "create-maui-app": 72.553,
+    "maui-app-built": 92.198,
+    "mainpage-ctor": 117.892,
+    "first-frame": 225.711
+   },
+   "memory": {
+    "processMB": 232.633,
+    "managedMB": 12.199,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 230
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 62.414,
+    "create-maui-app": 71.833,
+    "maui-app-built": 87.072,
+    "mainpage-ctor": 108.06,
+    "first-frame": 211.407
+   },
+   "memory": {
+    "processMB": 232.727,
+    "managedMB": 12.207,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 215
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 69.86,
+    "create-maui-app": 77.685,
+    "maui-app-built": 99.338,
+    "mainpage-ctor": 126.078,
+    "first-frame": 243.574
+   },
+   "memory": {
+    "processMB": 232.648,
+    "managedMB": 12.201,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 247
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 81.81,
+    "create-maui-app": 93.491,
+    "maui-app-built": 116.608,
+    "mainpage-ctor": 141.562,
+    "first-frame": 250.659
+   },
+   "memory": {
+    "processMB": 232.715,
+    "managedMB": 12.203,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 254
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 75.506,
+    "create-maui-app": 86.038,
+    "maui-app-built": 106.392,
+    "mainpage-ctor": 129.66,
+    "first-frame": 241.981
+   },
+   "memory": {
+    "processMB": 232.805,
+    "managedMB": 12.202,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 246
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 70.151,
+    "create-maui-app": 80.132,
+    "maui-app-built": 96.969,
+    "mainpage-ctor": 119.866,
+    "first-frame": 221.664
+   },
+   "memory": {
+    "processMB": 232.785,
+    "managedMB": 12.201,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 225
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 64.968,
+    "create-maui-app": 77.392,
+    "maui-app-built": 94.018,
+    "mainpage-ctor": 114.263,
+    "first-frame": 218.511
+   },
+   "memory": {
+    "processMB": 232.762,
+    "managedMB": 12.2,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 222
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 70.464,
+    "create-maui-app": 80.81,
+    "maui-app-built": 97.912,
+    "mainpage-ctor": 118.819,
+    "first-frame": 219.477
+   },
+   "memory": {
+    "processMB": 233.02,
+    "managedMB": 12.207,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 223
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 69.095,
+    "create-maui-app": 78.906,
+    "maui-app-built": 96.026,
+    "mainpage-ctor": 118.606,
+    "first-frame": 222.776
+   },
+   "memory": {
+    "processMB": 232.91,
+    "managedMB": 12.205,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 225
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 74.824,
+    "create-maui-app": 83.941,
+    "maui-app-built": 100.821,
+    "mainpage-ctor": 128.08,
+    "first-frame": 237.747
+   },
+   "memory": {
+    "processMB": 232.449,
+    "managedMB": 12.204,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 241
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 71.808,
+    "create-maui-app": 83.321,
+    "maui-app-built": 102.865,
+    "mainpage-ctor": 127.514,
+    "first-frame": 242.431
+   },
+   "memory": {
+    "processMB": 232.547,
+    "managedMB": 12.211,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 247
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 88.115,
+    "create-maui-app": 102.59,
+    "maui-app-built": 124.902,
+    "mainpage-ctor": 151.493,
+    "first-frame": 316.66
+   },
+   "memory": {
+    "processMB": 232.664,
+    "managedMB": 12.205,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 328
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 65.585,
+    "create-maui-app": 75.196,
+    "maui-app-built": 91.359,
+    "mainpage-ctor": 113.27,
+    "first-frame": 215.758
+   },
+   "memory": {
+    "processMB": 232.801,
+    "managedMB": 12.205,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 219
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 63.905,
+    "create-maui-app": 74.787,
+    "maui-app-built": 98.772,
+    "mainpage-ctor": 121.203,
+    "first-frame": 230.527
+   },
+   "memory": {
+    "processMB": 232.375,
+    "managedMB": 12.204,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 233
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 88.142,
+    "create-maui-app": 99.39,
+    "maui-app-built": 115.325,
+    "mainpage-ctor": 135.742,
+    "first-frame": 240.406
+   },
+   "memory": {
+    "processMB": 232.68,
+    "managedMB": 12.204,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 245
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 63.426,
+    "create-maui-app": 73.332,
+    "maui-app-built": 89.24,
+    "mainpage-ctor": 110.303,
+    "first-frame": 204.272
+   },
+   "memory": {
+    "processMB": 232.727,
+    "managedMB": 12.203,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 207
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 69.207,
+    "create-maui-app": 77.888,
+    "maui-app-built": 93.821,
+    "mainpage-ctor": 114.463,
+    "first-frame": 215.089
+   },
+   "memory": {
+    "processMB": 232.93,
+    "managedMB": 12.21,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 221
+  }
+ ],
+ "discarded": [
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 94.253,
+    "create-maui-app": 107.039,
+    "maui-app-built": 127.984,
+    "mainpage-ctor": 161.901,
+    "first-frame": 290.558
+   },
+   "memory": {
+    "processMB": 232.77,
+    "managedMB": 12.204,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 293
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 100.666,
+    "create-maui-app": 113.012,
+    "maui-app-built": 132.278,
+    "mainpage-ctor": 159.377,
+    "first-frame": 285.874
+   },
+   "memory": {
+    "processMB": 232.617,
+    "managedMB": 12.203,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 293
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 101.179,
+    "create-maui-app": 117.139,
+    "maui-app-built": 144.091,
+    "mainpage-ctor": 179.584,
+    "first-frame": 327.73
+   },
+   "memory": {
+    "processMB": 232.727,
+    "managedMB": 12.201,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 333
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 82.458,
+    "create-maui-app": 97.362,
+    "maui-app-built": 122.58,
+    "mainpage-ctor": 155.917,
+    "first-frame": 302.257
+   },
+   "memory": {
+    "processMB": 232.578,
+    "managedMB": 12.202,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 313
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 76.228,
+    "create-maui-app": 85.754,
+    "maui-app-built": 102.816,
+    "mainpage-ctor": 124.477,
+    "first-frame": 236.977
+   },
+   "memory": {
+    "processMB": 232.793,
+    "managedMB": 12.205,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 240
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 106.23,
+    "create-maui-app": 131.809,
+    "maui-app-built": 163.986,
+    "mainpage-ctor": 202.965,
+    "first-frame": 363.73
+   },
+   "memory": {
+    "processMB": 232.637,
+    "managedMB": 12.206,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 372
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 105.606,
+    "create-maui-app": 118.415,
+    "maui-app-built": 138.092,
+    "mainpage-ctor": 168.568,
+    "first-frame": 290.262
+   },
+   "memory": {
+    "processMB": 232.77,
+    "managedMB": 12.205,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 302
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 72.991,
+    "create-maui-app": 81.78,
+    "maui-app-built": 96.85,
+    "mainpage-ctor": 122.981,
+    "first-frame": 236.503
+   },
+   "memory": {
+    "processMB": 232.848,
+    "managedMB": 12.205,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 241
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 95.762,
+    "create-maui-app": 108.603,
+    "maui-app-built": 126.118,
+    "mainpage-ctor": 146.532,
+    "first-frame": 249.641
+   },
+   "memory": {
+    "processMB": 232.496,
+    "managedMB": 12.206,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 254
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 72.753,
+    "create-maui-app": 82.933,
+    "maui-app-built": 98.991,
+    "mainpage-ctor": 120.15,
+    "first-frame": 220.803
+   },
+   "memory": {
+    "processMB": 232.945,
+    "managedMB": 12.211,
+    "gcHeapMB": 0
+   },
+   "amTotalTime": 224
+  }
+ ],
+ "full": [
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 66.089,
+    "create-maui-app": 76.037,
+    "maui-app-built": 92.306,
+    "mainpage-ctor": 113.49,
+    "first-frame": 214.547
+   },
+   "memory": {
+    "processMB": 232.691,
+    "managedMB": 12.199,
+    "gcHeapMB": 0
+   },
+   "nav": {
+    "runs": 10,
+    "median": 10.327,
+    "min": 6.414,
+    "max": 15.15
+   },
+   "scroll": {
+    "refresh": 16.685,
+    "frames": 240,
+    "p50": 16.76,
+    "p95": 19.122,
+    "p99": 24.44,
+    "max": 29.387,
+    "dropped": 2,
+    "seconds": 4.001,
+    "scene": {
+     "frames": 240,
+     "p50": 0.112,
+     "p95": 0.18,
+     "max": 7.983,
+     "mean": 0.164
+    },
+    "host": {
+     "frames": 240,
+     "p50": 0.933,
+     "p95": 1.894,
+     "max": 13.827,
+     "mean": 1.18
+    },
+    "present": {
+     "frames": 240,
+     "p50": 0.199,
+     "p95": 0.639,
+     "max": 3.132,
+     "mean": 0.269
+    },
+    "work": {
+     "frames": 240,
+     "p50": 0.667,
+     "p95": 1.527,
+     "max": 13.62,
+     "mean": 0.911
+    }
+   },
+   "collection": {
+    "refresh": 16.253,
+    "frames": 240,
+    "p50": 16.66,
+    "p95": 18.854,
+    "p99": 28.534,
+    "max": 29.319,
+    "dropped": 6,
+    "seconds": 4.002,
+    "scene": {
+     "frames": 240,
+     "p50": 0.091,
+     "p95": 0.186,
+     "max": 2.588,
+     "mean": 0.115
+    },
+    "host": {
+     "frames": 240,
+     "p50": 1.853,
+     "p95": 2.913,
+     "max": 14.104,
+     "mean": 2.162
+    },
+    "present": {
+     "frames": 240,
+     "p50": 0.253,
+     "p95": 0.575,
+     "max": 3.175,
+     "mean": 0.317
+    },
+    "work": {
+     "frames": 240,
+     "p50": 1.562,
+     "p95": 2.533,
+     "max": 13.686,
+     "mean": 1.845
+    }
+   },
+   "memoryAfter": {
+    "processMB": 294.938,
+    "managedMB": 26.419,
+    "gcHeapMB": 32.542
+   },
+   "amTotalTime": 217
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 135.908,
+    "create-maui-app": 158.671,
+    "maui-app-built": 195.587,
+    "mainpage-ctor": 240.328,
+    "first-frame": 438.842
+   },
+   "memory": {
+    "processMB": 230.934,
+    "managedMB": 12.202,
+    "gcHeapMB": 0
+   },
+   "nav": {
+    "runs": 10,
+    "median": 10.532,
+    "min": 7.558,
+    "max": 18.899
+   },
+   "scroll": {
+    "refresh": 16.623,
+    "frames": 240,
+    "p50": 16.733,
+    "p95": 19.059,
+    "p99": 24.098,
+    "max": 42.111,
+    "dropped": 2,
+    "seconds": 4.001,
+    "scene": {
+     "frames": 240,
+     "p50": 0.146,
+     "p95": 0.326,
+     "max": 6.497,
+     "mean": 0.197
+    },
+    "host": {
+     "frames": 240,
+     "p50": 1.496,
+     "p95": 3.02,
+     "max": 29.864,
+     "mean": 1.828
+    },
+    "present": {
+     "frames": 240,
+     "p50": 0.273,
+     "p95": 0.956,
+     "max": 5.256,
+     "mean": 0.397
+    },
+    "work": {
+     "frames": 240,
+     "p50": 1.126,
+     "p95": 2.442,
+     "max": 29.609,
+     "mean": 1.431
+    }
+   },
+   "collection": {
+    "refresh": 16.698,
+    "frames": 240,
+    "p50": 16.721,
+    "p95": 18.854,
+    "p99": 20.489,
+    "max": 26.032,
+    "dropped": 1,
+    "seconds": 4.001,
+    "scene": {
+     "frames": 240,
+     "p50": 0.062,
+     "p95": 0.102,
+     "max": 2.536,
+     "mean": 0.076
+    },
+    "host": {
+     "frames": 240,
+     "p50": 1.084,
+     "p95": 1.558,
+     "max": 10.187,
+     "mean": 1.148
+    },
+    "present": {
+     "frames": 240,
+     "p50": 0.141,
+     "p95": 0.214,
+     "max": 0.811,
+     "mean": 0.153
+    },
+    "work": {
+     "frames": 240,
+     "p50": 0.934,
+     "p95": 1.347,
+     "max": 10.019,
+     "mean": 0.995
+    }
+   },
+   "memoryAfter": {
+    "processMB": 289.328,
+    "managedMB": 26.938,
+    "gcHeapMB": 27.671
+   },
+   "amTotalTime": 449
+  },
+  {
+   "head": "graphics-android",
+   "marks": {
+    "main": 68.951,
+    "create-maui-app": 77.244,
+    "maui-app-built": 93.265,
+    "mainpage-ctor": 116.724,
+    "first-frame": 221.303
+   },
+   "memory": {
+    "processMB": 230.75,
+    "managedMB": 12.204,
+    "gcHeapMB": 0
+   },
+   "nav": {
+    "runs": 10,
+    "median": 11.273,
+    "min": 5.794,
+    "max": 14.854
+   },
+   "scroll": {
+    "refresh": 16.754,
+    "frames": 240,
+    "p50": 16.692,
+    "p95": 18.746,
+    "p99": 24.395,
+    "max": 29.974,
+    "dropped": 2,
+    "seconds": 4.001,
+    "scene": {
+     "frames": 240,
+     "p50": 0.086,
+     "p95": 0.15,
+     "max": 0.378,
+     "mean": 0.093
+    },
+    "host": {
+     "frames": 240,
+     "p50": 0.753,
+     "p95": 1.196,
+     "max": 13.512,
+     "mean": 0.953
+    },
+    "present": {
+     "frames": 240,
+     "p50": 0.154,
+     "p95": 0.332,
+     "max": 1.903,
+     "mean": 0.184
+    },
+    "work": {
+     "frames": 240,
+     "p50": 0.585,
+     "p95": 1.033,
+     "max": 13.281,
+     "mean": 0.769
+    }
+   },
+   "collection": {
+    "refresh": 16.641,
+    "frames": 240,
+    "p50": 16.704,
+    "p95": 18.878,
+    "p99": 24.917,
+    "max": 28.201,
+    "dropped": 2,
+    "seconds": 3.999,
+    "scene": {
+     "frames": 240,
+     "p50": 0.058,
+     "p95": 0.094,
+     "max": 2.179,
+     "mean": 0.071
+    },
+    "host": {
+     "frames": 240,
+     "p50": 1.021,
+     "p95": 1.369,
+     "max": 12.415,
+     "mean": 1.193
+    },
+    "present": {
+     "frames": 240,
+     "p50": 0.14,
+     "p95": 0.212,
+     "max": 1.232,
+     "mean": 0.153
+    },
+    "work": {
+     "frames": 240,
+     "p50": 0.878,
+     "p95": 1.191,
+     "max": 12.203,
+     "mean": 1.039
+    }
+   },
+   "memoryAfter": {
+    "processMB": 292.305,
+    "managedMB": 25.998,
+    "gcHeapMB": 33.292
+   },
+   "amTotalTime": 230
+  }
+ ],
+ "failures": 0
+}
