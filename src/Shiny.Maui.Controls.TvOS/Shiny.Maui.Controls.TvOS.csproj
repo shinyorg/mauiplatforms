@@ -4,8 +4,10 @@
         <TargetFramework>$(BaseTargetFramework)-tvos</TargetFramework>
         <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
         <RootNamespace>Shiny.Maui.Controls.TvOS</RootNamespace>
-        <!-- Local to this repo: built as part of SampleTv, never published to NuGet (for now). -->
-        <IsPackable>false</IsPackable>
+        <!-- Released with the other Shiny.Maui.Controls.* packages of this repo (controls-vX.Y.Z tags, ControlsPackageVersion). -->
+        <PackageId>Shiny.Maui.Controls.TvOS</PackageId>
+        <PackageVersion>$(ControlsPackageVersion)</PackageVersion>
+        <PackageTags>$(PackageTags) shiny controls tvos appletv</PackageTags>
         <Description>Shiny .NET MAUI controls for Apple TV: TVUIKit cards and shelves, the program guide, player overlays, focus and remote helpers, Top Shelf and Now Playing, on the Platform.Maui.TvOS backend.</Description>
         <IsTrimmable>true</IsTrimmable>
         <IsAotCompatible>true</IsAotCompatible>

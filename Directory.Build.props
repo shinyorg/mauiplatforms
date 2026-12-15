@@ -53,8 +53,7 @@
         <MgPackageVersion Condition="'$(MgReleaseVersion)' != ''">$(MgReleaseVersion)</MgPackageVersion>
         <MgPackageVersion Condition="'$(MgReleaseVersion)' == ''">$(MgNextVersion)-$(PreviewLabel)</MgPackageVersion>
         <!--
-            The drawn controls layer (Platform.Maui.Drawn, its .Skia, .Impeller and .Graphics adapters, and
-            Shiny.Maui.Controls.Drawn) has its own
+            The drawn controls layer (Platform.Maui.Drawn and its .Skia, .Impeller and .Graphics adapters) has its own
             version, released by drawn-vX.Y.Z tags (DrawnReleaseVersion, set by CI). An adapter depends on its backend's
             latest released version (the release job sets SkiaReleaseVersion, ImpellerReleaseVersion and MgReleaseVersion
             from the newest skia-v, impeller-v and mg-v tags), so release the backends first.
@@ -62,6 +61,15 @@
         <DrawnNextVersion>0.1.0</DrawnNextVersion>
         <DrawnPackageVersion Condition="'$(DrawnReleaseVersion)' != ''">$(DrawnReleaseVersion)</DrawnPackageVersion>
         <DrawnPackageVersion Condition="'$(DrawnReleaseVersion)' == ''">$(DrawnNextVersion)-$(PreviewLabel)</DrawnPackageVersion>
+        <!--
+            The Shiny.Maui.Controls.* packages of this repo (the Shiny controls' drawn, web and tvOS backends) share one
+            version of their own, released by controls-vX.Y.Z tags (ControlsReleaseVersion, set by CI). Each depends on
+            the newest released version of the platform packages it uses (the release job sets ReleaseVersion,
+            SkiaReleaseVersion and DrawnReleaseVersion from the newest v, skia-v and drawn-v tags), so release those first.
+        -->
+        <ControlsNextVersion>1.0.0</ControlsNextVersion>
+        <ControlsPackageVersion Condition="'$(ControlsReleaseVersion)' != ''">$(ControlsReleaseVersion)</ControlsPackageVersion>
+        <ControlsPackageVersion Condition="'$(ControlsReleaseVersion)' == ''">$(ControlsNextVersion)-$(PreviewLabel)</ControlsPackageVersion>
         <Description>MAUI Platforms</Description>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <Copyright>Copyright (c) $([System.DateTime]::Now.Year) Allan Ritchie</Copyright>
@@ -89,7 +97,7 @@
 
     <ItemGroup>
         <None Include="$(MSBuildThisFileDirectory)nuget.png" Pack="true" PackagePath="icon.png" />
-        <None Include="$(MSBuildThisFileDirectory)readme.md" Pack="true" PackagePath="\" Condition="!$(MSBuildProjectName.StartsWith('Platform.Maui.Skia')) And !$(MSBuildProjectName.StartsWith('Platform.Maui.Impeller')) And !$(MSBuildProjectName.StartsWith('Platform.Maui.Drawn')) And '$(MSBuildProjectName)' != 'Shiny.Maui.Controls.Drawn'" />
+        <None Include="$(MSBuildThisFileDirectory)readme.md" Pack="true" PackagePath="\" Condition="!$(MSBuildProjectName.StartsWith('Platform.Maui.Skia')) And !$(MSBuildProjectName.StartsWith('Platform.Maui.Impeller')) And !$(MSBuildProjectName.StartsWith('Platform.Maui.Drawn')) And !$(MSBuildProjectName.StartsWith('Shiny.Maui.Controls.'))" />
         <!-- The Skia packages get their own readme on nuget.org. -->
         <None Include="$(MSBuildThisFileDirectory)docs/skia/nuget-readme.md" Pack="true" PackagePath="\readme.md" Condition="$(MSBuildProjectName.StartsWith('Platform.Maui.Skia'))" />
         <!-- And the Impeller packages theirs. -->
@@ -97,6 +105,8 @@
         <!-- And the drawn controls layer's. -->
         <None Include="$(MSBuildThisFileDirectory)docs/drawn/nuget-readme.md" Pack="true" PackagePath="\readme.md" Condition="$(MSBuildProjectName.StartsWith('Platform.Maui.Drawn'))" />
         <None Include="$(MSBuildThisFileDirectory)docs/drawn/shiny-controls-nuget-readme.md" Pack="true" PackagePath="\readme.md" Condition="'$(MSBuildProjectName)' == 'Shiny.Maui.Controls.Drawn'" />
+        <!-- The other Shiny.Maui.Controls.* packages share one readme. -->
+        <None Include="$(MSBuildThisFileDirectory)docs/controls/nuget-readme.md" Pack="true" PackagePath="\readme.md" Condition="$(MSBuildProjectName.StartsWith('Shiny.Maui.Controls.')) And '$(MSBuildProjectName)' != 'Shiny.Maui.Controls.Drawn'" />
     </ItemGroup>
     <!--
         The drawn backends' compilation symbols for this repository's own projects (apps on the packages get them from

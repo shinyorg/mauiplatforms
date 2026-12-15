@@ -32,6 +32,7 @@ on:
     - 'mg-v*'
     - 'impeller-v*'
     - 'drawn-v*'
+    - 'controls-v*'
   pull_request:
     branches:
     - 'v*'
@@ -43,9 +44,9 @@ concurrency:
 
 jobs:
   build:
-    # A skia-v, mg-v, impeller-v or drawn-v tag is that family's packages' release alone (skia-release, mg-release,
-    # impeller-release and drawn-release below).
-    if: ${{ !startsWith(github.ref, 'refs/tags/skia-v') && !startsWith(github.ref, 'refs/tags/mg-v') && !startsWith(github.ref, 'refs/tags/impeller-v') && !startsWith(github.ref, 'refs/tags/drawn-v') }}
+    # A skia-v, mg-v, impeller-v, drawn-v or controls-v tag is that family's packages' release alone (skia-release,
+    # mg-release, impeller-release, drawn-release and controls-release below).
+    if: ${{ !startsWith(github.ref, 'refs/tags/skia-v') && !startsWith(github.ref, 'refs/tags/mg-v') && !startsWith(github.ref, 'refs/tags/impeller-v') && !startsWith(github.ref, 'refs/tags/drawn-v') && !startsWith(github.ref, 'refs/tags/controls-v') }}
     permissions:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create GitHub Releases for tags
@@ -148,6 +149,15 @@ jobs:
         path: |
           artifacts/nuget/*.nupkg
           artifacts/nuget/*.snupkg
+
+    - name: Set Aside Controls Packages
+      # build.slnf builds the tvOS controls (Shiny.Maui.Controls.TvOS*), which are released by controls-v tags with the
+      # other Shiny.Maui.Controls.* packages, never by a v tag.
+      if: steps.version.outputs.release == 'true'
+      run: |
+        mkdir -p artifacts/controls-not-released
+        mv artifacts/nuget/Shiny.Maui.Controls.* artifacts/controls-not-released/ 2>/dev/null || true
+        ls artifacts/nuget
 
     - name: NuGet Login (OIDC)
       id: nuget-login
@@ -422,7 +432,7 @@ jobs:
         gh release create "$GITHUB_REF_NAME" "${flags[@]}" artifacts/nuget/*.nupkg $(ls artifacts/nuget/*.snupkg 2>/dev/null)
 
   # The drawn controls layer's release: only for a drawn-vX.Y.Z tag, publishing exactly X.Y.Z of the packages in
-  # drawn.slnf (Platform.Maui.Drawn, its .Skia, .Impeller and .Graphics adapters, and Shiny.Maui.Controls.Drawn). Each adapter depends on its
+  # drawn.slnf (Platform.Maui.Drawn and its .Skia, .Impeller and .Graphics adapters). Each adapter depends on its
   # backend's newest released version (the newest skia-v, impeller-v and mg-v tags), so tag the backends first. The
   # backend packages this build also packs are not published.
   drawn-release:
@@ -461,13 +471,13 @@ jobs:
       run: dotnet build drawn.slnf -c Release -p:DrawnReleaseVersion=${{ steps.version.outputs.version }} ${{ steps.version.outputs.backends }}
 
     - name: Check Package Versions
-      # The five drawn packages at the tag's version; the backend packages built alongside are left out.
+      # The four drawn packages at the tag's version; the backend packages built alongside are left out.
       run: |
         mkdir -p artifacts/drawn
-        mv artifacts/nuget/Platform.Maui.Drawn*.${{ steps.version.outputs.version }}.*nupkg artifacts/nuget/Shiny.Maui.Controls.Drawn.${{ steps.version.outputs.version }}.*nupkg artifacts/drawn/
+        mv artifacts/nuget/Platform.Maui.Drawn*.${{ steps.version.outputs.version }}.*nupkg artifacts/drawn/
         ls artifacts/drawn
         count=$(ls artifacts/drawn/*.nupkg | wc -l)
-        if [[ "$count" -ne 5 ]]; then echo "Expected 5 drawn packages, found $count"; exit 1; fi
+        if [[ "$count" -ne 4 ]]; then echo "Expected 4 drawn packages, found $count"; exit 1; fi
 
     - name: NuGet Login (OIDC)
       id: nuget-login
@@ -485,3 +495,74 @@ jobs:
         flags=(--title "$GITHUB_REF_NAME" --generate-notes)
         if [[ "${{ steps.version.outputs.prerelease }}" == "true" ]]; then flags+=(--prerelease); fi
         gh release create "$GITHUB_REF_NAME" "${flags[@]}" artifacts/drawn/*.nupkg $(ls artifacts/drawn/*.snupkg 2>/dev/null)
+
+  # The Shiny.Maui.Controls.* packages of this repo (controls.slnf: the Shiny controls' drawn, web and tvOS backends):
+  # only for a controls-vX.Y.Z tag, publishing exactly X.Y.Z of all of them. Each depends on the newest released
+  # version of the platform packages it uses (the newest v, skia-v and drawn-v tags), so release those first. The
+  # platform packages this build also packs are not published.
+  controls-release:
+    if: ${{ startsWith(github.ref, 'refs/tags/controls-v') }}
+    permissions:
+      id-token: write   # required for NuGet trusted publishing (OIDC)
+      contents: write   # required to create the GitHub Release
+
+    runs-on: xcode-27
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+          fetch-depth: 0
+
+    - name: Select Xcode
+      run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
+
+    - name: Setup .NET 11.0
+      uses: actions/setup-dotnet@v6
+      with:
+          dotnet-version: '11.0.x'
+
+    - name: Add .NET Workloads
+      run: dotnet workload install maui tvos wasm-tools
+
+    - name: Version
+      id: version
+      run: |
+        version="${GITHUB_REF_NAME#controls-v}"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        if [[ "$version" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
+        # The platform packages' newest releases (a prerelease sorts before its release: versionsort.suffix).
+        latest() { git -c versionsort.suffix=- tag --list "$1*" --sort=-v:refname | grep -E "^$1[0-9]" | head -1 | sed "s/^$1//"; }
+        platforms=$(latest v); skia=$(latest skia-v); drawn=$(latest drawn-v)
+        if [[ -z "$platforms" || -z "$skia" || -z "$drawn" ]]; then echo "A platform family (v, skia-v, drawn-v) has no release tag"; exit 1; fi
+        echo "platforms=-p:ReleaseVersion=$platforms -p:SkiaReleaseVersion=$skia -p:DrawnReleaseVersion=$drawn" >> "$GITHUB_OUTPUT"
+        echo "Controls release $version on tvOS/web $platforms, Skia $skia, Drawn $drawn"
+
+    - name: Build and Pack
+      run: dotnet build controls.slnf -c Release -p:ControlsReleaseVersion=${{ steps.version.outputs.version }} ${{ steps.version.outputs.platforms }}
+
+    - name: Check Package Versions
+      # The ten controls packages at the tag's version; the platform packages built alongside are left out.
+      run: |
+        mkdir -p artifacts/controls
+        mv artifacts/nuget/Shiny.Maui.Controls.*.${{ steps.version.outputs.version }}.*nupkg artifacts/controls/
+        ls artifacts/controls
+        count=$(ls artifacts/controls/*.nupkg | wc -l)
+        if [[ "$count" -ne 10 ]]; then echo "Expected 10 controls packages, found $count"; exit 1; fi
+
+    - name: NuGet Login (OIDC)
+      id: nuget-login
+      uses: NuGet/login@v1
+      with:
+        user: aritchie
+
+    - name: Publish NuGets
+      run: dotnet nuget push "artifacts/controls/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }} --skip-duplicate
+
+    - name: Create GitHub Release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        flags=(--title "$GITHUB_REF_NAME" --generate-notes)
+        if [[ "${{ steps.version.outputs.prerelease }}" == "true" ]]; then flags+=(--prerelease); fi
+        gh release create "$GITHUB_REF_NAME" "${flags[@]}" artifacts/controls/*.nupkg $(ls artifacts/controls/*.snupkg 2>/dev/null)

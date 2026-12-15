@@ -5,8 +5,10 @@
     <PropertyGroup>
         <TargetFramework>$(WebTargetFramework)</TargetFramework>
         <RootNamespace>Shiny.Maui.Controls.Office.Web</RootNamespace>
-        <!-- Not published to NuGet: built only as part of SampleWeb. -->
-        <IsPackable>false</IsPackable>
+        <!-- Released with the other Shiny.Maui.Controls.* packages of this repo (controls-vX.Y.Z tags, ControlsPackageVersion). -->
+        <PackageId>Shiny.Maui.Controls.Office.Web</PackageId>
+        <PackageVersion>$(ControlsPackageVersion)</PackageVersion>
+        <PackageTags>$(PackageTags) shiny controls office spreadsheet web browser wasm</PackageTags>
         <Description>Browser support for the Shiny .NET MAUI Office editors on Platform.Maui.Web: routes physical keys from the editors' hidden text input into the editors, gives the Spreadsheet's grid the keyboard, and opens and saves files through the browser.</Description>
         <IsTrimmable>true</IsTrimmable>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

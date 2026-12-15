@@ -978,7 +978,7 @@ python3 tests/Benchmarks/report.py tests/Benchmarks/results/<date>
 src/
   Platform.Maui.TvOS/               # tvOS backend library (net11.0-tvos)
   Platform.Maui.Essentials.TvOS/    # tvOS Essentials library
-  Shiny.Maui.Controls.TvOS/         # Shiny controls for Apple TV (local, not on NuGet)
+  Shiny.Maui.Controls.TvOS/         # Shiny controls for Apple TV
   Shiny.Maui.Controls.TvOS.TopShelf/ # Top Shelf model and extension base shared by app and extension
   Platform.Maui.Web/                # Web backend library (net11.0-browser, WebAssembly)
   Platform.Maui.Web.Sdk/            # MSBuild SDK: net11.0-browser in a MAUI single project
@@ -1161,7 +1161,7 @@ Calibri and Cambria substitutes, as MauiAssets (`Pages/Shiny/Office/OfficeWebFon
 `NotebookEditorView`) from Shiny controls 3.1.0, which stopped creating a MAUI `FilePickerFileType` (it
 throws on plain `net11.0`). Office text shaping (Devanagari, Thai, Arabic) needs
 `HarfBuzzSharp.NativeAssets.WebAssembly`, which `Shiny.Maui.Controls.Office.Web` references. SampleWeb also uses
-`src/Shiny.Maui.Controls.Office.Web` (not published to NuGet): call `UseShinyOfficeWeb()` instead of
+`Shiny.Maui.Controls.Office.Web`: call `UseShinyOfficeWeb()` instead of
 `UseShinyOffice()` and `UseSkiaSharpWeb()`. It adds a handler for the editors' hidden text input that sends
 Backspace, Delete, the arrows, Home/End, Tab, Escape and the Ctrl/⌘ shortcuts into the editors, and makes
 the Spreadsheet's grid focusable, with its keys sent to the sheet: typing on a cell edits it in place, and
@@ -1213,8 +1213,8 @@ builder.UseMauiMapsWeb(options =>
 #### Shiny CameraView and MediaElement
 
 `Shiny.Maui.Controls.Camera` and `Shiny.Maui.Controls.MediaElement` ship native handlers only, so this
-repo provides their web backends as separate projects (not published to NuGet yet; SampleWeb references
-them directly). Reference them next to `Platform.Maui.Web` and call the web registration **instead of**
+repo provides their web backends as separate packages (`Shiny.Maui.Controls.Camera.Web`,
+`Shiny.Maui.Controls.MediaElement.Web`). Reference them next to `Platform.Maui.Web` and call the web registration **instead of**
 `UseShinyCamera()` / `UseShinyMediaElement()`:
 
 ```csharp
@@ -1245,7 +1245,7 @@ Their JavaScript ships as static web assets and loads on first use, so nothing g
 #### Core Shiny controls without a web build
 
 A few controls in `Shiny.Maui.Controls` have native handlers or native input sources only.
-`src/Shiny.Maui.Controls.Web` (not published to NuGet; SampleWeb references it) adds their browser side.
+`Shiny.Maui.Controls.Web` adds their browser side.
 Call it after `UseShinyControls()`:
 
 ```csharp
@@ -1416,7 +1416,13 @@ builds and tests every push and pull request:
 
 The Skia packages (`Platform.Maui.Skia*`) have their own version, `SkiaNextVersion`: a tag `skia-vX.Y.Z` (for example
 `skia-v0.1.0-beta.1`) publishes exactly that version of the Skia packages and nothing else, and a `vX.Y.Z` tag never
-publishes them. Other builds are `<SkiaNextVersion>-preview.<run>` or `-dev`.
+publishes them. Other builds are `<SkiaNextVersion>-preview.<run>` or `-dev`. The Maui.Graphics (`mg-vX.Y.Z`),
+Impeller (`impeller-vX.Y.Z`) and drawn layer (`drawn-vX.Y.Z`) packages work the same way.
+
+The `Shiny.Maui.Controls.*` packages of this repo (the Shiny controls' web, drawn and tvOS backends, `controls.slnf`)
+share one version, `ControlsNextVersion`: a tag `controls-vX.Y.Z` (for example `controls-v1.0.0-beta.1`) publishes
+exactly that version of all ten and nothing else. Each depends on the newest released `v`, `skia-v` and `drawn-v`
+versions of the platform packages it uses, so release those first.
 
 To release, push a tag, e.g. `git tag v0.4.0 && git push origin v0.4.0`. A tag with a suffix
 (`v0.4.0-beta.1`) is marked as a prerelease. After a release, bump `NextVersion` (here to `0.4.1` or

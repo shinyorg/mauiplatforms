@@ -1,7 +1,8 @@
 # Shiny controls for Apple TV
 
 `Shiny.Maui.Controls.TvOS` is a set of .NET MAUI controls built for the Siri Remote, running on the
-`Platform.Maui.TvOS` backend. It is local to this repo for now: `IsPackable=false`, and it isn't published to NuGet.
+`Platform.Maui.TvOS` backend. It is on NuGet as `Shiny.Maui.Controls.TvOS` (with `Shiny.Maui.Controls.TvOS.TopShelf`
+for the Top Shelf extension), released with the repo's other `Shiny.Maui.Controls.*` packages by `controls-vX.Y.Z` tags.
 
 ```csharp
 var builder = MauiApp.CreateBuilder();

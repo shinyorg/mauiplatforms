@@ -6,8 +6,10 @@
     <PropertyGroup>
         <TargetFramework>$(BaseTargetFramework)</TargetFramework>
         <RootNamespace>Shiny.Maui.Controls.Media.Drawn</RootNamespace>
-        <!-- Local to this repo for now. -->
-        <IsPackable>false</IsPackable>
+        <!-- Released with the other Shiny.Maui.Controls.* packages of this repo (controls-vX.Y.Z tags, ControlsPackageVersion). -->
+        <PackageId>Shiny.Maui.Controls.MediaElement.Drawn</PackageId>
+        <PackageVersion>$(ControlsPackageVersion)</PackageVersion>
+        <PackageTags>$(PackageTags) shiny controls mediaelement video drawn skia impeller maui-graphics</PackageTags>
         <Description>Shiny .NET MAUI MediaElement and VideoText on every drawn backend (Skia, Impeller, Microsoft.Maui.Graphics), on Platform.Maui.Drawn.</Description>
         <IsTrimmable>true</IsTrimmable>
         <NoWarn>$(NoWarn);CS1591</NoWarn>

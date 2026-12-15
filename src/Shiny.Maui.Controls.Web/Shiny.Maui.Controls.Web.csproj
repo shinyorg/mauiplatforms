@@ -4,8 +4,10 @@
     <PropertyGroup>
         <TargetFramework>$(WebTargetFramework)</TargetFramework>
         <RootNamespace>Shiny.Maui.Controls.Web</RootNamespace>
-        <!-- Local to this repo: built only as part of SampleWeb, never published to NuGet. -->
-        <IsPackable>false</IsPackable>
+        <!-- Released with the other Shiny.Maui.Controls.* packages of this repo (controls-vX.Y.Z tags, ControlsPackageVersion). -->
+        <PackageId>Shiny.Maui.Controls.Web</PackageId>
+        <PackageVersion>$(ControlsPackageVersion)</PackageVersion>
+        <PackageTags>$(PackageTags) shiny controls web browser wasm</PackageTags>
         <Description>Browser backends for core Shiny .NET MAUI controls on Platform.Maui.Web: StaggeredGrid, VirtualizedGrid and CarouselGallery (native handlers only in the package), window file drop and the keyboard shortcut key source.</Description>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <IsTrimmable>true</IsTrimmable>

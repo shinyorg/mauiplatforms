@@ -5,12 +5,11 @@
     <PropertyGroup>
         <TargetFramework>$(WebTargetFramework)</TargetFramework>
         <RootNamespace>Shiny.Maui.Controls.Media.Web</RootNamespace>
+        <!-- Released with the other Shiny.Maui.Controls.* packages of this repo (controls-vX.Y.Z tags, ControlsPackageVersion). -->
         <PackageId>Shiny.Maui.Controls.MediaElement.Web</PackageId>
-        <PackageVersion>$(WebPackageVersion)</PackageVersion>
-        <!-- Not published to NuGet yet: built only as part of SampleWeb. -->
-        <IsPackable>false</IsPackable>
+        <PackageVersion>$(ControlsPackageVersion)</PackageVersion>
+        <PackageTags>$(PackageTags) shiny controls web wasm webassembly browser mediaelement video audio player</PackageTags>
         <Description>Browser backend for the Shiny .NET MAUI MediaElement on Platform.Maui.Web, built on the HTML video element. Pairs with Shiny.Maui.Controls.MediaElement.</Description>
-        <PackageTags>$(PackageTags) web wasm webassembly browser mediaelement video audio player</PackageTags>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <IsTrimmable>true</IsTrimmable>
         <NoWarn>$(NoWarn);CS1591</NoWarn>

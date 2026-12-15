@@ -12,11 +12,11 @@
     <PropertyGroup>
         <TargetFrameworks>$(BaseTargetFramework);$(WebTargetFramework)</TargetFrameworks>
         <RootNamespace>Shiny.Maui.Controls.Drawn</RootNamespace>
-        <!-- Released with the drawn controls layer (drawn-vX.Y.Z tags, DrawnPackageVersion). -->
+        <!-- Released with the other Shiny.Maui.Controls.* packages of this repo (controls-vX.Y.Z tags, ControlsPackageVersion). -->
         <PackageId>Shiny.Maui.Controls.Drawn</PackageId>
-        <PackageVersion>$(DrawnPackageVersion)</PackageVersion>
-        <Description>Shiny.Maui.Controls on every drawn .NET MAUI backend (Skia, Impeller, Microsoft.Maui.Graphics), written once on Platform.Maui.Drawn: StaggeredGrid, VirtualizedGrid, CarouselGallery, FrostedGlassView's backdrop blur, Gantt bar drags, borderless fields and keyboard shortcuts (UseShinyControlsDrawn). Built against Shiny.Maui.Controls $(ShinyControlsVersion).</Description>
+        <PackageVersion>$(ControlsPackageVersion)</PackageVersion>
         <PackageTags>$(PackageTags) shiny controls drawn skia impeller maui-graphics</PackageTags>
+        <Description>Shiny.Maui.Controls on every drawn .NET MAUI backend (Skia, Impeller, Microsoft.Maui.Graphics), written once on Platform.Maui.Drawn: StaggeredGrid, VirtualizedGrid, CarouselGallery, FrostedGlassView's backdrop blur, Gantt bar drags, borderless fields and keyboard shortcuts (UseShinyControlsDrawn). Built against Shiny.Maui.Controls $(ShinyControlsVersion).</Description>
         <IsTrimmable>true</IsTrimmable>
         <NoWarn>$(NoWarn);CS1591</NoWarn>
         <!-- The [JSImport] source generator emits unsafe code. -->
