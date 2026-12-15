@@ -32,19 +32,28 @@ internal static unsafe class MappedFontFiles
 	{
 		if (OperatingSystem.IsBrowser())
 			return null;
+		// The size comes from the open handle (fstat): FileInfo also reads the file's attributes, which throws an
+		// OverflowException for the iOS simulator's system fonts (the runtime's group check of the file's owner).
+		var handle = default(Microsoft.Win32.SafeHandles.SafeFileHandle);
 		try
 		{
-			var size = new FileInfo(path).Length;
+			handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+			var size = RandomAccess.GetLength(handle);
 			if (size is <= 0 or > int.MaxValue)
+			{
+				handle.Dispose();
 				return null;
-			var file = MemoryMappedFile.CreateFromFile(path, FileMode.Open, null, 0, MemoryMappedFileAccess.Read);
+			}
+			var file = MemoryMappedFile.CreateFromFile(handle, null, 0, MemoryMappedFileAccess.Read, HandleInheritability.None, leaveOpen: false);
 			var view = file.CreateViewAccessor(0, size, MemoryMappedFileAccess.Read);
 			byte* pointer = null;
 			view.SafeMemoryMappedViewHandle.AcquirePointer(ref pointer);
 			return new Mapping(file, view, (nint)(pointer + view.PointerOffset), (int)size);
 		}
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException or NotSupportedException)
+		catch (Exception)
 		{
+			// Whatever stops the mapping, the caller reads the file instead.
+			handle?.Dispose();
 			return null;
 		}
 	}
