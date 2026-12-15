@@ -21,6 +21,7 @@
         <Project Path="src/Platform.Maui.Drawn.Skia/Platform.Maui.Drawn.Skia.csproj"/>
         <Project Path="src/Platform.Maui.Drawn.Impeller/Platform.Maui.Drawn.Impeller.csproj"/>
         <Project Path="src/Platform.Maui.Drawn.Graphics/Platform.Maui.Drawn.Graphics.csproj"/>
+        <Project Path="src/Platform.Maui.Drawn.DevFlow/Platform.Maui.Drawn.DevFlow.csproj"/>
         <Project Path="src/Shiny.Maui.Controls.Drawn/Shiny.Maui.Controls.Drawn.csproj"/>
     </Folder>
     <Folder Name="/src/Impeller/">

@@ -71,6 +71,8 @@ public sealed class MgDrawnPlatform : IDrawnPlatform, IDrawnHandlerFactory
 	public IDrawnMediaPlatform? Media
 		=> _media ??= IPlatformApplication.Current?.Services.GetService<IMgMediaPlatform>() is { } platform ? new MgDrawnMediaPlatform(platform) : null;
 
+	public Automation.IDrawnAutomation? Automation => MgDrawnAutomation.Instance;
+
 	public IElementHandler CreateRendererHandler() => new MgDrawnHandler();
 
 	public IElementHandler CreateDecoratorHandler() => new MgDrawnContentViewHandler();

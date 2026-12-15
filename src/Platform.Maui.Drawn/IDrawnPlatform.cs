@@ -35,6 +35,9 @@ public interface IDrawnPlatform
 
 	/// <summary>The host's video players and cameras, or null on a host without them (and on stock .NET MAUI).</summary>
 	Media.IDrawnMediaPlatform? Media { get; }
+
+	/// <summary>Test and tooling access to the backend's windows (null on stock .NET MAUI, which has its own).</summary>
+	Automation.IDrawnAutomation? Automation { get; }
 }
 
 /// <summary>The app's <see cref="IDrawnPlatform"/>, and facts about the platform drawn controls run on.</summary>

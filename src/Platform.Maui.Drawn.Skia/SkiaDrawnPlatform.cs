@@ -71,6 +71,8 @@ public sealed class SkiaDrawnPlatform : IDrawnPlatform, IDrawnHandlerFactory
 	public IDrawnMediaPlatform? Media
 		=> _media ??= IPlatformApplication.Current?.Services.GetService<ISkiaMediaPlatform>() is { } platform ? new SkiaDrawnMediaPlatform(platform) : null;
 
+	public Automation.IDrawnAutomation? Automation => SkiaDrawnAutomation.Instance;
+
 	public IElementHandler CreateRendererHandler() => new SkiaDrawnHandler();
 
 	public IElementHandler CreateDecoratorHandler() => new SkiaDrawnContentViewHandler();

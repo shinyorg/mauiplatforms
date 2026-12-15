@@ -1,6 +1,7 @@
 # Plan: MAUI DevFlow on the drawn backends
 
-Status: plan (2026-12-15). Nothing built yet.
+Status (2026-12-15): phases 0 and 1 built and verified on the iOS simulator for all three backends; phases 2 to 5 open.
+Using it: [devflow.md](devflow.md).
 
 Goal: `maui devflow` (dotnet/maui-labs) drives an app running on Skia, Impeller or Maui.Graphics the way it drives a
 stock MAUI app: the visual tree with real bounds, screenshots of the window or one element, taps, drags, long presses,

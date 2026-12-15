@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        MAUI DevFlow (dotnet/maui-labs) for apps on the drawn backends: an agent over DevFlow's portable
+        Microsoft.Maui.DevFlow.Agent.Core that finds views, takes screenshots and sends input through
+        IDrawnPlatform.Automation, so one agent serves Skia, Impeller and Maui.Graphics on every host. Input goes into
+        the drawn scene, never through the operating system. Reference it in Debug builds only.
+    -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Platform.Drawn.DevFlow</RootNamespace>
+        <PackageId>Platform.Maui.Drawn.DevFlow</PackageId>
+        <PackageVersion>$(DrawnPackageVersion)</PackageVersion>
+        <Description>MAUI DevFlow for .NET MAUI apps on the drawn backends (Skia, Impeller, Microsoft.Maui.Graphics): the visual tree with window bounds, screenshots, taps, gestures, scrolling and text, sent straight into the drawn scene (AddMauiDevFlowAgent). For Debug builds.</Description>
+        <PackageTags>$(PackageTags) drawn devflow automation testing agent</PackageTags>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <PackageReference Include="Microsoft.Maui.DevFlow.Agent.Core" Version="$(DevFlowAgentVersion)" />
+        <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Drawn\Platform.Maui.Drawn.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- The app's DevFlow identity (project, target framework, session, port) as code, not assembly attributes read back by reflection. -->
+        <None Include="buildTransitive\Platform.Maui.Drawn.DevFlow.targets" Pack="true" PackagePath="build\Platform.Maui.Drawn.DevFlow.targets;buildTransitive\Platform.Maui.Drawn.DevFlow.targets" />
+    </ItemGroup>
+
+    <!-- ZERO reflection in this package's own code, as the backends it drives. (DevFlow's agent core is Microsoft's.) -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

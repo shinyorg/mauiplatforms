@@ -125,6 +125,12 @@ Virtualized Grid and Gantt pages and saves screenshots of each. On the Skia and 
 knob through the semantic DOM. The Impeller web head has no semantic DOM, so pass `KNOB_X` and `KNOB_Y` (the gallery
 layout is the same on every head).
 
+## DevFlow
+
+`Platform.Maui.Drawn.DevFlow` lets [MAUI DevFlow](https://github.com/dotnet/maui-labs) drive apps on every drawn
+backend: the tree, screenshots, taps, gestures and scrolling, all sent into the drawn scene. The galleries' Debug
+builds include it. See [devflow.md](devflow.md).
+
 ## Next
 
 - More `IDrawnBackdrop` effects as controls need them (saturation, a generic image filter), and raster images drawn by

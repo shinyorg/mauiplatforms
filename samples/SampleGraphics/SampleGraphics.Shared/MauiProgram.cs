@@ -3,6 +3,9 @@ using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.MauiGraphics.Maps;
 using Shiny;
 using Microsoft.Maui.Platform.Drawn.Graphics;
+#if DEBUG
+using Microsoft.Maui.Platform.Drawn.DevFlow;
+#endif
 
 namespace SampleGallery;
 
@@ -31,6 +34,10 @@ public static class MauiProgram
 			.UseShinyCameraDrawn()
 			// Fonts, the Shiny Shell demo and the Shiny pages' services: the same on every backend.
 			.ConfigureGallery();
+#if DEBUG
+		// MAUI DevFlow (`maui devflow`): the tree, screenshots and input, sent into the drawn scene.
+		builder.AddMauiDevFlowAgent();
+#endif
 		return builder;
 	}
 }

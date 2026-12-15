@@ -5,6 +5,8 @@
         <WebTargetFramework>$(BaseTargetFramework)-browser</WebTargetFramework>
         <MauiVersion>11.0.10</MauiVersion>
         <ShinyControlsVersion>3.1.1</ShinyControlsVersion>
+        <!-- MAUI DevFlow's agent core (dotnet/maui-labs), under Platform.Maui.Drawn.DevFlow. -->
+        <DevFlowAgentVersion>0.1.0-preview.17.26612.1</DevFlowAgentVersion>
         <SkiaSharpVersion>4.151.1</SkiaSharpVersion>
         <!-- The Skia-drawn backend (Platform.Maui.Skia*): Graphite (Metal/Vulkan/Dawn) and the WebGPU wasm build need 4.157+. -->
         <SkiaBackendSkiaSharpVersion>4.159.0</SkiaBackendSkiaSharpVersion>

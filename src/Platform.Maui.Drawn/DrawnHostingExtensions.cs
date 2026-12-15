@@ -93,6 +93,8 @@ public static class DrawnHostingExtensions
 
 		public Media.IDrawnMediaPlatform? Media => null;
 
+		public Automation.IDrawnAutomation? Automation => null;
+
 		public IPropertyMapper<IView, IViewHandler> ViewMapper => Microsoft.Maui.Handlers.ViewHandler.ViewMapper;
 
 		public IElementHandler CreateRendererHandler()

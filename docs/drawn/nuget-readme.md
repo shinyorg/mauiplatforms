@@ -11,6 +11,7 @@ gets a small adapter package.
 | `Platform.Maui.Drawn.Skia` | The adapter for `Platform.Maui.Skia`: `UseDrawnSkia()` |
 | `Platform.Maui.Drawn.Impeller` | The adapter for `Platform.Maui.Impeller`: `UseDrawnImpeller()` |
 | `Platform.Maui.Drawn.Graphics` | The adapter for `Platform.Maui.Graphics`: `UseDrawnGraphics()` |
+| `Platform.Maui.Drawn.DevFlow` | [MAUI DevFlow](https://github.com/dotnet/maui-labs) for apps on any drawn backend: `AddMauiDevFlowAgent()`, in Debug builds |
 
 ## Getting started
 
