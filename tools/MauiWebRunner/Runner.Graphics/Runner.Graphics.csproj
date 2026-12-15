@@ -46,7 +46,6 @@
     <ItemGroup>
         <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Graphics.Maps\Platform.Maui.Graphics.Maps.csproj" />
         <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Graphics\Shiny.Maui.Controls.Graphics.csproj" />
-        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Graphics.Handlers\Shiny.Maui.Controls.Graphics.Handlers.csproj" />
         <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Graphics.Web\Shiny.Maui.Controls.Graphics.Web.csproj" />
         <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Camera.Graphics\Shiny.Maui.Controls.Camera.Graphics.csproj" />
         <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.MediaElement.Graphics\Shiny.Maui.Controls.MediaElement.Graphics.csproj" />

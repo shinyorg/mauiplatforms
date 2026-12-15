@@ -65,6 +65,7 @@ public class MainShell : FlyoutPage
 #endif
 #if DRAWN
 			new("🌊", "Page Background", () => new PageBackgroundPage()),
+			new("🎚️", "Drawn Control", () => new DrawnControlPage()),
 #endif
 		]),
 		new("Collections & Scrolling",

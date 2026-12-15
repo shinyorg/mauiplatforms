@@ -1,6 +1,9 @@
 # Third-party MAUI libraries on the drawn backends: plan
 
-Status: **parked (2026-12-10), plan only, nothing implemented.** Decisions D1–D9 are still open; the recommendations
+Status: **parked (2026-12-10), plan only.** Update 2026-12-14: a first `Platform.Maui.Drawn` exists (see
+[../drawn/readme.md](../drawn/readme.md)). Unlike point 2 below, the backends don't implement it. Adapter projects
+(`Platform.Maui.Drawn.Skia/.Impeller/.Graphics`) do, so the backends stay unchanged. The Shiny collection handlers now
+exist once, in `Shiny.Maui.Controls.Drawn`. The library integrations themselves are still not implemented. Decisions D1–D9 are still open; the recommendations
 below are proposals until they're settled. Pick up from the decisions section. Scope: apps on `Platform.Maui.Skia*` and `Platform.Maui.Impeller*`, with notes
 on `Platform.Maui.Graphics*`, using third-party .NET MAUI libraries (CommunityToolkit.Maui, Syncfusion, Telerik and
 DevExpress controls, SkiaSharp.Views.Maui, Lottie, Mapsui, LiveCharts, ZXing camera, MediaElement, Shiny controls)

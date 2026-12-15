@@ -5,7 +5,7 @@
         <RootNamespace>Shiny.Maui.Controls.Skia</RootNamespace>
         <!-- Local to this repo: built as part of SampleSkia, never published to NuGet. -->
         <IsPackable>false</IsPackable>
-        <Description>Shiny .NET MAUI controls on the Skia-drawn backend: the keyboard shortcut key source and Shiny's borderless text fields (no custom handlers: those are in Shiny.Maui.Controls.Skia.Handlers).</Description>
+        <Description>Shiny .NET MAUI controls on the Skia-drawn backend: Shiny.Maui.Controls.Drawn (the controls, written once for every drawn backend) over Platform.Maui.Drawn.Skia.</Description>
         <IsTrimmable>true</IsTrimmable>
         <NoWarn>$(NoWarn);CS1591</NoWarn>
     </PropertyGroup>
@@ -16,6 +16,8 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
+        <ProjectReference Include="..\Platform.Maui.Drawn.Skia\Platform.Maui.Drawn.Skia.csproj" />
+        <ProjectReference Include="..\Shiny.Maui.Controls.Drawn\Shiny.Maui.Controls.Drawn.csproj" />
     </ItemGroup>
 
     <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->

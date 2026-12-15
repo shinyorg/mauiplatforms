@@ -16,6 +16,13 @@
         <Project Path="samples/SampleImpeller/SampleImpeller.Web/SampleImpeller.Web.csproj"/>
         <Project Path="samples/SampleImpeller/ImpellerSmoke.MacOS/ImpellerSmoke.MacOS.csproj"/>
     </Folder>
+    <Folder Name="/src/Drawn/">
+        <Project Path="src/Platform.Maui.Drawn/Platform.Maui.Drawn.csproj"/>
+        <Project Path="src/Platform.Maui.Drawn.Skia/Platform.Maui.Drawn.Skia.csproj"/>
+        <Project Path="src/Platform.Maui.Drawn.Impeller/Platform.Maui.Drawn.Impeller.csproj"/>
+        <Project Path="src/Platform.Maui.Drawn.Graphics/Platform.Maui.Drawn.Graphics.csproj"/>
+        <Project Path="src/Shiny.Maui.Controls.Drawn/Shiny.Maui.Controls.Drawn.csproj"/>
+    </Folder>
     <Folder Name="/src/Impeller/">
         <Project Path="src/Platform.Maui.Impeller/Platform.Maui.Impeller.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.Interop/Platform.Maui.Impeller.Interop.csproj"/>
@@ -36,7 +43,6 @@
         <Project Path="src/Platform.Maui.Impeller.Web/Platform.Maui.Impeller.Web.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.MacOS.Essentials/Platform.Maui.Impeller.MacOS.Essentials.csproj"/>
         <Project Path="src/Shiny.Maui.Controls.Impeller/Shiny.Maui.Controls.Impeller.csproj"/>
-        <Project Path="src/Shiny.Maui.Controls.Impeller.Handlers/Shiny.Maui.Controls.Impeller.Handlers.csproj"/>
         <Project Path="src/Shiny.Maui.Controls.Impeller.Web/Shiny.Maui.Controls.Impeller.Web.csproj"/>
         <Project Path="src/Shiny.Maui.Controls.Camera.Impeller/Shiny.Maui.Controls.Camera.Impeller.csproj"/>
         <Project Path="src/Shiny.Maui.Controls.MediaElement.Impeller/Shiny.Maui.Controls.MediaElement.Impeller.csproj"/>
@@ -63,7 +69,6 @@
         <Project Path="src/Platform.Maui.Graphics.iOS/Platform.Maui.Graphics.iOS.csproj"/>
         <Project Path="src/Platform.Maui.Graphics/Platform.Maui.Graphics.csproj"/>
         <Project Path="src/Shiny.Maui.Controls.Camera.Graphics/Shiny.Maui.Controls.Camera.Graphics.csproj"/>
-        <Project Path="src/Shiny.Maui.Controls.Graphics.Handlers/Shiny.Maui.Controls.Graphics.Handlers.csproj"/>
         <Project Path="src/Shiny.Maui.Controls.Graphics.Web/Shiny.Maui.Controls.Graphics.Web.csproj"/>
         <Project Path="src/Shiny.Maui.Controls.Graphics/Shiny.Maui.Controls.Graphics.csproj"/>
         <Project Path="src/Shiny.Maui.Controls.MediaElement.Graphics/Shiny.Maui.Controls.MediaElement.Graphics.csproj"/>

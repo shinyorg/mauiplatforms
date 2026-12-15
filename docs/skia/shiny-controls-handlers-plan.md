@@ -13,6 +13,10 @@ draws. What the backend adds:
 | Pinch, drag and drop (Zoom & Pan, Image Viewer, Kanban, TableView drag sort) | `Platform.Maui.Skia/Platform/SkiaGestureManager.cs`, `SkiaDragDrop.cs` | Backend support for MAUI's `PinchGestureRecognizer`, `DragGestureRecognizer` and `DropGestureRecognizer`. |
 | The handlers below | `Shiny.Maui.Controls.Skia.Handlers` | `UseShinyControlsSkiaHandlers()`, after `UseShinyControlsSkia()` and `UseShinyOfficeSkia()`. |
 
+> **2026-12-14:** everything below except the Office and Spreadsheet keyboard moved to `Shiny.Maui.Controls.Drawn`,
+> written once on the drawn controls layer for Skia, Impeller and Maui.Graphics. See [../drawn/readme.md](../drawn/readme.md).
+> The file names below are the old Skia ones.
+
 ## Done: `Shiny.Maui.Controls.Skia.Handlers`
 
 A portable `net11.0` project (not packed), referenced by `SampleSkia.Shared`, so the web, macOS, iOS and Android heads

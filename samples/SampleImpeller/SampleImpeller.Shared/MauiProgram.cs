@@ -15,16 +15,14 @@ public static class MauiProgram
 			.UseMauiMapsImpeller()
 			// The Shiny Controls tab: the core controls plus the Impeller pieces from this repo.
 			.UseShinyControls()
-			// Shiny.Maui.Controls.Impeller: the keyboard shortcut key source and frameless drawing for Shiny's borderless text
-			// fields.
+			// Shiny.Maui.Controls.Impeller: the drawn controls layer on this backend plus the Shiny controls written once on it
+			// (Shiny.Maui.Controls.Drawn): StaggeredGrid, VirtualizedGrid, CarouselGallery, FrostedGlassView's blur, keyboard
+			// shortcuts, borderless fields and Gantt bar drags.
 			.UseShinyControlsImpeller()
 			// The desktop add-on with the quick entry window, as the controls sample registers it. The tray, hot keys and
 			// notch window it also adds report themselves unsupported where the backend has nothing behind them. The
 			// dock panels are registered with factories in ConfigureGallery.
 			.UseShinyDesktop(cfg => cfg.UseQuickEntryWindow())
-			// Shiny.Maui.Controls.Impeller.Handlers: StaggeredGrid, VirtualizedGrid, CarouselGallery, FrostedGlassView's
-			// blur, the chat composer's borderless editor and Gantt bar drags.
-			.UseShinyControlsImpellerHandlers()
 			.UseShinyGamepad()
 			// MediaElement and VideoText, with the video drawn inside the scene from the host's players.
 			.UseShinyMediaElementImpeller()

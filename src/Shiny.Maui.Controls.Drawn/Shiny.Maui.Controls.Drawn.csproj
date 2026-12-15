@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        Shiny.Maui.Controls on every drawn backend, written once on Platform.Maui.Drawn: StaggeredGrid, VirtualizedGrid
+        and CarouselGallery (ordinary MAUI views the backends already draw), FrostedGlassView's backdrop blur, the Gantt
+        chart's bar drags, the borderless text fields and editor, and the keyboard shortcut key source. The Skia,
+        Impeller and Maui.Graphics adapters (Shiny.Maui.Controls.Skia / .Impeller / .Graphics) only add their backend.
+        Portable net11.0: the iOS, Android and macOS hosts swap Shiny's packages to their portable net11.0 builds,
+        which are the assemblies the UnsafeAccessors here bind to.
+    -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Shiny.Maui.Controls.Drawn</RootNamespace>
+        <!-- Local to this repo, never published to NuGet. -->
+        <IsPackable>false</IsPackable>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Shiny.Maui.Controls" Version="$(ShinyControlsVersion)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Drawn\Platform.Maui.Drawn.csproj" />
+    </ItemGroup>
+
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

@@ -22,8 +22,8 @@ public static class MauiShim
 	static readonly Companion[] Companions =
 	[
 		new("Microsoft.Maui.Controls.Maps", "UseMauiMapsMg()", b => b.UseMauiMapsMg()),
-		new("Shiny.Maui.Controls", "UseShinyControlsMg().UseShinyControlsMgHandlers().UseShinyControlsMgWeb()",
-			b => b.UseShinyControlsMg().UseShinyControlsMgHandlers().UseShinyControlsMgWeb()),
+		new("Shiny.Maui.Controls", "UseShinyControlsMg().UseShinyControlsMgWeb()",
+			b => b.UseShinyControlsMg().UseShinyControlsMgWeb()),
 		new("Shiny.Maui.Controls.Camera", "UseShinyCameraMg()", b => b.UseShinyCameraMg()),
 		new("Shiny.Maui.Controls.MediaElement", "UseShinyMediaElementMg()", b => b.UseShinyMediaElementMg()),
 	];

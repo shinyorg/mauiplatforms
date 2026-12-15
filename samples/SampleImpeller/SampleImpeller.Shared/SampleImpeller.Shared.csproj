@@ -60,11 +60,8 @@
         <ProjectReference Include="..\..\..\src\Platform.Maui.Impeller\Platform.Maui.Impeller.csproj" />
         <!-- MAUI's Map, drawn from OpenStreetMap / Esri tiles. -->
         <ProjectReference Include="..\..\..\src\Platform.Maui.Impeller.Maps\Platform.Maui.Impeller.Maps.csproj" />
-        <!-- Keyboard shortcut keys and borderless fields. -->
+        <!-- The Shiny controls on the drawn controls layer (Shiny.Maui.Controls.Drawn over Platform.Maui.Drawn). -->
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Impeller\Shiny.Maui.Controls.Impeller.csproj" />
-        <!-- The Shiny handlers: StaggeredGrid, VirtualizedGrid, CarouselGallery, FrostedGlassView's blur and the chat
-             composer's borderless editor. -->
-        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Impeller.Handlers\Shiny.Maui.Controls.Impeller.Handlers.csproj" />
         <!-- MediaElement and VideoText: video frames drawn as textures in the scene, players from the host. -->
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.MediaElement.Impeller\Shiny.Maui.Controls.MediaElement.Impeller.csproj" />
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Camera.Impeller\Shiny.Maui.Controls.Camera.Impeller.csproj" />

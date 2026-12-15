@@ -1,23 +1,16 @@
 using Microsoft.Maui.Hosting;
-using Shiny.Maui.Controls.Graphics;
+using Microsoft.Maui.Platform.Drawn.Graphics;
 
 namespace Shiny;
 
 public static class MgControlsMauiAppBuilderExtensions
 {
 	/// <summary>
-	/// Adds what Shiny.Maui.Controls needs from the Mg backend without handlers of its own: the key source for keyboard
-	/// shortcuts and frameless drawing for Shiny's borderless text fields. Call it after <c>UseShinyControls()</c>.
+	/// Shiny.Maui.Controls on the Maui.Graphics backend: the drawn controls layer on Maui.Graphics (<c>UseDrawnGraphics()</c>) and the Shiny
+	/// controls written once on it (<c>UseShinyControlsDrawn()</c>): StaggeredGrid, VirtualizedGrid, CarouselGallery,
+	/// FrostedGlassView's blur, the keyboard shortcut key source, frameless borderless fields and Gantt bar drags.
+	/// Call it after <c>UseShinyControls()</c>.
 	/// </summary>
-	/// <remarks>
-	/// The controls that need handlers of their own (<c>StaggeredGrid</c>, <c>VirtualizedGrid</c>, <c>CarouselGallery</c>,
-	/// <c>FrostedGlassView</c>, the Office editors' keyboard) get them from <c>UseShinyControlsMgHandlers()</c> in
-	/// Shiny.Maui.Controls.Graphics.Handlers.
-	/// </remarks>
 	public static MauiAppBuilder UseShinyControlsMg(this MauiAppBuilder builder)
-	{
-		MgKeyboardShortcuts.Install();
-		MgBorderlessFields.Install();
-		return builder;
-	}
+		=> builder.UseDrawnGraphics().UseShinyControlsDrawn();
 }

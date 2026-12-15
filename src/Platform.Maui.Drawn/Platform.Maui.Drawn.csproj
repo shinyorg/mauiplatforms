@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        The write-once control layer over the drawn backends. A control written here (a DrawnView subclass, or a
+        DrawnRenderer / DrawnDecorator for a view type someone else owns) runs on Skia, Impeller and Maui.Graphics
+        through their adapter projects (Platform.Maui.Drawn.Skia / .Impeller / .Graphics), and on stock .NET MAUI
+        through its GraphicsView (UseDrawnNative). No backend is referenced here: the backends stay free of these
+        controls, and the controls stay free of any backend.
+    -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Platform.Drawn</RootNamespace>
+        <!-- Off NuGet until it is decided otherwise. -->
+        <IsPackable>false</IsPackable>
+        <IsTrimmable>true</IsTrimmable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    </ItemGroup>
+
+    <!-- ZERO reflection, as the backends it runs on. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

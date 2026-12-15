@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        The Skia backend's adapter for Platform.Maui.Drawn: one handler hosts any DrawnRenderer (every DrawnView and
+        every registered view type) in a Skia node, one decorates content views, and SkiaDrawnPlatform carries the
+        backend-wide hooks. The only code in the layer that knows Skia.
+    -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Platform.Drawn.Skia</RootNamespace>
+        <IsPackable>false</IsPackable>
+        <IsTrimmable>true</IsTrimmable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Drawn\Platform.Maui.Drawn.csproj" />
+        <ProjectReference Include="..\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
+    </ItemGroup>
+
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

@@ -38,7 +38,7 @@ publishes them. The Shiny bridges (`Shiny.Maui.Controls.*Graphics*`), the sample
 | `src/Platform.Maui.Graphics.Linux` (+ `.Essentials`) | `CairoCanvas`, `LinuxCanvas` (Cairo groups for layers), `LinuxFontProvider` (fontconfig), `LinuxImageCodec` (GdkPixbuf), and `LinuxGlyphRasterizer` (colour emoji through Pango). |
 | `src/Platform.Maui.Graphics.Windows` (+ `.Essentials`) | `GdiCanvas`, `GdiRenderer` (a retained bitmap, so frames repaint only their damage), `WindowsFontProvider` (the registry's font list), and `WindowsImageCodec` (GDI+). |
 | `src/Platform.Maui.Graphics.Maps` | MAUI's Map drawn from OpenStreetMap tiles. |
-| `src/Shiny.Maui.Controls.Graphics*` | The Shiny Controls bridges: keyboard shortcuts and borderless fields, handlers (StaggeredGrid, VirtualizedGrid, CarouselGallery, FrostedGlass, Gantt), MediaElement, CameraView, and the browser's file drop. |
+| `src/Shiny.Maui.Controls.Graphics*` | The Shiny Controls bridges: `UseShinyControlsMg()` (the drawn controls layer plus `Shiny.Maui.Controls.Drawn`, see [../drawn/readme.md](../drawn/readme.md)), MediaElement, CameraView, and the browser's file drop. |
 | `graphics.slnf` | The released packages (what an `mg-v` tag packs). Build a sample head by its project. |
 | `samples/SampleGraphics` | The full gallery: 149 pages over the MAUI, Shiny Controls and Shiny Shell tabs, with heads for every platform. It leaves out the SkiaSharp-drawn Shiny controls (Office, FloorPlan) and the web view pages. |
 

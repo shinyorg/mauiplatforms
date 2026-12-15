@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <!--
-        The Skia handlers the Shiny controls need beyond what the backend draws from plain MAUI views: StaggeredGrid,
-        VirtualizedGrid and CarouselGallery, the Office editors' and the Spreadsheet's keyboard, FrostedGlassView's
-        backdrop blur and the chat composer's borderless editor. Portable net11.0, so the web, macOS, iOS and Android
+        The Skia-only handlers of the Shiny controls: the Office editors' and the Spreadsheet's keyboard (controls drawn
+        with SkiaSharp itself). What every drawn backend needs is in Shiny.Maui.Controls.Drawn, written once on
+        Platform.Maui.Drawn. Portable net11.0, so the web, macOS, iOS and Android
         heads all use it; the iOS, Android and macOS hosts swap Shiny's packages to their portable net11.0 builds,
         which are the assemblies the UnsafeAccessors here bind to.
     -->

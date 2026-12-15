@@ -1,23 +1,16 @@
 using Microsoft.Maui.Hosting;
-using Shiny.Maui.Controls.Impeller;
+using Microsoft.Maui.Platform.Drawn.Impeller;
 
 namespace Shiny;
 
 public static class ImpellerControlsMauiAppBuilderExtensions
 {
 	/// <summary>
-	/// Adds what Shiny.Maui.Controls needs from the Impeller backend without handlers of its own: the key source for keyboard
-	/// shortcuts and frameless drawing for Shiny's borderless text fields. Call it after <c>UseShinyControls()</c>.
+	/// Shiny.Maui.Controls on the Impeller backend: the drawn controls layer on Impeller (<c>UseDrawnImpeller()</c>) and the Shiny
+	/// controls written once on it (<c>UseShinyControlsDrawn()</c>): StaggeredGrid, VirtualizedGrid, CarouselGallery,
+	/// FrostedGlassView's blur, the keyboard shortcut key source, frameless borderless fields and Gantt bar drags.
+	/// Call it after <c>UseShinyControls()</c>.
 	/// </summary>
-	/// <remarks>
-	/// The controls that need handlers of their own (<c>StaggeredGrid</c>, <c>VirtualizedGrid</c>, <c>CarouselGallery</c>,
-	/// <c>FrostedGlassView</c>) get them from <c>UseShinyControlsImpellerHandlers()</c> in
-	/// Shiny.Maui.Controls.Impeller.Handlers.
-	/// </remarks>
 	public static MauiAppBuilder UseShinyControlsImpeller(this MauiAppBuilder builder)
-	{
-		ImpellerKeyboardShortcuts.Install();
-		ImpellerBorderlessFields.Install();
-		return builder;
-	}
+		=> builder.UseDrawnImpeller().UseShinyControlsDrawn();
 }
