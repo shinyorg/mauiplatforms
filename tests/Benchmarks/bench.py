@@ -28,6 +28,7 @@ SIM_NAME = "Bench iPhone 18 Pro"
 AVD_NAME = "bench_phone"
 AVD_IMAGE = "system-images;android-37.0;google_apis_playstore;arm64-v8a"
 SIM_SERVICES_OFF = ["com.apple.PosterBoard", "com.apple.intelligencetasksd"]
+SIM_INSTALL_CRASHER = "AppIntentsLiveEntityService-"
 CRASH_DIR = os.path.expanduser("~/Library/Logs/DiagnosticReports")
 BACKENDS = {"native": "Native", "dom": "Dom", "skia": "Skia", "impeller": "Impeller", "graphics": "Graphics"}
 BUNDLE = {"native": "org.shiny.bench.maui", "skia": "org.shiny.bench.skia", "impeller": "org.shiny.bench.impeller", "graphics": "org.shiny.bench.graphics"}
@@ -136,11 +137,17 @@ class IosSim:
         # not a launchd job that can be turned off); let the boot settle before counting.
         time.sleep(60)
         self.crashes = crash_reports(self.coalition)
+        self.installs = 0
 
     def new_crashes(self):
-        # A few more reports are the boot's stragglers; more than that is something crashing over and over.
+        # A few more reports are the boot's stragglers; more than that is something crashing over and over. Installing
+        # an app also crashes AppIntentsLiveEntityService once (it indexes the new app's intents), so it gets one more
+        # per install.
         found = sorted(crash_reports(self.coalition) - self.crashes)
-        return found if len(found) > 3 else []
+        per_install = [f for f in found if os.path.basename(f).startswith(SIM_INSTALL_CRASHER)]
+        others = [f for f in found if not os.path.basename(f).startswith(SIM_INSTALL_CRASHER)]
+        storm = len(others) > 3 or len(per_install) > self.installs + 3
+        return found if storm else []
 
     def stop(self):
         run(["xcrun", "simctl", "shutdown", self.udid], check=False)
@@ -148,6 +155,7 @@ class IosSim:
     def install(self, head, app):
         run(["xcrun", "simctl", "uninstall", self.udid, BUNDLE[head]], check=False)
         run(["xcrun", "simctl", "install", self.udid, app])
+        self.installs += 1
 
     def launch(self, head, mode, work):
         out = os.path.join(work, f"out-{head}.json")
