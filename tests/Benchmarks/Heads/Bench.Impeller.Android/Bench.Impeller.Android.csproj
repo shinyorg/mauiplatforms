@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="../../../../src/Platform.Maui.Impeller.Android/buildTransitive/Platform.Maui.Impeller.Android.props" />
+
+    <!-- The startup benchmark's Impeller Android head (tests/Benchmarks/readme.md): the shared bench app on the drawn host. -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-android</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+        <RootNamespace>Bench</RootNamespace>
+        <ApplicationId>org.shiny.bench.impeller</ApplicationId>
+        <ApplicationTitle>Bench Impeller</ApplicationTitle>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <BenchBackend>Impeller</BenchBackend>
+    </PropertyGroup>
+    <Import Project="../../Bench.props" />
+
+    <ItemGroup>
+        <MauiSplashScreen Include="../../Bench.Shared/Resources/splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../../../../src/Platform.Maui.Impeller.Android/Platform.Maui.Impeller.Android.csproj" />
+    </ItemGroup>
+
+    <Import Project="../../../../src/Platform.Maui.Impeller.Android/buildTransitive/Platform.Maui.Impeller.Android.targets" />
+
+</Project>

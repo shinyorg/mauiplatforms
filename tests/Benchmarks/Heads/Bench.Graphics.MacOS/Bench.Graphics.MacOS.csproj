@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="../../../../src/Platform.Maui.Graphics.MacOS/buildTransitive/Platform.Maui.Graphics.MacOS.props" />
+
+    <!-- The startup benchmark's Graphics MacOS head (tests/Benchmarks/readme.md): the shared bench app on the drawn host. -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-macos</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
+        <RootNamespace>Bench</RootNamespace>
+        <ApplicationId>org.shiny.bench.graphics</ApplicationId>
+        <ApplicationTitle>Bench Graphics</ApplicationTitle>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <BenchBackend>Graphics</BenchBackend>
+    </PropertyGroup>
+    <Import Project="../../Bench.props" />
+
+    <ItemGroup>
+        <ProjectReference Include="../../../../src/Platform.Maui.Graphics.MacOS/Platform.Maui.Graphics.MacOS.csproj" />
+    </ItemGroup>
+
+    <Import Project="../../../../src/Platform.Maui.Graphics.MacOS/buildTransitive/Platform.Maui.Graphics.MacOS.targets" />
+
+</Project>

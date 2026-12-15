@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="../../../../src/Platform.Maui.Skia.MacOS/buildTransitive/Platform.Maui.Skia.MacOS.props" />
+
+    <!-- The startup benchmark's Skia MacOS head (tests/Benchmarks/readme.md): the shared bench app on the drawn host. -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-macos</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
+        <RootNamespace>Bench</RootNamespace>
+        <ApplicationId>org.shiny.bench.skia</ApplicationId>
+        <ApplicationTitle>Bench Skia</ApplicationTitle>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <BenchBackend>Skia</BenchBackend>
+    </PropertyGroup>
+    <Import Project="../../Bench.props" />
+
+    <ItemGroup>
+        <ProjectReference Include="../../../../src/Platform.Maui.Skia.MacOS/Platform.Maui.Skia.MacOS.csproj" />
+    </ItemGroup>
+
+    <!-- The same zero-reflection rule as the backend's samples. -->
+    <PropertyGroup>
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+    </PropertyGroup>
+    <Import Project="../../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+    <Import Project="../../../../src/Platform.Maui.Skia.MacOS/buildTransitive/Platform.Maui.Skia.MacOS.targets" />
+
+</Project>

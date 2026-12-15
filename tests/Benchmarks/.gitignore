@@ -1,0 +1,4 @@
+results/.work/
+results/*.log
+# Local build paths, for --no-build.
+results/**/*.build.json

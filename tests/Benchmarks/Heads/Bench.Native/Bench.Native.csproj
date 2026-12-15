@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The startup benchmark's .NET MAUI native head (tests/Benchmarks/readme.md): the same shared bench app on MAUI's own
+         platform handlers, the baseline the drawn heads are compared with. -->
+    <PropertyGroup>
+        <TargetFrameworks>$(BaseTargetFramework)-android;$(BaseTargetFramework)-ios;$(BaseTargetFramework)-maccatalyst</TargetFrameworks>
+        <OutputType>Exe</OutputType>
+        <UseMaui>true</UseMaui>
+        <SingleProject>true</SingleProject>
+        <RootNamespace>Bench</RootNamespace>
+        <ApplicationTitle>Bench Native</ApplicationTitle>
+        <ApplicationId>org.shiny.bench.maui</ApplicationId>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
+        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">17.0</SupportedOSPlatformVersion>
+        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">26.0</SupportedOSPlatformVersion>
+        <BenchBackend>Native</BenchBackend>
+    </PropertyGroup>
+    <Import Project="../../Bench.props" />
+
+    <ItemGroup>
+        <MauiSplashScreen Include="../../Bench.Shared/Resources/splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    </ItemGroup>
+
+</Project>

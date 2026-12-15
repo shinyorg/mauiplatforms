@@ -1,0 +1,605 @@
+{
+ "head": "skia",
+ "platform": "ios-sim",
+ "size": {
+  "bytes": 91965641
+ },
+ "date": "2026-12-14T23:24:52",
+ "runs": 10,
+ "sets": 3,
+ "startup": [
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1341.522,
+    "create-maui-app": 1396.409,
+    "maui-app-built": 1405.336,
+    "mainpage-ctor": 1441.941,
+    "first-frame": 1502.487
+   },
+   "memory": {
+    "processMB": 33.018,
+    "managedMB": 4.18,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1293.179,
+    "create-maui-app": 1342.722,
+    "maui-app-built": 1351.158,
+    "mainpage-ctor": 1385.385,
+    "first-frame": 1441.727
+   },
+   "memory": {
+    "processMB": 33.284,
+    "managedMB": 4.235,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1276.427,
+    "create-maui-app": 1327.243,
+    "maui-app-built": 1335.896,
+    "mainpage-ctor": 1370.53,
+    "first-frame": 1427.326
+   },
+   "memory": {
+    "processMB": 33.174,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1317.631,
+    "create-maui-app": 1369.464,
+    "maui-app-built": 1378.266,
+    "mainpage-ctor": 1416.105,
+    "first-frame": 1478.331
+   },
+   "memory": {
+    "processMB": 33.346,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1293.303,
+    "create-maui-app": 1343.33,
+    "maui-app-built": 1351.858,
+    "mainpage-ctor": 1385.324,
+    "first-frame": 1442.347
+   },
+   "memory": {
+    "processMB": 33.002,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1284.737,
+    "create-maui-app": 1336.08,
+    "maui-app-built": 1345.216,
+    "mainpage-ctor": 1383.078,
+    "first-frame": 1445.381
+   },
+   "memory": {
+    "processMB": 33.143,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1351.406,
+    "create-maui-app": 1401.361,
+    "maui-app-built": 1410.036,
+    "mainpage-ctor": 1444.097,
+    "first-frame": 1500.017
+   },
+   "memory": {
+    "processMB": 33.112,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1326.082,
+    "create-maui-app": 1376.002,
+    "maui-app-built": 1384.53,
+    "mainpage-ctor": 1418.068,
+    "first-frame": 1473.977
+   },
+   "memory": {
+    "processMB": 33.237,
+    "managedMB": 4.235,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1264.102,
+    "create-maui-app": 1314.407,
+    "maui-app-built": 1322.927,
+    "mainpage-ctor": 1356.691,
+    "first-frame": 1413.657
+   },
+   "memory": {
+    "processMB": 33.112,
+    "managedMB": 4.188,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1337.823,
+    "create-maui-app": 1392.846,
+    "maui-app-built": 1401.771,
+    "mainpage-ctor": 1437.171,
+    "first-frame": 1495.36
+   },
+   "memory": {
+    "processMB": 33.237,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1332.026,
+    "create-maui-app": 1381.896,
+    "maui-app-built": 1390.426,
+    "mainpage-ctor": 1424.002,
+    "first-frame": 1480.376
+   },
+   "memory": {
+    "processMB": 33.362,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1280.844,
+    "create-maui-app": 1330.524,
+    "maui-app-built": 1339.048,
+    "mainpage-ctor": 1375.683,
+    "first-frame": 1438.345
+   },
+   "memory": {
+    "processMB": 33.221,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1271.539,
+    "create-maui-app": 1321.726,
+    "maui-app-built": 1330.114,
+    "mainpage-ctor": 1363.603,
+    "first-frame": 1419.591
+   },
+   "memory": {
+    "processMB": 33.143,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1314.29,
+    "create-maui-app": 1366.431,
+    "maui-app-built": 1375.273,
+    "mainpage-ctor": 1409.473,
+    "first-frame": 1465.474
+   },
+   "memory": {
+    "processMB": 33.346,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1286.219,
+    "create-maui-app": 1338.084,
+    "maui-app-built": 1346.896,
+    "mainpage-ctor": 1381.834,
+    "first-frame": 1438.257
+   },
+   "memory": {
+    "processMB": 33.284,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1283.696,
+    "create-maui-app": 1333.596,
+    "maui-app-built": 1342.036,
+    "mainpage-ctor": 1375.277,
+    "first-frame": 1431.184
+   },
+   "memory": {
+    "processMB": 33.049,
+    "managedMB": 4.18,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1263.092,
+    "create-maui-app": 1312.763,
+    "maui-app-built": 1321.11,
+    "mainpage-ctor": 1354.809,
+    "first-frame": 1411.279
+   },
+   "memory": {
+    "processMB": 33.284,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1270.42,
+    "create-maui-app": 1320.038,
+    "maui-app-built": 1328.422,
+    "mainpage-ctor": 1361.588,
+    "first-frame": 1418.447
+   },
+   "memory": {
+    "processMB": 33.19,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1262.46,
+    "create-maui-app": 1312.125,
+    "maui-app-built": 1320.548,
+    "mainpage-ctor": 1354.068,
+    "first-frame": 1411.029
+   },
+   "memory": {
+    "processMB": 32.877,
+    "managedMB": 4.18,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1264.924,
+    "create-maui-app": 1315.715,
+    "maui-app-built": 1324.522,
+    "mainpage-ctor": 1358.611,
+    "first-frame": 1415.268
+   },
+   "memory": {
+    "processMB": 33.034,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  }
+ ],
+ "discarded": [
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1379.644,
+    "create-maui-app": 1446.654,
+    "maui-app-built": 1457.286,
+    "mainpage-ctor": 1501.069,
+    "first-frame": 1570.195
+   },
+   "memory": {
+    "processMB": 33.049,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1528.163,
+    "create-maui-app": 1584.724,
+    "maui-app-built": 1594.428,
+    "mainpage-ctor": 1633.556,
+    "first-frame": 1694.837
+   },
+   "memory": {
+    "processMB": 33.299,
+    "managedMB": 4.235,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1352.283,
+    "create-maui-app": 1405.459,
+    "maui-app-built": 1414.278,
+    "mainpage-ctor": 1451.503,
+    "first-frame": 1509.6
+   },
+   "memory": {
+    "processMB": 33.346,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1360.419,
+    "create-maui-app": 1415.988,
+    "maui-app-built": 1425.453,
+    "mainpage-ctor": 1461.296,
+    "first-frame": 1518.287
+   },
+   "memory": {
+    "processMB": 33.19,
+    "managedMB": 4.18,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1327.341,
+    "create-maui-app": 1378.263,
+    "maui-app-built": 1387.232,
+    "mainpage-ctor": 1422.602,
+    "first-frame": 1479.991
+   },
+   "memory": {
+    "processMB": 33.19,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1309.39,
+    "create-maui-app": 1360.071,
+    "maui-app-built": 1368.602,
+    "mainpage-ctor": 1402.885,
+    "first-frame": 1457.585
+   },
+   "memory": {
+    "processMB": 33.237,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1293.139,
+    "create-maui-app": 1343.557,
+    "maui-app-built": 1352.149,
+    "mainpage-ctor": 1385.956,
+    "first-frame": 1443.541
+   },
+   "memory": {
+    "processMB": 33.221,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1279.06,
+    "create-maui-app": 1328.999,
+    "maui-app-built": 1337.446,
+    "mainpage-ctor": 1371.43,
+    "first-frame": 1428.097
+   },
+   "memory": {
+    "processMB": 33.252,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1301.196,
+    "create-maui-app": 1351.143,
+    "maui-app-built": 1359.695,
+    "mainpage-ctor": 1393.53,
+    "first-frame": 1449.316
+   },
+   "memory": {
+    "processMB": 33.034,
+    "managedMB": 4.18,
+    "gcHeapMB": 0
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1348.27,
+    "create-maui-app": 1401.3,
+    "maui-app-built": 1410.066,
+    "mainpage-ctor": 1447.015,
+    "first-frame": 1509.937
+   },
+   "memory": {
+    "processMB": 33.393,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   }
+  }
+ ],
+ "full": [
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1269.454,
+    "create-maui-app": 1321.043,
+    "maui-app-built": 1329.537,
+    "mainpage-ctor": 1363.061,
+    "first-frame": 1419.835
+   },
+   "memory": {
+    "processMB": 33.002,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   },
+   "nav": {
+    "runs": 10,
+    "median": 11.092,
+    "min": 9.659,
+    "max": 21.502
+   },
+   "scroll": {
+    "refresh": 16.67,
+    "frames": 240,
+    "p50": 16.649,
+    "p95": 18.33,
+    "p99": 20.487,
+    "max": 27.475,
+    "dropped": 1,
+    "seconds": 4.006
+   },
+   "collection": {
+    "refresh": 16.661,
+    "frames": 240,
+    "p50": 16.621,
+    "p95": 17.635,
+    "p99": 19.032,
+    "max": 23.251,
+    "dropped": 0,
+    "seconds": 4.002
+   },
+   "memoryAfter": {
+    "processMB": 69.799,
+    "managedMB": 48.177,
+    "gcHeapMB": 23.38
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1244.956,
+    "create-maui-app": 1295.229,
+    "maui-app-built": 1303.417,
+    "mainpage-ctor": 1337.066,
+    "first-frame": 1392.103
+   },
+   "memory": {
+    "processMB": 33.252,
+    "managedMB": 4.18,
+    "gcHeapMB": 0
+   },
+   "nav": {
+    "runs": 10,
+    "median": 10.662,
+    "min": 5.748,
+    "max": 18.599
+   },
+   "scroll": {
+    "refresh": 16.666,
+    "frames": 240,
+    "p50": 16.596,
+    "p95": 18.625,
+    "p99": 20.788,
+    "max": 25.269,
+    "dropped": 1,
+    "seconds": 4.004
+   },
+   "collection": {
+    "refresh": 16.661,
+    "frames": 240,
+    "p50": 16.664,
+    "p95": 17.431,
+    "p99": 19.422,
+    "max": 20.552,
+    "dropped": 0,
+    "seconds": 4.002
+   },
+   "memoryAfter": {
+    "processMB": 70.909,
+    "managedMB": 48.173,
+    "gcHeapMB": 24.405
+   }
+  },
+  {
+   "head": "skia-ios",
+   "marks": {
+    "main": 1248.031,
+    "create-maui-app": 1297.804,
+    "maui-app-built": 1306.067,
+    "mainpage-ctor": 1338.629,
+    "first-frame": 1395.124
+   },
+   "memory": {
+    "processMB": 33.252,
+    "managedMB": 4.227,
+    "gcHeapMB": 0
+   },
+   "nav": {
+    "runs": 10,
+    "median": 9.029,
+    "min": 3.601,
+    "max": 12.997
+   },
+   "scroll": {
+    "refresh": 16.669,
+    "frames": 240,
+    "p50": 16.662,
+    "p95": 18.385,
+    "p99": 20.624,
+    "max": 25.902,
+    "dropped": 1,
+    "seconds": 4.005
+   },
+   "collection": {
+    "refresh": 16.668,
+    "frames": 240,
+    "p50": 16.678,
+    "p95": 17.187,
+    "p99": 18.952,
+    "max": 21.317,
+    "dropped": 0,
+    "seconds": 4.002
+   },
+   "memoryAfter": {
+    "processMB": 70.737,
+    "managedMB": 48.172,
+    "gcHeapMB": 24.403
+   }
+  }
+ ],
+ "failures": 0
+}

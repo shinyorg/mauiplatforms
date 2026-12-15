@@ -1,0 +1,29 @@
+<Project>
+
+  <!--
+    The startup benchmark's shared app (Bench.Shared), compiled into every head so the platform's symbols (ANDROID, IOS,
+    MACCATALYST, MACOS, BROWSER) pick the platform clocks. BenchBackend (Skia, Impeller, Graphics, Native, Dom) is set by
+    the head before this is imported and becomes BENCH_SKIA, BENCH_NATIVE, ...
+  -->
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);BENCH_$(BenchBackend.ToUpperInvariant())</DefineConstants>
+    <IsPackable>false</IsPackable>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Release builds are what's measured: the runner builds with -c Release. -->
+    <Optimize Condition="'$(Configuration)' == 'Release'">true</Optimize>
+  </PropertyGroup>
+
+  <!-- Trimmed as a store build is, on the simulator too: an untrimmed simulator build compiles every framework assembly
+       into one ReadyToRun image (~370 MB) whose loading before Main dwarfs everything measured after it. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <MtouchLink>Full</MtouchLink>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Bench.Shared/**/*.cs" Link="Shared/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- The drawn heads reference MAUI through their host; the native and DOM heads bring their own. -->
+
+</Project>

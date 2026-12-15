@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <title>Bench Graphics</title>
+    <style>
+        html, body { margin: 0; background: #FFFFFF; }
+        #maui-loading { position: fixed; inset: 0; display: grid; place-items: center; font: 15px system-ui, sans-serif; color: #6A6483; }
+    </style>
+    <!-- The startup benchmark's web head: ?bench=full runs the navigation and scroll tests after startup. -->
+    <script type="importmap"></script>
+    <script type="module">
+        import { dotnet } from './_framework/dotnet.js';
+
+        const { runMain } = await dotnet.create();
+        await runMain();
+    </script>
+</head>
+<body>
+    <div id="maui-loading">Starting .NET…</div>
+</body>
+</html>

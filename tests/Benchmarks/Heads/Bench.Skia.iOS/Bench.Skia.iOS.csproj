@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="../../../../src/Platform.Maui.Skia.iOS/buildTransitive/Platform.Maui.Skia.iOS.props" />
+
+    <!-- The startup benchmark's Skia iOS head (tests/Benchmarks/readme.md): the shared bench app on the drawn host. -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-ios</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+        <RootNamespace>Bench</RootNamespace>
+        <ApplicationId>org.shiny.bench.skia</ApplicationId>
+        <ApplicationTitle>Bench Skia</ApplicationTitle>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <BenchBackend>Skia</BenchBackend>
+    </PropertyGroup>
+    <Import Project="../../Bench.props" />
+
+    <ItemGroup>
+        <MauiSplashScreen Include="../../Bench.Shared/Resources/splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../../../../src/Platform.Maui.Skia.iOS/Platform.Maui.Skia.iOS.csproj" />
+    </ItemGroup>
+
+    <!-- The same zero-reflection rule as the backend's samples. -->
+    <PropertyGroup>
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+    </PropertyGroup>
+    <Import Project="../../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+    <Import Project="../../../../src/Platform.Maui.Skia.iOS/buildTransitive/Platform.Maui.Skia.iOS.targets" />
+
+</Project>

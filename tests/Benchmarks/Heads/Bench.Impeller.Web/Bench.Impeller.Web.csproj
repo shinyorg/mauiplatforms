@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+    <!-- The startup benchmark's Impeller web head (tests/Benchmarks/readme.md). -->
+    <PropertyGroup>
+        <TargetFramework>$(WebTargetFramework)</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>Bench</RootNamespace>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <ApplicationTitle>Bench Impeller</ApplicationTitle>
+        <ApplicationId>org.shiny.bench.impeller</ApplicationId>
+        <RunAOTCompilation>true</RunAOTCompilation>
+        <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+        <BenchBackend>Impeller</BenchBackend>
+    </PropertyGroup>
+    <Import Project="../../Bench.props" />
+
+    <ItemGroup>
+        <ProjectReference Include="../../../../src/Platform.Maui.Impeller.Web/Platform.Maui.Impeller.Web.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <MauiSplashScreen Include="../../Bench.Shared/Resources/splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+    </ItemGroup>
+
+    <Import Project="../../../../src/Platform.Maui.Impeller.Web/buildTransitive/Platform.Maui.Impeller.Web.targets" />
+
+</Project>

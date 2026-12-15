@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+    <!-- The startup benchmark's DOM web head (tests/Benchmarks/readme.md): MAUI as HTML elements (Platform.Maui.Web), the
+         web's reference for the drawn web heads. -->
+    <PropertyGroup>
+        <TargetFramework>$(WebTargetFramework)</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>Bench</RootNamespace>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <ApplicationTitle>Bench DOM</ApplicationTitle>
+        <ApplicationId>org.shiny.bench.dom</ApplicationId>
+        <RunAOTCompilation>true</RunAOTCompilation>
+        <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+        <BenchBackend>Dom</BenchBackend>
+    </PropertyGroup>
+    <Import Project="../../Bench.props" />
+
+    <ItemGroup>
+        <ProjectReference Include="../../../../src/Platform.Maui.Web/Platform.Maui.Web.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <MauiSplashScreen Include="../../Bench.Shared/Resources/splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+    </ItemGroup>
+
+    <Import Project="../../../../src/Platform.Maui.Web/buildTransitive/Platform.Maui.Web.targets" />
+
+</Project>

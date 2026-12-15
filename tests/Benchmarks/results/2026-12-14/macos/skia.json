@@ -1,0 +1,565 @@
+{
+ "head": "skia",
+ "platform": "macos",
+ "size": {
+  "bytes": 159719741
+ },
+ "date": "2026-12-15T00:00:35",
+ "runs": 10,
+ "sets": 3,
+ "startup": [
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 87.331,
+    "create-maui-app": 185.853,
+    "maui-app-built": 209.983,
+    "mainpage-ctor": 297.889,
+    "first-frame": 421.231
+   },
+   "memory": {
+    "processMB": 289.939,
+    "managedMB": 8.783,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 80.756,
+    "create-maui-app": 177.202,
+    "maui-app-built": 201.389,
+    "mainpage-ctor": 287.336,
+    "first-frame": 410.992
+   },
+   "memory": {
+    "processMB": 289.986,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 89.373,
+    "create-maui-app": 185.048,
+    "maui-app-built": 209.116,
+    "mainpage-ctor": 295.539,
+    "first-frame": 415.144
+   },
+   "memory": {
+    "processMB": 289.986,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 103.264,
+    "create-maui-app": 198.437,
+    "maui-app-built": 222.382,
+    "mainpage-ctor": 311.409,
+    "first-frame": 429.673
+   },
+   "memory": {
+    "processMB": 289.689,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 79.056,
+    "create-maui-app": 175.92,
+    "maui-app-built": 200.937,
+    "mainpage-ctor": 288.754,
+    "first-frame": 406.799
+   },
+   "memory": {
+    "processMB": 289.861,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 101.026,
+    "create-maui-app": 194.095,
+    "maui-app-built": 217.771,
+    "mainpage-ctor": 302.426,
+    "first-frame": 420.741
+   },
+   "memory": {
+    "processMB": 289.986,
+    "managedMB": 8.783,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 108.248,
+    "create-maui-app": 203.727,
+    "maui-app-built": 227.205,
+    "mainpage-ctor": 310.522,
+    "first-frame": 428.826
+   },
+   "memory": {
+    "processMB": 290.001,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 102.811,
+    "create-maui-app": 240.703,
+    "maui-app-built": 267.107,
+    "mainpage-ctor": 362.26,
+    "first-frame": 498.498
+   },
+   "memory": {
+    "processMB": 290.439,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 81.778,
+    "create-maui-app": 178.573,
+    "maui-app-built": 204.015,
+    "mainpage-ctor": 298.375,
+    "first-frame": 425.137
+   },
+   "memory": {
+    "processMB": 290.001,
+    "managedMB": 8.767,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 79.919,
+    "create-maui-app": 177.172,
+    "maui-app-built": 202.21,
+    "mainpage-ctor": 294.888,
+    "first-frame": 420.688
+   },
+   "memory": {
+    "processMB": 289.97,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 80.037,
+    "create-maui-app": 174.664,
+    "maui-app-built": 200.036,
+    "mainpage-ctor": 293.894,
+    "first-frame": 419.213
+   },
+   "memory": {
+    "processMB": 289.954,
+    "managedMB": 8.783,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 84.041,
+    "create-maui-app": 188.298,
+    "maui-app-built": 213.049,
+    "mainpage-ctor": 303.07,
+    "first-frame": 424.395
+   },
+   "memory": {
+    "processMB": 289.782,
+    "managedMB": 8.783,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 84.312,
+    "create-maui-app": 177.443,
+    "maui-app-built": 202.62,
+    "mainpage-ctor": 292.817,
+    "first-frame": 418.06
+   },
+   "memory": {
+    "processMB": 289.548,
+    "managedMB": 8.783,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 85.407,
+    "create-maui-app": 192.018,
+    "maui-app-built": 217.038,
+    "mainpage-ctor": 306.201,
+    "first-frame": 430.824
+   },
+   "memory": {
+    "processMB": 290.423,
+    "managedMB": 8.783,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 111.166,
+    "create-maui-app": 201.727,
+    "maui-app-built": 227.3,
+    "mainpage-ctor": 315.079,
+    "first-frame": 434.15
+   },
+   "memory": {
+    "processMB": 289.907,
+    "managedMB": 8.783,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 104.696,
+    "create-maui-app": 200.264,
+    "maui-app-built": 223.74,
+    "mainpage-ctor": 308.373,
+    "first-frame": 424.988
+   },
+   "memory": {
+    "processMB": 290.157,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 107.647,
+    "create-maui-app": 195.612,
+    "maui-app-built": 219.357,
+    "mainpage-ctor": 303.798,
+    "first-frame": 421.12
+   },
+   "memory": {
+    "processMB": 290.095,
+    "managedMB": 8.783,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 98.365,
+    "create-maui-app": 187.643,
+    "maui-app-built": 211.15,
+    "mainpage-ctor": 296.183,
+    "first-frame": 412.772
+   },
+   "memory": {
+    "processMB": 289.564,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 99.337,
+    "create-maui-app": 188.98,
+    "maui-app-built": 212.284,
+    "mainpage-ctor": 294.337,
+    "first-frame": 412.108
+   },
+   "memory": {
+    "processMB": 289.564,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 103.857,
+    "create-maui-app": 191.021,
+    "maui-app-built": 214.462,
+    "mainpage-ctor": 295.155,
+    "first-frame": 411.936
+   },
+   "memory": {
+    "processMB": 289.579,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   }
+  }
+ ],
+ "discarded": [
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 90.226,
+    "create-maui-app": 177.444,
+    "maui-app-built": 200.916,
+    "mainpage-ctor": 286.087,
+    "first-frame": 402.94
+   },
+   "memory": {
+    "processMB": 290.298,
+    "managedMB": 8.783,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 91.706,
+    "create-maui-app": 179.399,
+    "maui-app-built": 203.164,
+    "mainpage-ctor": 287.648,
+    "first-frame": 405.65
+   },
+   "memory": {
+    "processMB": 289.907,
+    "managedMB": 8.783,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 102.159,
+    "create-maui-app": 191.698,
+    "maui-app-built": 215.267,
+    "mainpage-ctor": 302.253,
+    "first-frame": 419.775
+   },
+   "memory": {
+    "processMB": 290.017,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 92.421,
+    "create-maui-app": 181.919,
+    "maui-app-built": 205.764,
+    "mainpage-ctor": 291.885,
+    "first-frame": 408.551
+   },
+   "memory": {
+    "processMB": 290.032,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 106.032,
+    "create-maui-app": 194.649,
+    "maui-app-built": 218.221,
+    "mainpage-ctor": 302.717,
+    "first-frame": 419.228
+   },
+   "memory": {
+    "processMB": 288.032,
+    "managedMB": 8.783,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 99.07,
+    "create-maui-app": 186.838,
+    "maui-app-built": 211.31,
+    "mainpage-ctor": 298.485,
+    "first-frame": 415.254
+   },
+   "memory": {
+    "processMB": 290.032,
+    "managedMB": 8.783,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 103.374,
+    "create-maui-app": 191.256,
+    "maui-app-built": 214.891,
+    "mainpage-ctor": 304.173,
+    "first-frame": 421.285
+   },
+   "memory": {
+    "processMB": 289.782,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 110.103,
+    "create-maui-app": 198.828,
+    "maui-app-built": 222.174,
+    "mainpage-ctor": 308.145,
+    "first-frame": 425.662
+   },
+   "memory": {
+    "processMB": 289.876,
+    "managedMB": 8.783,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 106.231,
+    "create-maui-app": 227.392,
+    "maui-app-built": 253.162,
+    "mainpage-ctor": 348.392,
+    "first-frame": 483.157
+   },
+   "memory": {
+    "processMB": 290.001,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 103.278,
+    "create-maui-app": 201.241,
+    "maui-app-built": 225.96,
+    "mainpage-ctor": 313.177,
+    "first-frame": 434.149
+   },
+   "memory": {
+    "processMB": 290.142,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   }
+  }
+ ],
+ "full": [
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 106.089,
+    "create-maui-app": 192.616,
+    "maui-app-built": 215.938,
+    "mainpage-ctor": 294.464,
+    "first-frame": 410.273
+   },
+   "memory": {
+    "processMB": 289.626,
+    "managedMB": 8.783,
+    "gcHeapMB": 2.274
+   },
+   "nav": {
+    "runs": 10,
+    "median": 11.182,
+    "min": 6.014,
+    "max": 17.962
+   },
+   "scroll": {
+    "error": "no display frames (display asleep?)"
+   },
+   "collection": {
+    "error": "no display frames (display asleep?)"
+   },
+   "memoryAfter": {
+    "processMB": 208.486,
+    "managedMB": 31.208,
+    "gcHeapMB": 23.629
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 107.19,
+    "create-maui-app": 194.602,
+    "maui-app-built": 217.854,
+    "mainpage-ctor": 297.472,
+    "first-frame": 414.278
+   },
+   "memory": {
+    "processMB": 289.345,
+    "managedMB": 8.783,
+    "gcHeapMB": 2.274
+   },
+   "nav": {
+    "runs": 10,
+    "median": 11.396,
+    "min": 7.747,
+    "max": 18.861
+   },
+   "scroll": {
+    "error": "no display frames (display asleep?)"
+   },
+   "collection": {
+    "error": "no display frames (display asleep?)"
+   },
+   "memoryAfter": {
+    "processMB": 209.517,
+    "managedMB": 31.276,
+    "gcHeapMB": 23.627
+   }
+  },
+  {
+   "head": "skia-macos",
+   "marks": {
+    "main": 101.484,
+    "create-maui-app": 188.477,
+    "maui-app-built": 211.417,
+    "mainpage-ctor": 289.962,
+    "first-frame": 405.501
+   },
+   "memory": {
+    "processMB": 289.657,
+    "managedMB": 8.759,
+    "gcHeapMB": 2.274
+   },
+   "nav": {
+    "runs": 10,
+    "median": 10.421,
+    "min": 3.045,
+    "max": 13.014
+   },
+   "scroll": {
+    "error": "no display frames (display asleep?)"
+   },
+   "collection": {
+    "error": "no display frames (display asleep?)"
+   },
+   "memoryAfter": {
+    "processMB": 209.595,
+    "managedMB": 31.207,
+    "gcHeapMB": 23.624
+   }
+  }
+ ],
+ "failures": 0,
+ "fullFailures": 3,
+ "note": "The first three full runs timed out waiting for display frames (display asleep); redone with --full-only, scrolling unavailable."
+}

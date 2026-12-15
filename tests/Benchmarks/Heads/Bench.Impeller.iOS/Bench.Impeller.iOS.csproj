@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="../../../../src/Platform.Maui.Impeller.iOS/buildTransitive/Platform.Maui.Impeller.iOS.props" />
+
+    <!-- The startup benchmark's Impeller iOS head (tests/Benchmarks/readme.md): the shared bench app on the drawn host. -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)-ios</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+        <RootNamespace>Bench</RootNamespace>
+        <ApplicationId>org.shiny.bench.impeller</ApplicationId>
+        <ApplicationTitle>Bench Impeller</ApplicationTitle>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <BenchBackend>Impeller</BenchBackend>
+    </PropertyGroup>
+    <Import Project="../../Bench.props" />
+
+    <ItemGroup>
+        <MauiSplashScreen Include="../../Bench.Shared/Resources/splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../../../../src/Platform.Maui.Impeller.iOS/Platform.Maui.Impeller.iOS.csproj" />
+    </ItemGroup>
+
+    <Import Project="../../../../src/Platform.Maui.Impeller.iOS/buildTransitive/Platform.Maui.Impeller.iOS.targets" />
+
+</Project>

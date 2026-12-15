@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+    <!-- The startup benchmark's Skia web head (tests/Benchmarks/readme.md). -->
+    <PropertyGroup>
+        <TargetFramework>$(WebTargetFramework)</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>Bench</RootNamespace>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <ApplicationTitle>Bench Skia</ApplicationTitle>
+        <ApplicationId>org.shiny.bench.skia</ApplicationId>
+        <RunAOTCompilation>true</RunAOTCompilation>
+        <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+        <BenchBackend>Skia</BenchBackend>
+    </PropertyGroup>
+    <Import Project="../../Bench.props" />
+
+    <ItemGroup>
+        <ProjectReference Include="../../../../src/Platform.Maui.Skia.Web/Platform.Maui.Skia.Web.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <MauiSplashScreen Include="../../Bench.Shared/Resources/splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+    </ItemGroup>
+
+    <Import Project="../../../../src/Platform.Maui.Skia.Web/buildTransitive/Platform.Maui.Skia.Web.targets" />
+
+    <!-- The same zero-reflection rule as the backend's samples. -->
+    <PropertyGroup>
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+    </PropertyGroup>
+    <Import Project="../../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

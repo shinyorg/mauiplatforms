@@ -1,0 +1,804 @@
+{
+ "head": "impeller",
+ "platform": "web",
+ "size": {
+  "bytes": 35949260,
+  "brotliBytes": 8148074
+ },
+ "date": "2026-12-14T23:49:34",
+ "runs": 10,
+ "sets": 3,
+ "startup": [
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 154.9,
+    "create-maui-app": 344.7,
+    "maui-app-built": 367.7,
+    "mainpage-ctor": 397,
+    "first-frame": 502.9
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 19.5,
+    "load": 19.700000002980232,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.714298248291016
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 153.1,
+    "create-maui-app": 342.8,
+    "maui-app-built": 366,
+    "mainpage-ctor": 395.3,
+    "first-frame": 501.8
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 18.899999998509884,
+    "load": 18.899999998509884,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.70296859741211
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 154.1,
+    "create-maui-app": 344.5,
+    "maui-app-built": 367.6,
+    "mainpage-ctor": 397.2,
+    "first-frame": 503.8
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 19.600000001490116,
+    "load": 19.600000001490116,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.708118438720703
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 153.5,
+    "create-maui-app": 343.5,
+    "maui-app-built": 366.5,
+    "mainpage-ctor": 396.1,
+    "first-frame": 501.7
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 19.600000001490116,
+    "load": 19.600000001490116,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.708080291748047
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 152.7,
+    "create-maui-app": 351.3,
+    "maui-app-built": 374.4,
+    "mainpage-ctor": 404.1,
+    "first-frame": 510.6
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 19.5,
+    "load": 19.599999997764826,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.706703186035156
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 154.3,
+    "create-maui-app": 343.4,
+    "maui-app-built": 366.8,
+    "mainpage-ctor": 396.7,
+    "first-frame": 501.9
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 20.199999999254942,
+    "load": 20.199999999254942,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.7171630859375
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 153.6,
+    "create-maui-app": 343.2,
+    "maui-app-built": 366.2,
+    "mainpage-ctor": 395.9,
+    "first-frame": 501.1
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 18.899999998509884,
+    "load": 19,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.701553344726562
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 156.3,
+    "create-maui-app": 358.6,
+    "maui-app-built": 383.3,
+    "mainpage-ctor": 415.3,
+    "first-frame": 529
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 19.699999999254942,
+    "load": 19.699999999254942,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.734939575195312
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 154.1,
+    "create-maui-app": 344,
+    "maui-app-built": 367.3,
+    "mainpage-ctor": 396.5,
+    "first-frame": 502.4
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 19.399999998509884,
+    "load": 19.5,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.710735321044922
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 153.8,
+    "create-maui-app": 344.1,
+    "maui-app-built": 367,
+    "mainpage-ctor": 395.7,
+    "first-frame": 500.3
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 19.899999998509884,
+    "load": 20,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.707698822021484
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 157.5,
+    "create-maui-app": 347.9,
+    "maui-app-built": 370.9,
+    "mainpage-ctor": 400.3,
+    "first-frame": 506.1
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 19.299999997019768,
+    "load": 19.399999998509884,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.689155578613281
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 151.6,
+    "create-maui-app": 341.3,
+    "maui-app-built": 364.6,
+    "mainpage-ctor": 393.6,
+    "first-frame": 498.8
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 19.099999997764826,
+    "load": 19.199999999254942,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.713367462158203
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 155.4,
+    "create-maui-app": 347.2,
+    "maui-app-built": 370.6,
+    "mainpage-ctor": 399.5,
+    "first-frame": 506.3
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 19.300000000745058,
+    "load": 19.300000000745058,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.714065551757812
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 152.9,
+    "create-maui-app": 341.9,
+    "maui-app-built": 365.2,
+    "mainpage-ctor": 394,
+    "first-frame": 500.4
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 19.800000000745058,
+    "load": 19.800000000745058,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.71358871459961
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 152,
+    "create-maui-app": 340.7,
+    "maui-app-built": 363.7,
+    "mainpage-ctor": 393.1,
+    "first-frame": 498.4
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 19,
+    "load": 19.100000001490116,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.707801818847656
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 151.4,
+    "create-maui-app": 341.4,
+    "maui-app-built": 364.6,
+    "mainpage-ctor": 393.1,
+    "first-frame": 497.5
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 19.200000002980232,
+    "load": 19.200000002980232,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.707862854003906
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 152.9,
+    "create-maui-app": 342,
+    "maui-app-built": 364.9,
+    "mainpage-ctor": 394.3,
+    "first-frame": 501.3
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 19.399999998509884,
+    "load": 19.399999998509884,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.713615417480469
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 157.1,
+    "create-maui-app": 349.8,
+    "maui-app-built": 373.1,
+    "mainpage-ctor": 401.9,
+    "first-frame": 507.4
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 20,
+    "load": 20.100000001490116,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.721981048583984
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 152.8,
+    "create-maui-app": 342.4,
+    "maui-app-built": 365.3,
+    "mainpage-ctor": 393.6,
+    "first-frame": 498.8
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 18.899999998509884,
+    "load": 19,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.701786041259766
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 154.8,
+    "create-maui-app": 344.8,
+    "maui-app-built": 367.8,
+    "mainpage-ctor": 396.3,
+    "first-frame": 502.8
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 21.100000001490116,
+    "load": 21.199999999254942,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.718326568603516
+   }
+  }
+ ],
+ "discarded": [
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 155.7,
+    "create-maui-app": 358.8,
+    "maui-app-built": 382.1,
+    "mainpage-ctor": 411.7,
+    "first-frame": 520.3
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 20.199999999254942,
+    "load": 20.199999999254942,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.717037200927734
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 156.1,
+    "create-maui-app": 347.6,
+    "maui-app-built": 370.4,
+    "mainpage-ctor": 399.5,
+    "first-frame": 505.7
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 20,
+    "load": 20,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.712757110595703
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 159.3,
+    "create-maui-app": 349.8,
+    "maui-app-built": 372.7,
+    "mainpage-ctor": 402.8,
+    "first-frame": 509.2
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 18.700000002980232,
+    "load": 18.800000000745058,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.716949462890625
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 169.4,
+    "create-maui-app": 387.1,
+    "maui-app-built": 411.6,
+    "mainpage-ctor": 442.2,
+    "first-frame": 555.5
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 20.5,
+    "load": 20.699999999254942,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.734939575195312
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 159.2,
+    "create-maui-app": 352.4,
+    "maui-app-built": 375.4,
+    "mainpage-ctor": 405.2,
+    "first-frame": 512.7
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 18.799999997019768,
+    "load": 18.899999998509884,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.733890533447266
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 166,
+    "create-maui-app": 373.4,
+    "maui-app-built": 398,
+    "mainpage-ctor": 429.3,
+    "first-frame": 543.4
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 20.600000001490116,
+    "load": 20.699999999254942,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.698989868164062
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 161.5,
+    "create-maui-app": 393.3,
+    "maui-app-built": 417.7,
+    "mainpage-ctor": 449.5,
+    "first-frame": 566
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 22,
+    "load": 22.100000001490116,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.700000762939453
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 157,
+    "create-maui-app": 361.6,
+    "maui-app-built": 385.8,
+    "mainpage-ctor": 416,
+    "first-frame": 524.9
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 20.899999998509884,
+    "load": 20.899999998509884,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.691246032714844
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 152,
+    "create-maui-app": 343,
+    "maui-app-built": 366.2,
+    "mainpage-ctor": 394.9,
+    "first-frame": 501.6
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 19.399999998509884,
+    "load": 19.399999998509884,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.70760726928711
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 156.3,
+    "create-maui-app": 363.1,
+    "maui-app-built": 387.5,
+    "mainpage-ctor": 419,
+    "first-frame": 536.9
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "browser": {
+    "domContentLoaded": 19.600000001490116,
+    "load": 19.699999999254942,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.707801818847656
+   }
+  }
+ ],
+ "full": [
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 152.9,
+    "create-maui-app": 350.4,
+    "maui-app-built": 373.9,
+    "mainpage-ctor": 403.2,
+    "first-frame": 508.8
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "nav": {
+    "runs": 10,
+    "median": 9.2,
+    "min": 4.6,
+    "max": 15.8
+   },
+   "scroll": {
+    "refresh": 16.7,
+    "frames": 240,
+    "p50": 16.7,
+    "p95": 17.1,
+    "p99": 17.4,
+    "max": 17.4,
+    "dropped": 0,
+    "seconds": 3.999
+   },
+   "collection": {
+    "refresh": 16.7,
+    "frames": 240,
+    "p50": 16.7,
+    "p95": 16.8,
+    "p99": 17.4,
+    "max": 17.5,
+    "dropped": 0,
+    "seconds": 4
+   },
+   "memoryAfter": {
+    "processMB": null,
+    "managedMB": 41.57,
+    "gcHeapMB": 39.005
+   },
+   "browser": {
+    "domContentLoaded": 19.300000000745058,
+    "load": 19.300000000745058,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.797439575195312
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 151.8,
+    "create-maui-app": 339.2,
+    "maui-app-built": 362.1,
+    "mainpage-ctor": 391.1,
+    "first-frame": 495.3
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "nav": {
+    "runs": 10,
+    "median": 8.2,
+    "min": 6.4,
+    "max": 13.2
+   },
+   "scroll": {
+    "refresh": 16.7,
+    "frames": 240,
+    "p50": 16.7,
+    "p95": 17.1,
+    "p99": 17.5,
+    "max": 17.6,
+    "dropped": 0,
+    "seconds": 4
+   },
+   "collection": {
+    "refresh": 16.7,
+    "frames": 240,
+    "p50": 16.7,
+    "p95": 16.8,
+    "p99": 17.5,
+    "max": 17.5,
+    "dropped": 0,
+    "seconds": 4
+   },
+   "memoryAfter": {
+    "processMB": null,
+    "managedMB": 41.688,
+    "gcHeapMB": 39.101
+   },
+   "browser": {
+    "domContentLoaded": 19.100000001490116,
+    "load": 19.100000001490116,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.789947509765625
+   }
+  },
+  {
+   "head": "impeller-web",
+   "marks": {
+    "main": 152.1,
+    "create-maui-app": 339,
+    "maui-app-built": 361.7,
+    "mainpage-ctor": 390,
+    "first-frame": 492.1
+   },
+   "memory": {
+    "processMB": null,
+    "managedMB": 4.548,
+    "gcHeapMB": 0
+   },
+   "nav": {
+    "runs": 10,
+    "median": 9.4,
+    "min": 5.3,
+    "max": 16.5
+   },
+   "scroll": {
+    "refresh": 16.7,
+    "frames": 240,
+    "p50": 16.7,
+    "p95": 16.8,
+    "p99": 17.4,
+    "max": 17.5,
+    "dropped": 0,
+    "seconds": 4
+   },
+   "collection": {
+    "refresh": 16.7,
+    "frames": 240,
+    "p50": 16.7,
+    "p95": 17,
+    "p99": 17.6,
+    "max": 17.6,
+    "dropped": 0,
+    "seconds": 4
+   },
+   "memoryAfter": {
+    "processMB": null,
+    "managedMB": 42.776,
+    "gcHeapMB": 40.13
+   },
+   "browser": {
+    "domContentLoaded": 19.300000000745058,
+    "load": 19.400000002235174,
+    "transferKB": 7708.8681640625,
+    "jsHeapMB": 9.784832000732422
+   }
+  }
+ ],
+ "failures": 0
+}
