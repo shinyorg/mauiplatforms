@@ -135,15 +135,21 @@ public static class BenchDriver
 			CollectionPage list => () => list.List.ScrollTo(Math.Min(++step, list.Items.Count - 1), position: ScrollToPosition.Start, animate: false),
 			_ => static () => { },
 		};
+		FrameCost.Start();
 		var busy = await FrameClock.CollectAsync(frames, scrollStep);
+		var (scene, host) = FrameCost.Stop();
 		await Navigation.PopAsync(false);
 		await Task.Delay(300);
 
 		var refresh = Percentile(idle, 0.5);
 		var dropped = busy.Count(t => t > refresh * 1.5);
 		return string.Create(CultureInfo.InvariantCulture,
-			$"{{\"refresh\":{BenchTrace.Json(refresh)},\"frames\":{busy.Count},\"p50\":{BenchTrace.Json(Percentile(busy, 0.5))},\"p95\":{BenchTrace.Json(Percentile(busy, 0.95))},\"p99\":{BenchTrace.Json(Percentile(busy, 0.99))},\"max\":{BenchTrace.Json(busy.DefaultIfEmpty(double.NaN).Max())},\"dropped\":{dropped},\"seconds\":{BenchTrace.Json(busy.Sum() / 1000)}}}");
+			$"{{\"refresh\":{BenchTrace.Json(refresh)},\"frames\":{busy.Count},\"p50\":{BenchTrace.Json(Percentile(busy, 0.5))},\"p95\":{BenchTrace.Json(Percentile(busy, 0.95))},\"p99\":{BenchTrace.Json(Percentile(busy, 0.99))},\"max\":{BenchTrace.Json(busy.DefaultIfEmpty(double.NaN).Max())},\"dropped\":{dropped},\"seconds\":{BenchTrace.Json(busy.Sum() / 1000)}{Cost("scene", scene)}{Cost("host", host)}}}");
 	}
+
+	/// <summary>A frame-cost entry (<see cref="FrameCost"/>): nothing when the backend doesn't report it.</summary>
+	static string Cost(string name, List<double> times) => times.Count == 0 ? "" : string.Create(CultureInfo.InvariantCulture,
+		$",\"{name}\":{{\"frames\":{times.Count},\"p50\":{BenchTrace.Json(Percentile(times, 0.5))},\"p95\":{BenchTrace.Json(Percentile(times, 0.95))},\"max\":{BenchTrace.Json(times.Max())},\"mean\":{BenchTrace.Json(times.Average())}}}");
 
 	static string Stats(List<double> times) => string.Create(CultureInfo.InvariantCulture,
 		$"{{\"runs\":{times.Count},\"median\":{BenchTrace.Json(Percentile(times, 0.5))},\"min\":{BenchTrace.Json(times.DefaultIfEmpty(double.NaN).Min())},\"max\":{BenchTrace.Json(times.DefaultIfEmpty(double.NaN).Max())}}}");

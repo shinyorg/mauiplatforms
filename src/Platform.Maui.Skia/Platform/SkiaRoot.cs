@@ -566,7 +566,8 @@ public sealed class SkiaRoot : SkiaView
 	/// </summary>
 	SkiaFrameDamage Paint(SKCanvas canvas, bool contentPreserved, bool clearOutside)
 	{
-		var started = SkiaFrameStats.Enabled ? Stopwatch.GetTimestamp() : 0;
+		var timed = SkiaFrameStats.Enabled || SkiaFrameStats.SceneFrameObserver is not null;
+		var started = timed ? Stopwatch.GetTimestamp() : 0;
 		var scale = Host.Scale;
 		var width = Math.Max(1, (int)Math.Ceiling(Width * scale));
 		var height = Math.Max(1, (int)Math.Ceiling(Height * scale));
@@ -620,7 +621,7 @@ public sealed class SkiaRoot : SkiaView
 			}
 		}
 
-		if (SkiaFrameStats.Enabled)
+		if (timed)
 		{
 			var coverage = rects is null ? 1 : rects.Sum(r => (double)r.Width * r.Height) / ((double)width * height);
 			SkiaFrameStats.RecordFrame(this, Stopwatch.GetElapsedTime(started).TotalMilliseconds, drawn, nodes, result, coverage);

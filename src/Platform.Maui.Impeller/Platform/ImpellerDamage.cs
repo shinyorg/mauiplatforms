@@ -75,6 +75,14 @@ public static class ImpellerFrameStats
 {
 	public static bool Enabled { get; set; } = Environment.GetEnvironmentVariable("IMPELLER_FRAME_STATS") is { Length: > 0 } and not ("0" or "false");
 
+	/// <summary>Called with the CPU milliseconds of every scene render (the UI thread's share of a frame), whether or not
+	/// <see cref="Enabled"/> is set: a benchmark's hook.</summary>
+	public static Action<double>? SceneFrameObserver { get; set; }
+
+	/// <summary>Called with the milliseconds of every host frame (render, flush, present), whether or not
+	/// <see cref="Enabled"/> is set: a benchmark's hook.</summary>
+	public static Action<double>? HostFrameObserver { get; set; }
+
 	/// <summary>Nodes drawn by the frame being rendered (counted by <see cref="ImpellerView"/>).</summary>
 	internal static int NodesDrawn;
 
@@ -90,6 +98,7 @@ public static class ImpellerFrameStats
 
 	internal static void RecordFrame(ImpellerRoot root, double renderMs, int drawn, int total, in ImpellerFrameDamage damage, double coverage)
 	{
+		SceneFrameObserver?.Invoke(renderMs);
 		if (!Enabled)
 			return;
 		var w = Get(root);
@@ -111,6 +120,7 @@ public static class ImpellerFrameStats
 	/// <summary>Hosts: the time their whole frame took (render, flush, present), after <see cref="ImpellerRoot.RenderFrameRetained"/>.</summary>
 	public static void RecordHostFrame(ImpellerRoot root, double milliseconds)
 	{
+		HostFrameObserver?.Invoke(milliseconds);
 		if (!Enabled)
 			return;
 		var w = Get(root);

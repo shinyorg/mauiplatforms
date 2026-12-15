@@ -562,7 +562,8 @@ public sealed class MgRoot : MgView
 	/// </summary>
 	MgFrameDamage Paint(MgCanvas canvas, bool contentPreserved, bool clearOutside)
 	{
-		var started = MgFrameStats.Enabled ? Stopwatch.GetTimestamp() : 0;
+		var timed = MgFrameStats.Enabled || MgFrameStats.SceneFrameObserver is not null;
+		var started = timed ? Stopwatch.GetTimestamp() : 0;
 		var scale = Host.Scale;
 		var width = Math.Max(1, (int)Math.Ceiling(Width * scale));
 		var height = Math.Max(1, (int)Math.Ceiling(Height * scale));
@@ -610,7 +611,7 @@ public sealed class MgRoot : MgView
 			}
 		}
 
-		if (MgFrameStats.Enabled)
+		if (timed)
 		{
 			var coverage = rects is null ? 1 : rects.Sum(r => (double)r.Width * r.Height) / ((double)width * height);
 			MgFrameStats.RecordFrame(this, Stopwatch.GetElapsedTime(started).TotalMilliseconds, drawn, nodes, result, coverage);
