@@ -310,13 +310,22 @@ public sealed class SkiaRoot : SkiaView
 		RequestFrame();
 	}
 
+	/// <summary>Counts the frames painted: the picture cache's clock.</summary>
+	internal int FrameNumber { get; private set; }
+
+	/// <summary>Bumped when every node's recorded picture must be dropped (a new scale, fonts loaded).</summary>
+	internal int PictureGeneration { get; private set; }
+
 	/// <summary>A node's drawing changed: damage it in the next frame.</summary>
 	internal void InvalidateView(SkiaView view)
 	{
 		if (view == this)
 			_fullDamage = true;
 		else
+		{
 			view.PaintDirty = true;
+			view.MarkContentDirty();
+		}
 		RequestFrame();
 	}
 
@@ -572,6 +581,10 @@ public sealed class SkiaRoot : SkiaView
 		var width = Math.Max(1, (int)Math.Ceiling(Width * scale));
 		var height = Math.Max(1, (int)Math.Ceiling(Height * scale));
 
+		FrameNumber++;
+		// Nodes can draw differently at another scale or with other fonts loaded, without invalidating: re-record.
+		if (scale != _paintedScale || _paintedFontGeneration != SkiaFonts.Generation)
+			PictureGeneration++;
 		if (!contentPreserved || !SkiaRenderDebug.DamageTracking || scale != _paintedScale || Frame.Size != _paintedSize || _paintedFontGeneration != SkiaFonts.Generation)
 			_fullDamage = true;
 		_paintedScale = scale;

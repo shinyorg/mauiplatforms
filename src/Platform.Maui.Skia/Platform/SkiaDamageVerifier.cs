@@ -33,7 +33,7 @@ internal sealed class DamageVerifier : IDisposable
 			return;
 
 		// Frames with no damage are checked too: nothing may have changed without saying so.
-		root.DrawDamage(_full.Canvas, null, scale, clearOutside: true);
+		SkiaView.WithoutPictures(() => root.DrawDamage(_full.Canvas, null, scale, clearOutside: true));
 		SkiaRenderDebug.VerifyFrames++;
 
 		using var a = _retained.PeekPixels();

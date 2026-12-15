@@ -29,6 +29,9 @@ public interface ISkiaVideoOverlay : ISkiaNativeView
 /// </summary>
 public class SkiaVideoView : SkiaView
 {
+	/// <summary>Draws a GPU texture that's only valid for the frame it was wrapped in: never recorded.</summary>
+	protected internal override bool CachesPicture => false;
+
 	ISkiaVideoFrameSource? _source;
 	SkiaVideoAspect _aspect;
 	bool? _mirror;

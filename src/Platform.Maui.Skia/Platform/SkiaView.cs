@@ -344,6 +344,7 @@ public class SkiaView
 		child.Parent = this;
 		if (_root is not null)
 			child.Attach(_root);
+		MarkContentDirty();
 		// No damage for this node itself: the child has no painted area yet, so the next frame's paint pass damages
 		// wherever it lands.
 		_root?.RequestFrame();
@@ -354,6 +355,7 @@ public class SkiaView
 		if (!_children.Remove(child))
 			return false;
 		child.Parent = null;
+		MarkContentDirty();
 		// Detach damages the area the child and its descendants painted last frame.
 		child.Detach();
 		_root?.RequestFrame();
@@ -409,6 +411,9 @@ public class SkiaView
 			child.Detach();
 		PaintRect = SubtreePaintRect = SKRect.Empty;
 		PaintDirty = false;
+		// Changes made while detached invalidate nothing: start over when attached again.
+		DropPicture();
+		_contentDirty = true;
 		_root = null;
 		root?.OnViewDetached(this);
 		OnDetached();
@@ -547,8 +552,17 @@ public class SkiaView
 	// ── Rendering ───────────────────────────────────────────────────────────
 
 	/// <summary>Children in drawing order: by ZIndex, then insertion order.</summary>
-	protected IEnumerable<SkiaView> ChildrenInDrawOrder()
-		=> _children.Any(c => c._zIndex != 0) ? _children.OrderBy(c => c._zIndex) : _children;
+	protected IEnumerable<SkiaView> ChildrenInDrawOrder() => HasZIndex() ? _children.OrderBy(c => c._zIndex) : _children;
+
+	bool HasZIndex()
+	{
+		foreach (var child in _children)
+		{
+			if (child._zIndex != 0)
+				return true;
+		}
+		return false;
+	}
 
 	/// <summary>Records the node and its children as a picture at its own origin (a drag preview, a snapshot).</summary>
 	public SKPicture RecordPicture()
@@ -576,14 +590,31 @@ public class SkiaView
 
 		var save = canvas.Save();
 		canvas.Concat(LocalTransform);
+		var picture = s_bypassPictures || !SkiaRenderDebug.PictureCache ? null : CachedPicture();
+		if (picture is not null)
+			canvas.DrawPicture(picture);
+		else
+			RenderContent(canvas, cull);
+		canvas.RestoreToCount(save);
+	}
 
-		// A shadow, or partial opacity, applies to the node with its children: draw them into a layer.
-		using var shadowFilter = _shadow is null ? null : SkiaPaints.CreateShadowFilter(_shadow);
+	/// <summary>The node's drawing and its children's, in local coordinates (after <see cref="LocalTransform"/>).</summary>
+	void RenderContent(SKCanvas canvas, SKRect? cull)
+	{
+		var save = canvas.Save();
+
+		// A shadow, or partial opacity, applies to the node with its children: draw them into a layer. A node whose
+		// opaque background covers everything it shows casts the shadow of that shape instead: a blurred shape is a
+		// cheap analytic draw on the GPU, a drop shadow filter an offscreen layer blurred every frame.
+		var shapeShadow = _shadow is not null && _clip is null && SkiaRenderDebug.ShapeShadows && HasOpaqueShadowShape;
+		using var shadowFilter = _shadow is null || shapeShadow ? null : SkiaPaints.CreateShadowFilter(_shadow);
 		if (shadowFilter is not null || _opacity < 1)
 		{
 			using var layerPaint = new SKPaint { ImageFilter = shadowFilter, Color = SKColors.Black.WithAlpha((byte)(Math.Min(1, _opacity) * 255)) };
 			canvas.SaveLayer(layerPaint);
 		}
+		if (shapeShadow)
+			DrawShapeShadow(canvas, _shadow!);
 
 		if (_clip is not null)
 		{
@@ -610,6 +641,97 @@ public class SkiaView
 		if (_root is { ShowFocusRings: true } root && root.FocusedView == this && DrawsDefaultFocusRing)
 			Controls.SkiaControlChrome.DrawFocusRing(canvas, Bounds, FocusRingRadius);
 		canvas.RestoreToCount(save);
+	}
+
+	// ── Picture cache ───────────────────────────────────────────────────────
+	//
+	// A subtree that hasn't changed for a couple of frames keeps what it draws as an SKPicture, and later frames replay
+	// it: one call instead of the walk, the managed drawing code and a P/Invoke per draw. Scrolling then moves rows that
+	// replay their pictures. It rests on the contract damage tracking already has: whatever changes what a node draws
+	// calls Invalidate, which drops the pictures of the node and of every ancestor (they hold it inline or by reference).
+
+	/// <summary>Frames a subtree must stay unchanged before it's recorded: a node that changes every frame never pays for recording.</summary>
+	const int PromoteAfter = 2;
+
+	SKPicture? _picture;
+	int _cleanSince;
+	bool _contentDirty = true;
+	bool _cacheable;
+	int _pictureGeneration;
+
+	/// <summary>Set while drawing a frame that must not use the pictures (the damage verifier's reference frame).</summary>
+	[ThreadStatic]
+	static bool s_bypassPictures;
+
+	/// <summary>Draws without the picture cache while <paramref name="draw"/> runs.</summary>
+	internal static void WithoutPictures(Action draw)
+	{
+		var was = s_bypassPictures;
+		s_bypassPictures = true;
+		try
+		{
+			draw();
+		}
+		finally
+		{
+			s_bypassPictures = was;
+		}
+	}
+
+	/// <summary>
+	/// False for a node whose drawing can't be replayed later: one that draws a GPU texture valid for one frame (video,
+	/// camera), or that changes without calling <see cref="Invalidate"/>. Its ancestors aren't cached either.
+	/// </summary>
+	protected internal virtual bool CachesPicture => true;
+
+	/// <summary>What this node draws changed: drops its picture and every ancestor's.</summary>
+	internal void MarkContentDirty()
+	{
+		// All the way up: an ancestor recorded while this node was hidden holds no copy of it, but its picture is still stale.
+		for (var v = this; v is not null; v = v.Parent)
+		{
+			v._contentDirty = true;
+			v.DropPicture();
+		}
+	}
+
+	/// <summary>Whether the node holds a recorded picture now (tests).</summary>
+	internal bool HasCachedPicture => _picture is not null;
+
+	void DropPicture()
+	{
+		_picture?.Dispose();
+		_picture = null;
+	}
+
+	/// <summary>The picture to replay, recording it once the node has been clean long enough; null: draw directly.</summary>
+	SKPicture? CachedPicture()
+	{
+		if (_root is not { } root)
+			return null;
+		var frame = root.FrameNumber;
+		if (_pictureGeneration != root.PictureGeneration)
+		{
+			_pictureGeneration = root.PictureGeneration;
+			DropPicture();
+			_contentDirty = true;
+		}
+		if (_contentDirty)
+		{
+			_contentDirty = false;
+			_cleanSince = frame;
+			return null;
+		}
+		if (_picture is null && frame - _cleanSince >= PromoteAfter && _cacheable)
+		{
+			using var recorder = new SKPictureRecorder();
+			// The whole subtree, wherever it reaches (shadows, overflowing children): the cull rect only bounds replay's
+			// quick reject, and a cacheable subtree is on screen.
+			var recording = recorder.BeginRecording(new SKRect(-1e6f, -1e6f, 1e6f, 1e6f));
+			RenderContent(recording, null);
+			_picture = recorder.EndRecording();
+		}
+		return _picture;
 	}
 
 	/// <summary>Clips the children before they draw. Clips to the bounds when <see cref="ClipsToBounds"/> is set.</summary>
@@ -672,6 +794,8 @@ public class SkiaView
 		damage.NodeCount++;
 		if (!_isVisible || _opacity <= 0 || _frame.Width < 0 || _frame.Height < 0)
 		{
+			// Draws nothing: no reason to keep its ancestors from being recorded (showing it again invalidates them).
+			_cacheable = true;
 			ClearPaint(damage);
 			return SKRect.Empty;
 		}
@@ -699,13 +823,20 @@ public class SkiaView
 		if (PaintDirty)
 			damage.Add(SubtreePaintRect);
 		var subtree = self;
+		// Only a subtree wholly on screen is recorded: one with parts scrolled away (a ScrollView's content) would record
+		// rows nobody sees. Its visible rows are recorded on their own.
+		var cacheable = !self.IsEmpty && CachesPicture && !ReadsBackdrop;
 		if (_children.Count > 0)
 		{
 			var childClip = ChildClipBounds is { } bounds ? SkiaDamage.Intersect(clip, m.MapRect(bounds.ToSKRect())) : clip;
 			var childMatrix = _childrenOffset == Point.Zero ? m : m.PreConcat(SKMatrix.CreateTranslation((float)-_childrenOffset.X, (float)-_childrenOffset.Y));
 			foreach (var child in _children)
+			{
 				subtree = SkiaDamage.Union(subtree, child.UpdatePaint(damage, childMatrix, childClip, shadowClip, shadowOutset));
+				cacheable &= child._cacheable;
+			}
 		}
+		_cacheable = cacheable;
 
 		if (PaintDirty)
 		{
@@ -735,6 +866,34 @@ public class SkiaView
 		PaintRect = SubtreePaintRect = SKRect.Empty;
 		foreach (var child in _children)
 			child.ClearPaint(damage);
+	}
+
+	/// <summary>
+	/// True when the node's opaque background covers everything it and its children show, so its shadow is the shadow
+	/// of <see cref="DrawShadowShape"/>'s shape (as on Android, where a view's outline casts it). The default: an opaque
+	/// solid background over the bounds, with the children clipped to them.
+	/// </summary>
+	protected virtual bool HasOpaqueShadowShape => _clipsToBounds && IsOpaque(_background);
+
+	/// <summary>Fills the shape that casts the shadow with <paramref name="paint"/> (see <see cref="HasOpaqueShadowShape"/>).</summary>
+	protected virtual void DrawShadowShape(SKCanvas canvas, SKPaint paint) => canvas.DrawRect(Bounds.ToSKRect(), paint);
+
+	/// <summary>A solid paint with no transparency.</summary>
+	protected static bool IsOpaque(Paint? paint) => paint is SolidPaint { Color: { } color } && color.Alpha >= 1;
+
+	void DrawShapeShadow(SKCanvas canvas, IShadow shadow)
+	{
+		var color = (shadow.Paint.SolidColor() ?? Colors.Black).ToSK().WithOpacity(shadow.Opacity);
+		if (color.Alpha == 0)
+			return;
+		var sigma = Math.Max(0, (float)shadow.Radius) / 2f;
+		using var paint = new SKPaint { IsAntialias = true, Color = color };
+		if (sigma > 0)
+			paint.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, sigma);
+		var save = canvas.Save();
+		canvas.Translate((float)shadow.Offset.X, (float)shadow.Offset.Y);
+		DrawShadowShape(canvas, paint);
+		canvas.RestoreToCount(save);
 	}
 
 	/// <summary>Fills <see cref="Background"/> over the bounds. Controls with a shaped background override it.</summary>
