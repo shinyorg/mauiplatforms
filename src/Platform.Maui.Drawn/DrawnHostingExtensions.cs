@@ -48,6 +48,7 @@ public static class DrawnHostingExtensions
 	public static MauiAppBuilder UseDrawnNative(this MauiAppBuilder builder)
 	{
 		DrawnPlatform.SetCurrent(NativeDrawnPlatform.Instance);
+		DrawnPlatform.Factory = NativeDrawnPlatform.Instance;
 		builder.ConfigureMauiHandlers(handlers =>
 			handlers.AddHandler<DrawnView>(static _ => new Microsoft.Maui.Handlers.GraphicsViewHandler()));
 		builder.Services.AddSingleton<IDrawnHandlerFactory>(NativeDrawnPlatform.Instance);
@@ -58,7 +59,10 @@ public static class DrawnHostingExtensions
 	public static MauiAppBuilder UseDrawnBackend(this MauiAppBuilder builder, IDrawnPlatform platform, IDrawnHandlerFactory factory)
 	{
 		DrawnPlatform.SetCurrent(platform);
+		DrawnPlatform.Factory = factory;
 		builder.Services.AddSingleton(factory);
+		builder.ConfigureMauiHandlers(handlers =>
+			handlers.AddHandler<Media.DrawnVideoView>(static services => Factory(services).CreateVideoHandler()));
 		builder.Services.AddSingleton(platform);
 		builder.ConfigureMauiHandlers(handlers =>
 			handlers.AddHandler<DrawnView>(static services => Factory(services).CreateRendererHandler()));
@@ -87,11 +91,21 @@ public static class DrawnHostingExtensions
 
 		public bool SetScrollMouseDrag(object target, bool allow) => false;
 
+		public Media.IDrawnMediaPlatform? Media => null;
+
+		public IPropertyMapper<IView, IViewHandler> ViewMapper => Microsoft.Maui.Handlers.ViewHandler.ViewMapper;
+
 		public IElementHandler CreateRendererHandler()
 			=> throw new NotSupportedException("Drawn renderers are for the drawn backends; on native .NET MAUI the view keeps its own handler.");
 
 		public IElementHandler CreateDecoratorHandler()
 			=> throw new NotSupportedException("Drawn decorators are for the drawn backends; on native .NET MAUI the view keeps its own handler.");
+
+		public IDrawnHandlerBridge CreateHandlerBridge(IViewHandler owner)
+			=> throw new NotSupportedException("Drawn handlers are for the drawn backends; on native .NET MAUI the view keeps its own handler.");
+
+		public IElementHandler CreateVideoHandler()
+			=> throw new NotSupportedException("DrawnVideoView is for the drawn backends.");
 	}
 }
 
@@ -103,6 +117,15 @@ public interface IDrawnHandlerFactory
 
 	/// <summary>The backend's content view handler with a <see cref="DrawnDecorator"/> around its drawing.</summary>
 	IElementHandler CreateDecoratorHandler();
+
+	/// <summary>The backend's side of a <see cref="DrawnViewHandler{TView}"/> (<paramref name="owner"/>): its node.</summary>
+	IDrawnHandlerBridge CreateHandlerBridge(IViewHandler owner);
+
+	/// <summary>The backend's view mapper, which applies a view's common properties to its node.</summary>
+	IPropertyMapper<IView, IViewHandler> ViewMapper { get; }
+
+	/// <summary>The handler drawing a <see cref="Media.DrawnVideoView"/> with the backend's video node.</summary>
+	IElementHandler CreateVideoHandler();
 }
 
 /// <summary>Marks the adapters' handlers, so a <see cref="DrawnView"/> can tell them from the platform's GraphicsView.</summary>

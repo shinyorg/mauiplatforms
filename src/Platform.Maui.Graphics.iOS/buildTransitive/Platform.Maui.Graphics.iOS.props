@@ -46,7 +46,7 @@
     <MgPortablePackage Include="Shiny.Maui.Controls.Markdown" />
     <MgPortablePackage Include="Shiny.Maui.Controls.Office" />
     <!-- Their iOS builds carry AVFoundation UIView handlers for MAUI's UIKit backend; the portable builds take the
-         backend's Mg adapters (Shiny.Maui.Controls.Camera.Mg / .MediaElement.Mg). -->
+         drawn adapters (Shiny.Maui.Controls.Camera.Drawn / .MediaElement.Drawn). -->
     <MgPortablePackage Include="Shiny.Maui.Controls.Camera" />
     <MgPortablePackage Include="Shiny.Maui.Controls.MediaElement" />
     <MgPortablePackage Include="Shiny.Maui.Controls.Analysis" />

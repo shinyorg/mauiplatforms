@@ -25,8 +25,8 @@ public static class MauiShim
 		new("Microsoft.Maui.Controls.Maps", "UseMauiMapsMg()", b => b.UseMauiMapsMg()),
 		new("Shiny.Maui.Controls", "UseDrawnGraphics().UseShinyControlsDrawn()",
 			b => b.UseDrawnGraphics().UseShinyControlsDrawn()),
-		new("Shiny.Maui.Controls.Camera", "UseShinyCameraMg()", b => b.UseShinyCameraMg()),
-		new("Shiny.Maui.Controls.MediaElement", "UseShinyMediaElementMg()", b => b.UseShinyMediaElementMg()),
+		new("Shiny.Maui.Controls.Camera", "UseShinyCameraDrawn()", b => b.UseShinyCameraDrawn()),
+		new("Shiny.Maui.Controls.MediaElement", "UseShinyMediaElementDrawn()", b => b.UseShinyMediaElementDrawn()),
 	];
 
 	public static MauiAppBuilder UseMauiApp<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TApp>(

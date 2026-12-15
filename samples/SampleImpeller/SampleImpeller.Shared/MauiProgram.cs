@@ -27,8 +27,8 @@ public static class MauiProgram
 			.UseShinyDesktop(cfg => cfg.UseQuickEntryWindow())
 			.UseShinyGamepad()
 			// MediaElement and VideoText, with the video drawn inside the scene from the host's players.
-			.UseShinyMediaElementImpeller()
-			.UseShinyCameraImpeller()
+			.UseShinyMediaElementDrawn()
+			.UseShinyCameraDrawn()
 			// Fonts, the Shiny Shell demo and the Shiny pages' services: the same on every backend.
 			.ConfigureGallery();
 		return builder;

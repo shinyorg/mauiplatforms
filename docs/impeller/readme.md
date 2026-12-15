@@ -286,7 +286,8 @@ The gallery's Shiny Controls and Shiny Shell tabs are copied from the Skia galle
 in this repo: `Shiny.Maui.Controls.Drawn` (`UseDrawnImpeller().UseShinyControlsDrawn()`, written once for every drawn
 backend: StaggeredGrid, VirtualizedGrid, CarouselGallery, FrostedGlassView's backdrop blur, keyboard shortcut keys,
 borderless fields, the chat editor, Gantt drags, and browser file drop; see [../drawn/readme.md](../drawn/readme.md)),
-`Shiny.Maui.Controls.Camera.Impeller` and `Shiny.Maui.Controls.MediaElement.Impeller`. The SkiaSharp-drawn controls (Office, FloorPlan) are left out.
+`Shiny.Maui.Controls.Camera.Drawn` and `Shiny.Maui.Controls.MediaElement.Drawn` (`UseShinyCameraDrawn()`,
+`UseShinyMediaElementDrawn()`, also written once for every drawn backend). The SkiaSharp-drawn controls (Office, FloorPlan) are left out.
 Other third-party libraries: see the plan in [../plans/third-party-libraries.md](../plans/third-party-libraries.md).
 
 ## Next

@@ -12,7 +12,7 @@ namespace SampleGallery.Pages.Shiny;
 
 /// <summary>
 /// The Shiny CameraView on this repo's backends: Shiny.Maui.Controls.Camera.Web (a video element) on the DOM backend, the
-/// preview drawn inside the scene by Shiny.Maui.Controls.Camera.Skia / .Impeller / .Graphics on the drawn ones.
+/// preview drawn inside the scene by Shiny.Maui.Controls.Camera.Drawn on the drawn ones.
 /// </summary>
 public class CameraPage : SpecimenPage
 {

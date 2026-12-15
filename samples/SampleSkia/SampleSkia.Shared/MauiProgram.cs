@@ -36,8 +36,8 @@ public static class MauiProgram
 			.UseShinyOfficeSkia()
 			.UseShinyGamepad()
 			// MediaElement and VideoText, with the video drawn inside the scene from the host's players.
-			.UseShinyMediaElementSkia()
-			.UseShinyCameraSkia()
+			.UseShinyMediaElementDrawn()
+			.UseShinyCameraDrawn()
 			// Fonts, the Shiny Shell demo and the Shiny pages' services: the same on every backend.
 			.ConfigureGallery();
 		return builder;

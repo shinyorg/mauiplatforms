@@ -33,7 +33,7 @@
         <PackageReference Include="Shiny.Maui.Controls" Version="$(ShinyControlsVersion)" />
         <!-- Spreadsheet, document, slide and notebook editors, drawn on SKCanvasView (Platform.Maui.Skia.SkiaSharp). -->
         <PackageReference Include="Shiny.Maui.Controls.Office" Version="$(ShinyControlsVersion)" />
-        <!-- CameraView, MediaElement and VideoText, drawn by Shiny.Maui.Controls.Camera.Skia / .MediaElement.Skia. -->
+        <!-- CameraView, MediaElement and VideoText, drawn by Shiny.Maui.Controls.Camera.Drawn / .MediaElement.Drawn. -->
         <PackageReference Include="Shiny.Maui.Controls.Camera" Version="$(ShinyControlsVersion)" />
         <!-- The CameraView page's barcode scanner: ZXing on the luminance frames the backend reads back. -->
         <PackageReference Include="Shiny.Maui.Controls.Analysis.Barcode" Version="$(ShinyControlsVersion)" />
@@ -70,8 +70,8 @@
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Office.Skia\Shiny.Maui.Controls.Office.Skia.csproj" />
         <!-- The Skia-only Shiny handlers: the Office editors' and the Spreadsheet's keys. -->
         <!-- MediaElement and VideoText: video frames drawn as textures in the scene, players from the host. -->
-        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.MediaElement.Skia\Shiny.Maui.Controls.MediaElement.Skia.csproj" />
-        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Camera.Skia\Shiny.Maui.Controls.Camera.Skia.csproj" />
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.MediaElement.Drawn\Shiny.Maui.Controls.MediaElement.Drawn.csproj" />
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Camera.Drawn\Shiny.Maui.Controls.Camera.Drawn.csproj" />
     </ItemGroup>
 
     <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time (see NoReflection.props for samples). -->

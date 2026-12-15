@@ -160,8 +160,9 @@ Caching across deploys: static hosts let browsers keep a script under the same U
   downscaled luminance plane (web canvas, Apple BGRA buffer, Android YUV `ImageReader`) and runs the view's
   `IFrameAnalyzer`, so Shiny's `BarcodeAnalyzer` (ZXing) reads codes unchanged. Apps need `NSCameraUsageDescription` /
   `NSMicrophoneUsageDescription` in Info.plist on Apple, `CAMERA` / `RECORD_AUDIO` in the Android manifest. The Shiny
-  MediaElement, VideoText (`Shiny.Maui.Controls.MediaElement.Skia`) and CameraView (`Shiny.Maui.Controls.Camera.Skia`)
-  use it through the host's `ISkiaMediaPlatform`. Status and remaining work: [media-camera-plan.md](media-camera-plan.md).
+  MediaElement, VideoText (`Shiny.Maui.Controls.MediaElement.Drawn`) and CameraView (`Shiny.Maui.Controls.Camera.Drawn`),
+  written once for every drawn backend, use it through the drawn adapter's `IDrawnPlatform.Media`, which wraps the
+  host's `ISkiaMediaPlatform`. Status and remaining work: [media-camera-plan.md](media-camera-plan.md).
 
 - **The .NET MAUI Gallery** (jfversluis/maui-gallery) runs unchanged on a browser head and a macOS head: setup, the
   local-feed recipe, a page-by-page status and open issues are in [maui-gallery.md](maui-gallery.md). Apps list their

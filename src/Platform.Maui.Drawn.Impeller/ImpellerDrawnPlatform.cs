@@ -1,4 +1,8 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Hosting;
+using Microsoft.Maui.Platform.Drawn.Media;
+using Microsoft.Maui.Platform.Impeller.Handlers;
+using Microsoft.Maui.Platform.Impeller.Media;
 using Microsoft.Maui.Platform.Impeller;
 using Microsoft.Maui.Platform.Impeller.Controls;
 
@@ -11,6 +15,7 @@ public sealed class ImpellerDrawnPlatform : IDrawnPlatform, IDrawnHandlerFactory
 
 	EventHandler<DrawnPreviewKeyEventArgs>? _previewKey;
 	bool _hooked;
+	ImpellerDrawnMediaPlatform? _media;
 
 	ImpellerDrawnPlatform()
 	{
@@ -62,9 +67,19 @@ public sealed class ImpellerDrawnPlatform : IDrawnPlatform, IDrawnHandlerFactory
 		return true;
 	}
 
+	/// <summary>The host's media platform (registered by its UseMauiAppImpeller…), from the running app's services.</summary>
+	public IDrawnMediaPlatform? Media
+		=> _media ??= IPlatformApplication.Current?.Services.GetService<IImpellerMediaPlatform>() is { } platform ? new ImpellerDrawnMediaPlatform(platform) : null;
+
 	public IElementHandler CreateRendererHandler() => new ImpellerDrawnHandler();
 
 	public IElementHandler CreateDecoratorHandler() => new ImpellerDrawnContentViewHandler();
+
+	public IDrawnHandlerBridge CreateHandlerBridge(IViewHandler owner) => new ImpellerDrawnHandlerBridge(owner);
+
+	public IPropertyMapper<IView, IViewHandler> ViewMapper => ImpellerViewHandler.ViewMapper;
+
+	public IElementHandler CreateVideoHandler() => new ImpellerDrawnVideoHandler();
 }
 
 public static class ImpellerDrawnHostingExtensions

@@ -1,53 +1,53 @@
 using System.Runtime.CompilerServices;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui;
 using Microsoft.Maui.Graphics;
-using Microsoft.Maui.Platform.Impeller.Media;
+using Microsoft.Maui.Platform.Drawn;
+using Microsoft.Maui.Platform.Drawn.Media;
 using Shiny.Controls.Analysis;
 using Shiny.Controls.Media;
 
-namespace Shiny.Maui.Controls.Media.Impeller;
+namespace Shiny.Maui.Controls.Media.Drawn;
 
 /// <summary>
-/// The Shiny <see cref="IMediaPlayerBackend"/> over the host's <see cref="IImpellerMediaPlayer"/>. The picture goes to the
-/// <see cref="ImpellerVideoView"/> of whichever <see cref="MediaSurface"/> is current (<see cref="SetOutput"/>), so going
-/// fullscreen re-points the same player at the modal page's surface and playback never re-buffers.
+/// The Shiny <see cref="IMediaPlayerBackend"/> over the host's <see cref="IDrawnMediaPlayer"/>, on every drawn backend.
+/// The picture goes to the <see cref="DrawnVideoView"/> of whichever <see cref="MediaSurface"/> is current
+/// (<see cref="SetOutput"/>), so going fullscreen re-points the same player at the modal page's surface and playback
+/// never re-buffers.
 /// </summary>
-public sealed class ImpellerMediaPlayerBackend : IMediaPlayerBackend
+public sealed class DrawnMediaPlayerBackend : IMediaPlayerBackend
 {
-	readonly IImpellerMediaPlayer? _player;
-	ImpellerVideoView? _output;
+	readonly IDrawnMediaPlayer? _player;
+	DrawnVideoView? _output;
 	MediaAspect _aspect = MediaAspect.AspectFit;
 	bool _disposed;
 	// Stop() pauses, which reports Paused; without this the state would read Paused instead of Stopped.
 	bool _stopping;
 
-	public ImpellerMediaPlayerBackend()
+	public DrawnMediaPlayerBackend()
 	{
 		_player = ResolvePlatform()?.CreatePlayer();
 		if (_player is not null)
 			_player.Event += OnEvent;
 	}
 
-	/// <summary>The host's media platform, from the running app's services (a lookup: nothing is activated by type).</summary>
-	internal static IImpellerMediaPlatform? ResolvePlatform()
-		=> IPlatformApplication.Current?.Services.GetService<IImpellerMediaPlatform>();
+	/// <summary>The host's media platform, from the app's drawn backend.</summary>
+	internal static IDrawnMediaPlatform? ResolvePlatform() => DrawnPlatform.CurrentOrNull?.Media;
 
 	public MediaPlaybackCapabilities Capabilities
 	{
 		get
 		{
-			var features = _player?.Features ?? ImpellerMediaFeatures.None;
+			var features = _player?.Features ?? DrawnMediaFeatures.None;
 			var caps = MediaPlaybackCapabilities.None;
-			if (features.HasFlag(ImpellerMediaFeatures.Volume))
+			if (features.HasFlag(DrawnMediaFeatures.Volume))
 				caps |= MediaPlaybackCapabilities.Volume;
-			if (features.HasFlag(ImpellerMediaFeatures.PlaybackRate))
+			if (features.HasFlag(DrawnMediaFeatures.PlaybackRate))
 				caps |= MediaPlaybackCapabilities.PlaybackRate;
-			if (features.HasFlag(ImpellerMediaFeatures.BufferProgress))
+			if (features.HasFlag(DrawnMediaFeatures.BufferProgress))
 				caps |= MediaPlaybackCapabilities.BufferProgress;
-			if (features.HasFlag(ImpellerMediaFeatures.PictureInPicture))
+			if (features.HasFlag(DrawnMediaFeatures.PictureInPicture))
 				caps |= MediaPlaybackCapabilities.PictureInPicture;
-			if (features.HasFlag(ImpellerMediaFeatures.NowPlaying))
+			if (features.HasFlag(DrawnMediaFeatures.NowPlaying))
 				caps |= MediaPlaybackCapabilities.BackgroundAudio;
 			return caps;
 		}
@@ -73,10 +73,10 @@ public sealed class ImpellerMediaPlayerBackend : IMediaPlayerBackend
 	public event EventHandler<bool>? PictureInPictureChanged;
 	public event EventHandler<MediaRemoteCommand>? RemoteCommandReceived;
 
-	/// <summary>Shows the picture in <paramref name="nativeView"/> (a surface's <see cref="ImpellerVideoView"/>), or nowhere for null.</summary>
+	/// <summary>Shows the picture in <paramref name="nativeView"/> (a surface's <see cref="DrawnVideoView"/>), or nowhere for null.</summary>
 	public void SetOutput(object? nativeView)
 	{
-		var node = nativeView as ImpellerVideoView;
+		var node = nativeView as DrawnVideoView;
 		if (ReferenceEquals(node, _output))
 			return;
 		if (_output is not null && ReferenceEquals(_output.Source, _player?.Video))
@@ -88,11 +88,11 @@ public sealed class ImpellerMediaPlayerBackend : IMediaPlayerBackend
 		node.Source = _player?.Video;
 	}
 
-	static ImpellerVideoAspect ToAspect(MediaAspect aspect) => aspect switch
+	static DrawnVideoAspect ToAspect(MediaAspect aspect) => aspect switch
 	{
-		MediaAspect.AspectFill => ImpellerVideoAspect.Fill,
-		MediaAspect.Fill => ImpellerVideoAspect.Stretch,
-		_ => ImpellerVideoAspect.Fit,
+		MediaAspect.AspectFill => DrawnVideoAspect.Fill,
+		MediaAspect.Fill => DrawnVideoAspect.Stretch,
+		_ => DrawnVideoAspect.Fit,
 	};
 
 	public Task OpenAsync(MediaSource? source, CancellationToken ct = default)
@@ -100,7 +100,7 @@ public sealed class ImpellerMediaPlayerBackend : IMediaPlayerBackend
 		_stopping = false;
 		if (_player is null)
 		{
-			RaiseFailed(new MediaFailure("No media player on this host (it registers no IImpellerMediaPlatform).", null));
+			RaiseFailed(new MediaFailure("No media player on this host (its drawn backend has no media platform).", null));
 			return Task.CompletedTask;
 		}
 		if (source is null)
@@ -110,14 +110,8 @@ public sealed class ImpellerMediaPlayerBackend : IMediaPlayerBackend
 			return Task.CompletedTask;
 		}
 
-		var skiaSource = source switch
-		{
-			UriMediaSource { Uri: { } uri } => ImpellerMediaSource.FromUrl(uri.OriginalString),
-			ResourceMediaSource { Path: { Length: > 0 } path } => ImpellerMediaSource.FromAppPackage(path),
-			FileMediaSource { Path: { Length: > 0 } path } => ImpellerMediaSource.FromFile(path),
-			_ => null,
-		};
-		if (skiaSource is null)
+		var drawnSource = ToSource(source);
+		if (drawnSource is null)
 		{
 			RaiseFailed(new MediaFailure($"Could not resolve media source '{source}'", null));
 			return Task.CompletedTask;
@@ -126,7 +120,7 @@ public sealed class ImpellerMediaPlayerBackend : IMediaPlayerBackend
 		SetState(MediaElementState.Opening);
 		try
 		{
-			_player.Open(skiaSource);
+			_player.Open(drawnSource);
 		}
 		catch (Exception ex)
 		{
@@ -135,6 +129,15 @@ public sealed class ImpellerMediaPlayerBackend : IMediaPlayerBackend
 		VideoSizeChanged?.Invoke(this, EventArgs.Empty);
 		return Task.CompletedTask;
 	}
+
+	/// <summary>The player's source for a Shiny media source, or null for one it can't open.</summary>
+	internal static DrawnMediaSource? ToSource(MediaSource? source) => source switch
+	{
+		UriMediaSource { Uri: { } uri } => DrawnMediaSource.FromUrl(uri.OriginalString),
+		ResourceMediaSource { Path: { Length: > 0 } path } => DrawnMediaSource.FromAppPackage(path),
+		FileMediaSource { Path: { Length: > 0 } path } => DrawnMediaSource.FromFile(path),
+		_ => null,
+	};
 
 	public void Play()
 	{
@@ -203,63 +206,63 @@ public sealed class ImpellerMediaPlayerBackend : IMediaPlayerBackend
 	}
 
 	public IAsyncEnumerable<AudioFrame> DecodeAudio(MediaSource source, AudioAnalysisFormat format, CancellationToken ct = default)
-		=> throw new NotSupportedException("Decoding audio isn't supported on the Impeller backend yet.");
+		=> throw new NotSupportedException("Decoding audio isn't supported on the drawn backends yet.");
 
-	void OnEvent(object? sender, ImpellerMediaEvent e)
+	void OnEvent(object? sender, DrawnMediaEvent e)
 	{
 		if (_disposed)
 			return;
 		switch (e.Kind)
 		{
-			case ImpellerMediaEventKind.Opened:
+			case DrawnMediaEventKind.Opened:
 				if (State is MediaElementState.Opening or MediaElementState.Buffering)
 					SetState(MediaElementState.Paused);
 				MediaOpened?.Invoke(this, EventArgs.Empty);
 				break;
-			case ImpellerMediaEventKind.Size:
+			case DrawnMediaEventKind.Size:
 				VideoSizeChanged?.Invoke(this, EventArgs.Empty);
 				break;
-			case ImpellerMediaEventKind.Playing:
+			case DrawnMediaEventKind.Playing:
 				_stopping = false;
 				SetState(MediaElementState.Playing);
 				break;
-			case ImpellerMediaEventKind.Paused:
+			case DrawnMediaEventKind.Paused:
 				SetState(_stopping ? MediaElementState.Stopped : MediaElementState.Paused);
 				break;
-			case ImpellerMediaEventKind.Blocked:
+			case DrawnMediaEventKind.Blocked:
 				// Autoplay refused until the user interacts with the page: the transport bar offers play again.
 				if (State is not MediaElementState.Failed)
 					SetState(MediaElementState.Paused);
 				break;
-			case ImpellerMediaEventKind.Buffering:
+			case DrawnMediaEventKind.Buffering:
 				if (State is not (MediaElementState.Opening or MediaElementState.Stopped))
 					SetState(MediaElementState.Buffering);
 				break;
-			case ImpellerMediaEventKind.Ended:
+			case DrawnMediaEventKind.Ended:
 				SetState(MediaElementState.Paused);
 				MediaEnded?.Invoke(this, EventArgs.Empty);
 				break;
-			case ImpellerMediaEventKind.Error:
+			case DrawnMediaEventKind.Error:
 				RaiseFailed(new MediaFailure(e.Text ?? "Playback failed", null));
 				break;
-			case ImpellerMediaEventKind.PictureInPicture:
+			case DrawnMediaEventKind.PictureInPicture:
 				IsPictureInPictureActive = e.Value != 0;
 				PictureInPictureChanged?.Invoke(this, IsPictureInPictureActive);
 				break;
 			// The OS's transport controls replace the browser's defaults: apply them, then tell the control.
-			case ImpellerMediaEventKind.RemotePlay:
+			case DrawnMediaEventKind.RemotePlay:
 				Play();
 				RemoteCommandReceived?.Invoke(this, MediaRemoteCommand.Play);
 				break;
-			case ImpellerMediaEventKind.RemotePause:
+			case DrawnMediaEventKind.RemotePause:
 				Pause();
 				RemoteCommandReceived?.Invoke(this, MediaRemoteCommand.Pause);
 				break;
-			case ImpellerMediaEventKind.RemoteStop:
+			case DrawnMediaEventKind.RemoteStop:
 				Stop();
 				RemoteCommandReceived?.Invoke(this, MediaRemoteCommand.Stop);
 				break;
-			case ImpellerMediaEventKind.RemoteSeek:
+			case DrawnMediaEventKind.RemoteSeek:
 				RemoteCommandReceived?.Invoke(this, MediaRemoteCommand.Seek);
 				break;
 		}
@@ -296,35 +299,38 @@ public sealed class ImpellerMediaPlayerBackend : IMediaPlayerBackend
 	}
 }
 
-/// <summary>A <see cref="MediaSurface"/> as a <see cref="ImpellerVideoView"/> the backend draws its picture into.</summary>
-public class ImpellerMediaSurfaceHandler : Microsoft.Maui.Platform.Impeller.Handlers.ImpellerViewHandler<MediaSurface, ImpellerVideoView>
+/// <summary>
+/// A <see cref="MediaSurface"/> as a <see cref="DrawnVideoView"/> filling it, which the element's player draws into.
+/// </summary>
+public sealed class MediaSurfaceRenderer : DrawnRenderer
 {
-	public static IPropertyMapper<MediaSurface, ImpellerMediaSurfaceHandler> Mapper =
-		new PropertyMapper<MediaSurface, ImpellerMediaSurfaceHandler>(Microsoft.Maui.Platform.Impeller.Handlers.ImpellerViewHandler.ViewMapper);
+	readonly DrawnVideoView _video = new();
 
-	public ImpellerMediaSurfaceHandler() : base(Mapper)
+	protected override void OnAttached()
 	{
+		base.OnAttached();
+		SetContent(_video);
+		AttachOutput((MediaSurface)VirtualView, _video);
 	}
 
-	protected override ImpellerVideoView CreatePlatformView() => new();
-
-	protected override void ConnectHandler(ImpellerVideoView platformView)
+	protected override void OnDetached()
 	{
-		base.ConnectHandler(platformView);
-		AttachOutput(VirtualView, platformView);
-	}
-
-	protected override void DisconnectHandler(ImpellerVideoView platformView)
-	{
-		if (CurrentView is { } surface)
-			DetachOutput(surface);
-		platformView.Source = null;
-		base.DisconnectHandler(platformView);
+		DetachOutput((MediaSurface)VirtualView);
+		_video.Source = null;
+		SetContent(null);
+		base.OnDetached();
 	}
 
 	// A video surface has no natural size: it takes what the layout offers.
-	protected override Size MeasureNative(double widthConstraint, double heightConstraint)
+	public override Size Measure(double widthConstraint, double heightConstraint)
 		=> new(double.IsFinite(widthConstraint) ? widthConstraint : 320, double.IsFinite(heightConstraint) ? heightConstraint : 180);
+
+	public override void Arrange(Rect bounds)
+	{
+		IView content = _video;
+		content.Measure(bounds.Width, bounds.Height);
+		content.Arrange(bounds);
+	}
 
 	// MediaSurface's binding hooks are internal to the package. UnsafeAccessor binds them at compile time: no
 	// reflection, trim and AOT safe.

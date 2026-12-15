@@ -9,10 +9,10 @@ public sealed class ImpellerDrawnNode : ImpellerView, IDrawnHost, IDrawnNodeSync
 {
 	readonly ImpellerGraphicsCanvas _canvas = new();
 	readonly ImpellerDrawnBackdrop _backdrop = new();
-	readonly ImpellerDrawnHandler _handler;
+	readonly IImpellerDrawnOwner _owner;
 	ImpellerView? _contentNode;
 
-	internal ImpellerDrawnNode(ImpellerDrawnHandler handler) => _handler = handler;
+	internal ImpellerDrawnNode(IImpellerDrawnOwner owner) => _owner = owner;
 
 	internal DrawnRenderer? Renderer { get; set; }
 
@@ -22,7 +22,7 @@ public sealed class ImpellerDrawnNode : ImpellerView, IDrawnHost, IDrawnNodeSync
 
 	Size IDrawnHost.Size => Bounds.Size;
 
-	void IDrawnHost.InvalidateMeasure() => _handler.InvalidateDrawnMeasure();
+	void IDrawnHost.InvalidateMeasure() => _owner.InvalidateDrawnMeasure();
 
 	bool IDrawnHost.Focus()
 	{
@@ -31,6 +31,8 @@ public sealed class ImpellerDrawnNode : ImpellerView, IDrawnHost, IDrawnNodeSync
 		root.Focus(this);
 		return IsFocused;
 	}
+
+	IDrawnFullScreenWindow? IDrawnHost.FullScreenWindow => ImpellerFullScreenWindow.For(Root);
 
 	// ── State ─────────────────────────────────────────────────────────────
 
@@ -55,7 +57,7 @@ public sealed class ImpellerDrawnNode : ImpellerView, IDrawnHost, IDrawnNodeSync
 		}
 		if (content is not null)
 		{
-			_contentNode = _handler.ToContentNode(content);
+			_contentNode = _owner.ToContentNode(content);
 			Insert(0, _contentNode);
 		}
 		Invalidate();
@@ -177,6 +179,8 @@ public sealed class ImpellerDrawnBorderNode : ImpellerBorderView, IDrawnHost
 		return IsFocused;
 	}
 
+	IDrawnFullScreenWindow? IDrawnHost.FullScreenWindow => ImpellerFullScreenWindow.For(Root);
+
 	protected override Rect PaintBounds => Bounds.Inflate(PaintMargin + (Decorator?.PaintOverflow ?? 0), PaintMargin + (Decorator?.PaintOverflow ?? 0));
 
 	protected override bool ReadsBackdrop => Decorator?.ReadsBackdrop == true;
@@ -197,6 +201,30 @@ public sealed class ImpellerDrawnBorderNode : ImpellerBorderView, IDrawnHost
 	{
 		base.OnDrawOverlay(canvas);
 		ImpellerDrawnDrawing.Draw(Decorator, _canvas, canvas, Width, Height, overlay: true);
+	}
+}
+
+/// <summary>What a <see cref="ImpellerDrawnNode"/> needs from the handler hosting it (the adapter's own, or a <see cref="DrawnViewHandler{TView}"/>'s bridge).</summary>
+interface IImpellerDrawnOwner
+{
+	ImpellerView ToContentNode(IView content);
+
+	void InvalidateDrawnMeasure();
+}
+
+/// <summary>A root's window, where its host can go full screen.</summary>
+sealed class ImpellerFullScreenWindow(IImpellerFullScreenWindowHost host) : IDrawnFullScreenWindow
+{
+	public static IDrawnFullScreenWindow? For(ImpellerRoot? root) => root?.Host is IImpellerFullScreenWindowHost host ? new ImpellerFullScreenWindow(host) : null;
+
+	public bool IsFullScreen => host.IsFullScreen;
+
+	public void SetFullScreen(bool fullScreen) => host.SetFullScreen(fullScreen);
+
+	public event EventHandler? FullScreenChanged
+	{
+		add => host.FullScreenChanged += value;
+		remove => host.FullScreenChanged -= value;
 	}
 }
 

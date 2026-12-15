@@ -1,4 +1,8 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Hosting;
+using Microsoft.Maui.Platform.Drawn.Media;
+using Microsoft.Maui.Platform.Skia.Handlers;
+using Microsoft.Maui.Platform.Skia.Media;
 using Microsoft.Maui.Platform.Skia;
 using Microsoft.Maui.Platform.Skia.Controls;
 
@@ -11,6 +15,7 @@ public sealed class SkiaDrawnPlatform : IDrawnPlatform, IDrawnHandlerFactory
 
 	EventHandler<DrawnPreviewKeyEventArgs>? _previewKey;
 	bool _hooked;
+	SkiaDrawnMediaPlatform? _media;
 
 	SkiaDrawnPlatform()
 	{
@@ -62,9 +67,19 @@ public sealed class SkiaDrawnPlatform : IDrawnPlatform, IDrawnHandlerFactory
 		return true;
 	}
 
+	/// <summary>The host's media platform (registered by its UseMauiAppSkia…), from the running app's services.</summary>
+	public IDrawnMediaPlatform? Media
+		=> _media ??= IPlatformApplication.Current?.Services.GetService<ISkiaMediaPlatform>() is { } platform ? new SkiaDrawnMediaPlatform(platform) : null;
+
 	public IElementHandler CreateRendererHandler() => new SkiaDrawnHandler();
 
 	public IElementHandler CreateDecoratorHandler() => new SkiaDrawnContentViewHandler();
+
+	public IDrawnHandlerBridge CreateHandlerBridge(IViewHandler owner) => new SkiaDrawnHandlerBridge(owner);
+
+	public IPropertyMapper<IView, IViewHandler> ViewMapper => SkiaViewHandler.ViewMapper;
+
+	public IElementHandler CreateVideoHandler() => new SkiaDrawnVideoHandler();
 }
 
 public static class SkiaDrawnHostingExtensions

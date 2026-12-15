@@ -47,8 +47,8 @@
         <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Graphics.Maps\Platform.Maui.Graphics.Maps.csproj" />
         <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Drawn.Graphics\Platform.Maui.Drawn.Graphics.csproj" />
         <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Drawn\Shiny.Maui.Controls.Drawn.csproj" />
-        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Camera.Graphics\Shiny.Maui.Controls.Camera.Graphics.csproj" />
-        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.MediaElement.Graphics\Shiny.Maui.Controls.MediaElement.Graphics.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.Camera.Drawn\Shiny.Maui.Controls.Camera.Drawn.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Shiny.Maui.Controls.MediaElement.Drawn\Shiny.Maui.Controls.MediaElement.Drawn.csproj" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Shiny.Maui.Shell" Version="8.0.1" />

@@ -10,10 +10,10 @@ public sealed class SkiaDrawnNode : SkiaView, IDrawnHost, IDrawnNodeSync
 {
 	readonly SkiaGraphicsCanvas _canvas = new();
 	readonly SkiaDrawnBackdrop _backdrop = new();
-	readonly SkiaDrawnHandler _handler;
+	readonly ISkiaDrawnOwner _owner;
 	SkiaView? _contentNode;
 
-	internal SkiaDrawnNode(SkiaDrawnHandler handler) => _handler = handler;
+	internal SkiaDrawnNode(ISkiaDrawnOwner owner) => _owner = owner;
 
 	internal DrawnRenderer? Renderer { get; set; }
 
@@ -23,7 +23,7 @@ public sealed class SkiaDrawnNode : SkiaView, IDrawnHost, IDrawnNodeSync
 
 	Size IDrawnHost.Size => Bounds.Size;
 
-	void IDrawnHost.InvalidateMeasure() => _handler.InvalidateDrawnMeasure();
+	void IDrawnHost.InvalidateMeasure() => _owner.InvalidateDrawnMeasure();
 
 	bool IDrawnHost.Focus()
 	{
@@ -32,6 +32,8 @@ public sealed class SkiaDrawnNode : SkiaView, IDrawnHost, IDrawnNodeSync
 		root.Focus(this);
 		return IsFocused;
 	}
+
+	IDrawnFullScreenWindow? IDrawnHost.FullScreenWindow => SkiaFullScreenWindow.For(Root);
 
 	// ── State ─────────────────────────────────────────────────────────────
 
@@ -56,7 +58,7 @@ public sealed class SkiaDrawnNode : SkiaView, IDrawnHost, IDrawnNodeSync
 		}
 		if (content is not null)
 		{
-			_contentNode = _handler.ToContentNode(content);
+			_contentNode = _owner.ToContentNode(content);
 			Insert(0, _contentNode);
 		}
 		Invalidate();
@@ -178,6 +180,8 @@ public sealed class SkiaDrawnBorderNode : SkiaBorderView, IDrawnHost
 		return IsFocused;
 	}
 
+	IDrawnFullScreenWindow? IDrawnHost.FullScreenWindow => SkiaFullScreenWindow.For(Root);
+
 	protected override Rect PaintBounds => Bounds.Inflate(PaintMargin + (Decorator?.PaintOverflow ?? 0), PaintMargin + (Decorator?.PaintOverflow ?? 0));
 
 	protected override bool ReadsBackdrop => Decorator?.ReadsBackdrop == true;
@@ -198,6 +202,30 @@ public sealed class SkiaDrawnBorderNode : SkiaBorderView, IDrawnHost
 	{
 		base.OnDrawOverlay(canvas);
 		SkiaDrawnDrawing.Draw(Decorator, _canvas, canvas, Width, Height, overlay: true);
+	}
+}
+
+/// <summary>What a <see cref="SkiaDrawnNode"/> needs from the handler hosting it (the adapter's own, or a <see cref="DrawnViewHandler{TView}"/>'s bridge).</summary>
+interface ISkiaDrawnOwner
+{
+	SkiaView ToContentNode(IView content);
+
+	void InvalidateDrawnMeasure();
+}
+
+/// <summary>A root's window, where its host can go full screen.</summary>
+sealed class SkiaFullScreenWindow(ISkiaFullScreenWindowHost host) : IDrawnFullScreenWindow
+{
+	public static IDrawnFullScreenWindow? For(SkiaRoot? root) => root?.Host is ISkiaFullScreenWindowHost host ? new SkiaFullScreenWindow(host) : null;
+
+	public bool IsFullScreen => host.IsFullScreen;
+
+	public void SetFullScreen(bool fullScreen) => host.SetFullScreen(fullScreen);
+
+	public event EventHandler? FullScreenChanged
+	{
+		add => host.FullScreenChanged += value;
+		remove => host.FullScreenChanged -= value;
 	}
 }
 

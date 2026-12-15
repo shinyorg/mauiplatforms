@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The Shiny MediaElement and VideoText on every drawn backend (Skia, Impeller, Maui.Graphics), written once on
+         Platform.Maui.Drawn: video frames are drawn inside the scene (DrawnVideoView), so the package's drawn transport
+         bar sits on top of the picture. The engines come from the host through IDrawnPlatform.Media. -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Shiny.Maui.Controls.Media.Drawn</RootNamespace>
+        <!-- Local to this repo for now. -->
+        <IsPackable>false</IsPackable>
+        <Description>Shiny .NET MAUI MediaElement and VideoText on every drawn backend (Skia, Impeller, Microsoft.Maui.Graphics), on Platform.Maui.Drawn.</Description>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Shiny.Maui.Controls.MediaElement" Version="$(ShinyControlsVersion)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Drawn\Platform.Maui.Drawn.csproj" />
+    </ItemGroup>
+
+    <!-- ZERO reflection, as the backends it runs on. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

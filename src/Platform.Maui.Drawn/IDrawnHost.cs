@@ -31,4 +31,7 @@ public interface IDrawnHost
 
 	/// <summary>The control's size, as last arranged.</summary>
 	Size Size { get; }
+
+	/// <summary>The control's window, where it can go full screen; null elsewhere (or before the control is in a window).</summary>
+	IDrawnFullScreenWindow? FullScreenWindow => null;
 }

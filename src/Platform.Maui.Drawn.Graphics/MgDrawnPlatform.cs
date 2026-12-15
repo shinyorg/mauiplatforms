@@ -1,4 +1,8 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Hosting;
+using Microsoft.Maui.Platform.Drawn.Media;
+using Microsoft.Maui.Platform.MauiGraphics.Handlers;
+using Microsoft.Maui.Platform.MauiGraphics.Media;
 using Microsoft.Maui.Platform.MauiGraphics;
 using Microsoft.Maui.Platform.MauiGraphics.Controls;
 
@@ -11,6 +15,7 @@ public sealed class MgDrawnPlatform : IDrawnPlatform, IDrawnHandlerFactory
 
 	EventHandler<DrawnPreviewKeyEventArgs>? _previewKey;
 	bool _hooked;
+	MgDrawnMediaPlatform? _media;
 
 	MgDrawnPlatform()
 	{
@@ -62,9 +67,19 @@ public sealed class MgDrawnPlatform : IDrawnPlatform, IDrawnHandlerFactory
 		return true;
 	}
 
+	/// <summary>The host's media platform (registered by its UseMauiAppMg…), from the running app's services.</summary>
+	public IDrawnMediaPlatform? Media
+		=> _media ??= IPlatformApplication.Current?.Services.GetService<IMgMediaPlatform>() is { } platform ? new MgDrawnMediaPlatform(platform) : null;
+
 	public IElementHandler CreateRendererHandler() => new MgDrawnHandler();
 
 	public IElementHandler CreateDecoratorHandler() => new MgDrawnContentViewHandler();
+
+	public IDrawnHandlerBridge CreateHandlerBridge(IViewHandler owner) => new MgDrawnHandlerBridge(owner);
+
+	public IPropertyMapper<IView, IViewHandler> ViewMapper => MgViewHandler.ViewMapper;
+
+	public IElementHandler CreateVideoHandler() => new MgDrawnVideoHandler();
 }
 
 public static class MgDrawnHostingExtensions
