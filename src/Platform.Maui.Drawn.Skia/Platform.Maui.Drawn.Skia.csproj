@@ -8,7 +8,10 @@
     <PropertyGroup>
         <TargetFramework>$(BaseTargetFramework)</TargetFramework>
         <RootNamespace>Microsoft.Maui.Platform.Drawn.Skia</RootNamespace>
-        <IsPackable>false</IsPackable>
+        <PackageId>Platform.Maui.Drawn.Skia</PackageId>
+        <PackageVersion>$(DrawnPackageVersion)</PackageVersion>
+        <Description>The Skia backend's adapter for Platform.Maui.Drawn: hosts drawn controls, renderers and decorators in Platform.Maui.Skia's scene (UseDrawnSkia).</Description>
+        <PackageTags>$(PackageTags) drawn controls skia</PackageTags>
         <IsTrimmable>true</IsTrimmable>
     </PropertyGroup>
 
