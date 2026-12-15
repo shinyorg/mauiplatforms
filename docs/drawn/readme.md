@@ -88,10 +88,12 @@ control sees them), `SetFieldFrame` (shows or hides the backend's frame around a
 | Borderless text fields | `BorderlessEntryPolish` hook, plus `SetFieldFrame` |
 | Keyboard shortcuts key source | `IDrawnPlatform.PreviewKey` |
 
-`UseShinyControlsSkia()`, `UseShinyControlsImpeller()` and `UseShinyControlsMg()` are now `UseDrawn<Backend>()` +
-`UseShinyControlsDrawn()`. `Shiny.Maui.Controls.Impeller.Handlers` and `.Graphics.Handlers` are gone.
-`Shiny.Maui.Controls.Skia.Handlers` keeps only the Skia-only Office and Spreadsheet keyboard handlers, because those
-controls are drawn with SkiaSharp itself.
+An app calls its backend's adapter and `UseShinyControlsDrawn()` (`UseDrawnSkia().UseShinyControlsDrawn()`); there are
+no per-backend Shiny controls libraries. `Shiny.Maui.Controls.Drawn` also targets `net11.0-browser`, where
+`UseShinyControlsDrawn()` adds the window file drop (`Browser/`, `wwwroot/shiny-controls-web.js`). The Skia-only Office
+and Spreadsheet keyboard handlers and the browser's Office File menu are in `Shiny.Maui.Controls.Office.Skia`
+(`UseShinyOfficeSkia()`), because those controls are drawn with SkiaSharp itself. CameraView and MediaElement still
+have one library per backend (`Shiny.Maui.Controls.Camera.Skia`, ...).
 
 ## Verifying
 

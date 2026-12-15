@@ -141,14 +141,12 @@ Caching across deploys: static hosts let browsers keep a script under the same U
   (`SkiaPortablePackage`, see the host's buildTransitive props).
 - **Integrations**: Maps (`Platform.Maui.Skia.Maps`, OpenStreetMap/Esri tiles), SkiaSharp's SKCanvasView
   (`Platform.Maui.Skia.SkiaSharp`), web Essentials (`Platform.Maui.Web.Essentials`, shared with the DOM, Impeller and Maui.Graphics web backends).
-- **Shiny controls** (local to this repo, used by the gallery, none packed to NuGet): `Shiny.Maui.Controls.Skia`
-  (`UseShinyControlsSkia()`: the drawn controls layer on Skia plus `Shiny.Maui.Controls.Drawn`, the Shiny controls
+- **Shiny controls**: `Shiny.Maui.Controls.Drawn` (`UseDrawnSkia().UseShinyControlsDrawn()`, the Shiny controls
   written once for every drawn backend: StaggeredGrid, VirtualizedGrid and CarouselGallery drawn with MAUI views,
   FrostedGlassView's backdrop blur, the keyboard shortcut key source, borderless fields, the chat composer's frameless
-  editor and Gantt bar dragging; see [../drawn/readme.md](../drawn/readme.md)), `Shiny.Maui.Controls.Office.Skia`
-  (registration order), `Shiny.Maui.Controls.Skia.Web` (browser file drop and the Office File menu) and
-  `Shiny.Maui.Controls.Skia.Handlers` (`UseShinyControlsSkiaHandlers()`, portable `net11.0` for every head): the
-  Document/Slide/Notebook editors' keyboard and the Spreadsheet grid's keyboard. DataGrid column drag-and-drop works
+  editor, Gantt bar dragging and browser file drop; see [../drawn/readme.md](../drawn/readme.md)) and, local to this
+  repo, `Shiny.Maui.Controls.Office.Skia` (`UseShinyOfficeSkia()`: registration order, the Document/Slide/Notebook
+  editors' and the Spreadsheet grid's keyboard, and the browser's Office File menu). DataGrid column drag-and-drop works
   (backend gesture arbitration). What is left (touch drags inside scrollers) is in [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md).
 - **Video and camera in the scene** (web, macOS, iOS, Android): `SkiaVideoView` draws video frames as GPU textures
   inside the frame (WebGPU/Graphite, WebGL2/Ganesh, zero-copy `CVMetalTextureCache` textures on Apple's Metal hosts, an

@@ -113,7 +113,7 @@ configuring the app loaded it):
 
 | Library | HTML renderer | Skia renderer |
 |---|---|---|
-| Shiny.Maui.Controls | `UseShinyControlsWeb()` | `UseShinyControlsSkia().UseShinyControlsSkiaHandlers().UseShinyControlsSkiaWeb()` |
+| Shiny.Maui.Controls | `UseShinyControlsWeb()` | `UseDrawnSkia().UseShinyControlsDrawn()` |
 | Shiny.Maui.Controls.Camera | `UseShinyCameraWeb()` | `UseShinyCameraSkia()` |
 | Shiny.Maui.Controls.MediaElement | `UseShinyMediaElementWeb()` | `UseShinyMediaElementSkia()` |
 | SkiaSharp.Views.Maui.Controls | `UseSkiaSharpWeb()` | `UseSkiaSharpSkia()` |

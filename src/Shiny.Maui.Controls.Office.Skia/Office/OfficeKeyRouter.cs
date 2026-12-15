@@ -1,7 +1,7 @@
 using Shiny.Maui.Controls.Office;
 
 
-namespace Shiny.Maui.Controls.Skia.Handlers;
+namespace Shiny.Maui.Controls.Office.Skia;
 
 /// <summary>
 /// Turns a key press in an editor's hidden entry into the editor's own key and shortcut calls.

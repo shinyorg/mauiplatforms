@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices.JavaScript;
 
-namespace Shiny.Maui.Controls.Skia.Web.Interop;
+namespace Shiny.Maui.Controls.Office.Skia.Browser.Interop;
 
 /// <summary>[JSImport] bindings for wwwroot/shiny-office-files.js.</summary>
 internal static partial class OfficeFilesJs

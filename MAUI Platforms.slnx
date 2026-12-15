@@ -42,8 +42,6 @@
         <Project Path="src/Platform.Maui.Impeller.Native.Web/Platform.Maui.Impeller.Native.Web.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.Web/Platform.Maui.Impeller.Web.csproj"/>
         <Project Path="src/Platform.Maui.Impeller.MacOS.Essentials/Platform.Maui.Impeller.MacOS.Essentials.csproj"/>
-        <Project Path="src/Shiny.Maui.Controls.Impeller/Shiny.Maui.Controls.Impeller.csproj"/>
-        <Project Path="src/Shiny.Maui.Controls.Impeller.Web/Shiny.Maui.Controls.Impeller.Web.csproj"/>
         <Project Path="src/Shiny.Maui.Controls.Camera.Impeller/Shiny.Maui.Controls.Camera.Impeller.csproj"/>
         <Project Path="src/Shiny.Maui.Controls.MediaElement.Impeller/Shiny.Maui.Controls.MediaElement.Impeller.csproj"/>
     </Folder>
@@ -69,8 +67,6 @@
         <Project Path="src/Platform.Maui.Graphics.iOS/Platform.Maui.Graphics.iOS.csproj"/>
         <Project Path="src/Platform.Maui.Graphics/Platform.Maui.Graphics.csproj"/>
         <Project Path="src/Shiny.Maui.Controls.Camera.Graphics/Shiny.Maui.Controls.Camera.Graphics.csproj"/>
-        <Project Path="src/Shiny.Maui.Controls.Graphics.Web/Shiny.Maui.Controls.Graphics.Web.csproj"/>
-        <Project Path="src/Shiny.Maui.Controls.Graphics/Shiny.Maui.Controls.Graphics.csproj"/>
         <Project Path="src/Shiny.Maui.Controls.MediaElement.Graphics/Shiny.Maui.Controls.MediaElement.Graphics.csproj"/>
     </Folder>
     <Folder Name="/samples/SampleSkia/">
@@ -110,10 +106,7 @@
     <Project Path="samples/SampleSkia/SampleSkia.Web/SampleSkia.Web.csproj"/>
     <Project Path="src/Platform.Maui.Skia.SkiaSharp/Platform.Maui.Skia.SkiaSharp.csproj"/>
     <Project Path="src/Platform.Maui.Skia.Maps/Platform.Maui.Skia.Maps.csproj"/>
-    <Project Path="src/Shiny.Maui.Controls.Skia/Shiny.Maui.Controls.Skia.csproj"/>
     <Project Path="src/Shiny.Maui.Controls.Office.Skia/Shiny.Maui.Controls.Office.Skia.csproj"/>
-    <Project Path="src/Shiny.Maui.Controls.Skia.Handlers/Shiny.Maui.Controls.Skia.Handlers.csproj"/>
-    <Project Path="src/Shiny.Maui.Controls.Skia.Web/Shiny.Maui.Controls.Skia.Web.csproj"/>
     <Project Path="src/Shiny.Maui.Controls.MediaElement.Skia/Shiny.Maui.Controls.MediaElement.Skia.csproj"/>
     <Project Path="src/Shiny.Maui.Controls.Camera.Skia/Shiny.Maui.Controls.Camera.Skia.csproj"/>
     <Project Path="src/Platform.Maui.Skia.MacOS.Essentials/Platform.Maui.Skia.MacOS.Essentials.csproj"/>

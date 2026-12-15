@@ -64,11 +64,11 @@
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.Maps\Platform.Maui.Skia.Maps.csproj" />
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.SkiaSharp\Platform.Maui.Skia.SkiaSharp.csproj" />
         <!-- The Shiny controls on the drawn controls layer (Shiny.Maui.Controls.Drawn over Platform.Maui.Drawn). -->
-        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Skia\Shiny.Maui.Controls.Skia.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Drawn.Skia\Platform.Maui.Drawn.Skia.csproj" />
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Drawn\Shiny.Maui.Controls.Drawn.csproj" />
         <!-- Registers the Office controls and SKCanvasView itself. -->
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Office.Skia\Shiny.Maui.Controls.Office.Skia.csproj" />
         <!-- The Skia-only Shiny handlers: the Office editors' and the Spreadsheet's keys. -->
-        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Skia.Handlers\Shiny.Maui.Controls.Skia.Handlers.csproj" />
         <!-- MediaElement and VideoText: video frames drawn as textures in the scene, players from the host. -->
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.MediaElement.Skia\Shiny.Maui.Controls.MediaElement.Skia.csproj" />
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Camera.Skia\Shiny.Maui.Controls.Camera.Skia.csproj" />

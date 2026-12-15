@@ -8,6 +8,7 @@ Microsoft.Maui.Graphics), written once on [Platform.Maui.Drawn](https://shinylib
 - The key source for keyboard shortcuts
 - Borderless text fields and the chat composer's editor, drawn without the field's own frame
 - The Gantt chart's bar drags
+- In a browser: window file drop (`IFileDropService` over the page's drag events)
 
 ## Getting started
 

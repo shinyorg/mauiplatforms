@@ -35,7 +35,6 @@
         <ProjectReference Include="..\..\..\src\Platform.Maui.Essentials.Web\Platform.Maui.Essentials.Web.csproj" />
         <ProjectReference Include="..\SampleGraphics.Shared\SampleGraphics.Shared.csproj" />
         <!-- Shiny Controls tab: browser file drop. -->
-        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Graphics.Web\Shiny.Maui.Controls.Graphics.Web.csproj" />
     </ItemGroup>
 
     <!-- The gallery's fonts, images and raw assets, shared with the web sample and served from the site root, where the

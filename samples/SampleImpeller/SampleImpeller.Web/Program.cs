@@ -22,9 +22,7 @@ public class SampleApp : WebImpellerApplication
 		builder
 			.UseMauiAppImpellerWeb(_ => new App())
 			.UseWebEssentials()
-			.ConfigureSampleImpeller()
-			// The Shiny Controls tab's browser piece: window file drop.
-			.UseShinyControlsImpellerWeb();
+			.ConfigureSampleImpeller();
 		return builder.Build();
 	}
 

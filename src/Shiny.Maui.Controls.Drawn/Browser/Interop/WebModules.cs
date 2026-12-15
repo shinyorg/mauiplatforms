@@ -1,11 +1,11 @@
 using System.Runtime.InteropServices.JavaScript;
 
-namespace Shiny.Maui.Controls.Skia.Web.Interop;
+namespace Shiny.Maui.Controls.Drawn.Browser.Interop;
 
-/// <summary>Imports this library's scripts (static web assets under _content/Shiny.Maui.Controls.Skia.Web/), relative to the page.</summary>
+/// <summary>Imports this library's scripts (static web assets under _content/Shiny.Maui.Controls.Drawn/), relative to the page.</summary>
 static class WebModules
 {
-	const string ContentPath = "./_content/Shiny.Maui.Controls.Skia.Web/";
+	const string ContentPath = "./_content/Shiny.Maui.Controls.Drawn/";
 
 	public static Task ImportAsync(string module, string file)
 	{

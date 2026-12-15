@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices.JavaScript;
 
-namespace Shiny.Maui.Controls.Impeller.Web.Interop;
+namespace Shiny.Maui.Controls.Drawn.Browser.Interop;
 
 /// <summary>[JSImport] bindings for wwwroot/shiny-controls-web.js.</summary>
 internal static partial class ControlsJs
@@ -13,12 +13,6 @@ internal static partial class ControlsJs
 	public static Task EnsureLoadedAsync()
 		=> loading ??= WebModules.ImportAsync(Module, "shiny-controls-web.js");
 
-	[JSImport("listenKeys", Module)]
-	public static partial void ListenKeys(
-		[JSMarshalAs<JSType.Function<JSType.String, JSType.String, JSType.Number, JSType.Boolean>>] Func<string, string, int, bool> callback);
-
-	[JSImport("stopKeys", Module)]
-	public static partial void StopKeys();
 
 	[JSImport("listenDrop", Module)]
 	public static partial void ListenDrop(

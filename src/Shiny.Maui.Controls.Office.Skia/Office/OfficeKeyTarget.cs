@@ -1,6 +1,6 @@
 using Shiny.Maui.Controls.Office;
 
-namespace Shiny.Maui.Controls.Skia.Handlers;
+namespace Shiny.Maui.Controls.Office.Skia;
 
 /// <summary>
 /// An editor that physical keys are routed into. The seam <see cref="OfficeKeyRouter"/> works against,

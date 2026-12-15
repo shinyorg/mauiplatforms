@@ -4,9 +4,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
 using Shiny.Maui.Controls.Desktop.FileDrop;
-using Shiny.Maui.Controls.Impeller.Web.Interop;
+using Shiny.Maui.Controls.Drawn.Browser.Interop;
 
-namespace Shiny.Maui.Controls.Impeller.Web;
+namespace Shiny.Maui.Controls.Drawn.Browser;
 
 /// <summary>
 /// <see cref="IFileDropService"/> for the browser: files dragged from the desktop onto any part of the
@@ -19,13 +19,13 @@ namespace Shiny.Maui.Controls.Impeller.Web;
 /// shown and the drop is filtered when it lands, as on Mac Catalyst). Dropped files have no
 /// <see cref="DroppedFile.FullPath"/>; their bytes come from <see cref="DroppedFile.OpenReadAsync"/>.
 /// </remarks>
-public sealed class ImpellerWebFileDropService : IFileDropService
+public sealed class BrowserFileDropService : IFileDropService
 {
 	readonly IFileDropDelegate? handler;
-	readonly ILogger<ImpellerWebFileDropService>? logger;
+	readonly ILogger<BrowserFileDropService>? logger;
 	bool listening;
 
-	public ImpellerWebFileDropService(FileDropOptions options, IFileDropDelegate? handler = null, ILogger<ImpellerWebFileDropService>? logger = null)
+	public BrowserFileDropService(FileDropOptions options, IFileDropDelegate? handler = null, ILogger<BrowserFileDropService>? logger = null)
 	{
 		Options = options;
 		this.handler = handler;
@@ -173,7 +173,7 @@ public sealed class ImpellerWebFileDropService : IFileDropService
 		return files;
 	}
 
-	sealed class Detach(ImpellerWebFileDropService owner) : IDisposable
+	sealed class Detach(BrowserFileDropService owner) : IDisposable
 	{
 		public void Dispose() => owner.Stop();
 	}

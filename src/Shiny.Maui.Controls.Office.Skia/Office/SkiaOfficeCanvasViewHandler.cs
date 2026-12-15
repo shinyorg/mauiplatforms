@@ -4,7 +4,7 @@ using Microsoft.Maui.Platform.Skia.SkiaSharpViews;
 using Shiny.Controls.Office.Spreadsheet.View;
 using Shiny.Maui.Controls.Office;
 
-namespace Shiny.Maui.Controls.Skia.Handlers;
+namespace Shiny.Maui.Controls.Office.Skia;
 
 /// <summary>
 /// The backend's <see cref="SKCanvasViewHandler"/>, plus the keyboard for a <see cref="SpreadsheetView"/>'s grid. The

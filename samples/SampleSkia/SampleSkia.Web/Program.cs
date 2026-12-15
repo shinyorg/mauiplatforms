@@ -22,9 +22,7 @@ public class SampleApp : WebSkiaApplication
 		builder
 			.UseMauiAppSkiaWeb(_ => new App())
 			.UseWebEssentials()
-			.ConfigureSampleSkia()
-			// The Shiny Controls tab's browser pieces: window file drop and the Office editors' File menu.
-			.UseShinyControlsSkiaWeb();
+			.ConfigureSampleSkia();
 		return builder.Build();
 	}
 

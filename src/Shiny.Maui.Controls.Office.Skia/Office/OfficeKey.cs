@@ -1,6 +1,6 @@
 using Microsoft.Maui.Platform.Skia;
 
-namespace Shiny.Maui.Controls.Skia.Handlers;
+namespace Shiny.Maui.Controls.Office.Skia;
 
 /// <summary>
 /// A key press as <see cref="OfficeKeyRouter"/> reads it: the backend's DOM key name, the modifiers, and whether the

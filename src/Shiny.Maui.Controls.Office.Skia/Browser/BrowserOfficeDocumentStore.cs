@@ -1,8 +1,8 @@
 using System.Text.Json;
 using Shiny.Controls.Office.Shell;
-using Shiny.Maui.Controls.Skia.Web.Interop;
+using Shiny.Maui.Controls.Office.Skia.Browser.Interop;
 
-namespace Shiny.Maui.Controls.Skia.Web;
+namespace Shiny.Maui.Controls.Office.Skia.Browser;
 
 /// <summary>
 /// The Office editors' File menu in the browser: the browser's own open and save dialogs where it has
@@ -25,7 +25,7 @@ namespace Shiny.Maui.Controls.Skia.Web;
 /// browser's in-memory file system, where it is gone on reload and can't be reached from outside.
 /// </para>
 /// </remarks>
-public sealed class SkiaWebOfficeDocumentStore : IOfficeDocumentStore
+public sealed class BrowserOfficeDocumentStore : IOfficeDocumentStore
 {
 	const string Location = "This browser";
 
