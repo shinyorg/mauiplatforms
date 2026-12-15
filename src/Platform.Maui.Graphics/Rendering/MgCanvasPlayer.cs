@@ -27,7 +27,7 @@ public sealed class MgCanvasPlayer
 		Picture,
 	}
 
-	readonly record struct Frame(FrameKind Kind, RenderMatrix Matrix, RenderMatrix Base, float Alpha);
+	readonly record struct Frame(FrameKind Kind, RenderMatrix Matrix, RenderMatrix Base, float Alpha, bool Shadowed);
 
 	readonly ICanvas _canvas;
 	readonly IMgPlatformCanvas? _platform;
@@ -35,6 +35,8 @@ public sealed class MgCanvasPlayer
 	RenderMatrix _matrix = RenderMatrix.Identity;
 	RenderMatrix _base = RenderMatrix.Identity;
 	float _alpha = 1;
+	// A layer's shadow the platform couldn't take is on every draw in it (SetDeviceShadow).
+	bool _shadowed;
 
 	public MgCanvasPlayer(ICanvas canvas, IMgPlatformCanvas? platform = null)
 	{
@@ -65,7 +67,7 @@ public sealed class MgCanvasPlayer
 		{
 			case SaveOp:
 				_canvas.SaveState();
-				_frames.Add(new Frame(FrameKind.Save, _matrix, _base, _alpha));
+				_frames.Add(new Frame(FrameKind.Save, _matrix, _base, _alpha, _shadowed));
 				break;
 			case RestoreOp:
 				Restore();
@@ -112,7 +114,7 @@ public sealed class MgCanvasPlayer
 		var opacity = paint is null ? 1f : paint.Color.Alpha / 255f;
 		var blend = paint?.BlendMode ?? RenderBlendMode.SrcOver;
 		var shadow = paint?.ImageFilter is RenderDropShadowFilter filter ? ToDevice(filter) : null;
-		var frame = new Frame(FrameKind.Layer, _matrix, _base, _alpha);
+		var frame = new Frame(FrameKind.Layer, _matrix, _base, _alpha, _shadowed);
 		var plain = opacity >= 1 && blend == RenderBlendMode.SrcOver && shadow is null;
 		if (!plain && _platform is not null && _platform.BeginLayer(_canvas, layer.Bounds, opacity, blend, shadow))
 		{
@@ -121,7 +123,10 @@ public sealed class MgCanvasPlayer
 		}
 		_alpha *= opacity;
 		if (shadow is not null)
+		{
 			SetDeviceShadow(shadow);
+			_shadowed = true;
+		}
 		_frames.Add(frame);
 	}
 
@@ -137,6 +142,7 @@ public sealed class MgCanvasPlayer
 		_matrix = frame.Matrix;
 		_base = frame.Base;
 		_alpha = frame.Alpha;
+		_shadowed = frame.Shadowed;
 	}
 
 	void Concat(RenderMatrix matrix)
@@ -377,8 +383,11 @@ public sealed class MgCanvasPlayer
 
 	void DrawPicture(RenderPicture picture)
 	{
+		// A platform recording draws the same only where nothing of the player's state reaches into it.
+		if (_platform is not null && _alpha >= 1 && !_shadowed && IsScaleTranslate(_matrix) && _platform.DrawPicture(_canvas, picture, _matrix))
+			return;
 		_canvas.SaveState();
-		_frames.Add(new Frame(FrameKind.Picture, _matrix, _base, _alpha));
+		_frames.Add(new Frame(FrameKind.Picture, _matrix, _base, _alpha, _shadowed));
 		var depth = _frames.Count;
 		_base = _matrix;
 		PlayOps(picture.Ops);
@@ -386,6 +395,9 @@ public sealed class MgCanvasPlayer
 			Restore();
 		Restore();
 	}
+
+	static bool IsScaleTranslate(in RenderMatrix m)
+		=> m.ScaleX > 0 && m.ScaleY > 0 && m.SkewX == 0 && m.SkewY == 0 && m.Persp0 == 0 && m.Persp1 == 0 && m.Persp2 == 1;
 
 	void DrawGlyphs(GlyphsOp op)
 	{

@@ -417,8 +417,13 @@ public sealed class RenderPicture : IDisposable
 
 	internal DrawOp[] Ops { get; }
 
+	/// <summary>A platform's own recording of the picture (an Android RenderNode, see <see cref="IMgPlatformCanvas.DrawPicture"/>), released with it.</summary>
+	internal IDisposable? PlatformCache { get; set; }
+
 	public void Dispose()
 	{
+		PlatformCache?.Dispose();
+		PlatformCache = null;
 	}
 }
 

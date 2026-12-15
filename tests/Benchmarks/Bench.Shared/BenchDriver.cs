@@ -14,6 +14,8 @@ namespace Bench;
 /// <item><c>startup</c> (default): the startup marks and the memory at the first frame.</item>
 /// <item><c>full</c>: startup, then warm page navigation (push/pop, 10 times) and scrolling (a ScrollView and a
 /// CollectionView, frame times from the platform's display clock).</item>
+/// <item><c>shot</c>: no measuring: opens the ScrollView page, scrolls it 60 frames (one step each), holds still and logs
+/// <c>[bench-shot-ready]</c>, for screenshots that compare builds or backend switches at the same place.</item>
 /// </list>
 /// The result is one line on stdout (logcat on Android, the console in a browser), <c>[bench-result] {json}</c>, also
 /// written to BENCH_OUT when it's set. BENCH_EXIT=1 quits the app afterwards.
@@ -53,6 +55,11 @@ public static class BenchDriver
 		json.Append(",\"memory\":").Append(BenchMemory.SnapshotJson());
 		try
 		{
+			if (Setting("BENCH_MODE") is "shot")
+			{
+				await ShotAsync();
+				return;
+			}
 			if (Setting("BENCH_MODE") is "full")
 			{
 				// Let the startup work settle: the first frames, deferred loads.
@@ -122,6 +129,18 @@ public static class BenchDriver
 			await Task.Delay(150);
 		}
 		return Stats(times);
+	}
+
+	/// <summary>The <c>shot</c> mode: the ScrollView page scrolled 60 steps, one a frame (cached subtrees in use), then still.</summary>
+	static async Task ShotAsync()
+	{
+		var page = new ScrollViewPage();
+		await Navigation.PushAsync(page, false);
+		await Task.Delay(1200);
+		var step = 0;
+		await FrameClock.CollectAsync(60, () => _ = page.Scroller.ScrollToAsync(0, ++step * 14, false));
+		await Task.Delay(1000);
+		Console.WriteLine("[bench-shot-ready]");
 	}
 
 	/// <summary>

@@ -726,11 +726,22 @@ public class MgView
 		if (_picture is null && frame - _cleanSince >= PromoteAfter && _cacheable)
 		{
 			// The whole subtree, wherever it reaches (shadows, overflowing children): a cacheable subtree is on screen.
-			using var recording = new MgCanvas();
+			// Its bounds (where the subtree paints, and the node's own shadow) go with it, for platform recordings.
+			using var recording = new MgCanvas(RecordingBounds());
 			RenderContent(recording, null);
 			_picture = recording.EndRecording();
 		}
 		return _picture;
+	}
+
+	/// <summary>Where <see cref="RenderContent"/> paints, in local coordinates (with a pixel to spare for antialiasing).</summary>
+	RenderRect RecordingBounds()
+	{
+		var local = _localSubtreeBounds;
+		if (local.IsEmpty)
+			return RenderRect.Empty;
+		var spread = 1 + (_shadow is null ? 0 : MgDamage.ShadowExtent(_shadow));
+		return new RenderRect(local.Left - spread, local.Top - spread, local.Right + spread, local.Bottom + spread);
 	}
 
 	/// <summary>

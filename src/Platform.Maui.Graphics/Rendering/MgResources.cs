@@ -58,6 +58,14 @@ public interface IMgPlatformCanvas
 	bool ConcatenateTransform(ICanvas canvas, System.Numerics.Matrix3x2 matrix) => false;
 
 	/// <summary>
+	/// Draws <paramref name="picture"/> from the platform's own recording of it, made the first time (an Android
+	/// RenderNode: one call a frame instead of one per draw), in the canvas' current transform and clip. The player only
+	/// asks when the picture would draw the same either way: a scale and translation (<paramref name="matrix"/>, the
+	/// player's current one), full opacity, no per-draw shadow. False makes the player replay the picture's draws.
+	/// </summary>
+	bool DrawPicture(ICanvas canvas, RenderPicture picture, RenderMatrix matrix) => false;
+
+	/// <summary>
 	/// Copies changed pixels into a platform image <see cref="CreateImage"/> made for a bitmap of the same size (a video
 	/// frame reusing its image); false makes the player create a new one.
 	/// </summary>

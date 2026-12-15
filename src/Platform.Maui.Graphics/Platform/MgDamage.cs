@@ -51,6 +51,12 @@ public static class MgRenderDebug
 	public static bool PictureCache { get; set; } = Environment.GetEnvironmentVariable("MG_PICTURE_CACHE") is not ("0" or "false");
 
 	/// <summary>
+	/// Whether the platform keeps its own recording of cached pictures (Android: a RenderNode per picture, drawn with one
+	/// call instead of one per draw). <c>MG_RENDER_NODES=0</c> turns it off.
+	/// </summary>
+	public static bool RenderNodes { get; set; } = Environment.GetEnvironmentVariable("MG_RENDER_NODES") is not ("0" or "false");
+
+	/// <summary>
 	/// Whether a node whose opaque background covers what it shows casts its shadow as a blurred shape rather than
 	/// through a drop shadow layer. <c>MG_SHAPE_SHADOWS=0</c> turns it off.
 	/// </summary>

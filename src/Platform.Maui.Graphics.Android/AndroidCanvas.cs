@@ -79,6 +79,98 @@ public sealed class AndroidCanvas : IMgPlatformCanvas
 
 	static string TagName(uint tag) => new([(char)(tag >> 24), (char)((tag >> 16) & 0xFF), (char)((tag >> 8) & 0xFF), (char)(tag & 0xFF)]);
 
+	// Pictures being recorded into nodes: the recording replays the picture, which mustn't turn to its own node.
+	readonly List<RenderPicture> _recording = [];
+
+	/// <summary>
+	/// A cached picture (an unchanged subtree) as a RenderNode, recorded the first time it's drawn: from then on one
+	/// drawRenderNode call a frame instead of one JNI call per draw, and the GPU work recorded once. The node holds the
+	/// picture in device pixels, at the scale it's drawn with (recorded again if that changes), and is drawn with the
+	/// canvas scaled back to the translation alone. Hardware canvases (Android 10+) only, and not pictures with images:
+	/// a bitmap recorded in a node must outlive it.
+	/// </summary>
+	public bool DrawPicture(ICanvas canvas, RenderPicture picture, RenderMatrix matrix)
+	{
+		if (!OperatingSystem.IsAndroidVersionAtLeast(29) || !MgRenderDebug.RenderNodes || picture.CullRect.IsEmpty || _recording.Contains(picture)
+			|| canvas is not PlatformCanvas { Canvas: { IsHardwareAccelerated: true } native } platform)
+			return false;
+		var cached = picture.PlatformCache as PictureNode;
+		if (cached is not null && cached.Node is not null && (cached.ScaleX != matrix.ScaleX || cached.ScaleY != matrix.ScaleY))
+		{
+			cached.Dispose();
+			cached = null;
+		}
+		if (cached is null)
+		{
+			cached = new PictureNode(HasImages(picture.Ops) ? null : Record(picture, matrix.ScaleX, matrix.ScaleY, platform.DisplayScale), matrix.ScaleX, matrix.ScaleY);
+			picture.PlatformCache = cached;
+		}
+		if (cached.Node is not { } node)
+			return false;
+		var save = native.Save();
+		native.Scale(1 / matrix.ScaleX, 1 / matrix.ScaleY);
+		native.DrawRenderNode(node);
+		native.RestoreToCount(save);
+		return true;
+	}
+
+	[System.Runtime.Versioning.SupportedOSPlatform("android29.0")]
+	RenderNode Record(RenderPicture picture, float scaleX, float scaleY, float displayScale)
+	{
+		// At the picture's origin, as large as what it paints right and down; drawing isn't clipped to it (shadows reach
+		// out on every side).
+		var cull = picture.CullRect;
+		var node = new RenderNode("maui-graphics-picture");
+		var width = Math.Max(1, (int)Math.Ceiling(cull.Right * scaleX));
+		var height = Math.Max(1, (int)Math.Ceiling(cull.Bottom * scaleY));
+		node.SetPosition(0, 0, width, height);
+		node.SetClipToBounds(false);
+		// The scale goes through the player, as it was when the picture was drawn (its shadows are in device pixels).
+		RenderPicture scaled;
+		using (var wrapper = new MgCanvas(cull))
+		{
+			wrapper.Scale(scaleX, scaleY);
+			wrapper.DrawPicture(picture);
+			scaled = wrapper.EndRecording();
+		}
+		var recording = node.BeginRecording(width, height);
+		var platform = new PlatformCanvas(global::Android.App.Application.Context) { Canvas = recording, DisplayScale = displayScale };
+		_recording.Add(picture);
+		try
+		{
+			new MgCanvasPlayer(platform, this).Play(scaled);
+		}
+		finally
+		{
+			_recording.Remove(picture);
+			platform.Canvas = null;
+			platform.Dispose();
+			node.EndRecording();
+		}
+		return node;
+	}
+
+	static bool HasImages(DrawOp[] ops)
+		=> ops.Any(op => op is ImageOp || (op is PictureOp nested && HasImages(nested.Picture.Ops)));
+
+	/// <summary>A picture's RenderNode at a scale (null: the picture is replayed draw by draw), released with the picture.</summary>
+	sealed class PictureNode(RenderNode? node, float scaleX, float scaleY) : IDisposable
+	{
+		public RenderNode? Node { get; private set; } = node;
+
+		public float ScaleX { get; } = scaleX;
+
+		public float ScaleY { get; } = scaleY;
+
+		public void Dispose()
+		{
+			if (Node is { } node && OperatingSystem.IsAndroidVersionAtLeast(29))
+				node.DiscardDisplayList();
+			Node?.Dispose();
+			Node = null;
+		}
+	}
+
 	/// <summary>Maui.Graphics' Android canvas post-concatenates and sets the matrix outright: concatenated here instead, in local coordinates.</summary>
 	public bool ConcatenateTransform(ICanvas canvas, System.Numerics.Matrix3x2 m)
 	{
