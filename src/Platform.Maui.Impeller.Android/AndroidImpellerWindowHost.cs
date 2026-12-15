@@ -555,8 +555,10 @@ sealed class ImpellerSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreogr
 				ImpellerApi.ImpellerDisplayListRelease(displayList);
 			ImpellerApi.ImpellerSurfaceRelease(surface);
 		}
+		var presenting = System.Diagnostics.Stopwatch.GetTimestamp();
 		EGL14.EglSwapBuffers(AndroidGl.Display, _surface);
-		ImpellerFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+		ImpellerFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+			System.Diagnostics.Stopwatch.GetElapsedTime(presenting).TotalMilliseconds);
 		_accessibility.OnFrame();
 		_host.OnFrameSwapped();
 	}

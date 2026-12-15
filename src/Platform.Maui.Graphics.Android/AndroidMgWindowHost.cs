@@ -438,6 +438,7 @@ sealed class MgSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographer.
 			picture = recorder.EndRecording();
 		}
 		Canvas? canvas = null;
+		var presenting = 0L;
 		try
 		{
 			canvas = surface.LockHardwareCanvas();
@@ -452,10 +453,12 @@ sealed class MgSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographer.
 		finally
 		{
 			_canvas.Canvas = null;
+			presenting = System.Diagnostics.Stopwatch.GetTimestamp();
 			if (canvas is not null)
 				surface.UnlockCanvasAndPost(canvas);
 		}
-		MgFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+		MgFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+			System.Diagnostics.Stopwatch.GetElapsedTime(presenting).TotalMilliseconds);
 		_accessibility.OnFrame();
 		_host.OnFrameSwapped();
 	}

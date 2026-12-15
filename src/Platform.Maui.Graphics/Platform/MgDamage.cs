@@ -89,6 +89,9 @@ public static class MgFrameStats
 	/// <see cref="Enabled"/> is set: a benchmark's hook.</summary>
 	public static Action<double>? HostFrameObserver { get; set; }
 
+	/// <summary>Benchmarks: called with each host frame's present share (see <see cref="RecordHostFrame"/>).</summary>
+	public static Action<double>? PresentFrameObserver { get; set; }
+
 	/// <summary>Nodes drawn by the frame being rendered (counted by <see cref="MgView"/>).</summary>
 	internal static int NodesDrawn;
 
@@ -124,9 +127,16 @@ public static class MgFrameStats
 	}
 
 	/// <summary>Hosts: the time their whole frame took (render, flush, present), after <see cref="MgRoot.RenderFrameRetained"/>.</summary>
-	public static void RecordHostFrame(MgRoot root, double milliseconds)
+	/// <param name="root">The window's scene.</param>
+	/// <param name="milliseconds">The whole frame, present included.</param>
+	/// <param name="presentMilliseconds">
+	/// Of that, the time spent handing the frame to the system (eglSwapBuffers, unlockCanvasAndPost), where a host
+	/// waits for a free buffer when frames come faster than the display takes them; 0 when the host doesn't measure it.
+	/// </param>
+	public static void RecordHostFrame(MgRoot root, double milliseconds, double presentMilliseconds = 0)
 	{
 		HostFrameObserver?.Invoke(milliseconds);
+		PresentFrameObserver?.Invoke(presentMilliseconds);
 		if (!Enabled)
 			return;
 		var w = Get(root);

@@ -589,8 +589,10 @@ sealed class SkiaSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographe
 			DrawScene(root, surface.Canvas, false);
 		surface.Flush();
 		_gr.Flush();
+		var presenting = System.Diagnostics.Stopwatch.GetTimestamp();
 		EGL14.EglSwapBuffers(_display, _surface);
-		SkiaFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+		SkiaFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+			System.Diagnostics.Stopwatch.GetElapsedTime(presenting).TotalMilliseconds);
 		_accessibility.OnFrame();
 		_host.OnFrameSwapped();
 	}

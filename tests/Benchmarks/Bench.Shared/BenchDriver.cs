@@ -137,14 +137,16 @@ public static class BenchDriver
 		};
 		FrameCost.Start();
 		var busy = await FrameClock.CollectAsync(frames, scrollStep);
-		var (scene, host) = FrameCost.Stop();
+		var (scene, host, present) = FrameCost.Stop();
+		// The host's own work: its frame without the wait in present (the two come from the same call, in order).
+		var work = host.Count == present.Count ? host.Select((ms, i) => ms - present[i]).ToList() : [];
 		await Navigation.PopAsync(false);
 		await Task.Delay(300);
 
 		var refresh = Percentile(idle, 0.5);
 		var dropped = busy.Count(t => t > refresh * 1.5);
 		return string.Create(CultureInfo.InvariantCulture,
-			$"{{\"refresh\":{BenchTrace.Json(refresh)},\"frames\":{busy.Count},\"p50\":{BenchTrace.Json(Percentile(busy, 0.5))},\"p95\":{BenchTrace.Json(Percentile(busy, 0.95))},\"p99\":{BenchTrace.Json(Percentile(busy, 0.99))},\"max\":{BenchTrace.Json(busy.DefaultIfEmpty(double.NaN).Max())},\"dropped\":{dropped},\"seconds\":{BenchTrace.Json(busy.Sum() / 1000)}{Cost("scene", scene)}{Cost("host", host)}}}");
+			$"{{\"refresh\":{BenchTrace.Json(refresh)},\"frames\":{busy.Count},\"p50\":{BenchTrace.Json(Percentile(busy, 0.5))},\"p95\":{BenchTrace.Json(Percentile(busy, 0.95))},\"p99\":{BenchTrace.Json(Percentile(busy, 0.99))},\"max\":{BenchTrace.Json(busy.DefaultIfEmpty(double.NaN).Max())},\"dropped\":{dropped},\"seconds\":{BenchTrace.Json(busy.Sum() / 1000)}{Cost("scene", scene)}{Cost("host", host)}{Cost("present", present)}{Cost("work", work)}}}");
 	}
 
 	/// <summary>A frame-cost entry (<see cref="FrameCost"/>): nothing when the backend doesn't report it.</summary>

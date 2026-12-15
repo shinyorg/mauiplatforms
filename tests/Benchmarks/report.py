@@ -127,13 +127,15 @@ def section(platform, heads):
         if costed:
             out += ["", "### Frame cost while scrolling", "", "What each frame cost to make, from the drawn backend's own frame statistics "
                     "(the display clock above caps every build at the refresh rate; this shows how much of each frame was used): "
-                    "Scene is the UI thread's render of the scene, Host the host's whole frame (render, GPU submit, present). "
+                    "Scene is the UI thread's render of the scene, Host the host's whole frame (render, GPU submit, present), "
+                    "Work the host's frame without its present, and Present the wait in it (Android's eglSwapBuffers or "
+                    "unlockCanvasAndPost block for a free buffer when the host is ahead of the display: idle time, not cost). "
                     "Median over the full runs of each run's p50 / p95, ms. The native build draws in the OS and has no entry.", "",
-                    "| Build | List | Scene p50 | Scene p95 | Host p50 | Host p95 |", "|---|---|---|---|---|---|"]
+                    "| Build | List | Scene p50 | Scene p95 | Host p50 | Host p95 | Work p50 | Work p95 | Present p50 |", "|---|---|---|---|---|---|---|---|---|"]
             for h, runs in costed.items():
                 for key, label in (("scroll", "ScrollView, 200 rows"), ("collection", "CollectionView, 1000 items")):
                     c = lambda part, k: med([r.get(key, {}).get(part, {}).get(k) for r in runs])
-                    out.append(f"| {NAMES[h]} | {label} | {fmt(c('scene', 'p50'), 2)} | {fmt(c('scene', 'p95'), 2)} | {fmt(c('host', 'p50'), 2)} | {fmt(c('host', 'p95'), 2)} |")
+                    out.append(f"| {NAMES[h]} | {label} | {fmt(c('scene', 'p50'), 2)} | {fmt(c('scene', 'p95'), 2)} | {fmt(c('host', 'p50'), 2)} | {fmt(c('host', 'p95'), 2)} | {fmt(c('work', 'p50'), 2)} | {fmt(c('work', 'p95'), 2)} | {fmt(c('present', 'p50'), 2)} |")
     errors = [f"{NAMES[h]}: {r['error']}" for h in order for r in heads[h]["full"] if "error" in r]
     errors += [f"{NAMES[h]} {key}: {r[key]['error']}" for h in order for r in heads[h]["full"] for key in ("scroll", "collection") if "error" in r.get(key, {})]
     notes = [f"{NAMES[h]}: {heads[h]['note']}" for h in order if heads[h].get("note")]
