@@ -39,6 +39,7 @@ move `IMPELLER_VERSION` to 1.4.2000:
 | `ImpellerTextureCreateWithMetalTextureNew` + BGRA8888 | Zero-copy video and camera frames on Apple |
 | `InlinePassContext` honors `LoadAction::kLoad` on the root pass | Partial repaint of a preserved offscreen surface |
 | A single-threaded wasm toolchain for a static interop library, GLES3 shaders | The web host (libimpeller.a in `dotnet.native.wasm`) |
+| `ImpellerContextGLESAdoptCurrentThread` | Making the Android GLES context (and compiling its pipelines) on a background thread while MAUI starts, then handing it to the UI thread |
 
 Releases are tagged `<flutter version>-<sha10>-p<patches hash8>`.
 

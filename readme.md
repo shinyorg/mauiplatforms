@@ -908,9 +908,9 @@ Release builds, 20 kept cold launches per build, none failed); the run before th
 
 About 1.3 s of every iOS simulator number is the runtime starting before `Main`, so compare the builds with each
 other there, not with a device. \*Impeller on Android makes its context (and compiles its shader pipelines) on a
-background thread while MAUI starts, which needs impeller-natives with patch 0003
-(`ImpellerContextGLESAdoptCurrentThread`); with an older native build it makes it on the UI thread at the first frame,
-as before (about 445 ms here).
+background thread while MAUI starts and hands it to the UI thread (`ImpellerContextGLESAdoptCurrentThread`,
+impeller-natives' patch 0003, in the pinned release since 3.50.2-7ba05ddf9b-p44bab604); made on the UI thread at the
+first frame, as before, it was about 445 ms here.
 
 **Frame cost while scrolling** the ScrollView page, per frame, median ms: the scene's render on the UI thread, then
 the host's whole frame without the wait for a free buffer (Android's swap blocks until the display takes the previous

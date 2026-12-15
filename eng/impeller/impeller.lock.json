@@ -1,15 +1,16 @@
 {
   "comment": "The one Impeller native build every Platform.Maui.Impeller project and the generated binding are pinned to: a shinyorg/impeller-natives release (upstream flutter/flutter plus that repository's patches/). Bump with eng/impeller/fetch-natives.sh + tools/ImpellerBindingGen.",
   "source": "shinyorg/impeller-natives",
-  "tag": "3.50.2-7ba05ddf9b-p159bf203",
+  "tag": "3.50.2-7ba05ddf9b-p44bab604",
   "flutterRepository": "flutter/flutter",
   "flutterRef": "stable",
   "flutterVersion": "3.50.2",
   "flutterSha": "7ba05ddf9b7af365a5d690bd7c42718d74a17a75",
   "patches": [
     "0001-interop-additions-and-ios-build.patch",
-    "0002-wasm-static-interop-library.patch"
+    "0002-wasm-static-interop-library.patch",
+    "0003-gles-context-adopt-thread.patch"
   ],
   "impellerVersion": "1.4.2000",
-  "headerSha256": "046ca9c3a9e7eec150c98d9c25afb63e9e245a06e0b9e2b508f23b4862d74d62"
+  "headerSha256": "62187954468b26d76bbf01a2db27426bf10d6644594bb2e5ebdbb8451e610a62"
 }

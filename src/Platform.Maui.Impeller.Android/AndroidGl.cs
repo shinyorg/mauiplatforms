@@ -10,11 +10,11 @@ namespace Microsoft.Maui.Platform.Impeller.Android;
 /// as a fallback) that each window's EGL window surface is made current with while it draws, and a 1×1 pbuffer that
 /// keeps it current when no window surface exists (snapshots). The EGL side (display, config, context, pbuffer, the
 /// GLES library) is made on a background thread from the activity's start (<see cref="Prepare"/>) while MAUI builds.
-/// Impeller's context is made there too, when the native library can hand it to another thread
-/// (ImpellerContextGLESAdoptCurrentThread): making it compiles every shader pipeline (200 to 400 ms on an emulator),
-/// which then overlaps MAUI's startup instead of delaying the first frame. The UI thread adopts it the first time
-/// something needs GL (<see cref="EnsureContext"/>: the first window surface, a snapshot); with an older library
-/// Impeller's context is made there instead, since its GLES reactor runs GL work only on the thread that owns it.
+/// Impeller's context is made there too, and handed to the UI thread (ImpellerContextGLESAdoptCurrentThread, from
+/// impeller-natives' patch 0003): making it compiles every shader pipeline (200 to 400 ms on an emulator), which then
+/// overlaps MAUI's startup instead of delaying the first frame. The UI thread adopts it the first time something needs
+/// GL (<see cref="EnsureContext"/>: the first window surface, a snapshot); if that fails, Impeller's context is made
+/// there instead, since its GLES reactor runs GL work only on the thread that owns it.
 /// Everything after that runs on the UI thread, where MAUI and the scene live.
 /// </summary>
 internal static unsafe partial class AndroidGl
@@ -22,7 +22,7 @@ internal static unsafe partial class AndroidGl
 	/// <summary>What the background thread made: EGL objects, not current on any thread.</summary>
 	sealed record EglSetup(EGLDisplay Display, EGLConfig Config, EGLContext Context, EGLSurface Pbuffer, bool IsEs3, nint Gles)
 	{
-		/// <summary>Impeller's context, made on the background thread (null when the library can't hand it over).</summary>
+		/// <summary>Impeller's context, made on the background thread.</summary>
 		public ImpellerContext Impeller { get; set; }
 	}
 
@@ -61,12 +61,9 @@ internal static unsafe partial class AndroidGl
 		try
 		{
 			var setup = CreateEgl(releaseFromThread: false);
-			if (CanAdoptContext())
-			{
-				// Compiles Impeller's pipelines here, while MAUI builds on the UI thread.
-				s_gles = setup.Gles;
-				setup.Impeller = ImpellerContextCreateOpenGLESNew(ImpellerApi.Version, (nint)(delegate* unmanaged<byte*, void*, nint>)&GetProcAddress, 0);
-			}
+			// Compiles Impeller's pipelines here, while MAUI builds on the UI thread.
+			s_gles = setup.Gles;
+			setup.Impeller = ImpellerContextCreateOpenGLESNew(ImpellerApi.Version, (nint)(delegate* unmanaged<byte*, void*, nint>)&GetProcAddress, 0);
 			// Released: the UI thread makes the context current (it's current on one thread at a time).
 			EGL14.EglMakeCurrent(setup.Display, EGL14.EglNoSurface, EGL14.EglNoSurface, EGL14.EglNoContext);
 			EGL14.EglReleaseThread();
@@ -185,19 +182,6 @@ internal static unsafe partial class AndroidGl
 	}
 
 	public static ImpellerContext Impeller => s_impeller;
-
-	/// <summary>
-	/// Whether the native library can hand a GLES context to another thread (ImpellerContextGLESAdoptCurrentThread, in
-	/// impeller-natives' patch 0003): looked up before it's called, so an older library keeps the old path.
-	/// </summary>
-	static bool CanAdoptContext()
-		=> NativeLibrary.TryLoad("libimpeller.so", out var library) && NativeLibrary.TryGetExport(library, "ImpellerContextGLESAdoptCurrentThread", out _);
-
-	/// <summary>Makes the calling thread the one the GLES context does its GL work on (see <see cref="CanAdoptContext"/>).</summary>
-	static bool ImpellerContextGLESAdoptCurrentThread(ImpellerContext context) => ImpellerContextGLESAdoptCurrentThread_Native(context.Handle) != 0;
-
-	[LibraryImport(ImpellerLibrary.Name, EntryPoint = "ImpellerContextGLESAdoptCurrentThread")]
-	private static partial byte ImpellerContextGLESAdoptCurrentThread_Native(nint context);
 
 	/// <summary>GL functions for Impeller: the GLES library's exports, else eglGetProcAddress (extensions).</summary>
 	[UnmanagedCallersOnly]
