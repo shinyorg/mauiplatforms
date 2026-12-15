@@ -306,13 +306,22 @@ public sealed class MgRoot : MgView
 		RequestFrame();
 	}
 
+	/// <summary>Counts the frames painted: the picture cache's clock.</summary>
+	internal int FrameNumber { get; private set; }
+
+	/// <summary>Bumped when every node's recorded picture must be dropped (a new scale, fonts loaded).</summary>
+	internal int PictureGeneration { get; private set; }
+
 	/// <summary>A node's drawing changed: damage it in the next frame.</summary>
 	internal void InvalidateView(MgView view)
 	{
 		if (view == this)
 			_fullDamage = true;
 		else
+		{
 			view.PaintDirty = true;
+			view.MarkContentDirty();
+		}
 		RequestFrame();
 	}
 
@@ -568,6 +577,10 @@ public sealed class MgRoot : MgView
 		var width = Math.Max(1, (int)Math.Ceiling(Width * scale));
 		var height = Math.Max(1, (int)Math.Ceiling(Height * scale));
 
+		FrameNumber++;
+		// Nodes can draw differently at another scale or with other fonts loaded, without invalidating: re-record.
+		if (scale != _paintedScale || _paintedFontGeneration != MgFonts.Generation)
+			PictureGeneration++;
 		if (!contentPreserved || !MgRenderDebug.DamageTracking || scale != _paintedScale || Frame.Size != _paintedSize || _paintedFontGeneration != MgFonts.Generation)
 			_fullDamage = true;
 		_paintedScale = scale;
@@ -632,8 +645,11 @@ public sealed class MgRoot : MgView
 			var save = canvas.Save();
 			canvas.Scale(s);
 			canvas.DrawRect(Bounds.ToRenderRect(), new RenderPaint { Color = background });
+			// Culled to the window: nodes the paint pass found off screen (rows scrolled away) are skipped here, not
+			// drawn and clipped away by the renderer.
+			var window = Bounds.ToRenderRect();
 			foreach (var layer in DrawnLayers())
-				layer.Render(canvas, null);
+				layer.Render(canvas, window);
 			canvas.RestoreToCount(save);
 			return;
 		}

@@ -50,6 +50,18 @@ public static class ImpellerRenderDebug
 	/// </summary>
 	public static bool LayerAntialiasing { get; set; } = Environment.GetEnvironmentVariable("IMPELLER_LAYER_AA") is not ("0" or "false");
 
+	/// <summary>
+	/// Whether subtrees that stay unchanged are recorded once and replayed (ImpellerView's picture cache).
+	/// <c>IMPELLER_PICTURE_CACHE=0</c> turns it off.
+	/// </summary>
+	public static bool PictureCache { get; set; } = Environment.GetEnvironmentVariable("IMPELLER_PICTURE_CACHE") is not ("0" or "false");
+
+	/// <summary>
+	/// Whether a node whose opaque background covers what it shows casts its shadow as a blurred shape rather than
+	/// through a drop shadow layer. <c>IMPELLER_SHAPE_SHADOWS=0</c> turns it off.
+	/// </summary>
+	public static bool ShapeShadows { get; set; } = Environment.GetEnvironmentVariable("IMPELLER_SHAPE_SHADOWS") is not ("0" or "false");
+
 	/// <summary>Tints the repainted rectangles of each partial frame.</summary>
 	public static bool FlashDamage { get; set; } = s_debug is { Length: > 0 } and not ("0" or "false");
 

@@ -342,6 +342,7 @@ public class MgView
 		child.Parent = this;
 		if (_root is not null)
 			child.Attach(_root);
+		MarkContentDirty();
 		// No damage for this node itself: the child has no painted area yet, so the next frame's paint pass damages
 		// wherever it lands.
 		_root?.RequestFrame();
@@ -352,6 +353,7 @@ public class MgView
 		if (!_children.Remove(child))
 			return false;
 		child.Parent = null;
+		MarkContentDirty();
 		// Detach damages the area the child and its descendants painted last frame.
 		child.Detach();
 		_root?.RequestFrame();
@@ -407,6 +409,10 @@ public class MgView
 			child.Detach();
 		PaintRect = SubtreePaintRect = RenderRect.Empty;
 		PaintDirty = false;
+		// Changes made while detached invalidate nothing: start over when attached again.
+		DropPicture();
+		_contentDirty = true;
+		_paintSubtreeDirty = true;
 		_root = null;
 		root?.OnViewDetached(this);
 		OnDetached();
@@ -545,8 +551,17 @@ public class MgView
 	// ── Rendering ───────────────────────────────────────────────────────────
 
 	/// <summary>Children in drawing order: by ZIndex, then insertion order.</summary>
-	protected IEnumerable<MgView> ChildrenInDrawOrder()
-		=> _children.Any(c => c._zIndex != 0) ? _children.OrderBy(c => c._zIndex) : _children;
+	protected IEnumerable<MgView> ChildrenInDrawOrder() => HasZIndex() ? _children.OrderBy(c => c._zIndex) : _children;
+
+	bool HasZIndex()
+	{
+		foreach (var child in _children)
+		{
+			if (child._zIndex != 0)
+				return true;
+		}
+		return false;
+	}
 
 	/// <summary>Records the node and its children as a picture at its own origin (a drag preview, a snapshot).</summary>
 	public RenderPicture RecordPicture()
@@ -573,14 +588,31 @@ public class MgView
 
 		var save = canvas.Save();
 		canvas.Concat(LocalTransform);
+		var picture = s_bypassPictures || !MgRenderDebug.PictureCache ? null : CachedPicture();
+		if (picture is not null)
+			canvas.DrawPicture(picture);
+		else
+			RenderContent(canvas, cull);
+		canvas.RestoreToCount(save);
+	}
 
-		// A shadow, or partial opacity, applies to the node with its children: draw them into a layer.
-		var shadowFilter = _shadow is null ? null : MgPaints.CreateShadowFilter(_shadow);
+	/// <summary>The node's drawing and its children's, in local coordinates (after <see cref="LocalTransform"/>).</summary>
+	void RenderContent(MgCanvas canvas, RenderRect? cull)
+	{
+		var save = canvas.Save();
+
+		// A shadow, or partial opacity, applies to the node with its children: draw them into a layer. A node whose
+		// opaque background covers everything it shows casts the shadow of that shape instead: a blurred shape is a
+		// cheap draw, a drop shadow layer records the content again and blurs it every frame.
+		var shapeShadow = _shadow is not null && _clip is null && MgRenderDebug.ShapeShadows && HasOpaqueShadowShape;
+		var shadowFilter = _shadow is null || shapeShadow ? null : MgPaints.CreateShadowFilter(_shadow);
 		if (shadowFilter is not null || _opacity < 1)
 		{
 			var layerPaint = new RenderPaint { ImageFilter = shadowFilter, Color = RenderColors.Black.WithAlpha((byte)(Math.Min(1, _opacity) * 255)) };
 			canvas.SaveLayer(layerPaint);
 		}
+		if (shapeShadow)
+			DrawShapeShadow(canvas, _shadow!);
 
 		if (_clip is not null)
 		{
@@ -598,8 +630,10 @@ public class MgView
 			ClipChildren(canvas);
 			if (_childrenOffset != Point.Zero)
 				canvas.Translate((float)-_childrenOffset.X, (float)-_childrenOffset.Y);
+			// Descendants of a subtree the paint pass moved whole hold old painted areas: don't cull with them.
+			var childCull = _descendantsStale ? null : cull;
 			foreach (var child in ChildrenInDrawOrder())
-				child.Render(canvas, cull);
+				child.Render(canvas, childCull);
 			canvas.RestoreToCount(childSave);
 		}
 
@@ -607,6 +641,120 @@ public class MgView
 		if (_root is { ShowFocusRings: true } root && root.FocusedView == this && DrawsDefaultFocusRing)
 			Controls.MgControlChrome.DrawFocusRing(canvas, Bounds, FocusRingRadius);
 		canvas.RestoreToCount(save);
+	}
+
+	// ── Picture cache ───────────────────────────────────────────────────────
+	//
+	// A subtree that hasn't changed for a couple of frames keeps what it draws as a picture, and later frames replay
+	// it: one call instead of the walk, the managed drawing code and the native calls per draw. Scrolling then moves
+	// rows that replay their pictures. It rests on the contract damage tracking already has: whatever changes what a
+	// node draws calls Invalidate, which drops the pictures of the node and of every ancestor.
+
+	/// <summary>Frames a subtree must stay unchanged before it's recorded: a node that changes every frame never pays for recording.</summary>
+	const int PromoteAfter = 2;
+
+	RenderPicture? _picture;
+	int _cleanSince;
+	bool _contentDirty = true;
+	bool _cacheable;
+	int _pictureGeneration;
+
+	/// <summary>Set while drawing a frame that must not use the pictures (a reference frame in tests).</summary>
+	[ThreadStatic]
+	static bool s_bypassPictures;
+
+	/// <summary>Draws without the picture cache while <paramref name="draw"/> runs.</summary>
+	internal static void WithoutPictures(Action draw)
+	{
+		var was = s_bypassPictures;
+		s_bypassPictures = true;
+		try
+		{
+			draw();
+		}
+		finally
+		{
+			s_bypassPictures = was;
+		}
+	}
+
+	/// <summary>
+	/// False for a node whose drawing can't be replayed later: one that draws a GPU texture valid for one frame (video,
+	/// camera), or that changes without calling <see cref="Invalidate"/>. Its ancestors aren't cached either.
+	/// </summary>
+	protected internal virtual bool CachesPicture => true;
+
+	/// <summary>Whether the node holds a recorded picture now (tests).</summary>
+	internal bool HasCachedPicture => _picture is not null;
+
+	/// <summary>What this node draws changed: drops its picture and every ancestor's.</summary>
+	internal void MarkContentDirty()
+	{
+		// All the way up: an ancestor recorded while this node was hidden holds no copy of it, but its picture is still stale.
+		for (var v = this; v is not null; v = v.Parent)
+		{
+			v._contentDirty = true;
+			v._paintSubtreeDirty = true;
+			v.DropPicture();
+		}
+	}
+
+	void DropPicture()
+	{
+		_picture?.Dispose();
+		_picture = null;
+	}
+
+	/// <summary>The picture to replay, recording it once the node has been clean long enough; null: draw directly.</summary>
+	RenderPicture? CachedPicture()
+	{
+		if (_root is not { } root)
+			return null;
+		var frame = root.FrameNumber;
+		if (_pictureGeneration != root.PictureGeneration)
+		{
+			_pictureGeneration = root.PictureGeneration;
+			DropPicture();
+			_contentDirty = true;
+		}
+		if (_contentDirty)
+		{
+			_contentDirty = false;
+			_cleanSince = frame;
+			return null;
+		}
+		if (_picture is null && frame - _cleanSince >= PromoteAfter && _cacheable)
+		{
+			// The whole subtree, wherever it reaches (shadows, overflowing children): a cacheable subtree is on screen.
+			using var recording = new MgCanvas();
+			RenderContent(recording, null);
+			_picture = recording.EndRecording();
+		}
+		return _picture;
+	}
+
+	/// <summary>
+	/// True when the node's opaque background covers everything it and its children show, so its shadow is the shadow
+	/// of <see cref="DrawShadowShape"/>'s shape (as on Android, where a view's outline casts it). The default: an opaque
+	/// solid background over the bounds, with the children clipped to them.
+	/// </summary>
+	protected virtual bool HasOpaqueShadowShape => _clipsToBounds && IsOpaque(_background);
+
+	/// <summary>Fills the shape that casts the shadow with <paramref name="paint"/> (see <see cref="HasOpaqueShadowShape"/>).</summary>
+	protected virtual void DrawShadowShape(MgCanvas canvas, RenderPaint paint) => canvas.DrawRect(Bounds.ToRenderRect(), paint);
+
+	/// <summary>A solid paint with no transparency.</summary>
+	protected static bool IsOpaque(Paint? paint) => paint is SolidPaint { Color: { } color } && color.Alpha >= 1;
+
+	void DrawShapeShadow(MgCanvas canvas, IShadow shadow)
+	{
+		var color = (shadow.Paint.SolidColor() ?? Colors.Black).ToRender().WithOpacity(shadow.Opacity);
+		if (color.Alpha == 0)
+			return;
+		var sigma = Math.Max(0, (float)shadow.Radius) / 2f;
+		// The platform canvas draws a shape's shadow alone (its own shadow support), not the shape.
+		var paint = new RenderPaint { IsAntialias = true, Color = color, ImageFilter = RenderImageFilter.CreateDropShadowOnly((float)shadow.Offset.X, (float)shadow.Offset.Y, sigma, sigma, color) };
+		DrawShadowShape(canvas, paint);
 	}
 
 	/// <summary>Clips the children before they draw. Clips to the bounds when <see cref="ClipsToBounds"/> is set.</summary>
@@ -669,6 +817,8 @@ public class MgView
 		damage.NodeCount++;
 		if (!_isVisible || _opacity <= 0 || _frame.Width < 0 || _frame.Height < 0)
 		{
+			// Draws nothing: no reason to keep its ancestors from being recorded (showing it again invalidates them).
+			_cacheable = true;
 			ClearPaint(damage);
 			return RenderRect.Empty;
 		}
@@ -692,19 +842,56 @@ public class MgView
 		}
 
 		var self = MgDamage.Clip(m.MapRect(PaintBounds.ToRenderRect()), clip, shadowClip, shadowOutset);
-		// The old area first: the children's own changes inside it then add nothing.
-		if (PaintDirty)
+
+		// A subtree unchanged inside since its last full pass moves (a row scrolling) as one box, its descendants
+		// unvisited: when it's recorded (it draws as one picture) or when it's wholly clipped away (it isn't drawn).
+		var moved = _paintSubtreeDirty || PaintDirty ? RenderRect.Empty : MgDamage.Clip(m.MapRect(_localSubtreeBounds), clip, shadowClip, shadowOutset);
+		if (!_paintSubtreeDirty && !PaintDirty && (_picture is not null || moved.IsEmpty))
+		{
+			if (moved != SubtreePaintRect || self != PaintRect)
+			{
+				damage.Add(SubtreePaintRect);
+				damage.Add(moved);
+			}
+			_descendantsStale = true;
+			_cacheable = !self.IsEmpty;
+			PaintRect = self;
+			SubtreePaintRect = moved;
+			return moved;
+		}
+
+		// The old area first: the children's own changes inside it then add nothing. Descendants skipped while the
+		// subtree was moved whole hold old areas: this node's area covers wherever they were.
+		if (PaintDirty || _descendantsStale)
 			damage.Add(SubtreePaintRect);
+		var stale = _descendantsStale;
+		_descendantsStale = false;
 		var subtree = self;
+		var local = PaintBounds.ToRenderRect();
+		// Only a subtree wholly on screen is recorded: one with parts scrolled away (a ScrollView's content) would record
+		// rows nobody sees. Its visible rows are recorded on their own.
+		var cacheable = !self.IsEmpty && CachesPicture && !ReadsBackdrop;
 		if (_children.Count > 0)
 		{
 			var childClip = ChildClipBounds is { } bounds ? MgDamage.Intersect(clip, m.MapRect(bounds.ToRenderRect())) : clip;
 			var childMatrix = _childrenOffset == Point.Zero ? m : m.PreConcat(RenderMatrix.CreateTranslation((float)-_childrenOffset.X, (float)-_childrenOffset.Y));
+			var children = RenderRect.Empty;
 			foreach (var child in _children)
+			{
 				subtree = MgDamage.Union(subtree, child.UpdatePaint(damage, childMatrix, childClip, shadowClip, shadowOutset));
+				cacheable &= child._cacheable;
+				if (child._isVisible && child._opacity > 0)
+					children = MgDamage.Union(children, child.ExtentInParent());
+			}
+			if (ChildClipBounds is { } childBounds)
+				children = MgDamage.Intersect(children, childBounds.ToRenderRect());
+			local = MgDamage.Union(local, children);
 		}
+		_cacheable = cacheable;
+		_localSubtreeBounds = local;
+		_paintSubtreeDirty = false;
 
-		if (PaintDirty)
+		if (PaintDirty || stale)
 		{
 			damage.Trace?.Add($"{VirtualView?.ToString() ?? ToString()} {subtree}");
 			damage.Add(subtree);
@@ -722,10 +909,35 @@ public class MgView
 		return subtree;
 	}
 
+	/// <summary>Where this node and its descendants can paint, in local coordinates, ignoring the ancestors' clips.</summary>
+	RenderRect _localSubtreeBounds;
+
+	/// <summary>Set while the paint pass moves this subtree as a whole: the descendants' painted areas are old.</summary>
+	bool _descendantsStale;
+
+	/// <summary>Something in the subtree was invalidated since its last full paint pass (<see cref="_localSubtreeBounds"/> may be out of date).</summary>
+	bool _paintSubtreeDirty = true;
+
+	/// <summary><see cref="_localSubtreeBounds"/> in the parent's child coordinates: clipped, spread by the shadow, transformed.</summary>
+	RenderRect ExtentInParent()
+	{
+		var local = _localSubtreeBounds;
+		if (_clip is not null)
+		{
+			var path = MgPaints.ShapePath(_clip, Bounds);
+			if (path is not null)
+				local = MgDamage.Intersect(local, path.Bounds);
+		}
+		if (_shadow is not null && MgDamage.ShadowExtent(_shadow) is var extent and > 0)
+			local = new RenderRect(local.Left - extent, local.Top - extent, local.Right + extent, local.Bottom + extent);
+		return LocalTransform.MapRect(local);
+	}
+
 	/// <summary>The node (or an ancestor) is hidden: damage what it painted last and forget it.</summary>
 	void ClearPaint(MgDamage damage)
 	{
 		PaintDirty = false;
+		_descendantsStale = false;
 		if (SubtreePaintRect.IsEmpty && PaintRect.IsEmpty)
 			return;
 		damage.Add(SubtreePaintRect);

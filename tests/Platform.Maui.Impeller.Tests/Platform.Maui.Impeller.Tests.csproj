@@ -21,6 +21,12 @@
     </ItemGroup>
 
     <ItemGroup>
+        <!-- Impeller's macOS library, when fetched (eng/impeller/fetch-natives.sh osx-arm64): the picture cache tests
+             record display lists (no GPU needed). Without it they fail to load it; the rest never draw. -->
+        <None Include="..\..\artifacts\impeller\osx-arm64\lib\libimpeller.dylib" Link="libimpeller.dylib" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\artifacts\impeller\osx-arm64\lib\libimpeller.dylib')" />
+    </ItemGroup>
+
+    <ItemGroup>
         <!-- The test font: the core has no system fonts without a host, so the tests register it as the fallback. -->
         <None Include="..\..\src\Platform.Maui.Impeller.Web\wwwroot\fonts\OpenSans-Regular.ttf" Link="Fonts\OpenSans-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>

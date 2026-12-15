@@ -721,6 +721,15 @@ public sealed unsafe class ImpellerCanvas : IDisposable
 				ImpellerColorSourceRelease(source);
 			}
 		}
+		if (!forLayer && paint.BlurSigma > 0)
+		{
+			var mask = ImpellerMaskFilterCreateBlurNew(ImpellerBlurStyle.Normal, paint.BlurSigma);
+			if (!mask.IsNull)
+			{
+				ImpellerPaintSetMaskFilter(native, mask);
+				ImpellerMaskFilterRelease(mask);
+			}
+		}
 		if (paint.ColorFilter is { } colorFilter)
 		{
 			var filter = CreateColorFilter(colorFilter);

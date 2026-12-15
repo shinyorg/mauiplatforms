@@ -28,6 +28,9 @@ public interface IImpellerVideoOverlay : IImpellerNativeView
 /// </summary>
 public class ImpellerVideoView : ImpellerView
 {
+	/// <summary>Draws a GPU texture that's only valid for the frame it was wrapped in: never recorded.</summary>
+	protected internal override bool CachesPicture => false;
+
 	IImpellerVideoFrameSource? _source;
 	ImpellerVideoAspect _aspect;
 	bool? _mirror;

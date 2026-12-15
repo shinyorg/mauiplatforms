@@ -44,6 +44,18 @@ public static class MgRenderDebug
 	/// <summary>Whether frames drawn with <see cref="MgRoot.RenderFrameRetained"/> repaint only their damage.</summary>
 	public static bool DamageTracking { get; set; } = Environment.GetEnvironmentVariable("MG_DAMAGE") is not ("0" or "false");
 
+	/// <summary>
+	/// Whether subtrees that stay unchanged are recorded once and replayed (MgView's picture cache).
+	/// <c>MG_PICTURE_CACHE=0</c> turns it off.
+	/// </summary>
+	public static bool PictureCache { get; set; } = Environment.GetEnvironmentVariable("MG_PICTURE_CACHE") is not ("0" or "false");
+
+	/// <summary>
+	/// Whether a node whose opaque background covers what it shows casts its shadow as a blurred shape rather than
+	/// through a drop shadow layer. <c>MG_SHAPE_SHADOWS=0</c> turns it off.
+	/// </summary>
+	public static bool ShapeShadows { get; set; } = Environment.GetEnvironmentVariable("MG_SHAPE_SHADOWS") is not ("0" or "false");
+
 	/// <summary>Tints the repainted rectangles of each partial frame.</summary>
 	public static bool FlashDamage { get; set; } = s_debug is { Length: > 0 } and not ("0" or "false");
 

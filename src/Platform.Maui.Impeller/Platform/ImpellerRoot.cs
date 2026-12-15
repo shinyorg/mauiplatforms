@@ -306,13 +306,22 @@ public sealed class ImpellerRoot : ImpellerView
 		RequestFrame();
 	}
 
+	/// <summary>Counts the frames painted: the picture cache's clock.</summary>
+	internal int FrameNumber { get; private set; }
+
+	/// <summary>Bumped when every node's recorded picture must be dropped (a new scale, fonts loaded).</summary>
+	internal int PictureGeneration { get; private set; }
+
 	/// <summary>A node's drawing changed: damage it in the next frame.</summary>
 	internal void InvalidateView(ImpellerView view)
 	{
 		if (view == this)
 			_fullDamage = true;
 		else
+		{
 			view.PaintDirty = true;
+			view.MarkContentDirty();
+		}
 		RequestFrame();
 	}
 
@@ -612,6 +621,10 @@ public sealed class ImpellerRoot : ImpellerView
 	/// </summary>
 	internal RenderRectI[]? CollectDamage(double scale, int width, int height, bool contentPreserved, out int nodes)
 	{
+		FrameNumber++;
+		// Nodes can draw differently at another scale or with other fonts loaded, without invalidating: re-record.
+		if (scale != _paintedScale || _paintedFontGeneration != ImpellerFonts.Generation)
+			PictureGeneration++;
 		if (!contentPreserved || !ImpellerRenderDebug.DamageTracking || scale != _paintedScale || Frame.Size != _paintedSize || _paintedFontGeneration != ImpellerFonts.Generation)
 			_fullDamage = true;
 		_paintedScale = scale;
@@ -649,8 +662,11 @@ public sealed class ImpellerRoot : ImpellerView
 			BeginAntialiasedLayer(canvas, RenderRect.Create(width, height));
 			canvas.Scale(s);
 			canvas.DrawRect(Bounds.ToRenderRect(), new RenderPaint { Color = background });
+			// Culled to the window: nodes the paint pass found off screen (rows scrolled away) are skipped here, not
+			// drawn and clipped away by the renderer.
+			var window = Bounds.ToRenderRect();
 			foreach (var layer in DrawnLayers())
-				layer.Render(canvas, null);
+				layer.Render(canvas, window);
 			canvas.RestoreToCount(save);
 			return;
 		}

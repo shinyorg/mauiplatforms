@@ -328,6 +328,9 @@ public sealed class RenderPaint
 	public RenderImageFilter? ImageFilter { get; set; }
 	public RenderPathEffect? PathEffect { get; set; }
 
+	/// <summary>A Gaussian blur of what the paint draws (a mask filter), in local units; 0: none. A blurred round rect is analytic.</summary>
+	public float BlurSigma { get; set; }
+
 	public RenderPaint Clone() => (RenderPaint)MemberwiseClone();
 
 	/// <summary>True when drawing with the paint changes nothing (no color, no shader, no filters, source-over).</summary>

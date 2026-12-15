@@ -61,6 +61,27 @@ public class MgBorderView : MgView
 
 	protected override Rect? ChildClipBounds => _clipContent || ClipsToBounds ? Bounds : null;
 
+	/// <summary>An opaque fill with the children clipped to the shape: the shape casts the shadow.</summary>
+	protected override bool HasOpaqueShadowShape => (_clipContent || ClipsToBounds) && IsOpaque(Background) && (_stroke is null || _strokeThickness <= 0 || IsOpaque(_stroke));
+
+	protected override void DrawShadowShape(MgCanvas canvas, RenderPaint paint)
+	{
+		// The stroke is centred on the shape inset by half of it: its outer edge is the bounds.
+		var outer = Bounds;
+		switch (_strokeShape)
+		{
+			case Microsoft.Maui.Controls.Shapes.RoundRectangle round:
+				canvas.DrawRoundRect(MgPaints.RoundRect(outer, round.CornerRadius), paint);
+				return;
+			case null or Microsoft.Maui.Controls.Shapes.Rectangle:
+				canvas.DrawRect(outer.ToRenderRect(), paint);
+				return;
+		}
+		var path = MgPaints.ShapePath(_strokeShape, outer);
+		if (path is not null)
+			canvas.DrawPath(path, paint);
+	}
+
 	protected override void ClipChildren(MgCanvas canvas)
 	{
 		if (_clipContent || ClipsToBounds)

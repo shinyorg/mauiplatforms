@@ -28,6 +28,9 @@ public interface IMgVideoOverlay : IMgNativeView
 /// </summary>
 public class MgVideoView : MgView
 {
+	/// <summary>Draws a GPU texture that's only valid for the frame it was wrapped in: never recorded.</summary>
+	protected internal override bool CachesPicture => false;
+
 	IMgVideoFrameSource? _source;
 	MgVideoAspect _aspect;
 	bool? _mirror;
