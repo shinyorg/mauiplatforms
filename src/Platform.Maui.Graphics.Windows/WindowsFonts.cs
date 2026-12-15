@@ -73,7 +73,7 @@ public sealed class WindowsFontProvider : IMgFontProvider
 		try
 		{
 			if (File.Exists(path))
-				typeface = Typeface.FromData(File.ReadAllBytes(path));
+				typeface = Typeface.FromFile(path);
 		}
 		catch (Exception ex)
 		{

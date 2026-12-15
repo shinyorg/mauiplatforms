@@ -116,7 +116,7 @@ public sealed unsafe partial class LinuxFontProvider : IMgFontProvider
 		try
 		{
 			if (File.Exists(path))
-				typeface = Typeface.FromData(File.ReadAllBytes(path), index);
+				typeface = Typeface.FromFile(path, index);
 		}
 		catch (Exception ex)
 		{

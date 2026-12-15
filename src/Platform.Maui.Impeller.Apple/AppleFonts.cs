@@ -65,7 +65,8 @@ public sealed unsafe class AppleFontProvider : IImpellerFontProvider
 	public FontMetrics? GetUnitMetrics(Typeface typeface)
 	{
 		const float size = 1000;
-		using var data = NSData.FromArray(typeface.Data.ToArray());
+		// The typeface's bytes live as long as the app: CoreText reads them in place, not a copy.
+		using var data = BytesNoCopy(typeface.Data);
 		using var provider = new CoreGraphics.CGDataProvider(data);
 		using var cgFont = CoreGraphics.CGFont.CreateFromProvider(provider);
 		if (cgFont is null)
@@ -158,8 +159,17 @@ public sealed unsafe class AppleFontProvider : IImpellerFontProvider
 		Typeface? result = null;
 		if (File.Exists(path))
 		{
-			var bytes = File.ReadAllBytes(path);
-			result = FaceIndex(bytes, postScript) is { } index ? Typeface.FromData(bytes, index) : Typeface.FromData(bytes);
+			// Mapped and read in place; a collection's face (PingFang) is copied out of it.
+			var mapped = Typeface.MapFile(path);
+			if (mapped.IsEmpty)
+			{
+				var bytes = File.ReadAllBytes(path);
+				result = FaceIndex(bytes, postScript) is { } index ? Typeface.FromData(bytes, index) : Typeface.FromData(bytes);
+			}
+			else
+			{
+				result = Typeface.FromFile(path, FaceIndex(mapped, postScript) ?? 0);
+			}
 		}
 		// A variable font (San Francisco) at the instance CoreText chose: its weight and optical size, drawn for real.
 		if (result is not null && variations.Count > 0)
@@ -183,7 +193,7 @@ public sealed unsafe class AppleFontProvider : IImpellerFontProvider
 	}
 
 	/// <summary>The face of a collection (.ttc) whose PostScript name matches, or null for a single font.</summary>
-	static int? FaceIndex(byte[] bytes, string postScript)
+	static int? FaceIndex(ReadOnlySpan<byte> bytes, string postScript)
 	{
 		// 'ttcf' header: a collection.
 		if (bytes.Length < 12 || bytes[0] != 't' || bytes[1] != 't' || bytes[2] != 'c' || bytes[3] != 'f')
@@ -224,5 +234,11 @@ public sealed unsafe class AppleFontProvider : IImpellerFontProvider
 			}
 		}
 		return null;
+	}
+
+	static NSData BytesNoCopy(ReadOnlySpan<byte> bytes)
+	{
+		fixed (byte* pointer = bytes)
+			return NSData.FromBytesNoCopy((nint)pointer, (nuint)bytes.Length, false);
 	}
 }

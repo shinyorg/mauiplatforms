@@ -81,7 +81,7 @@ public sealed class AndroidFontProvider : IMgFontProvider
 		try
 		{
 			if (File.Exists(entry.Path))
-				typeface = Typeface.FromData(File.ReadAllBytes(entry.Path), entry.Index);
+				typeface = Typeface.FromFile(entry.Path, entry.Index);
 			if (typeface is not null && entry.Axes.Length > 0)
 				typeface = typeface.Clone(entry.Axes);
 		}

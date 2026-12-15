@@ -156,7 +156,7 @@ public sealed partial class AndroidFontProvider : IImpellerFontProvider
 		try
 		{
 			if (File.Exists(path))
-				result = Typeface.FromData(File.ReadAllBytes(path), index);
+				result = Typeface.FromFile(path, index);
 		}
 		catch (IOException ex)
 		{

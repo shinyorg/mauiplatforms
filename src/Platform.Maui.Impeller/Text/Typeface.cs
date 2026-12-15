@@ -185,7 +185,29 @@ public sealed unsafe class Typeface
 		return FromData(memory.GetBuffer().AsSpan(0, (int)memory.Length));
 	}
 
-	public static Typeface? FromFile(string path, int index = 0) => File.Exists(path) ? FromData(File.ReadAllBytes(path), index) : null;
+	/// <summary>
+	/// A font file's face, read in place from the file mapped into memory (<see cref="MappedFontFiles"/>); a face of a
+	/// collection (.ttc) is copied out. Falls back to reading the file where it can't be mapped.
+	/// </summary>
+	public static Typeface? FromFile(string path, int index = 0)
+	{
+		if (!File.Exists(path))
+			return null;
+		if (!MappedFontFiles.TryMap(path, out var pointer, out var length))
+			return FromData(File.ReadAllBytes(path), index);
+		var data = new ReadOnlySpan<byte>((void*)pointer, length);
+		if (data.Length < 12 || IsCollection(data))
+			return FromData(data, index);
+		var fontData = FontData.Wrap((byte*)pointer, length, index);
+		if (fontData is null)
+			return null;
+		var typeface = new Typeface(fontData, []);
+		return typeface.GlyphCount > 0 ? typeface : null;
+	}
+
+	/// <summary>A font file's bytes in place (mapped), or empty when it can't be mapped.</summary>
+	internal static ReadOnlySpan<byte> MapFile(string path)
+		=> MappedFontFiles.TryMap(path, out var pointer, out var length) ? new ReadOnlySpan<byte>((void*)pointer, length) : default;
 
 	/// <summary>
 	/// Whether the renderer draws a variable font's instances (the pinned native build takes variation coordinates:
@@ -401,21 +423,29 @@ public sealed unsafe class Typeface
 
 		public static FontData? Create(ReadOnlySpan<byte> bytes, int index)
 		{
-			// Native memory for the life of the app: HarfBuzz and Impeller both read it in place.
+			// Native memory for the life of the app: HarfBuzz and the renderer both read it in place.
 			var pointer = (byte*)NativeMemory.Alloc((nuint)bytes.Length);
 			bytes.CopyTo(new Span<byte>(pointer, bytes.Length));
-			var blob = new Blob((nint)pointer, bytes.Length, MemoryMode.ReadOnly);
+			var data = Wrap(pointer, bytes.Length, index);
+			if (data is null)
+				NativeMemory.Free(pointer);
+			return data;
+		}
+
+		/// <summary>Bytes that live as long as the app (copied for it, or a mapped file), read in place.</summary>
+		public static FontData? Wrap(byte* pointer, int length, int index)
+		{
+			var blob = new Blob((nint)pointer, length, MemoryMode.ReadOnly);
 			blob.MakeImmutable();
 			var face = new Face(blob, index);
 			if (face.GlyphCount <= 0)
 			{
 				face.Dispose();
 				blob.Dispose();
-				NativeMemory.Free(pointer);
 				return null;
 			}
 			face.MakeImmutable();
-			var data = new FontData { Pointer = pointer, Length = bytes.Length, Index = index, Face = face };
+			var data = new FontData { Pointer = pointer, Length = length, Index = index, Face = face };
 			data.Axes = ReadAxes(face);
 			data.Metrics = VerticalMetrics.Read(face);
 			return data;
