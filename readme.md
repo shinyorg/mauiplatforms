@@ -887,6 +887,69 @@ rasterized). On iOS and Android, add the same files as `BundleResource` and `And
 [`samples/SampleGallery`](samples/SampleGallery)) with every host sharing one project; its heads reference the source
 projects rather than the packages.
 
+## Performance
+
+The same app, built from the same sources for stock .NET MAUI and for each drawn backend, measured by
+[`tests/Benchmarks`](tests/Benchmarks/readme.md). The app is a Shell with a dashboard page (cards, progress bars, a
+chart, task rows), a ScrollView page, a CollectionView page and a form page. It measures the metrics of the
+[drawn backends benchmark report](https://github.com/davidortinau/telepathy/blob/davidortinau-net11-skia-migration/docs/drawn-backends-benchmark-report.md),
+plus memory, page navigation and scrolling. Full results:
+[`results/2026-12-15/report.md`](tests/Benchmarks/results/2026-12-15/report.md) (iOS simulator, Android emulator,
+Release builds, 20 kept cold launches per build, none failed).
+
+**Cold start**, OS process start to the main page's first frame, median ms:
+
+| | .NET MAUI | Skia | Impeller | Maui.Graphics |
+|---|---|---|---|---|
+| iOS simulator | 1,422 | 1,380 (−3%) | 1,408 (−1%) | **1,328 (−7%)** |
+| Android emulator | 253 | **222 (−12%)** | 463 (+83%) | 237 (−6%) |
+
+About 1.2 s of every iOS simulator number is the runtime starting before `Main`, so compare the builds with each
+other there, not with a device.
+
+**Page navigation**, a warm push of the form page to its first frame, median ms:
+
+| | .NET MAUI | Skia | Impeller | Maui.Graphics |
+|---|---|---|---|---|
+| iOS simulator | 89 | 10 | 10 | 13 |
+| Android emulator | 30 | 10 | 11 | 11 |
+
+**Memory at first frame** (physical footprint on iOS, resident set on Android):
+
+| | .NET MAUI | Skia | Impeller | Maui.Graphics |
+|---|---|---|---|---|
+| iOS simulator | 50.8 MB | **33.1 MB** | 78.8 MB | 120.3 MB |
+| Android emulator | **213.6 MB** | 229.1 MB | 240.7 MB | 245.9 MB |
+
+**Scrolling**, one step per display frame for 240 frames (60 Hz), frames dropped (ScrollView / CollectionView):
+
+| | .NET MAUI | Skia | Impeller | Maui.Graphics |
+|---|---|---|---|---|
+| iOS simulator | 0 / 3 | 1 / 0 | 1 / 1 | 2 / 1 |
+| Android emulator | 0 / 2 | 1 / 1 | 1 / 1 | 100 / 1 |
+
+**App size** (trimmed simulator .app; signed APK):
+
+| | .NET MAUI | Skia | Impeller | Maui.Graphics |
+|---|---|---|---|---|
+| iOS simulator | 67.7 MB | 87.7 MB | 82.1 MB | 77.4 MB |
+| Android emulator | 26.4 MB | 39.3 MB | 35.9 MB | 30.3 MB |
+
+What stands out:
+
+- The drawn backends push a page 3–9× faster than stock MAUI, because no native views are created.
+- Impeller on Android takes about twice as long to start: about 320 ms from the main page's constructor to its first
+  frame, against about 110 ms for the others.
+- Maui.Graphics on Android drops 100 of 240 frames scrolling the ScrollView page; its CollectionView is smooth.
+- Maui.Graphics on iOS has the largest footprint (120 MB at first frame); Skia the smallest (33 MB).
+
+Run it yourself (builds every head, boots a dedicated simulator or a headless emulator, then writes the report):
+
+```sh
+python3 tests/Benchmarks/bench.py --platform ios-sim    # also: android, macos, web
+python3 tests/Benchmarks/report.py tests/Benchmarks/results/<date>
+```
+
 ## Project Structure
 
 ```
