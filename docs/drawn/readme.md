@@ -10,10 +10,11 @@ a small adapter project, and the backends themselves are unchanged.
 | `src/Platform.Maui.Drawn.Skia` / `.Impeller` / `.Graphics` | The adapters: one handler that hosts any renderer in a node of the backend's tree, one decorated content view handler, the backend's `IDrawnPlatform`, and `UseDrawnSkia()` / `UseDrawnImpeller()` / `UseDrawnGraphics()`. These are the only files in the layer that name backend types. |
 | `src/Shiny.Maui.Controls.Drawn` | The Shiny controls the backends lacked, written once on the layer (see below). |
 
-`Platform.Maui.Drawn` and the three adapters are NuGet packages with their own version (`DrawnNextVersion`),
-published by a `drawn-vX.Y.Z` tag (the `drawn-release` job, `drawn.slnf`). Each adapter depends on its backend's newest
-released version, so tag the backends first. `Shiny.Maui.Controls.Drawn` isn't packed (`IsPackable=false`). Every
-project imports `NoReflection.props`.
+`Platform.Maui.Drawn`, the three adapters and `Shiny.Maui.Controls.Drawn` are NuGet packages with their own version
+(`DrawnNextVersion`), published by a `drawn-vX.Y.Z` tag (the `drawn-release` job, `drawn.slnf`). Each adapter depends
+on its backend's newest released version, so tag the backends first. `Shiny.Maui.Controls.Drawn` reaches into
+Shiny.Maui.Controls with UnsafeAccessors: it is built against `ShinyControlsVersion`, so check it when that moves.
+Every project imports `NoReflection.props`.
 
 ## Writing a control
 

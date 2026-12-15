@@ -11,8 +11,11 @@
     <PropertyGroup>
         <TargetFramework>$(BaseTargetFramework)</TargetFramework>
         <RootNamespace>Shiny.Maui.Controls.Drawn</RootNamespace>
-        <!-- Local to this repo, never published to NuGet. -->
-        <IsPackable>false</IsPackable>
+        <!-- Released with the drawn controls layer (drawn-vX.Y.Z tags, DrawnPackageVersion). -->
+        <PackageId>Shiny.Maui.Controls.Drawn</PackageId>
+        <PackageVersion>$(DrawnPackageVersion)</PackageVersion>
+        <Description>Shiny.Maui.Controls on every drawn .NET MAUI backend (Skia, Impeller, Microsoft.Maui.Graphics), written once on Platform.Maui.Drawn: StaggeredGrid, VirtualizedGrid, CarouselGallery, FrostedGlassView's backdrop blur, Gantt bar drags, borderless fields and keyboard shortcuts (UseShinyControlsDrawn). Built against Shiny.Maui.Controls $(ShinyControlsVersion).</Description>
+        <PackageTags>$(PackageTags) shiny controls drawn skia impeller maui-graphics</PackageTags>
         <IsTrimmable>true</IsTrimmable>
         <NoWarn>$(NoWarn);CS1591</NoWarn>
     </PropertyGroup>

@@ -5,7 +5,8 @@
       "src\\Platform.Maui.Drawn\\Platform.Maui.Drawn.csproj",
       "src\\Platform.Maui.Drawn.Graphics\\Platform.Maui.Drawn.Graphics.csproj",
       "src\\Platform.Maui.Drawn.Impeller\\Platform.Maui.Drawn.Impeller.csproj",
-      "src\\Platform.Maui.Drawn.Skia\\Platform.Maui.Drawn.Skia.csproj"
+      "src\\Platform.Maui.Drawn.Skia\\Platform.Maui.Drawn.Skia.csproj",
+      "src\\Shiny.Maui.Controls.Drawn\\Shiny.Maui.Controls.Drawn.csproj"
     ]
   }
 }

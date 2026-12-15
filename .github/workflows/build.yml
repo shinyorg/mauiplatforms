@@ -16,7 +16,7 @@
 #   Impeller-drawn backend's packages (Platform.Maui.Impeller*, impeller-release.slnf) at exactly X.Y.Z, with the native
 #   packages made from the shinyorg/impeller-natives release pinned in eng/impeller/impeller.lock.json, and nothing else.
 # - Pushing a tag drawn-vX.Y.Z (e.g. drawn-v0.1.0-beta.1) runs only the drawn-release job: it publishes the drawn
-#   controls layer (Platform.Maui.Drawn*, drawn.slnf) at exactly X.Y.Z, on the backends' newest released versions.
+#   controls layer (Platform.Maui.Drawn*, Shiny.Maui.Controls.Drawn, drawn.slnf) at exactly X.Y.Z, on the backends' newest released versions.
 # NextVersion, SkiaNextVersion, MgNextVersion, ImpellerNextVersion and DrawnNextVersion live in Directory.Build.props.
 
 on:
@@ -422,7 +422,7 @@ jobs:
         gh release create "$GITHUB_REF_NAME" "${flags[@]}" artifacts/nuget/*.nupkg $(ls artifacts/nuget/*.snupkg 2>/dev/null)
 
   # The drawn controls layer's release: only for a drawn-vX.Y.Z tag, publishing exactly X.Y.Z of the packages in
-  # drawn.slnf (Platform.Maui.Drawn and its .Skia, .Impeller and .Graphics adapters). Each adapter depends on its
+  # drawn.slnf (Platform.Maui.Drawn, its .Skia, .Impeller and .Graphics adapters, and Shiny.Maui.Controls.Drawn). Each adapter depends on its
   # backend's newest released version (the newest skia-v, impeller-v and mg-v tags), so tag the backends first. The
   # backend packages this build also packs are not published.
   drawn-release:
@@ -461,13 +461,13 @@ jobs:
       run: dotnet build drawn.slnf -c Release -p:DrawnReleaseVersion=${{ steps.version.outputs.version }} ${{ steps.version.outputs.backends }}
 
     - name: Check Package Versions
-      # The four drawn packages at the tag's version; the backend packages built alongside are left out.
+      # The five drawn packages at the tag's version; the backend packages built alongside are left out.
       run: |
         mkdir -p artifacts/drawn
-        mv artifacts/nuget/Platform.Maui.Drawn*.${{ steps.version.outputs.version }}.*nupkg artifacts/drawn/
+        mv artifacts/nuget/Platform.Maui.Drawn*.${{ steps.version.outputs.version }}.*nupkg artifacts/nuget/Shiny.Maui.Controls.Drawn.${{ steps.version.outputs.version }}.*nupkg artifacts/drawn/
         ls artifacts/drawn
         count=$(ls artifacts/drawn/*.nupkg | wc -l)
-        if [[ "$count" -ne 4 ]]; then echo "Expected 4 drawn packages, found $count"; exit 1; fi
+        if [[ "$count" -ne 5 ]]; then echo "Expected 5 drawn packages, found $count"; exit 1; fi
 
     - name: NuGet Login (OIDC)
       id: nuget-login
