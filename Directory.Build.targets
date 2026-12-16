@@ -1,0 +1,41 @@
+<Project>
+
+    <!--
+        GeneratePackageInfo=true (the backends: Platform.Maui.Skia, .Impeller, .Graphics, .Web): the assembly gets a
+        public PackageInfo class in its root namespace with its NuGet id, version and commit, so an app can show which
+        build it runs (the galleries do, in the menu's header) without reading assembly attributes by reflection.
+    -->
+    <Target Name="_GeneratePackageInfo"
+            Condition="'$(GeneratePackageInfo)' == 'true'"
+            BeforeTargets="CoreCompile"
+            DependsOnTargets="GetAssemblyVersion">
+        <PropertyGroup>
+            <_PackageInfoCommit Condition="$(InformationalVersion.Contains('+'))">$(InformationalVersion.Split('+')[1])</_PackageInfoCommit>
+            <_PackageInfoCommit Condition="'$(_PackageInfoCommit)' != '' and $(_PackageInfoCommit.Length) &gt; 7">$(_PackageInfoCommit.Substring(0, 7))</_PackageInfoCommit>
+            <_PackageInfoFile>$(IntermediateOutputPath)PackageInfo.g.cs</_PackageInfoFile>
+            <_PackageInfoSource>// Generated from the project's PackageId and PackageVersion (Directory.Build.targets).
+namespace $(RootNamespace)
+{
+    /// &lt;summary&gt;The NuGet package this assembly ships in.&lt;/summary&gt;
+    public static class PackageInfo
+    {
+        /// &lt;summary&gt;The package id, e.g. Platform.Maui.Skia.&lt;/summary&gt;
+        public static string Id =&gt; "$(PackageId)"%3B
+
+        /// &lt;summary&gt;The package version, e.g. 0.3.2-beta (a local or CI build between releases: the next version with -dev).&lt;/summary&gt;
+        public static string Version =&gt; "$(PackageVersion)"%3B
+
+        /// &lt;summary&gt;The commit it was built from (7 characters), or empty when the build had no git information.&lt;/summary&gt;
+        public static string Commit =&gt; "$(_PackageInfoCommit)"%3B
+    }
+}
+</_PackageInfoSource>
+        </PropertyGroup>
+        <WriteLinesToFile File="$(_PackageInfoFile)" Lines="$(_PackageInfoSource)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+        <ItemGroup>
+            <Compile Include="$(_PackageInfoFile)" />
+            <FileWrites Include="$(_PackageInfoFile)" />
+        </ItemGroup>
+    </Target>
+
+</Project>

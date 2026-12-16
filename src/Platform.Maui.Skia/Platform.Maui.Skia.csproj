@@ -7,6 +7,7 @@
         <RootNamespace>Microsoft.Maui.Platform.Skia</RootNamespace>
         <PackageId>Platform.Maui.Skia</PackageId>
         <PackageVersion>$(SkiaPackageVersion)</PackageVersion>
+        <GeneratePackageInfo>true</GeneratePackageInfo>
         <Description>A .NET MAUI backend drawn entirely by Skia: one GPU surface per window, the same pixels on every platform. The platform-agnostic core; add a host package for each platform.</Description>
         <PackageTags>$(PackageTags) skia skiasharp drawn canvas gpu</PackageTags>
         <IsTrimmable>true</IsTrimmable>

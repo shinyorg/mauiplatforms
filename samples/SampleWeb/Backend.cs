@@ -14,6 +14,10 @@ static class Backend
 	public const string GalleryTitle = "MAUI Web Gallery";
 	public const string EnvironmentPrefix = "WEB";
 	public const string Package = "Platform.Maui.Web";
+	/// <summary>The backend package's version and commit, as built (shown in the menu's header).</summary>
+	public static string Version => Microsoft.Maui.Platform.Web.PackageInfo.Commit.Length == 0
+		? Microsoft.Maui.Platform.Web.PackageInfo.Version
+		: $"{Microsoft.Maui.Platform.Web.PackageInfo.Version} ({Microsoft.Maui.Platform.Web.PackageInfo.Commit})";
 	public const string UnhandledExceptionEvent = "WebMauiApplication.UnhandledException";
 	public const string Headline = "A .NET MAUI app, running as a web page.";
 	public const string Intro = "Every control in this gallery is a MAUI view rendered to real DOM elements from WebAssembly. Same handlers, same layout engine, same C#. No Blazor, no canvas. The pages are ported from the maui-labs Linux GTK4 sample.";

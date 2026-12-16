@@ -7,6 +7,7 @@
         <RootNamespace>Microsoft.Maui.Platform.Impeller</RootNamespace>
         <PackageId>Platform.Maui.Impeller</PackageId>
         <PackageVersion>$(ImpellerPackageVersion)</PackageVersion>
+        <GeneratePackageInfo>true</GeneratePackageInfo>
         <Description>A .NET MAUI backend drawn entirely by Flutter's Impeller: one GPU surface per window, the same pixels on every platform. The platform-agnostic core; add a host package for each platform.</Description>
         <PackageTags>$(PackageTags) impeller flutter drawn canvas gpu</PackageTags>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

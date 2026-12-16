@@ -6,6 +6,7 @@
         <TargetFramework>$(WebTargetFramework)</TargetFramework>
         <RootNamespace>Microsoft.Maui.Platform.Web</RootNamespace>
         <PackageVersion>$(WebPackageVersion)</PackageVersion>
+        <GeneratePackageInfo>true</GeneratePackageInfo>
         <Description>A .NET MAUI backend for the browser. Runs MAUI apps on WebAssembly, rendering real DOM elements without Blazor.</Description>
         <PackageTags>$(PackageTags) web wasm webassembly browser dom</PackageTags>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

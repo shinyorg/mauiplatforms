@@ -14,6 +14,10 @@ static class Backend
 	public const string GalleryTitle = "MAUI Impeller Gallery";
 	public const string EnvironmentPrefix = "IMPELLER";
 	public const string Package = "Platform.Maui.Impeller";
+	/// <summary>The backend package's version and commit, as built (shown in the menu's header).</summary>
+	public static string Version => Microsoft.Maui.Platform.Impeller.PackageInfo.Commit.Length == 0
+		? Microsoft.Maui.Platform.Impeller.PackageInfo.Version
+		: $"{Microsoft.Maui.Platform.Impeller.PackageInfo.Version} ({Microsoft.Maui.Platform.Impeller.PackageInfo.Commit})";
 	public const string UnhandledExceptionEvent = "ImpellerDiagnostics.UnhandledException";
 	public const string Headline = "A .NET MAUI app, drawn entirely by Impeller.";
 	public const string Intro = "Every control in this gallery is a MAUI view drawn by Impeller into one GPU surface: WebGL2 in the browser, Metal on Apple devices, OpenGL ES on Android and Linux. Same pages, same layout engine, same C#, the same pixels on every platform. The pages are ported from the maui-labs Linux GTK4 sample.";

@@ -407,6 +407,8 @@ public class MainShell : FlyoutPage
 					{
 						new Label { Text = Backend.Product, FontFamily = Theme.Display, FontSize = 19, FontAttributes = FontAttributes.Bold },
 						_count,
+						// Which build of the backend this is: its package and version, and the commit it came from.
+						SpecimenPage.Muted($"{Backend.Package} {Backend.Version}", 11),
 					},
 				},
 			},

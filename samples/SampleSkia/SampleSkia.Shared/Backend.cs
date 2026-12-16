@@ -14,6 +14,10 @@ static class Backend
 	public const string GalleryTitle = "MAUI Skia Gallery";
 	public const string EnvironmentPrefix = "SKIA";
 	public const string Package = "Platform.Maui.Skia";
+	/// <summary>The backend package's version and commit, as built (shown in the menu's header).</summary>
+	public static string Version => Microsoft.Maui.Platform.Skia.PackageInfo.Commit.Length == 0
+		? Microsoft.Maui.Platform.Skia.PackageInfo.Version
+		: $"{Microsoft.Maui.Platform.Skia.PackageInfo.Version} ({Microsoft.Maui.Platform.Skia.PackageInfo.Commit})";
 	public const string UnhandledExceptionEvent = "SkiaDiagnostics.UnhandledException";
 	public const string Headline = "A .NET MAUI app, drawn entirely by Skia.";
 	public const string Intro = "Every control in this gallery is a MAUI view drawn by Skia into one GPU surface: WebGPU in the browser, Metal on the Mac. Same pages, same layout engine, same C#, the same pixels on every platform. The pages are ported from the maui-labs Linux GTK4 sample.";
