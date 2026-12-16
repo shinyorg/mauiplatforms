@@ -1,6 +1,6 @@
 ---
 name: shiny-maui-hotreload
-description: .NET Hot Reload (dotnet watch, IDE hot reload) for apps on the MAUI Platforms backends - Skia, Impeller, Maui.Graphics and the DOM web backend - on every host; what updates by itself (XAML through MAUI's incremental XAML hot reload, code that runs again, Draw methods), how C#-built pages re-create themselves through the backend's Applied event or RestartOnUpdate, the Debug-only build settings the macOS and iOS hosts apply, and troubleshooting. Coming in the next release of each backend
+description: .NET Hot Reload (dotnet watch, IDE hot reload) for apps on the MAUI Platforms backends - Skia, Impeller, Maui.Graphics and the DOM web backend - on every host; what updates by itself (XAML through MAUI's incremental XAML hot reload, code that runs again, Draw methods), how C#-built pages re-create themselves through the backend's Applied event or RestartOnUpdate, the Debug-only build settings the macOS and iOS hosts apply, and troubleshooting.
 auto_invoke: true
 triggers:
   - hot reload maui skia
