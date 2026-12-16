@@ -159,7 +159,7 @@ Every family has its own version and its own git tag; only tags publish to nuget
 
 | Family | Packages | Tag | Latest tag at the time of writing |
 |---|---|---|---|
-| Web + tvOS | `Platform.Maui.Web*`, `Platform.Maui.TvOS`, `Platform.Maui.Essentials.TvOS`, `Platform.Maui.Web.Templates`, `Platform.Maui.Web.Sdk` | `vX.Y.Z` | `v0.9.0-beta` |
+| Web + tvOS | `Platform.Maui.Web*`, `Platform.Maui.TvOS`, `Platform.Maui.Essentials.TvOS`, `Platform.Maui.Web.Templates`, `Platform.Maui.Web.Sdk` | `vX.Y.Z` | `v0.9.1-beta` |
 | Skia | `Platform.Maui.Skia*` | `skia-vX.Y.Z` | `skia-v0.3.2-beta` |
 | Impeller | `Platform.Maui.Impeller*` | `impeller-vX.Y.Z` | `impeller-v0.3.2-beta` |
 | Maui.Graphics | `Platform.Maui.Graphics*` | `mg-vX.Y.Z` | `mg-v0.2.1-beta` |
@@ -177,7 +177,7 @@ Rules for generated project files:
   `PackageInfo` class (`Id`, `Version`, `Commit`) in its root namespace (`Microsoft.Maui.Platform.Skia.PackageInfo`,
   `Microsoft.Maui.Platform.Impeller.PackageInfo`, `Microsoft.Maui.Platform.MauiGraphics.PackageInfo`,
   `Microsoft.Maui.Platform.Web.PackageInfo`) to show which build is running. In Skia and Impeller from 0.3.2-beta and
-  Maui.Graphics from 0.2.1-beta; `Platform.Maui.Web` gets it in its next release.
+  Maui.Graphics from 0.2.1-beta, `Platform.Maui.Web` from 0.9.1-beta.
 
 ## Project layout for several hosts
 

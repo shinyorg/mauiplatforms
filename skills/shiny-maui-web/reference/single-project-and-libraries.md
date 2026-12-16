@@ -5,7 +5,7 @@
 New app: `dotnet new maui-browser -n MyApp`. Converting an existing MAUI app:
 
 ```xml
-<Project Sdk="Platform.Maui.Web.Sdk/0.9.0-beta">   <!-- pin the SDK here or in global.json's msbuild-sdks -->
+<Project Sdk="Platform.Maui.Web.Sdk/0.9.1-beta">   <!-- pin the SDK here or in global.json's msbuild-sdks -->
   <PropertyGroup>
     <!-- Plural even for one: the SDK picks the WebAssembly SDK per target framework (MAUIWEB001 otherwise). -->
     <TargetFrameworks>net11.0-android;net11.0-ios;net11.0-maccatalyst;net11.0-browser</TargetFrameworks>
@@ -20,7 +20,7 @@ New app: `dotnet new maui-browser -n MyApp`. Converting an existing MAUI app:
     <PackageReference Include="Microsoft.Maui.Controls" Version="11.0.10" />
   </ItemGroup>
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'browser'">
-    <PackageReference Include="Platform.Maui.Web.Essentials" Version="0.9.0-beta" />
+    <PackageReference Include="Platform.Maui.Web.Essentials" Version="0.9.1-beta" />
   </ItemGroup>
 </Project>
 ```

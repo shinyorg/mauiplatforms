@@ -28,8 +28,8 @@ triggers:
 You are an expert in .NET Hot Reload for apps on shinyorg/mauiplatforms backends.
 
 > **Status:** hot reload support is built into `Platform.Maui.Skia` and `.Impeller` from 0.3.2-beta and
-> `Platform.Maui.Graphics` from 0.2.1-beta. `Platform.Maui.Web` (the DOM backend) gets it in its next release (after
-> `v0.9.0-beta`). With older packages, plain .NET Hot Reload still patches code, but nothing redraws or re-measures, and the macOS hosts' default registrar
+> `Platform.Maui.Graphics` from 0.2.1-beta, and `Platform.Maui.Web` (the DOM backend) from 0.9.1-beta.
+> With older packages, plain .NET Hot Reload still patches code, but nothing redraws or re-measures, and the macOS hosts' default registrar
 > refuses hot reload. Check the installed package version before promising this behavior. Apple TV
 > (`Platform.Maui.TvOS`) isn't covered.
 
