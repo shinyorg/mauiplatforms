@@ -487,8 +487,9 @@ built this way.
 
 ### Shiny controls for Apple TV
 
-[`src/Shiny.Maui.Controls.TvOS`](src/Shiny.Maui.Controls.TvOS) adds controls made for the remote. It isn't on NuGet
-yet; reference the project.
+[`src/Shiny.Maui.Controls.TvOS`](src/Shiny.Maui.Controls.TvOS) adds controls made for the remote. It's on NuGet as
+`Shiny.Maui.Controls.TvOS` (with `Shiny.Maui.Controls.TvOS.TopShelf`), released with the other Shiny control packages
+by `controls-v` tags.
 - **Cards:** TVUIKit cards (posters, lockups, monograms, caption buttons).
 - **Home screen:** shelves and shelf stacks with a hero that follows the focus.
 - **Guides:** a full program guide (EPG) and a mini guide.
