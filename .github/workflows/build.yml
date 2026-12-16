@@ -454,6 +454,11 @@ jobs:
       with:
           dotnet-version: '11.0.x'
 
+    # The backends' interop and platform projects are restored for every target they have (Impeller's interop has an
+    # iOS target), so the drawn packages need the same workloads as the backends' releases.
+    - name: Add .NET Workloads
+      run: dotnet workload install maui macos wasm-tools
+
     - name: Version
       id: version
       run: |
