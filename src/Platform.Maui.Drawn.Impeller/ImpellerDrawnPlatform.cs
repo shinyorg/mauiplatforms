@@ -71,6 +71,8 @@ public sealed class ImpellerDrawnPlatform : IDrawnPlatform, IDrawnHandlerFactory
 	public IDrawnMediaPlatform? Media
 		=> _media ??= IPlatformApplication.Current?.Services.GetService<IImpellerMediaPlatform>() is { } platform ? new ImpellerDrawnMediaPlatform(platform) : null;
 
+	public Automation.IDrawnAutomation? Automation => ImpellerDrawnAutomation.Instance;
+
 	public IElementHandler CreateRendererHandler() => new ImpellerDrawnHandler();
 
 	public IElementHandler CreateDecoratorHandler() => new ImpellerDrawnContentViewHandler();

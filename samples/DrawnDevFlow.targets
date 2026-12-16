@@ -1,0 +1,10 @@
+<Project>
+    <!--
+        MAUI DevFlow on the drawn galleries' Debug app heads: Platform.Maui.Drawn.DevFlow comes in through the Shared
+        project (AddMauiDevFlowAgent in its MauiProgram), and its build targets give each head its DevFlow identity (as
+        the package's buildTransitive targets do for an app that references the package). Not in a browser yet: the
+        agent there needs DevFlow's broker tunnel (dotnet/maui-labs#887).
+    -->
+    <Import Project="$(MSBuildThisFileDirectory)../src/Platform.Maui.Drawn.DevFlow/buildTransitive/Platform.Maui.Drawn.DevFlow.targets"
+            Condition="'$(Configuration)' == 'Debug' and '$(OutputType)' == 'Exe' and '$(TargetFramework)' != '$(WebTargetFramework)'" />
+</Project>

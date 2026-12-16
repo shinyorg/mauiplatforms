@@ -65,6 +65,8 @@
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.SkiaSharp\Platform.Maui.Skia.SkiaSharp.csproj" />
         <!-- The Shiny controls on the drawn controls layer (Shiny.Maui.Controls.Drawn over Platform.Maui.Drawn). -->
         <ProjectReference Include="..\..\..\src\Platform.Maui.Drawn.Skia\Platform.Maui.Drawn.Skia.csproj" />
+        <!-- MAUI DevFlow in Debug builds (AddMauiDevFlowAgent in MauiProgram); see ../../DrawnDevFlow.targets. -->
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Drawn.DevFlow\Platform.Maui.Drawn.DevFlow.csproj" Condition="'$(Configuration)' == 'Debug'" />
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Drawn\Shiny.Maui.Controls.Drawn.csproj" />
         <!-- Registers the Office controls and SKCanvasView itself. -->
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Office.Skia\Shiny.Maui.Controls.Office.Skia.csproj" />

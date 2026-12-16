@@ -60,6 +60,8 @@
         <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics.Maps\Platform.Maui.Graphics.Maps.csproj" />
         <!-- The Shiny controls on the drawn controls layer (Shiny.Maui.Controls.Drawn over Platform.Maui.Drawn). -->
         <ProjectReference Include="..\..\..\src\Platform.Maui.Drawn.Graphics\Platform.Maui.Drawn.Graphics.csproj" />
+        <!-- MAUI DevFlow in Debug builds (AddMauiDevFlowAgent in MauiProgram); see ../../DrawnDevFlow.targets. -->
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Drawn.DevFlow\Platform.Maui.Drawn.DevFlow.csproj" Condition="'$(Configuration)' == 'Debug'" />
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Drawn\Shiny.Maui.Controls.Drawn.csproj" />
         <!-- MediaElement and VideoText: video frames drawn as textures in the scene, players from the host. -->
         <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.MediaElement.Drawn\Shiny.Maui.Controls.MediaElement.Drawn.csproj" />
