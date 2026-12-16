@@ -310,6 +310,16 @@ public sealed class SkiaRoot : SkiaView
 		RequestFrame();
 	}
 
+	/// <summary>
+	/// Drops every node's recorded picture and redraws the whole window: after a hot reload, drawing code may have changed
+	/// without any node invalidating.
+	/// </summary>
+	internal void DropRecordedPictures()
+	{
+		PictureGeneration++;
+		InvalidateVisual();
+	}
+
 	/// <summary>Counts the frames painted: the picture cache's clock.</summary>
 	internal int FrameNumber { get; private set; }
 

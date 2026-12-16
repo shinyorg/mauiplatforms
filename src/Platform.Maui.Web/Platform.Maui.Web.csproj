@@ -39,4 +39,9 @@
          referencing apps and generate MauiWebAssets (the paths of wwwroot/). -->
     <Import Project="buildTransitive\Platform.Maui.Web.targets" />
 
+    <ItemGroup>
+        <!-- .NET Hot Reload's refresh, shared with the drawn backends (Platform/WebHotReload.cs is the handler). -->
+        <Compile Include="..\Shared\HotReload\HotReloadCore.cs" Link="Platform\HotReloadCore.cs" />
+    </ItemGroup>
+
 </Project>

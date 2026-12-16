@@ -42,4 +42,9 @@
         <None Include="buildTransitive\Platform.Maui.Impeller.props" Pack="true" PackagePath="build;buildTransitive" />
     </ItemGroup>
 
+    <ItemGroup>
+        <!-- .NET Hot Reload's refresh, shared by the backends (Platform/XHotReload.cs is the handler). -->
+        <Compile Include="..\Shared\HotReload\HotReloadCore.cs" Link="Platform\HotReloadCore.cs" />
+    </ItemGroup>
+
 </Project>

@@ -30,4 +30,12 @@
          backend's camera adapter reads back. -->
     <SkiaPortablePackage Include="Shiny.Maui.Controls.Analysis.Barcode" />
   </ItemGroup>
+
+  <!--
+    .NET Hot Reload (dotnet watch, or an IDE) in Debug builds: .NET 11's default registrar (trimmable-static) refuses it,
+    so Debug builds use partial-static, the default before .NET 11. Release builds keep the default.
+  -->
+  <PropertyGroup Condition="'$(Configuration)' != 'Release' and '$(Registrar)' == ''">
+    <Registrar>partial-static</Registrar>
+  </PropertyGroup>
 </Project>

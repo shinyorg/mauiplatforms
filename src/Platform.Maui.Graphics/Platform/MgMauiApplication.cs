@@ -27,6 +27,9 @@ public abstract class MgMauiApplication : IPlatformApplication
 
 	public IEnumerable<IWindow> Windows => _windows.Keys;
 
+	/// <summary>The roots of the open windows.</summary>
+	internal IEnumerable<MgRoot> Roots => _windows.Values.Select(entry => entry.Root);
+
 	public IWindow? ActiveWindow => _activeWindow;
 
 	protected abstract MauiApp CreateMauiApp();

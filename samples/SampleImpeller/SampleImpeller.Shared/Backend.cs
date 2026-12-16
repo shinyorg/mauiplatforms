@@ -1,5 +1,5 @@
 global using BackendPopupManager = SampleGallery.Pages.ShinyShellDemo.ImpellerPopupManager;
-
+global using BackendHotReload = Microsoft.Maui.Platform.Impeller.ImpellerHotReload;
 namespace SampleGallery;
 
 /// <summary>

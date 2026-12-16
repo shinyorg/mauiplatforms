@@ -27,6 +27,9 @@ public abstract class ImpellerMauiApplication : IPlatformApplication
 
 	public IEnumerable<IWindow> Windows => _windows.Keys;
 
+	/// <summary>The roots of the open windows.</summary>
+	internal IEnumerable<ImpellerRoot> Roots => _windows.Values.Select(entry => entry.Root);
+
 	public IWindow? ActiveWindow => _activeWindow;
 
 	protected abstract MauiApp CreateMauiApp();

@@ -1403,6 +1403,17 @@ dotnet build samples/SampleSkia/SampleSkia.Android -t:Run
 dotnet publish samples/SampleSkia/SampleSkia.Web -c Release -o artifacts/SampleSkia   # then serve artifacts/SampleSkia/wwwroot
 ```
 
+### Hot reload
+
+`dotnet watch` (or an IDE's hot reload) works on every backend and host, with nothing to set up: edit C# or XAML and
+the running app updates. The backends redraw and re-measure after each change, and the galleries re-create the page
+that's open. It's Debug only, and trimmed Release builds don't contain it. See [docs/hot-reload.md](docs/hot-reload.md).
+
+```bash
+dotnet watch --project samples/SampleSkia/SampleSkia.Web
+dotnet watch --project samples/SampleImpeller/SampleImpeller.MacOS
+```
+
 ## Versions & releases
 
 The tvOS and web packages share one version, set by `NextVersion` in

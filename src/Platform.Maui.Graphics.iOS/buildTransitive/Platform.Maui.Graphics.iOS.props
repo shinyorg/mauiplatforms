@@ -55,4 +55,14 @@
     <MgPortablePackage Include="Shiny.Maui.Controls.Analysis.Barcode" />
     <MgPortablePackage Include="Shiny.Gamepad" />
   </ItemGroup>
+
+  <!--
+    .NET Hot Reload on an iOS device (dotnet watch sets DOTNET_WATCH=1; an IDE session can pass -p:MauiHotReload=true): it
+    needs the partial-static registrar and an untrimmed app. The simulator's Debug defaults already allow it, and other
+    Debug builds keep the defaults (a device build without trimming is larger and slower to deploy).
+  -->
+  <PropertyGroup Condition="'$(Configuration)' != 'Release' and ('$(DOTNET_WATCH)' == '1' or '$(MauiHotReload)' == 'true')">
+    <Registrar Condition="'$(Registrar)' == ''">partial-static</Registrar>
+    <MtouchLink Condition="'$(MtouchLink)' == ''">None</MtouchLink>
+  </PropertyGroup>
 </Project>

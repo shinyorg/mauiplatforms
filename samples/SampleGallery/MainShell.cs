@@ -197,7 +197,21 @@ public class MainShell : FlyoutPage
 		_menu.SelectedItem = Items[0];
 		Detail = Wrap(Items[0].Create());
 		IsPresented = true;
+#if DEBUG
+		// .NET Hot Reload (dotnet watch): the pages are built in code, and constructors don't run again by themselves, so
+		// the page showing is re-created after each update. (Debug only: in Release nothing refers to the handler, and
+		// trimming removes it.)
+		BackendHotReload.Applied += OnHotReloadApplied;
+#endif
 	}
+
+#if DEBUG
+	void OnHotReloadApplied(Type[]? updatedTypes)
+	{
+		if (_current is { } item)
+			Detail = Wrap(item.Create());
+	}
+#endif
 
 	/// <summary>Docks the menu on wide windows and makes it an overlay on narrow ones.</summary>
 	protected override void OnSizeAllocated(double width, double height)
