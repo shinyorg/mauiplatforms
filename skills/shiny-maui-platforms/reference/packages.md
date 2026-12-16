@@ -71,7 +71,7 @@ There is no `Platform.Maui.Graphics.Web.Essentials` or `Platform.Maui.Impeller.W
 every web head uses `Platform.Maui.Web.Essentials` and `UseWebEssentials()`. Never emit `UseMgWebEssentials` or
 `UseImpellerWebEssentials`.
 
-## Drawn layer (`drawn-vX.Y.Z`, not released yet)
+## Drawn layer (`drawn-vX.Y.Z`, latest 0.1.0-beta.1)
 
 | Package | TFM | Registration (namespace) |
 |---|---|---|
@@ -79,9 +79,9 @@ every web head uses `Platform.Maui.Web.Essentials` and `UseWebEssentials()`. Nev
 | `Platform.Maui.Drawn.Skia` | `net11.0` | `UseDrawnSkia()` (`Microsoft.Maui.Platform.Drawn.Skia`) |
 | `Platform.Maui.Drawn.Impeller` | `net11.0` | `UseDrawnImpeller()` (`Microsoft.Maui.Platform.Drawn.Impeller`) |
 | `Platform.Maui.Drawn.Graphics` | `net11.0` | `UseDrawnGraphics()` (`Microsoft.Maui.Platform.Drawn.Graphics`) |
-| `Platform.Maui.Drawn.DevFlow` (coming in the next release) | `net11.0` | `AddMauiDevFlowAgent()` (`Microsoft.Maui.Platform.Drawn.DevFlow`) |
+| `Platform.Maui.Drawn.DevFlow` | `net11.0` | `AddMauiDevFlowAgent()` (`Microsoft.Maui.Platform.Drawn.DevFlow`) |
 
-## Shiny controls for these backends (`controls-vX.Y.Z`, first release 1.0.0-beta.1 pending)
+## Shiny controls for these backends (`controls-vX.Y.Z`, latest 1.0.0-beta.1)
 
 See the `shiny-maui-platform-controls` skill: `Shiny.Maui.Controls.Web`, `.Camera.Web`, `.MediaElement.Web`,
 `.Office.Web`, `.Drawn`, `.Camera.Drawn`, `.MediaElement.Drawn`, `.Office.Skia`, `.TvOS`, `.TvOS.TopShelf`. All

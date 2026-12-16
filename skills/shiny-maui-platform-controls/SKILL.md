@@ -67,9 +67,8 @@ one (or **instead of** it where marked). All registrations are in the `Shiny` na
 | `Shiny.Maui.Controls.TvOS` | Apple TV | `UseShinyTvControls(configureShiny, configure)` | calls `UseShinyControls()` itself |
 | `Shiny.Maui.Controls.TvOS.TopShelf` | tvOS Top Shelf extension | none (model + `ShinyTopShelfProvider`) | |
 
-**Release status:** these ten packages have their own version (`controls-vX.Y.Z` tags); the first release,
-**1.0.0-beta.1, is pending**. Until it's on nuget.org, reference the projects under `src/Shiny.Maui.Controls.*` from a
-clone. They are built against a specific `Shiny.Maui.Controls` version (3.1.1 at the time of writing; see each
+**Release status:** these ten packages have their own version (`controls-vX.Y.Z` tags); the first release
+is 1.0.0-beta.1. They are built against a specific `Shiny.Maui.Controls` version (3.1.1 at the time of writing; see each
 package's dependencies) and some reach internals with `UnsafeAccessor`: **use exactly that Shiny.Maui.Controls
 version**.
 

@@ -160,11 +160,11 @@ Every family has its own version and its own git tag; only tags publish to nuget
 | Family | Packages | Tag | Latest tag at the time of writing |
 |---|---|---|---|
 | Web + tvOS | `Platform.Maui.Web*`, `Platform.Maui.TvOS`, `Platform.Maui.Essentials.TvOS`, `Platform.Maui.Web.Templates`, `Platform.Maui.Web.Sdk` | `vX.Y.Z` | `v0.9.0-beta` |
-| Skia | `Platform.Maui.Skia*` | `skia-vX.Y.Z` | `skia-v0.3.1-beta` |
-| Impeller | `Platform.Maui.Impeller*` | `impeller-vX.Y.Z` | `impeller-v0.3.1-beta` |
-| Maui.Graphics | `Platform.Maui.Graphics*` | `mg-vX.Y.Z` | `mg-v0.2.0-beta` |
-| Drawn layer | `Platform.Maui.Drawn`, `.Skia`, `.Impeller`, `.Graphics` (and `.DevFlow` next) | `drawn-vX.Y.Z` | none yet (first: 0.1.0) |
-| Shiny controls for these backends | the 10 `Shiny.Maui.Controls.*` packages of this repo | `controls-vX.Y.Z` | none yet (first: 1.0.0-beta.1) |
+| Skia | `Platform.Maui.Skia*` | `skia-vX.Y.Z` | `skia-v0.3.2-beta` |
+| Impeller | `Platform.Maui.Impeller*` | `impeller-vX.Y.Z` | `impeller-v0.3.2-beta` |
+| Maui.Graphics | `Platform.Maui.Graphics*` | `mg-vX.Y.Z` | `mg-v0.2.1-beta` |
+| Drawn layer | `Platform.Maui.Drawn`, `.Skia`, `.Impeller`, `.Graphics` `.DevFlow` | `drawn-vX.Y.Z` | `drawn-v0.1.0-beta.1` |
+| Shiny controls for these backends | the 10 `Shiny.Maui.Controls.*` packages of this repo | `controls-vX.Y.Z` | `controls-v1.0.0-beta.1` |
 
 Rules for generated project files:
 - Float on prereleases (`Version="*-*"`) or pin an exact version. Never mix the Skia version into Impeller packages, etc.:
@@ -176,8 +176,8 @@ Rules for generated project files:
 - Each backend assembly (`Platform.Maui.Skia`, `.Impeller`, `.Graphics`, `.Web`) is getting a generated
   `PackageInfo` class (`Id`, `Version`, `Commit`) in its root namespace (`Microsoft.Maui.Platform.Skia.PackageInfo`,
   `Microsoft.Maui.Platform.Impeller.PackageInfo`, `Microsoft.Maui.Platform.MauiGraphics.PackageInfo`,
-  `Microsoft.Maui.Platform.Web.PackageInfo`) to show which build is running. **Coming in the next release**; don't
-  use it against the current NuGet packages.
+  `Microsoft.Maui.Platform.Web.PackageInfo`) to show which build is running. In Skia and Impeller from 0.3.2-beta and
+  Maui.Graphics from 0.2.1-beta; `Platform.Maui.Web` gets it in its next release.
 
 ## Project layout for several hosts
 

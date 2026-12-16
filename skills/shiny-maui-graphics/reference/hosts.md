@@ -1,7 +1,7 @@
 # Maui.Graphics heads per host
 
 Each head references the shared project (omitted below) and calls `ConfigureApp()`. Versions: `*-*` or the latest
-`mg-v` release (for example `0.2.0-beta`).
+`mg-v` release (for example `0.2.1-beta`).
 
 ## macOS
 

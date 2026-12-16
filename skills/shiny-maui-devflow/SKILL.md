@@ -27,9 +27,8 @@ triggers:
 You are an expert in using [MAUI DevFlow](https://github.com/dotnet/maui-labs) (the `maui devflow` CLI and its MCP
 server) with apps on shinyorg/mauiplatforms backends.
 
-> **Status: coming in the next release.** `Platform.Maui.Drawn.DevFlow` ships with the drawn layer (`drawn-vX.Y.Z`
-> tags), which has **no release on nuget.org yet**. Until it does, reference `src/Platform.Maui.Drawn.DevFlow` from a
-> clone that contains it. It depends on DevFlow's preview `Microsoft.Maui.DevFlow.Agent.Core` (0.1.0-preview at the
+> **Status: preview.** `Platform.Maui.Drawn.DevFlow` ships with the drawn layer (`drawn-vX.Y.Z` tags), first released
+> as 0.1.0-beta.1. It depends on DevFlow's preview `Microsoft.Maui.DevFlow.Agent.Core` (0.1.0-preview at the
 > time of writing), so expect changes.
 
 ## When to Use This Skill

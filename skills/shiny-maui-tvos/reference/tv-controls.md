@@ -1,8 +1,7 @@
 # Shiny.Maui.Controls.TvOS
 
 Remote-first controls for `Platform.Maui.TvOS`. Package `Shiny.Maui.Controls.TvOS` (`net11.0-tvos`), released with the
-repo's other `Shiny.Maui.Controls.*` packages by `controls-vX.Y.Z` tags; the first release (1.0.0-beta.1) is pending,
-so until it's on nuget.org reference `src/Shiny.Maui.Controls.TvOS/Shiny.Maui.Controls.TvOS.csproj` from a clone.
+repo's other `Shiny.Maui.Controls.*` packages by `controls-vX.Y.Z` tags; the first release is 1.0.0-beta.1.
 Controls live in `Shiny.Maui.Controls.TvOS`; the registration is in `Shiny`.
 
 ```csharp

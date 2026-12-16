@@ -57,8 +57,7 @@ Impeller, Maui.Graphics) and, for `DrawnView`, stock .NET MAUI too. All drawing 
 | `Platform.Maui.Drawn.Impeller` | `net11.0` | `UseDrawnImpeller()` (`Microsoft.Maui.Platform.Drawn.Impeller`) |
 | `Platform.Maui.Drawn.Graphics` | `net11.0` | `UseDrawnGraphics()` (`Microsoft.Maui.Platform.Drawn.Graphics`) |
 
-**Release status:** own family (`drawn-vX.Y.Z` tags, first version 0.1.0). **Not on nuget.org yet**: until the first
-`drawn-v` tag, reference the projects from a clone of the repository (`src/Platform.Maui.Drawn*`). Each adapter
+**Release status:** own family (`drawn-vX.Y.Z` tags, first release 0.1.0-beta.1). Each adapter
 depends on its backend's newest released version.
 
 ## Setup
