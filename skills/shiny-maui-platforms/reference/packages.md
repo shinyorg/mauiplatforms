@@ -68,8 +68,8 @@ registration methods live in.
 | `Platform.Maui.Graphics.Maps` | `net11.0` | | `UseMauiMapsMg()` (`Microsoft.Maui.Platform.MauiGraphics.Maps`) |
 
 There is no `Platform.Maui.Graphics.Web.Essentials` or `Platform.Maui.Impeller.Web.Essentials` package any more:
-every web head uses `Platform.Maui.Web.Essentials` and `UseWebEssentials()`. Older docs that name the per-backend web
-Essentials packages (`UseMgWebEssentials`, `UseImpellerWebEssentials`) are out of date.
+every web head uses `Platform.Maui.Web.Essentials` and `UseWebEssentials()`. Never emit `UseMgWebEssentials` or
+`UseImpellerWebEssentials`.
 
 ## Drawn layer (`drawn-vX.Y.Z`, not released yet)
 
