@@ -24,7 +24,7 @@ public class SkiaShellView : SkiaView
 	}
 
 	public SkiaView Main { get; } = new() { ClipsToBounds = true };
-	public SkiaView PageHost { get; } = new() { ClipsToBounds = true };
+	public SkiaPageHost PageHost { get; } = new();
 	public SkiaNavigationBar Bar { get; } = new();
 	public SkiaTabBar TopTabs { get; } = new() { Placement = SkiaTabBarPlacement.Top, IsVisible = false };
 	public SkiaTabBar BottomTabs { get; } = new() { Placement = SkiaTabBarPlacement.Bottom, IsVisible = false };
@@ -357,6 +357,8 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 	Page? _page;
 	SkiaView? _pageNode;
 	ShellSection? _section;
+	int _depth;
+	bool _navigationAnimated = true;
 	(View? View, SkiaView? Node) _header;
 	(View? View, SkiaView? Node) _footer;
 	(View? View, SkiaView? Node) _flyoutContent;
@@ -405,6 +407,7 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 		Controller.FlyoutItemsChanged -= OnStructureChanged;
 		Controller.StructureChanged -= OnStructureChanged;
 		ObserveSection(null);
+		platformView.PageHost.Finish();
 		ObserveChrome();
 		ObserveTabs([]);
 		ObserveFlyoutIcons([]);
@@ -419,7 +422,11 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 
 	void OnStructureChanged(object? sender, EventArgs e) => Refresh();
 
-	void OnSectionNavigationRequested(object? sender, NavigationRequestedEventArgs e) => Refresh();
+	void OnSectionNavigationRequested(object? sender, NavigationRequestedEventArgs e)
+	{
+		_navigationAnimated = e.Animated;
+		Refresh();
+	}
 
 	void OnSectionPropertyChanged(object? sender, PropertyChangedEventArgs e)
 	{
@@ -582,24 +589,26 @@ public class ShellHandler : SkiaViewHandler<Shell, SkiaShellView>
 			return;
 		var item = shell.CurrentItem;
 		var section = item?.CurrentItem;
+		var sameSection = _section == section;
 		ObserveSection(section);
 
 		var page = section is null ? null
 			: section.Stack.Count > 1 ? section.Stack[^1]
 			: (section.CurrentItem as IShellContentController)?.GetOrCreateContent();
 
+		var depth = section?.Stack.Count ?? 0;
 		if (page != _page)
 		{
-			if (_pageNode is not null)
-				PlatformView.PageHost.Remove(_pageNode);
-			var animate = _page is not null;
+			// Within a section the stack pushes or pops; a tab or flyout item switch fades.
+			var transition = !sameSection || depth == _depth ? SkiaPageTransition.Fade
+				: !_navigationAnimated ? SkiaPageTransition.None
+				: depth > _depth ? SkiaPageTransition.Push : SkiaPageTransition.Pop;
 			_page = page;
 			_pageNode = page is null ? null : ToPlatform(page);
-			if (_pageNode is not null)
-				PlatformView.PageHost.Add(_pageNode);
-			if (animate && _pageNode is not null)
-				SkiaTransitions.FadeIn(PlatformView.PageHost, 120);
+			PlatformView.PageHost.Present(_pageNode, transition);
+			_navigationAnimated = true;
 		}
+		_depth = depth;
 
 		ObserveChrome(page, section?.CurrentItem, section, item);
 		UpdateChrome();

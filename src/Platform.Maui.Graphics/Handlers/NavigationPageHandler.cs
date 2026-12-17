@@ -15,8 +15,8 @@ public class MgNavigationView : MgView
 		Add(Bar);
 	}
 
-	/// <summary>Holds the current page; it slides in on a push.</summary>
-	public MgView PageHost { get; } = new() { ClipsToBounds = true };
+	/// <summary>Holds the current page; pushes and pops animate in it.</summary>
+	public MgPageHost PageHost { get; } = new();
 
 	public MgNavigationBar Bar { get; } = new();
 
@@ -64,6 +64,7 @@ public class NavigationPageHandler : MgViewHandler<IStackNavigationView, MgNavig
 	{
 		platformView.Bar.Leading.Clicked -= OnLeading;
 		platformView.KeyDown -= OnKeyDown;
+		platformView.PageHost.Finish();
 		Watch(null);
 		base.DisconnectHandler(platformView);
 	}
@@ -139,15 +140,10 @@ public class NavigationPageHandler : MgViewHandler<IStackNavigationView, MgNavig
 		if (top != handler._current)
 		{
 			var pushing = stack.Count > handler._depth;
-			var animate = request.Animated && handler._current is not null && !MgAccessibilitySettings.ReduceMotion;
-			if (handler._currentNode is not null)
-				handler.PlatformView.PageHost.Remove(handler._currentNode);
 			handler._current = top;
 			handler._currentNode = top is null ? null : handler.ToPlatform(top);
-			if (handler._currentNode is { } node)
-				handler.PlatformView.PageHost.Add(node);
-			if (animate && handler._currentNode is not null)
-				MgTransitions.SlideIn(handler.PlatformView.PageHost, fromEnd: pushing);
+			handler.PlatformView.PageHost.Present(handler._currentNode,
+				!request.Animated ? MgPageTransition.None : pushing ? MgPageTransition.Push : MgPageTransition.Pop);
 		}
 		handler._depth = stack.Count;
 

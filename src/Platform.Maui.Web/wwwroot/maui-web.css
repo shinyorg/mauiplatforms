@@ -209,7 +209,10 @@ html, body {
 /* SwipeView: the content's surface slides aside to reveal the swipe items behind it. Dragging the
    surface must not select its text; editable controls inside it stay selectable, and so does
    everything outside it. */
-.maui-swipe-view { overflow: hidden; isolation: isolate; }
+/* The items show only in the strip the surface has moved away from, so they are uncovered as it slides even when
+   the content has no background: their clip follows --maui-swipe-offset, which eases with the surface. */
+@property --maui-swipe-offset { syntax: '<length>'; inherits: true; initial-value: 0px; }
+.maui-swipe-view { overflow: hidden; isolation: isolate; transition: --maui-swipe-offset 0.22s ease-out; }
 .maui-swipe-surface {
     position: absolute;
     inset: 0;
@@ -220,8 +223,12 @@ html, body {
     -webkit-touch-callout: none;
 }
 .maui-swipe-surface :is(input, textarea, [contenteditable]:not([contenteditable="false"])) { user-select: text; -webkit-user-select: text; }
-.maui-swipe-view.maui-swiping > .maui-swipe-surface { transition: none; }
+.maui-swipe-view.maui-swiping, .maui-swipe-view.maui-swiping > .maui-swipe-surface { transition: none; }
 .maui-swipe-items { position: absolute; inset: 0; }
+.maui-swipe-items[data-side="left"] { clip-path: inset(0 calc(100% - var(--maui-swipe-offset)) 0 0); }
+.maui-swipe-items[data-side="right"] { clip-path: inset(0 0 0 calc(100% + var(--maui-swipe-offset))); }
+.maui-swipe-items[data-side="top"] { clip-path: inset(0 0 calc(100% - var(--maui-swipe-offset)) 0); }
+.maui-swipe-items[data-side="bottom"] { clip-path: inset(calc(100% + var(--maui-swipe-offset)) 0 0 0); }
 .maui-swipe-item {
     position: absolute;
     left: 0;
@@ -248,7 +255,7 @@ html, body {
 .maui-swipe-item:active:not(:disabled) { filter: brightness(0.92); }
 .maui-swipe-item:disabled { opacity: 0.5; cursor: default; }
 .maui-swipe-item:focus-visible { outline: 2px solid var(--maui-fg); outline-offset: -3px; }
-@media (prefers-reduced-motion: reduce) { .maui-swipe-surface { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .maui-swipe-view, .maui-swipe-surface { transition: none; } }
 
 /* Text */
 .maui-label {

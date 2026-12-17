@@ -23,7 +23,7 @@ public class MgShellView : MgView
 	}
 
 	public MgView Main { get; } = new() { ClipsToBounds = true };
-	public MgView PageHost { get; } = new() { ClipsToBounds = true };
+	public MgPageHost PageHost { get; } = new();
 	public MgNavigationBar Bar { get; } = new();
 	public MgTabBar TopTabs { get; } = new() { Placement = MgTabBarPlacement.Top, IsVisible = false };
 	public MgTabBar BottomTabs { get; } = new() { Placement = MgTabBarPlacement.Bottom, IsVisible = false };
@@ -353,6 +353,8 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 	Page? _page;
 	MgView? _pageNode;
 	ShellSection? _section;
+	int _depth;
+	bool _navigationAnimated = true;
 	(View? View, MgView? Node) _header;
 	(View? View, MgView? Node) _footer;
 	(View? View, MgView? Node) _flyoutContent;
@@ -401,6 +403,7 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 		Controller.FlyoutItemsChanged -= OnStructureChanged;
 		Controller.StructureChanged -= OnStructureChanged;
 		ObserveSection(null);
+		platformView.PageHost.Finish();
 		ObserveChrome();
 		ObserveTabs([]);
 		foreach (var entry in _flyoutItemViews.Values.ToList())
@@ -413,7 +416,11 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 
 	void OnStructureChanged(object? sender, EventArgs e) => Refresh();
 
-	void OnSectionNavigationRequested(object? sender, NavigationRequestedEventArgs e) => Refresh();
+	void OnSectionNavigationRequested(object? sender, NavigationRequestedEventArgs e)
+	{
+		_navigationAnimated = e.Animated;
+		Refresh();
+	}
 
 	void OnSectionPropertyChanged(object? sender, PropertyChangedEventArgs e)
 	{
@@ -576,24 +583,26 @@ public class ShellHandler : MgViewHandler<Shell, MgShellView>
 			return;
 		var item = shell.CurrentItem;
 		var section = item?.CurrentItem;
+		var sameSection = _section == section;
 		ObserveSection(section);
 
 		var page = section is null ? null
 			: section.Stack.Count > 1 ? section.Stack[^1]
 			: (section.CurrentItem as IShellContentController)?.GetOrCreateContent();
 
+		var depth = section?.Stack.Count ?? 0;
 		if (page != _page)
 		{
-			if (_pageNode is not null)
-				PlatformView.PageHost.Remove(_pageNode);
-			var animate = _page is not null;
+			// Within a section the stack pushes or pops; a tab or flyout item switch fades.
+			var transition = !sameSection || depth == _depth ? MgPageTransition.Fade
+				: !_navigationAnimated ? MgPageTransition.None
+				: depth > _depth ? MgPageTransition.Push : MgPageTransition.Pop;
 			_page = page;
 			_pageNode = page is null ? null : ToPlatform(page);
-			if (_pageNode is not null)
-				PlatformView.PageHost.Add(_pageNode);
-			if (animate && _pageNode is not null)
-				MgTransitions.FadeIn(PlatformView.PageHost, 120);
+			PlatformView.PageHost.Present(_pageNode, transition);
+			_navigationAnimated = true;
 		}
+		_depth = depth;
 
 		ObserveChrome(page, section?.CurrentItem, section, item);
 		UpdateChrome();

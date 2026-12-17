@@ -383,6 +383,8 @@ public class SwipeViewHandler : WebElementHandler<ISwipeView, WebElement>
 		_offset = offset;
 		_surface.SetStyle("transform", offset == 0 ? null
 			: _horizontal ? $"translate3d({WebCss.Px(offset)}, 0, 0)" : $"translate3d(0, {WebCss.Px(offset)}, 0)");
+		// The items' clip (maui-web.css) eases with the surface: they are uncovered, not shown whole.
+		PlatformView.SetStyle("--maui-swipe-offset", WebCss.Px(offset));
 		PlatformView.SetAttribute("data-swipe-open", offset == 0 ? null : "true");
 		if (offset != 0)
 			_panel?.Element.RemoveClass("maui-hidden");
@@ -427,6 +429,13 @@ public class SwipeViewHandler : WebElementHandler<ISwipeView, WebElement>
 	SwipePanel BuildPanel(OpenSwipeItem side, ISwipeItems items, List<ISwipeItem> visible)
 	{
 		var element = new WebElement("div", "maui-swipe-items");
+		element.SetAttribute("data-side", side switch
+		{
+			OpenSwipeItem.LeftItems => "left",
+			OpenSwipeItem.RightItems => "right",
+			OpenSwipeItem.TopItems => "top",
+			_ => "bottom",
+		});
 		PlatformView.Insert(0, element);
 		var panel = new SwipePanel(side, items, element);
 

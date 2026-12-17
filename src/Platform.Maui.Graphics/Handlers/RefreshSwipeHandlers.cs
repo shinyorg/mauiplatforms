@@ -12,9 +12,13 @@ public class MgRefreshView : MgView
 {
 	const double Threshold = 72;
 	const double MaxPull = 110;
+	/// <summary>How far the content stays down while it refreshes: the spinner sits in the gap above it.</summary>
+	const double RefreshingOffset = 64;
 	Point _start;
 	bool _pulling;
 	double _pull;
+	double _offset;
+	int _settle;
 	bool _isRefreshing;
 	double _angle;
 	TimeSpan _last = TimeSpan.MinValue;
@@ -22,7 +26,11 @@ public class MgRefreshView : MgView
 	public MgRefreshView()
 	{
 		ClipsToBounds = true;
+		Add(ContentHost);
 	}
+
+	/// <summary>Holds the content: it moves down with the pull, as on the native platforms.</summary>
+	public MgView ContentHost { get; } = new();
 
 	public event EventHandler? RefreshRequested;
 
@@ -36,11 +44,50 @@ public class MgRefreshView : MgView
 			if (_isRefreshing == value)
 				return;
 			_isRefreshing = value;
-			_pull = value ? Threshold : 0;
+			_pull = 0;
 			_last = TimeSpan.MinValue;
 			if (value)
 				RequestAnimationFrame(Spin);
+			SettleTo(value ? RefreshingOffset : 0);
 			Invalidate();
+		}
+	}
+
+	/// <summary>How far the content is pushed down.</summary>
+	double Offset
+	{
+		get => _offset;
+		set
+		{
+			_offset = value;
+			ContentHost.TranslationY = value;
+			Invalidate();
+		}
+	}
+
+	/// <summary>Eases the content to <paramref name="target"/>: back up when a pull falls short or a refresh ends.</summary>
+	void SettleTo(double target)
+	{
+		var generation = ++_settle;
+		if (Root is null || MgAccessibilitySettings.ReduceMotion || _offset == target)
+		{
+			Offset = target;
+			return;
+		}
+		var from = _offset;
+		var start = TimeSpan.MinValue;
+		RequestAnimationFrame(Step);
+
+		void Step(TimeSpan now)
+		{
+			if (generation != _settle)
+				return;
+			if (start == TimeSpan.MinValue)
+				start = now;
+			var t = Math.Clamp((now - start).TotalMilliseconds / 240, 0, 1);
+			Offset = from + (target - from) * (1 - Math.Pow(1 - t, 3));
+			if (t < 1)
+				RequestAnimationFrame(Step);
 		}
 	}
 
@@ -93,7 +140,8 @@ public class MgRefreshView : MgView
 			return;
 		var dy = Math.Max(0, e.WindowPosition.Y - _start.Y);
 		_pull = Math.Min(MaxPull, dy * 0.6);
-		Invalidate();
+		_settle++;
+		Offset = _pull;
 	}
 
 	protected override void OnPointerReleased(MgPointerEventArgs e) => EndPull();
@@ -113,19 +161,20 @@ public class MgRefreshView : MgView
 		else
 		{
 			_pull = 0;
-			Invalidate();
+			SettleTo(0);
 		}
 	}
 
-	// The pull indicator (a 20-unit circle with its shadow) hangs above the top edge while it slides in.
-	protected override Rect PaintBounds => _pull > 0 || _isRefreshing ? new Rect(-PaintMargin, -64, Width + PaintMargin * 2, Height + 64 + PaintMargin) : base.PaintBounds;
-
+	// The pull indicator (a 20-unit circle with its shadow) is centered in the gap above the content and is revealed
+	// with it: clipped to the gap, so it emerges from the top edge as the content comes down.
 	protected override void OnDrawOverlay(MgCanvas canvas)
 	{
-		if (_pull <= 0 && !_isRefreshing)
+		if (_offset <= 0)
 			return;
+		var save = canvas.Save();
+		canvas.ClipRect(new Rect(0, 0, Width, _offset).ToRenderRect());
 		var theme = MgTheme.Current;
-		var y = (float)Math.Min(_pull, Threshold) - 24;
+		var y = (float)(_offset / 2);
 		var center = new RenderPoint((float)Width / 2, y);
 		var paint = new RenderPaint { IsAntialias = true, Color = theme.Surface, ImageFilter = RenderImageFilter.CreateDropShadow(0, 2, 4, 4, new RenderColor(0, 0, 0, 0x40)) };
 		canvas.DrawCircle(center, 20, paint);
@@ -134,11 +183,12 @@ public class MgRefreshView : MgView
 		paint.StrokeWidth = 3;
 		paint.StrokeCap = RenderStrokeCap.Round;
 		paint.Color = RefreshColor?.ToRender() ?? theme.Primary;
-		var progress = _isRefreshing ? 0.75 : Math.Min(1, _pull / Threshold) * 0.8;
-		var start = _isRefreshing ? (float)_angle : (float)(_pull * 3);
+		var progress = _isRefreshing ? 0.75 : Math.Min(1, _offset / Threshold) * 0.8;
+		var start = _isRefreshing ? (float)_angle : (float)(_offset * 3);
 		var arc = new RenderPath();
 		arc.AddArc(RenderRect.Create(center.X - 10, center.Y - 10, 20, 20), start, (float)(progress * 360));
 		canvas.DrawPath(arc, paint);
+		canvas.RestoreToCount(save);
 	}
 }
 
@@ -187,6 +237,7 @@ public class RefreshViewHandler : MgViewHandler<IRefreshView, MgRefreshView>
 	public override void PlatformArrange(Rect frame)
 	{
 		base.PlatformArrange(frame);
+		PlatformView.ContentHost.Frame = new Rect(0, 0, frame.Width, frame.Height);
 		VirtualView.Content?.Arrange(new Rect(0, 0, frame.Width, frame.Height));
 	}
 
@@ -196,10 +247,10 @@ public class RefreshViewHandler : MgViewHandler<IRefreshView, MgRefreshView>
 		if (handler._content == content)
 			return;
 		if (handler._content is not null)
-			handler.PlatformView.Remove(handler._content);
+			handler.PlatformView.ContentHost.Remove(handler._content);
 		handler._content = content;
 		if (content is not null)
-			handler.PlatformView.Insert(0, content);
+			handler.PlatformView.ContentHost.Add(content);
 		handler.PlatformView.InvalidateLayout();
 	}
 }
@@ -233,11 +284,13 @@ public class MgSwipeView : MgView
 	public MgSwipeView()
 	{
 		ClipsToBounds = true;
+		ItemsLayer = new RevealedItemsLayer(this);
 		Add(ItemsLayer);
 		Add(ContentHost);
 	}
 
-	public MgView ItemsLayer { get; } = new();
+	/// <summary>Holds custom SwipeItemViews; they show only in the revealed strip, like the drawn items.</summary>
+	public MgView ItemsLayer { get; }
 	public MgView ContentHost { get; } = new();
 
 	public IReadOnlyList<Item> LeftItems { get; set; } = [];
@@ -252,7 +305,7 @@ public class MgSwipeView : MgView
 	public double Offset
 	{
 		get => _offset;
-		private set
+		internal set
 		{
 			_offset = value;
 			ContentHost.TranslationX = value;
@@ -408,6 +461,21 @@ public class MgSwipeView : MgView
 
 	protected override bool HitTestSelf(Point point) => _offset != 0;
 
+	/// <summary>
+	/// The strip the content has moved away from: the items show only there, so they are uncovered as the content
+	/// slides, even when the content has no background of its own.
+	/// </summary>
+	Rect RevealedBounds => _offset > 0 ? new Rect(0, 0, Math.Min(_offset, Width), Height)
+		: _offset < 0 ? new Rect(Math.Max(0, Width + _offset), 0, Math.Min(-_offset, Width), Height)
+		: Rect.Zero;
+
+	sealed class RevealedItemsLayer(MgSwipeView owner) : MgView
+	{
+		protected override void ClipChildren(MgCanvas canvas) => canvas.ClipRect(owner.RevealedBounds.ToRenderRect());
+
+		protected override Rect? ChildClipBounds => owner.RevealedBounds;
+	}
+
 	/// <summary>The revealed items' rectangles, left items from the left edge, right items from the right edge.</summary>
 	IEnumerable<(Item Item, Rect Bounds)> Layout()
 	{
@@ -465,6 +533,8 @@ public class MgSwipeView : MgView
 			return;
 		var theme = MgTheme.Current;
 		var paint = new RenderPaint { IsAntialias = true };
+		var save = canvas.Save();
+		canvas.ClipRect(RevealedBounds.ToRenderRect());
 		foreach (var (item, bounds) in Layout().Where(l => l.Item.Custom is null))
 		{
 			paint.Color = item.Background?.ToRender() ?? theme.Primary;
@@ -482,6 +552,7 @@ public class MgSwipeView : MgView
 			}
 			text.Draw(canvas, (float)bounds.X + 4, (float)y, (float)bounds.Width - 8);
 		}
+		canvas.RestoreToCount(save);
 		ArrangeCustomItems();
 	}
 }

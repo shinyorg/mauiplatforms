@@ -55,6 +55,23 @@ test.describe('SwipeView', () => {
     await expect(app.label('SwipeEnded: Left, open: True')).toBeVisible();
   });
 
+  test('the items are uncovered as the content slides, not shown whole', async ({ app, page }) => {
+    // The card's content has no background: only the strip the surface has left may show the items.
+    const box = (await card.boundingBox())!;
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 40, y, { steps: 8 });
+    await expect.poll(async () => (await offset(card)).x).toBeLessThan(-20);
+    const hits = await page.evaluate(([right, mid]) => ({
+      revealed: !!document.elementFromPoint(right - 5, mid)?.closest('.maui-swipe-items'),
+      covered: !!document.elementFromPoint(right - 120, mid)?.closest('.maui-swipe-items'),
+    }), [box.x + box.width, y]);
+    await page.mouse.up();
+    expect(hits.revealed).toBe(true);
+    expect(hits.covered).toBe(false);
+  });
+
   test('invoking an item runs its command and closes the view', async ({ app, page }) => {
     await drag(page, card, -220, 0);
     await settle(app, card);
