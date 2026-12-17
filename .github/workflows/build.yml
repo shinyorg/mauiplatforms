@@ -40,6 +40,11 @@ on:
     branches:
     - 'v*'
 
+# The workload set, pinned to the Apple SDKs the selected Xcode builds with (the Select Xcode steps): 11.0.101.2 brought
+# the 27.3 SDKs, which refuse to build apps with Xcode 27.2. Move both together.
+env:
+  WORKLOAD_VERSION: 11.0.101.1
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   # Only superseded pull request runs are cancelled; a publishing run is never cut off midway.
@@ -71,7 +76,7 @@ jobs:
           dotnet-version: '11.0.x'
 
     - name: Add .NET Workloads
-      run: dotnet workload install maui tvos wasm-tools
+      run: dotnet workload install maui tvos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
 
     - name: Version
       id: version
@@ -238,7 +243,7 @@ jobs:
           java-version: '21'
 
     - name: Add .NET Workloads
-      run: dotnet workload install maui macos wasm-tools
+      run: dotnet workload install maui macos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
 
     - name: Android SDK
       run: dotnet build src/Platform.Maui.Skia.Android/Platform.Maui.Skia.Android.csproj -t:InstallAndroidDependencies -p:AcceptAndroidSDKLicenses=True -p:GeneratePackageOnBuild=false
@@ -309,7 +314,7 @@ jobs:
           java-version: '21'
 
     - name: Add .NET Workloads
-      run: dotnet workload install maui macos wasm-tools
+      run: dotnet workload install maui macos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
 
     - name: Android SDK
       run: dotnet build src/Platform.Maui.Graphics.Android/Platform.Maui.Graphics.Android.csproj -t:InstallAndroidDependencies -p:AcceptAndroidSDKLicenses=True -p:GeneratePackageOnBuild=false
@@ -382,7 +387,7 @@ jobs:
         java-version: '21'
 
     - name: Add .NET Workloads
-      run: dotnet workload install maui macos wasm-tools
+      run: dotnet workload install maui macos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
 
     - name: Android SDK
       run: dotnet build src/Platform.Maui.Impeller.Android/Platform.Maui.Impeller.Android.csproj -t:InstallAndroidDependencies -p:AcceptAndroidSDKLicenses=True -p:GeneratePackageOnBuild=false
@@ -460,7 +465,7 @@ jobs:
     # The backends' interop and platform projects are restored for every target they have (Impeller's interop has an
     # iOS target), so the drawn packages need the same workloads as the backends' releases.
     - name: Add .NET Workloads
-      run: dotnet workload install maui macos wasm-tools
+      run: dotnet workload install maui macos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
 
     - name: Version
       id: version
@@ -529,7 +534,7 @@ jobs:
     # The backends' interop and platform projects are restored for every target they have, as in drawn-release;
     # Platform.Maui.Themes itself has a browser target.
     - name: Add .NET Workloads
-      run: dotnet workload install maui macos wasm-tools
+      run: dotnet workload install maui macos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
 
     - name: Version
       id: version
@@ -603,7 +608,7 @@ jobs:
           dotnet-version: '11.0.x'
 
     - name: Add .NET Workloads
-      run: dotnet workload install maui tvos wasm-tools
+      run: dotnet workload install maui tvos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
 
     - name: Version
       id: version
