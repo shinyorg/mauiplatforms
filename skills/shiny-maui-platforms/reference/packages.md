@@ -14,7 +14,7 @@ registration methods live in.
 | `Platform.Maui.Web.SkiaSharp` | `net11.0-browser` | SkiaSharp's `SKCanvasView` on the DOM backend | `UseSkiaSharpWeb()` instead of `UseSkiaSharp()` (`Microsoft.Maui.Platform.Web.Hosting`) |
 | `Platform.Maui.Web.Maps` | `net11.0-browser` | MAUI `Map` with Leaflet + OpenStreetMap | `UseMauiMapsWeb()` instead of `UseMauiMaps()` (`Microsoft.Maui.Platform.Web.Hosting`) |
 | `Platform.Maui.TvOS` | `net11.0-tvos` | Apple TV backend | `UseTvOSMauiApp<App>()` (`Microsoft.Maui.Platform.TvOS.Hosting`); app delegate `TvOSMauiApplication` |
-| `Platform.Maui.Essentials.TvOS` | `net11.0-tvos` | tvOS Essentials | `Microsoft.Maui.Essentials.TvOS.EssentialsExtensions.UseTvOSEssentials()` (static, before `CreateBuilder`) |
+| `Platform.Maui.Essentials.TvOS` | `net11.0-tvos` | tvOS Essentials | `builder.UseTvOSEssentials()` (`using Microsoft.Maui.Essentials.TvOS;`) |
 
 ## Skia family (`skia-vX.Y.Z`)
 

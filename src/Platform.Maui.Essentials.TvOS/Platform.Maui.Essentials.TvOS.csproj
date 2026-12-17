@@ -9,6 +9,8 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Maui.Essentials" Version="$(MauiVersion)"/>
+        <!-- MauiAppBuilder and ConfigureEssentials, which copies the registered implementations into the facades -->
+        <PackageReference Include="Microsoft.Maui.Core" Version="$(MauiVersion)"/>
     </ItemGroup>
 
 </Project>

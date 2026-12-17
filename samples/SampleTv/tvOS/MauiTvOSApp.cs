@@ -12,10 +12,9 @@ public class MauiTvOSApp : TvOSMauiApplication
 {
     protected override MauiApp CreateMauiApp()
     {
-        Microsoft.Maui.Essentials.TvOS.EssentialsExtensions.UseTvOSEssentials();
-
         var builder = MauiApp.CreateBuilder();
         builder.UseTvOSMauiApp<App>();
+        builder.UseTvOSEssentials();
         builder.UseShinyTvControls();
 
         builder.ConfigureLifecycleEvents(events =>

@@ -1,7 +1,9 @@
-using System.Reflection;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Maui.ApplicationModel;
-using Microsoft.Maui.Devices;
 using Microsoft.Maui.ApplicationModel.DataTransfer;
+using Microsoft.Maui.Devices;
+using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Media;
 using Microsoft.Maui.Networking;
 using Microsoft.Maui.Storage;
@@ -10,22 +12,24 @@ namespace Microsoft.Maui.Essentials.TvOS;
 
 public static class EssentialsExtensions
 {
-    public static void UseTvOSEssentials()
+    /// <summary>
+    /// The tvOS implementations of MAUI Essentials. They're registered with the app's services, and MAUI's Essentials
+    /// initializer (<see cref="EssentialsExtensions.ConfigureEssentials"/>) copies them into the static facades
+    /// (<c>AppInfo.Current</c>, <c>Preferences.Default</c>, ...) when the app is built, so read those facades only after
+    /// <c>Build()</c>. No reflection, so it's NativeAOT and trimming safe. An implementation the app registers first wins.
+    /// </summary>
+    public static MauiAppBuilder UseTvOSEssentials(this MauiAppBuilder builder)
     {
-        SetStaticField(typeof(AppInfo), "currentImplementation", new AppInfoImplementation());
-        SetStaticField(typeof(DeviceInfo), "currentImplementation", new DeviceInfoImplementation());
-        SetStaticField(typeof(Connectivity), "currentImplementation", new ConnectivityImplementation());
-        SetStaticField(typeof(DeviceDisplay), "currentImplementation", new DeviceDisplayImplementation());
-        SetStaticField(typeof(FileSystem), "currentImplementation", new FileSystemImplementation());
-        SetStaticField(typeof(Preferences), "defaultImplementation", new PreferencesImplementation());
-        SetStaticField(typeof(SecureStorage), "defaultImplementation", new SecureStorageImplementation());
-        SetStaticField(typeof(TextToSpeech), "defaultImplementation", new TextToSpeechImplementation());
-        SetStaticField(typeof(Clipboard), "defaultImplementation", new ClipboardImplementation());
-    }
-
-    static void SetStaticField(Type type, string fieldName, object value)
-    {
-        var field = type.GetField(fieldName, BindingFlags.Static | BindingFlags.NonPublic);
-        field?.SetValue(null, value);
+        builder.Services.TryAddSingleton<IAppInfo, AppInfoImplementation>();
+        builder.Services.TryAddSingleton<IDeviceInfo, DeviceInfoImplementation>();
+        builder.Services.TryAddSingleton<IConnectivity, ConnectivityImplementation>();
+        builder.Services.TryAddSingleton<IDeviceDisplay, DeviceDisplayImplementation>();
+        builder.Services.TryAddSingleton<IFileSystem, FileSystemImplementation>();
+        builder.Services.TryAddSingleton<IPreferences, PreferencesImplementation>();
+        builder.Services.TryAddSingleton<ISecureStorage, SecureStorageImplementation>();
+        builder.Services.TryAddSingleton<ITextToSpeech, TextToSpeechImplementation>();
+        builder.Services.TryAddSingleton<IClipboard, ClipboardImplementation>();
+        builder.ConfigureEssentials();
+        return builder;
     }
 }
