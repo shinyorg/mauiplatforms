@@ -6,11 +6,12 @@ public class App : Application
 {
 	public App()
 	{
-		Resources = Theme.CreateResources();
+		Resources = new ResourceDictionary();
 		// UXDivers Popups' theme and styles: the Shiny Shell demo's UXDivers dialogs are built from them.
 		Resources.MergedDictionaries.Add(new UXDivers.Popups.Maui.Controls.DarkTheme());
 		Resources.MergedDictionaries.Add(new UXDivers.Popups.Maui.Controls.PopupStyles());
-		Theme.Apply(Resources, RequestedTheme);
+		// The gallery's own styles, or the Platform.Maui.Themes theme picked last time; then the color tokens.
+		GalleryThemes.Initialize(this);
 		RequestedThemeChanged += (_, e) => Theme.Apply(Resources, e.RequestedTheme);
 	}
 

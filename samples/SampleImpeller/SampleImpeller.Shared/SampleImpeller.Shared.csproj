@@ -60,6 +60,8 @@
         <ProjectReference Include="..\..\..\src\Platform.Maui.Impeller\Platform.Maui.Impeller.csproj" />
         <!-- MAUI's Map, drawn from OpenStreetMap / Esri tiles. -->
         <ProjectReference Include="..\..\..\src\Platform.Maui.Impeller.Maps\Platform.Maui.Impeller.Maps.csproj" />
+        <!-- Platform.Maui.Themes: the Themes page and the menu's theme picker. -->
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Themes.Impeller\Platform.Maui.Themes.Impeller.csproj" />
         <!-- The Shiny controls on the drawn controls layer (Shiny.Maui.Controls.Drawn over Platform.Maui.Drawn). -->
         <ProjectReference Include="..\..\..\src\Platform.Maui.Drawn.Impeller\Platform.Maui.Drawn.Impeller.csproj" />
         <!-- MAUI DevFlow in Debug builds (AddMauiDevFlowAgent in MauiProgram); see ../../DrawnDevFlow.targets. -->

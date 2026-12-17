@@ -16,6 +16,13 @@
         <Project Path="samples/SampleImpeller/SampleImpeller.Web/SampleImpeller.Web.csproj"/>
         <Project Path="samples/SampleImpeller/ImpellerSmoke.MacOS/ImpellerSmoke.MacOS.csproj"/>
     </Folder>
+    <Folder Name="/src/Themes/">
+        <Project Path="src/Platform.Maui.Themes/Platform.Maui.Themes.csproj"/>
+        <Project Path="src/Platform.Maui.Themes.Skia/Platform.Maui.Themes.Skia.csproj"/>
+        <Project Path="src/Platform.Maui.Themes.Impeller/Platform.Maui.Themes.Impeller.csproj"/>
+        <Project Path="src/Platform.Maui.Themes.Graphics/Platform.Maui.Themes.Graphics.csproj"/>
+        <Project Path="tests/Platform.Maui.Themes.Tests/Platform.Maui.Themes.Tests.csproj"/>
+    </Folder>
     <Folder Name="/src/Drawn/">
         <Project Path="src/Platform.Maui.Drawn/Platform.Maui.Drawn.csproj"/>
         <Project Path="src/Platform.Maui.Drawn.Skia/Platform.Maui.Drawn.Skia.csproj"/>

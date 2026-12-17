@@ -1,0 +1,12 @@
+{
+  "solution": {
+    "path": "MAUI Platforms.slnx",
+    "projects": [
+      "src\\Platform.Maui.Themes\\Platform.Maui.Themes.csproj",
+      "src\\Platform.Maui.Themes.Skia\\Platform.Maui.Themes.Skia.csproj",
+      "src\\Platform.Maui.Themes.Impeller\\Platform.Maui.Themes.Impeller.csproj",
+      "src\\Platform.Maui.Themes.Graphics\\Platform.Maui.Themes.Graphics.csproj",
+      "tests\\Platform.Maui.Themes.Tests\\Platform.Maui.Themes.Tests.csproj"
+    ]
+  }
+}

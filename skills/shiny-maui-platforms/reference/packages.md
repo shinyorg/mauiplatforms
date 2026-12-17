@@ -81,6 +81,17 @@ every web head uses `Platform.Maui.Web.Essentials` and `UseWebEssentials()`. Nev
 | `Platform.Maui.Drawn.Graphics` | `net11.0` | `UseDrawnGraphics()` (`Microsoft.Maui.Platform.Drawn.Graphics`) |
 | `Platform.Maui.Drawn.DevFlow` | `net11.0` | `AddMauiDevFlowAgent()` (`Microsoft.Maui.Platform.Drawn.DevFlow`) |
 
+## Themes (`themes-vX.Y.Z`, latest 0.1.0-beta)
+
+| Package | TFM | Registration (namespace) |
+|---|---|---|
+| `Platform.Maui.Themes` | `net11.0`, `net11.0-browser` | `UseMauiThemes()`, `MauiThemes.Apply(MauiThemes.Material, app)` (`Platform.Maui.Themes`) |
+| `Platform.Maui.Themes.Skia` | `net11.0` | `UseSkiaThemes()` instead of `UseMauiThemes()` (`Platform.Maui.Themes.Skia`) |
+| `Platform.Maui.Themes.Impeller` | `net11.0` | `UseImpellerThemes()` (`Platform.Maui.Themes.Impeller`) |
+| `Platform.Maui.Themes.Graphics` | `net11.0` | `UseGraphicsThemes()` (`Platform.Maui.Themes.Graphics`) |
+
+Themes: `Cupertino`, `Material`, `Fluent`, `Adwaita`, `MacOS`, `HighContrast` (or `null` for none); docs in `docs/themes`.
+
 ## Shiny controls for these backends (`controls-vX.Y.Z`, latest 1.0.0-beta.1)
 
 See the `shiny-maui-platform-controls` skill: `Shiny.Maui.Controls.Web`, `.Camera.Web`, `.MediaElement.Web`,

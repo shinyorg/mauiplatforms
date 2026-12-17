@@ -62,6 +62,8 @@
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.Maps\Platform.Maui.Skia.Maps.csproj" />
+        <!-- Platform.Maui.Themes: the Themes page and the menu's theme picker. -->
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Themes.Skia\Platform.Maui.Themes.Skia.csproj" />
         <ProjectReference Include="..\..\..\src\Platform.Maui.Skia.SkiaSharp\Platform.Maui.Skia.SkiaSharp.csproj" />
         <!-- The Shiny controls on the drawn controls layer (Shiny.Maui.Controls.Drawn over Platform.Maui.Drawn). -->
         <ProjectReference Include="..\..\..\src\Platform.Maui.Drawn.Skia\Platform.Maui.Drawn.Skia.csproj" />

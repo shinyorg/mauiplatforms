@@ -38,6 +38,8 @@
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
         <!-- A multi-targeted MAUI library with web assets (TypeScript, CSS, a library initializer and an image). -->
         <ProjectReference Include="..\SampleLibrary\SampleLibrary.csproj" />
+        <!-- Full themes (Cupertino, Material 3, Fluent 2, ...), switchable while the app runs. -->
+        <ProjectReference Include="..\..\src\Platform.Maui.Themes\Platform.Maui.Themes.csproj" />
     </ItemGroup>
 
     <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'browser'">

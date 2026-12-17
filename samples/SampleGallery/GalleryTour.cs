@@ -15,6 +15,8 @@ namespace SampleGallery;
 /// <item><c>?maui-gallery-modal=popup</c> (with <c>maui-gallery-page=Modal Pages</c>): pushes that modal when the page
 /// opens (popup, dialog, full or stacked), as <see cref="Pages.ModalDemoPage.AutoOpen"/> says.</item>
 /// <item><c>?maui-gallery-essentials=1</c>: runs <see cref="EssentialsCheck"/> (one <c>[essentials]</c> line per call).</item>
+/// <item><c>?maui-gallery-theme=id</c>: wears that Platform.Maui.Themes theme (cupertino, material, fluent, adwaita, macos,
+/// high-contrast; <c>gallery</c> for the gallery's own look), as if picked on the Themes page.</item>
 /// <item><c>?maui-gallery-auth=popup|redirect|blocked|cancel&amp;maui-gallery-auth-provider=URL</c>: a WebAuthenticator
 /// sign-in against that identity provider (the demo one without it), logged as <c>[auth] ...</c> lines. Popup mode logs
 /// <c>[auth] ready</c> and starts 2 s later, so a test can click the page first (a popup needs user activation);
@@ -37,6 +39,8 @@ public static class GalleryTour
 		var dispatcher = Dispatcher.GetForCurrentThread();
 		if (dispatcher is null)
 			return;
+		if (values.TryGetValue("maui-gallery-theme", out var themeId) && themeId.Length > 0)
+			GalleryThemes.Select(Platform.Maui.Themes.MauiThemes.Find(themeId));
 		if (GalleryAuth.TakeRedirectResult())
 		{
 			Console.WriteLine($"[auth] redirect result: {GalleryAuth.Describe(GalleryAuth.RedirectResult!)}");

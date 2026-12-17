@@ -3,6 +3,8 @@ using Microsoft.Maui.Essentials.Web;
 using Microsoft.Maui.Platform.Web.Hosting;
 #endif
 
+using Platform.Maui.Themes;
+
 namespace SampleSingle;
 
 // Shared by every target framework. The browser is just another platform: #if BROWSER, like #if ANDROID or #if IOS.
@@ -21,6 +23,8 @@ public static class MauiProgram
 #else
 		builder.UseMauiApp<App>();
 #endif
+		// Platform.Maui.Themes' fonts (Inter, Roboto); App applies the theme.
+		builder.UseMauiThemes();
 		builder.ConfigureFonts(fonts =>
 		{
 			fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");

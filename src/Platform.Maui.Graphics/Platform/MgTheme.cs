@@ -156,6 +156,22 @@ public sealed record MgTheme
 		return opaque;
 	}
 
+	/// <summary>
+	/// Replaces the tokens (<see cref="Light"/>, <see cref="Dark"/> and their high-contrast variants) and redraws every
+	/// window, for a theme switched while the app runs (Platform.Maui.Themes). A null high-contrast variant keeps the
+	/// current one.
+	/// </summary>
+	public static void Use(MgTheme light, MgTheme dark, MgTheme? highContrastLight = null, MgTheme? highContrastDark = null)
+	{
+		Light = light;
+		Dark = dark;
+		if (highContrastLight is not null)
+			HighContrastLight = highContrastLight;
+		if (highContrastDark is not null)
+			HighContrastDark = highContrastDark;
+		RaiseChanged();
+	}
+
 	/// <summary>Raised when the effective theme changes; every window redraws.</summary>
 	public static event EventHandler? Changed;
 

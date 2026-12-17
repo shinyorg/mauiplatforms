@@ -22,14 +22,13 @@ public class HomePage : ContentPage
 		_headline = new Label
 		{
 			Text = Backend.Headline,
-			FontFamily = Theme.Display,
 			FontSize = 60,
 			FontAttributes = FontAttributes.Bold,
 			LineHeight = 1.02,
 			CharacterSpacing = -1.8,
 			MaximumWidthRequest = 680,
 			HorizontalOptions = LayoutOptions.Start,
-		};
+		}.WithDisplayFont();
 
 		var intro = SpecimenPage.Muted(
 			Backend.Intro,
@@ -80,7 +79,7 @@ public class HomePage : ContentPage
 		Theme.Bind(stage, VisualElement.BackgroundColorProperty, Theme.Stage);
 
 		var tour = new VerticalStackLayout { Spacing = 0 };
-		tour.Add(new Label { Text = "Start here", FontFamily = Theme.Display, FontSize = 21, FontAttributes = FontAttributes.Bold, Margin = new Thickness(0, 0, 0, 10) });
+		tour.Add(new Label { Text = "Start here", FontSize = 21, FontAttributes = FontAttributes.Bold, Margin = new Thickness(0, 0, 0, 10) }.WithDisplayFont());
 		foreach (var (icon, title, description) in Sections)
 			tour.Add(TourRow(icon, title, description));
 

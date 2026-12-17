@@ -23,7 +23,7 @@ public class ShellDemoShell : ShinyShell
 			Spacing = 4,
 			Children =
 			{
-				new Label { Text = "Shiny Shell", FontFamily = Theme.Display, FontSize = 22, FontAttributes = FontAttributes.Bold },
+				new Label { Text = "Shiny Shell", FontSize = 22, FontAttributes = FontAttributes.Bold }.WithDisplayFont(),
 				SpecimenPage.Muted($"Shiny.Maui.Shell on the {Backend.Name} backend", 13),
 			},
 		};
@@ -279,7 +279,7 @@ public class PickColorPage : ContentPage
 			WidthRequest = 320,
 			Children =
 			{
-				new Label { Text = "Pick a colour", FontFamily = Theme.Display, FontSize = 22, FontAttributes = FontAttributes.Bold },
+				new Label { Text = "Pick a colour", FontSize = 22, FontAttributes = FontAttributes.Bold }.WithDisplayFont(),
 				preset,
 				buttons,
 				cancel,

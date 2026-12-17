@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        Full themes for any .NET MAUI app: Cupertino, Material 3, Fluent 2, Adwaita, macOS and High Contrast, each a set
+        of light and dark color tokens, a type ramp, shapes and implicit styles for the stock controls, switched at
+        runtime with MauiThemes.Apply. Plain MAUI styles, so they work on every backend (native, Platform.Maui.Web and
+        the drawn ones); the drawn backends' bridges (Platform.Maui.Themes.Skia / .Impeller / .Graphics) also redraw
+        their controls in the theme's shapes. The browser build writes the theme into Platform.Maui.Web's CSS variables.
+        Fonts: Inter and Roboto (SIL OFL 1.1, Fonts/*-OFL.txt), subset to Latin, Greek and Cyrillic, embedded and
+        registered by UseMauiThemes.
+    -->
+    <PropertyGroup>
+        <TargetFrameworks>$(BaseTargetFramework);$(WebTargetFramework)</TargetFrameworks>
+        <RootNamespace>Platform.Maui.Themes</RootNamespace>
+        <PackageId>Platform.Maui.Themes</PackageId>
+        <PackageVersion>$(ThemesPackageVersion)</PackageVersion>
+        <Description>Full themes for .NET MAUI apps, switchable at runtime: Cupertino, Material 3, Fluent 2, Adwaita, macOS and High Contrast. Color tokens, typography, shapes and implicit styles for every stock control, light and dark.</Description>
+        <PackageTags>$(PackageTags) themes styles cupertino material fluent adwaita</PackageTags>
+        <IsTrimmable>true</IsTrimmable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(TargetFramework)' == '$(WebTargetFramework)'">
+        <DefineConstants>$(DefineConstants);BROWSER</DefineConstants>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(TargetFramework)' != '$(WebTargetFramework)'">
+        <Compile Remove="Browser/**" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="Fonts/*.ttf" LogicalName="%(Filename)%(Extension)" />
+        <None Include="Fonts/*-OFL.txt" Pack="true" PackagePath="licenses/" />
+    </ItemGroup>
+
+    <!-- ZERO reflection, as the drawn backends it themes. -->
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

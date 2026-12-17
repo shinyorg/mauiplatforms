@@ -424,11 +424,10 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
-        // Optional: AppInfo, DeviceInfo, Preferences, Connectivity, ... (see Essentials below)
-        Microsoft.Maui.Essentials.TvOS.EssentialsExtensions.UseTvOSEssentials();
-
         var builder = MauiApp.CreateBuilder();
         builder.UseTvOSMauiApp<App>();   // instead of UseMauiApp<App>()
+        // Optional: AppInfo, DeviceInfo, Preferences, Connectivity, ... (see Essentials below)
+        builder.UseTvOSEssentials();
         return builder.Build();
     }
 }
@@ -888,6 +887,22 @@ rasterized). On iOS and Android, add the same files as `BundleResource` and `And
 [`samples/SampleGallery`](samples/SampleGallery)) with every host sharing one project; its heads reference the source
 projects rather than the packages.
 
+## Themes (preview)
+
+`Platform.Maui.Themes` gives any .NET MAUI app full themes, switched while it runs: Cupertino, Material 3, Fluent 2,
+Adwaita, macOS and High Contrast, each with light and dark colors, a type ramp and fonts, shapes, and implicit styles
+for every stock control (plus style classes such as `Title`, `Tonal`, `Outlined` and `Card`). They work on native
+.NET MAUI and Platform.Maui.Web as plain styles; on the drawn backends a bridge (`UseSkiaThemes()`,
+`UseImpellerThemes()`, `UseGraphicsThemes()`) also redraws the switch, check box and text fields in the theme's
+shapes.
+
+```csharp
+builder.UseMauiApp<App>().UseMauiThemes();   // App: MauiThemes.Apply(MauiThemes.Cupertino, this);
+MauiThemes.Apply(MauiThemes.Material);         // anywhere, at any time
+```
+
+Packages `Platform.Maui.Themes`, `.Skia`, `.Impeller` and `.Graphics` (0.1.0-beta). See [docs/themes](docs/themes/readme.md); the gallery's Themes page and menu switch between them.
+
 ## Performance
 
 The same app, built from the same sources for stock .NET MAUI and for each drawn backend, measured by
@@ -1309,8 +1324,8 @@ Platform-specific implementations of MAUI Essentials APIs.
 ### Setup
 
 ```csharp
-// tvOS
-EssentialsExtensions.UseTvOSEssentials();
+// tvOS (MauiProgram.cs): registers the implementations; MAUI sets the static facades (Preferences.Default...) at Build()
+builder.UseTvOSEssentials();
 
 // Web (MauiProgram.cs)
 builder.UseWebEssentials();

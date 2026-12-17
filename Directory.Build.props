@@ -64,6 +64,15 @@
         <DrawnPackageVersion Condition="'$(DrawnReleaseVersion)' != ''">$(DrawnReleaseVersion)</DrawnPackageVersion>
         <DrawnPackageVersion Condition="'$(DrawnReleaseVersion)' == ''">$(DrawnNextVersion)-$(PreviewLabel)</DrawnPackageVersion>
         <!--
+            The themes (Platform.Maui.Themes and its .Skia, .Impeller and .Graphics bridges) have their own version,
+            released by themes-vX.Y.Z tags (ThemesReleaseVersion, set by CI). A bridge depends on its backend's latest
+            released version (the release job sets SkiaReleaseVersion, ImpellerReleaseVersion and MgReleaseVersion from the
+            newest skia-v, impeller-v and mg-v tags), so release the backends first.
+        -->
+        <ThemesNextVersion>0.1.0</ThemesNextVersion>
+        <ThemesPackageVersion Condition="'$(ThemesReleaseVersion)' != ''">$(ThemesReleaseVersion)</ThemesPackageVersion>
+        <ThemesPackageVersion Condition="'$(ThemesReleaseVersion)' == ''">$(ThemesNextVersion)-$(PreviewLabel)</ThemesPackageVersion>
+        <!--
             The Shiny.Maui.Controls.* packages of this repo (the Shiny controls' drawn, web and tvOS backends) share one
             version of their own, released by controls-vX.Y.Z tags (ControlsReleaseVersion, set by CI). Each depends on
             the newest released version of the platform packages it uses (the release job sets ReleaseVersion,
@@ -99,7 +108,9 @@
 
     <ItemGroup>
         <None Include="$(MSBuildThisFileDirectory)nuget.png" Pack="true" PackagePath="icon.png" />
-        <None Include="$(MSBuildThisFileDirectory)readme.md" Pack="true" PackagePath="\" Condition="!$(MSBuildProjectName.StartsWith('Platform.Maui.Skia')) And !$(MSBuildProjectName.StartsWith('Platform.Maui.Impeller')) And !$(MSBuildProjectName.StartsWith('Platform.Maui.Drawn')) And !$(MSBuildProjectName.StartsWith('Shiny.Maui.Controls.'))" />
+        <None Include="$(MSBuildThisFileDirectory)readme.md" Pack="true" PackagePath="\" Condition="!$(MSBuildProjectName.StartsWith('Platform.Maui.Skia')) And !$(MSBuildProjectName.StartsWith('Platform.Maui.Impeller')) And !$(MSBuildProjectName.StartsWith('Platform.Maui.Drawn')) And !$(MSBuildProjectName.StartsWith('Shiny.Maui.Controls.')) And !$(MSBuildProjectName.StartsWith('Platform.Maui.Themes'))" />
+        <!-- The themes' packages share theirs. -->
+        <None Include="$(MSBuildThisFileDirectory)docs/themes/readme.md" Pack="true" PackagePath="\readme.md" Condition="$(MSBuildProjectName.StartsWith('Platform.Maui.Themes'))" />
         <!-- The Skia packages get their own readme on nuget.org. -->
         <None Include="$(MSBuildThisFileDirectory)docs/skia/nuget-readme.md" Pack="true" PackagePath="\readme.md" Condition="$(MSBuildProjectName.StartsWith('Platform.Maui.Skia'))" />
         <!-- And the Impeller packages theirs. -->

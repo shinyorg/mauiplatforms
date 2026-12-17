@@ -17,6 +17,8 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\Platform.Maui.Skia\Platform.Maui.Skia.csproj" />
+        <!-- MauiThemes switching on live handlers (ThemeSwitchTests). -->
+        <ProjectReference Include="..\..\src\Platform.Maui.Themes\Platform.Maui.Themes.csproj" />
     </ItemGroup>
 
     <ItemGroup>

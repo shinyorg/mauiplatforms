@@ -58,6 +58,8 @@
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics\Platform.Maui.Graphics.csproj" />
         <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics.Maps\Platform.Maui.Graphics.Maps.csproj" />
+        <!-- Platform.Maui.Themes: the Themes page and the menu's theme picker. -->
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Themes.Graphics\Platform.Maui.Themes.Graphics.csproj" />
         <!-- The Shiny controls on the drawn controls layer (Shiny.Maui.Controls.Drawn over Platform.Maui.Drawn). -->
         <ProjectReference Include="..\..\..\src\Platform.Maui.Drawn.Graphics\Platform.Maui.Drawn.Graphics.csproj" />
         <!-- MAUI DevFlow in Debug builds (AddMauiDevFlowAgent in MauiProgram); see ../../DrawnDevFlow.targets. -->

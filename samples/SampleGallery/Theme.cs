@@ -3,14 +3,16 @@ using Microsoft.Maui.Controls;
 using Microsoft.Maui.Controls.Shapes;
 using Microsoft.Maui.Controls.Internals;
 using Microsoft.Maui.Graphics;
+using Platform.Maui.Themes;
 
 namespace SampleGallery;
 
 /// <summary>
-/// The gallery's design tokens and implicit styles. Styles reference colors as dynamic
-/// resources that <see cref="Apply"/> swaps when the theme changes, and views bound with
-/// <see cref="Bind"/> use SetAppTheme, so everything follows light/dark and UserAppTheme.
-/// The matching CSS variables for the Shell chrome live in wwwroot/index.html.
+/// The gallery's design tokens and implicit styles. Styles and views bound with <see cref="Bind"/> reference colors
+/// as dynamic resources that <see cref="Apply"/> rewrites when light/dark changes or a theme from Platform.Maui.Themes
+/// is picked (<see cref="GalleryThemes"/>): then every token takes the theme's matching color and the display and body
+/// fonts take its fonts. The matching CSS variables for the Shell chrome live in wwwroot/index.html (a picked theme
+/// writes its own over them).
 /// </summary>
 public static class Theme
 {
@@ -18,23 +20,32 @@ public static class Theme
 	public const string Body = "InstrumentSans";
 	public const string Icons = "Lucide";
 
-	public static readonly Token Paper = new("Paper", Color.FromArgb("#FBFAFE"), Color.FromArgb("#121019"));
-	public static readonly Token Ink = new("Ink", Color.FromArgb("#1B1530"), Color.FromArgb("#EEEAFB"));
-	public static readonly Token Muted = new("Muted", Color.FromArgb("#6A6483"), Color.FromArgb("#A39DBB"));
-	public static readonly Token Stage = new("Stage", Color.FromArgb("#F1EEFA"), Color.FromArgb("#1C1828"));
-	public static readonly Token Line = new("Line", Color.FromArgb("#E2DDF2"), Color.FromArgb("#2C2740"));
-	public static readonly Token Violet = new("Violet", Color.FromArgb("#5B3FE0"), Color.FromArgb("#9B87FF"));
-	public static readonly Token OnViolet = new("OnViolet", Colors.White, Color.FromArgb("#120F1E"));
-	public static readonly Token Lagoon = new("Lagoon", Color.FromArgb("#0E9F9A"), Color.FromArgb("#3DD6CF"));
-	public static readonly Token VioletWash = new("VioletWash", Color.FromArgb("#E7E1FF"), Color.FromArgb("#2A2350"));
+	public static readonly Token Paper = new("Paper", Color.FromArgb("#FBFAFE"), Color.FromArgb("#121019"), p => p.Background);
+	public static readonly Token Ink = new("Ink", Color.FromArgb("#1B1530"), Color.FromArgb("#EEEAFB"), p => p.OnSurface);
+	public static readonly Token Muted = new("Muted", Color.FromArgb("#6A6483"), Color.FromArgb("#A39DBB"), p => p.OnSurfaceVariant);
+	public static readonly Token Stage = new("Stage", Color.FromArgb("#F1EEFA"), Color.FromArgb("#1C1828"), p => p.SurfaceContainer);
+	public static readonly Token Line = new("Line", Color.FromArgb("#E2DDF2"), Color.FromArgb("#2C2740"), p => p.OutlineVariant);
+	public static readonly Token Violet = new("Violet", Color.FromArgb("#5B3FE0"), Color.FromArgb("#9B87FF"), p => p.Primary);
+	public static readonly Token OnViolet = new("OnViolet", Colors.White, Color.FromArgb("#120F1E"), p => p.OnPrimary);
+	public static readonly Token Lagoon = new("Lagoon", Color.FromArgb("#0E9F9A"), Color.FromArgb("#3DD6CF"), p => p.SwitchOn ?? p.Primary);
+	public static readonly Token VioletWash = new("VioletWash", Color.FromArgb("#E7E1FF"), Color.FromArgb("#2A2350"), p => p.PrimaryContainer);
 
 	/// <summary>Icon color that reads on both themes (rasterized icons can't follow theme changes).</summary>
 	public static readonly Color IconTint = Color.FromArgb("#8A84A3");
 
-	public sealed record Token(string Key, Color Light, Color Dark)
+	/// <summary>A gallery color: its own light and dark values, and the role it takes in a picked theme.</summary>
+	public sealed record Token(string Key, Color Light, Color Dark, Func<ThemePalette, Color> FromTheme)
 	{
 		public string BrushKey => Key + "Brush";
 	}
+
+	/// <summary>The resource keys of the gallery's display and body fonts (the picked theme's, or the gallery's own).</summary>
+	public const string DisplayFont = "GalleryDisplayFont";
+	public const string BodyFont = "GalleryBodyFont";
+
+	/// <summary>A token's color in light or dark: the picked theme's role, else the gallery's own.</summary>
+	public static Color Resolve(Token token, bool dark)
+		=> MauiThemes.Current is { } theme ? token.FromTheme(theme.Variant(dark).Palette) : dark ? token.Dark : token.Light;
 
 	static readonly Token[] Tokens = [Paper, Ink, Muted, Stage, Line, Violet, OnViolet, Lagoon, VioletWash];
 
@@ -49,25 +60,37 @@ public static class Theme
 		var dark = theme == Microsoft.Maui.ApplicationModel.AppTheme.Dark;
 		foreach (var token in Tokens)
 		{
-			var color = dark ? token.Dark : token.Light;
+			var color = Resolve(token, dark);
 			resources[token.Key] = color;
 			resources[token.BrushKey] = new SolidColorBrush(color);
 		}
 		// Paper, or a translucent paper while an app background (AppBackground) shows behind the pages.
-		resources[PageBackground] = AppBackground.PageColor(dark ? Paper.Dark : Paper.Light, dark);
+		resources[PageBackground] = AppBackground.PageColor(Resolve(Paper, dark), dark);
+		// A picked theme's fonts ("" is the platform's), else the gallery's.
+		var typography = MauiThemes.Current?.Typography;
+		resources[DisplayFont] = typography?.EmphasisFontFamily ?? Display;
+		resources[BodyFont] = typography?.FontFamily ?? Body;
 	}
 
 	/// <summary>The resource key of the gallery pages' background colour.</summary>
 	public const string PageBackground = "PageBackground";
 
 	public static Color Current(Token pair)
-		=> Application.Current?.RequestedTheme == Microsoft.Maui.ApplicationModel.AppTheme.Dark ? pair.Dark : pair.Light;
+		=> Resolve(pair, Application.Current?.RequestedTheme == Microsoft.Maui.ApplicationModel.AppTheme.Dark);
 
-	public static void Bind(BindableObject target, BindableProperty property, Token pair)
-		=> target.SetAppTheme(property, pair.Light, pair.Dark);
+	/// <summary>Keeps a view's property on a token, across light/dark and theme changes.</summary>
+	public static void Bind(Element target, BindableProperty property, Token pair)
+		=> target.SetDynamicResource(property, pair.Key);
 
-	public static void BindBrush(BindableObject target, BindableProperty property, Token pair)
-		=> target.SetAppTheme<Brush>(property, new SolidColorBrush(pair.Light), new SolidColorBrush(pair.Dark));
+	public static void BindBrush(Element target, BindableProperty property, Token pair)
+		=> target.SetDynamicResource(property, pair.BrushKey);
+
+	/// <summary>Draws a label in the display font (the picked theme's emphasis face, else Bricolage).</summary>
+	public static T WithDisplayFont<T>(this T label) where T : Label
+	{
+		label.SetDynamicResource(Label.FontFamilyProperty, DisplayFont);
+		return label;
+	}
 
 	public static ResourceDictionary CreateResources()
 	{
@@ -77,12 +100,12 @@ public static class Theme
 			(VisualElement.BackgroundColorProperty, new DynamicResource(PageBackground))));
 
 		resources.Add(Style<Label>(
-			(Label.FontFamilyProperty, Body),
+			(Label.FontFamilyProperty, new DynamicResource(BodyFont)),
 			(Label.FontSizeProperty, 15d),
 			(Label.TextColorProperty, Pick(Ink))));
 
 		var button = Style<Button>(
-			(Button.FontFamilyProperty, Body),
+			(Button.FontFamilyProperty, new DynamicResource(BodyFont)),
 			(Button.FontSizeProperty, 15d),
 			(Button.FontAttributesProperty, FontAttributes.Bold),
 			(Button.CornerRadiusProperty, 10),
@@ -111,7 +134,7 @@ public static class Theme
 			{
 				Setters =
 				{
-					new Setter { Property = InputView.FontFamilyProperty, Value = Body },
+					new Setter { Property = InputView.FontFamilyProperty, Value = new DynamicResource(BodyFont) },
 					new Setter { Property = InputView.FontSizeProperty, Value = 15d },
 					new Setter { Property = InputView.TextColorProperty, Value = Pick(Ink) },
 					new Setter { Property = InputView.PlaceholderColorProperty, Value = Pick(Muted) },
@@ -119,10 +142,10 @@ public static class Theme
 			});
 		}
 
-		resources.Add(Style<Picker>((Picker.FontFamilyProperty, Body), (Picker.TextColorProperty, Pick(Ink))));
-		resources.Add(Style<DatePicker>((DatePicker.FontFamilyProperty, Body), (DatePicker.TextColorProperty, Pick(Ink))));
-		resources.Add(Style<TimePicker>((TimePicker.FontFamilyProperty, Body), (TimePicker.TextColorProperty, Pick(Ink))));
-		resources.Add(Style<RadioButton>((RadioButton.FontFamilyProperty, Body), (RadioButton.TextColorProperty, Pick(Ink))));
+		resources.Add(Style<Picker>((Picker.FontFamilyProperty, new DynamicResource(BodyFont)), (Picker.TextColorProperty, Pick(Ink))));
+		resources.Add(Style<DatePicker>((DatePicker.FontFamilyProperty, new DynamicResource(BodyFont)), (DatePicker.TextColorProperty, Pick(Ink))));
+		resources.Add(Style<TimePicker>((TimePicker.FontFamilyProperty, new DynamicResource(BodyFont)), (TimePicker.TextColorProperty, Pick(Ink))));
+		resources.Add(Style<RadioButton>((RadioButton.FontFamilyProperty, new DynamicResource(BodyFont)), (RadioButton.TextColorProperty, Pick(Ink))));
 		resources.Add(Style<CheckBox>((CheckBox.ColorProperty, Pick(Violet))));
 		resources.Add(Style<Switch>((Switch.OnColorProperty, Pick(Lagoon))));
 		resources.Add(Style<Slider>((Slider.MinimumTrackColorProperty, Pick(Violet))));
@@ -185,7 +208,7 @@ public class SpecimenPage : ContentPage
 					Spacing = 10,
 					Children =
 					{
-						new Label { Text = title, FontFamily = Theme.Display, FontSize = 36, FontAttributes = FontAttributes.Bold, CharacterSpacing = -0.6 },
+						new Label { Text = title, FontSize = 36, FontAttributes = FontAttributes.Bold, CharacterSpacing = -0.6 }.WithDisplayFont(),
 						Muted(intro, 17),
 					},
 				},
@@ -235,7 +258,7 @@ public class SpecimenPage : ContentPage
 					Spacing = 4,
 					Children =
 					{
-						new Label { Text = title, FontFamily = Theme.Display, FontSize = 21, FontAttributes = FontAttributes.Bold },
+						new Label { Text = title, FontSize = 21, FontAttributes = FontAttributes.Bold }.WithDisplayFont(),
 						Muted(description, 15),
 					},
 				},
@@ -276,7 +299,8 @@ public class SpecimenPage : ContentPage
 		return flex;
 	}
 
-	public static Button Secondary(string text) => new() { Text = text, StyleClass = ["secondary"] };
+	// "secondary" is the gallery's own class, "Outlined" a picked theme's.
+	public static Button Secondary(string text) => new() { Text = text, StyleClass = ["secondary", "Outlined"] };
 
 	/// <summary>A control with a text label beside it.</summary>
 	public static HorizontalStackLayout Labeled(View control, string text)

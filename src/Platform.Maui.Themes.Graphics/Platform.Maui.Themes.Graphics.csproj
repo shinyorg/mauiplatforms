@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        Platform.Maui.Themes on the Microsoft.Maui.Graphics backend (Platform.Maui.Graphics): the applied theme's tokens, font and control look
+        (switch, check box and field shapes) in the backend's drawn controls (UseGraphicsThemes). The bridge is shared source
+        (src/Shared/Themes/DrawnThemeBridge.cs); BackendAliases.cs names this backend's types for it.
+    -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Platform.Maui.Themes.Graphics</RootNamespace>
+        <PackageId>Platform.Maui.Themes.Graphics</PackageId>
+        <PackageVersion>$(ThemesPackageVersion)</PackageVersion>
+        <Description>Platform.Maui.Themes on the Microsoft.Maui.Graphics-drawn .NET MAUI backend: the theme's colors, font, sizes and control shapes in the drawn controls (UseGraphicsThemes).</Description>
+        <PackageTags>$(PackageTags) themes drawn graphics</PackageTags>
+        <IsTrimmable>true</IsTrimmable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Compile Include="..\Shared\Themes\DrawnThemeBridge.cs" Link="DrawnThemeBridge.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Themes\Platform.Maui.Themes.csproj" />
+        <ProjectReference Include="..\Platform.Maui.Graphics\Platform.Maui.Graphics.csproj" />
+    </ItemGroup>
+
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>
