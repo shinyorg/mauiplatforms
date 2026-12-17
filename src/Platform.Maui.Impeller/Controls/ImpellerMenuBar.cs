@@ -244,17 +244,23 @@ public sealed class ImpellerToolTip : ImpellerOverlay
 	readonly Point _at;
 	Rect _bubble;
 
-	public ImpellerToolTip(string text, Point at)
+	public ImpellerToolTip(string text, Point at, ImpellerView? owner = null)
 	{
+		Owner = owner;
 		var theme = ImpellerTheme.Current;
 		_text = new TextLayout(text, new TextStyle { FontSize = 12, Color = theme.Background }, new TextLayoutOptions { MaxWidth = 300 });
 		_at = at;
 		InputTransparent = true;
 	}
 
+	/// <summary>The view the tip is about: it goes when that view leaves the window.</summary>
+	public ImpellerView? Owner { get; }
+
 	public override bool IsModal => false;
 
 	public override ImpellerView? HitTest(Point point) => null;
+
+	public override bool Covers(Rect area) => _bubble.IntersectsWith(area);
 
 	public override void Layout(Size windowSize)
 	{

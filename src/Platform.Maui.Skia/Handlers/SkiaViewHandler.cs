@@ -561,14 +561,15 @@ internal sealed class SkiaPointerExtras : IDisposable
 		if (string.IsNullOrEmpty(ToolTip) || _node.Root is not { } root || !_node.IsPointerOver)
 			return;
 		HideTip();
-		_shown = new Controls.SkiaToolTip(ToolTip, _pointer);
+		_shown = new Controls.SkiaToolTip(ToolTip, _pointer, _node);
 		root.ShowOverlay(_shown);
 	}
 
 	void HideTip()
 	{
+		// The tip's own root: the node may have left the window already.
 		if (_shown is not null)
-			_node.Root?.HideOverlay(_shown);
+			_shown.Root?.HideOverlay(_shown);
 		_shown = null;
 	}
 

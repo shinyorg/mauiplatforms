@@ -91,7 +91,9 @@ public sealed class ImpellerRoot : ImpellerView
 	/// <summary>True when a modal page or an overlay above <paramref name="view"/>'s layer covers the window (platform views hide then).</summary>
 	public bool IsCovered(ImpellerView view)
 	{
-		if (_overlayLayer.Children.Count > 0)
+		// Only what overlays the view hides it: a tooltip across the window doesn't blank a web view it isn't over.
+		var area = view.BoundsInRoot();
+		if (_overlayLayer.Children.Any(o => o is not ImpellerOverlay overlay || overlay.Covers(area)))
 			return true;
 		if (_modals.Count == 0)
 			return false;
@@ -292,6 +294,9 @@ public sealed class ImpellerRoot : ImpellerView
 		foreach (var state in _pointers.Values.Where(s => s.Capture == view))
 			state.Capture = null;
 		_hoverChain.Remove(view);
+		// A view that goes away under the pointer gets no PointerExited: its tooltip would stay up for good.
+		var tips = _overlayLayer.Children.OfType<Controls.ImpellerToolTip>().Where(t => t.Owner == view).ToList();
+		tips.ForEach(HideOverlay);
 	}
 
 	// ── Invalidation and frames ─────────────────────────────────────────────
@@ -1398,6 +1403,9 @@ public abstract class ImpellerOverlay : ImpellerView
 	public virtual bool IsModal => true;
 
 	public abstract void Layout(Size windowSize);
+
+	/// <summary>Whether this overlay is drawn over <paramref name="area"/> (window units): a platform view there is hidden.</summary>
+	public virtual bool Covers(Rect area) => true;
 
 	/// <summary>The window less its unsafe bands (status bar, home indicator): where a popup's card stays.</summary>
 	protected Rect SafeBounds(Size windowSize) => Root is { } root ? ImpellerSafeArea.Inner(windowSize, root.SafeAreaInsets) : new Rect(Point.Zero, windowSize);

@@ -245,17 +245,23 @@ public sealed class SkiaToolTip : SkiaOverlay
 	readonly Point _at;
 	Rect _bubble;
 
-	public SkiaToolTip(string text, Point at)
+	public SkiaToolTip(string text, Point at, SkiaView? owner = null)
 	{
+		Owner = owner;
 		var theme = SkiaTheme.Current;
 		_text = new TextLayout(text, new TextStyle { FontSize = 12, Color = theme.Background }, new TextLayoutOptions { MaxWidth = 300 });
 		_at = at;
 		InputTransparent = true;
 	}
 
+	/// <summary>The view the tip is about: it goes when that view leaves the window.</summary>
+	public SkiaView? Owner { get; }
+
 	public override bool IsModal => false;
 
 	public override SkiaView? HitTest(Point point) => null;
+
+	public override bool Covers(Rect area) => _bubble.IntersectsWith(area);
 
 	public override void Layout(Size windowSize)
 	{
