@@ -2,6 +2,7 @@ using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Handlers;
 using Microsoft.Maui.Layouts;
 using Microsoft.Maui.Platform.Impeller.Controls;
+using Microsoft.Maui.Platform.Measure;
 
 namespace Microsoft.Maui.Platform.Impeller.Handlers;
 
@@ -196,8 +197,8 @@ public class ContentViewHandler : ImpellerViewHandler<IContentView, ImpellerBord
 		var (wc, hc) = ImpellerViewHandler.ConstrainToView(VirtualView, widthConstraint, heightConstraint);
 		var size = MeasureContent(wc, hc);
 		return new Size(
-			LayoutManager.ResolveConstraints(widthConstraint, VirtualView.Width, size.Width, VirtualView.MinimumWidth, VirtualView.MaximumWidth),
-			LayoutManager.ResolveConstraints(heightConstraint, VirtualView.Height, size.Height, VirtualView.MinimumHeight, VirtualView.MaximumHeight));
+			HandlerSize.Resolve(widthConstraint, VirtualView.Width, size.Width, VirtualView.MinimumWidth, VirtualView.MaximumWidth),
+			HandlerSize.Resolve(heightConstraint, VirtualView.Height, size.Height, VirtualView.MinimumHeight, VirtualView.MaximumHeight));
 	}
 
 	public override void PlatformArrange(Rect frame)
@@ -371,8 +372,8 @@ public class ScrollViewHandler : ImpellerViewHandler<IScrollView, ImpellerScroll
 			orientation is ScrollOrientation.Horizontal ? heightConstraint - inset.VerticalThickness : double.PositiveInfinity);
 		content = new Size(content.Width + inset.HorizontalThickness, content.Height + inset.VerticalThickness);
 		return new Size(
-			LayoutManager.ResolveConstraints(widthConstraint, view.Width, Math.Min(content.Width, widthConstraint), view.MinimumWidth, view.MaximumWidth),
-			LayoutManager.ResolveConstraints(heightConstraint, view.Height, Math.Min(content.Height, heightConstraint), view.MinimumHeight, view.MaximumHeight));
+			HandlerSize.Resolve(widthConstraint, view.Width, Math.Min(content.Width, widthConstraint), view.MinimumWidth, view.MaximumWidth),
+			HandlerSize.Resolve(heightConstraint, view.Height, Math.Min(content.Height, heightConstraint), view.MinimumHeight, view.MaximumHeight));
 	}
 
 	public override void PlatformArrange(Rect frame)

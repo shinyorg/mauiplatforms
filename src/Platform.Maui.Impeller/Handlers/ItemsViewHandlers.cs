@@ -4,6 +4,7 @@ using System.ComponentModel;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Platform.Impeller.Controls;
+using Microsoft.Maui.Platform.Measure;
 
 namespace Microsoft.Maui.Platform.Impeller.Handlers;
 
@@ -223,8 +224,8 @@ public class ItemsViewHandler<TItemsView> : ImpellerViewHandler<TItemsView, Impe
 		var (wc, hc) = ImpellerViewHandler.ConstrainToView(view, widthConstraint, heightConstraint);
 		var desired = Engine.Measure(wc, hc);
 		return new Size(
-			Microsoft.Maui.Layouts.LayoutManager.ResolveConstraints(widthConstraint, view.Width, desired.Width, view.MinimumWidth, view.MaximumWidth),
-			Microsoft.Maui.Layouts.LayoutManager.ResolveConstraints(heightConstraint, view.Height, desired.Height, view.MinimumHeight, view.MaximumHeight));
+			HandlerSize.Resolve(widthConstraint, view.Width, desired.Width, view.MinimumWidth, view.MaximumWidth),
+			HandlerSize.Resolve(heightConstraint, view.Height, desired.Height, view.MinimumHeight, view.MaximumHeight));
 	}
 
 	public override void PlatformArrange(Rect frame)

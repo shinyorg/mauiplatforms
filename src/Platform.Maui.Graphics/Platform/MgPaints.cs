@@ -72,8 +72,14 @@ public static class MgPaints
 	/// <summary>The outline of a MAUI shape laid over <paramref name="bounds"/>, or null.</summary>
 	public static RenderPath? ShapePath(IShape shape, Rect bounds)
 	{
+		// MAUI's shapes build their path at the origin, sized to the rect, and ignore where it is: move it there (a
+		// Border's outline inset by half its stroke, which would otherwise straddle the top and left edges).
 		var path = shape.PathForBounds(bounds);
-		return path is null ? null : RenderPath.FromPathF(path);
+		if (path is null)
+			return null;
+		if (bounds.X != 0 || bounds.Y != 0)
+			path.Move((float)bounds.X, (float)bounds.Y);
+		return RenderPath.FromPathF(path);
 	}
 
 	/// <summary>A drop shadow for a view and its children, or null when the shadow draws nothing.</summary>

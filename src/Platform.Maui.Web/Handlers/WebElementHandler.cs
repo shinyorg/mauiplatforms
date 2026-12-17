@@ -3,6 +3,7 @@ using Microsoft.Maui.Handlers;
 using Microsoft.Maui.Layouts;
 using Microsoft.Maui.Platform.Web;
 using Controls = Microsoft.Maui.Controls;
+using Microsoft.Maui.Platform.Measure;
 
 namespace Microsoft.Maui.Platform.Web.Handlers;
 
@@ -333,8 +334,8 @@ public abstract class WebElementHandler<TVirtualView, TPlatformView> : ViewHandl
 		var native = MeasureCached(wc, hc);
 
 		return new Size(
-			LayoutManager.ResolveConstraints(widthConstraint, view.Width, native.Width, view.MinimumWidth, view.MaximumWidth),
-			LayoutManager.ResolveConstraints(heightConstraint, view.Height, native.Height, view.MinimumHeight, view.MaximumHeight));
+			HandlerSize.Resolve(widthConstraint, view.Width, native.Width, view.MinimumWidth, view.MaximumWidth),
+			HandlerSize.Resolve(heightConstraint, view.Height, native.Height, view.MinimumHeight, view.MaximumHeight));
 	}
 
 	Size MeasureCached(double widthConstraint, double heightConstraint)

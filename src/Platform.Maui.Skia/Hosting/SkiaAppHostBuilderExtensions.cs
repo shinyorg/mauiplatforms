@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Skia.Handlers;
+using Microsoft.Maui.Platform.Measure;
 
 namespace Microsoft.Maui.Platform.Skia.Hosting;
 
@@ -26,6 +27,9 @@ public static class SkiaAppHostBuilderExtensions
 		builder.Services.RemoveAll<IFontManager>();
 		builder.Services.RemoveAll<IEmbeddedFontLoader>();
 		builder.Services.AddSingleton<IFontRegistrar>(static _ => new SkiaFontRegistrar());
+		// Grids measure again when they read a cell's size before measuring it (SettlingGridLayoutManager): iOS and
+		// Android lay a page out more than once and get the right size on the next pass; this backend lays out once.
+		builder.Services.TryAddSingleton<ILayoutManagerFactory>(static _ => new SettlingLayoutManagerFactory());
 		builder.Services.AddSingleton<IFontManager>(static _ => new SkiaFontManager());
 		// Microsoft.Maui.Graphics images (IImage) decoded by Skia, which the GraphicsView canvas draws natively: controls
 		// that load a bitmap to draw (Shiny's ImageEditor, charts with images) resolve this service.

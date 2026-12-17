@@ -45,6 +45,8 @@
     <ItemGroup>
         <!-- .NET Hot Reload's refresh, shared by the backends (Platform/XHotReload.cs is the handler). -->
         <Compile Include="..\Shared\HotReload\HotReloadCore.cs" Link="Platform\HotReloadCore.cs" />
+        <Compile Include="..\Shared\Measure\HandlerSize.cs" Link="Platform\HandlerSize.cs" />
+        <Compile Include="..\Shared\Measure\SettlingGridLayoutManager.cs" Link="Platform\SettlingGridLayoutManager.cs" />
     </ItemGroup>
 
 </Project>

@@ -5,6 +5,7 @@ using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Platform.Web.Interop;
 using Microsoft.Maui.Platform.Web;
+using Microsoft.Maui.Platform.Measure;
 
 namespace Microsoft.Maui.Platform.Web.Handlers;
 
@@ -1003,8 +1004,8 @@ public class CollectionViewHandler : WebElementHandler<ItemsView, WebElement>
 
 		IView view = VirtualView;
 		return new Size(
-			Layouts.LayoutManager.ResolveConstraints(widthConstraint, view.Width, width, view.MinimumWidth, view.MaximumWidth),
-			Layouts.LayoutManager.ResolveConstraints(heightConstraint, view.Height, height, view.MinimumHeight, view.MaximumHeight));
+			HandlerSize.Resolve(widthConstraint, view.Width, width, view.MinimumWidth, view.MaximumWidth),
+			HandlerSize.Resolve(heightConstraint, view.Height, height, view.MinimumHeight, view.MaximumHeight));
 	}
 
 	/// <summary>

@@ -2,6 +2,7 @@ using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Layouts;
 using Microsoft.Maui.Platform.Web.Interop;
 using Microsoft.Maui.Platform.Web;
+using Microsoft.Maui.Platform.Measure;
 
 namespace Microsoft.Maui.Platform.Web.Handlers;
 
@@ -52,8 +53,8 @@ public class ScrollViewHandler : WebElementHandler<IScrollView, WebElement>
 			orientation is ScrollOrientation.Vertical ? widthConstraint : double.PositiveInfinity,
 			orientation is ScrollOrientation.Horizontal ? heightConstraint : double.PositiveInfinity);
 		return new Size(
-			LayoutManager.ResolveConstraints(widthConstraint, view.Width, Math.Min(content.Width, widthConstraint), view.MinimumWidth, view.MaximumWidth),
-			LayoutManager.ResolveConstraints(heightConstraint, view.Height, Math.Min(content.Height, heightConstraint), view.MinimumHeight, view.MaximumHeight));
+			HandlerSize.Resolve(widthConstraint, view.Width, Math.Min(content.Width, widthConstraint), view.MinimumWidth, view.MaximumWidth),
+			HandlerSize.Resolve(heightConstraint, view.Height, Math.Min(content.Height, heightConstraint), view.MinimumHeight, view.MaximumHeight));
 	}
 
 	public override void PlatformArrange(Rect frame)

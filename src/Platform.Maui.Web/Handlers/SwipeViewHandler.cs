@@ -1,6 +1,7 @@
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Layouts;
 using Microsoft.Maui.Platform.Web.Interop;
+using Microsoft.Maui.Platform.Measure;
 
 namespace Microsoft.Maui.Platform.Web.Handlers;
 
@@ -94,8 +95,8 @@ public class SwipeViewHandler : WebElementHandler<ISwipeView, WebElement>
 		var (wc, hc) = WebElementHandler.ConstrainToView(VirtualView, widthConstraint, heightConstraint);
 		var size = MeasureContent(wc, hc);
 		return new Size(
-			LayoutManager.ResolveConstraints(widthConstraint, VirtualView.Width, size.Width, VirtualView.MinimumWidth, VirtualView.MaximumWidth),
-			LayoutManager.ResolveConstraints(heightConstraint, VirtualView.Height, size.Height, VirtualView.MinimumHeight, VirtualView.MaximumHeight));
+			HandlerSize.Resolve(widthConstraint, VirtualView.Width, size.Width, VirtualView.MinimumWidth, VirtualView.MaximumWidth),
+			HandlerSize.Resolve(heightConstraint, VirtualView.Height, size.Height, VirtualView.MinimumHeight, VirtualView.MaximumHeight));
 	}
 
 	Size MeasureContent(double widthConstraint, double heightConstraint)

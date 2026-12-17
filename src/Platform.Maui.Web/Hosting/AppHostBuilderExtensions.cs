@@ -8,6 +8,7 @@ using Microsoft.Maui.Dispatching;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Web.Handlers;
 using Microsoft.Maui.Platform.Web;
+using Microsoft.Maui.Platform.Measure;
 
 namespace Microsoft.Maui.Platform.Web.Hosting;
 
@@ -45,6 +46,9 @@ public static class AppHostBuilderExtensions
 		builder.Services.RemoveAll<IFontManager>();
 		builder.Services.RemoveAll<IEmbeddedFontLoader>();
 		builder.Services.AddSingleton<IFontRegistrar, WebFontRegistrar>();
+		// Grids measure again when they read a cell's size before measuring it (SettlingGridLayoutManager): iOS and
+		// Android lay a page out more than once and get the right size on the next pass; this backend lays out once.
+		builder.Services.TryAddSingleton<ILayoutManagerFactory>(static _ => new SettlingLayoutManagerFactory());
 		builder.Services.AddSingleton<IFontManager>(svc => new WebFontManager(svc.GetRequiredService<IFontRegistrar>()));
 
 #pragma warning disable CS0612, CS0618
