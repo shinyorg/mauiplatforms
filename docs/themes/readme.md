@@ -8,7 +8,7 @@ also redraws the controls themselves in the theme's shapes.
 | Theme | Id | What it looks like |
 |---|---|---|
 | Cupertino | `cupertino` | Apple's iOS: system blue, grouped backgrounds, the Dynamic Type ramp, a green UISwitch, San Francisco |
-| Material 3 | `material` | Google's Material You baseline (#6750A4): tonal surfaces, pill buttons, outlined fields, Roboto |
+| Material 3 | `material` | Google's Material You baseline (#6750A4): tonal surfaces, pill buttons, filled text fields, Roboto |
 | Fluent 2 | `fluent` | Microsoft's Windows 11 (WinUI 3): the Windows accent, 4 px corners, 32 px controls, Segoe UI Variable |
 | Adwaita | `adwaita` | GNOME's libadwaita: GNOME blue, flat rounded controls on tinted fills, cards with hairlines, Adwaita Sans |
 | macOS | `macos` | AppKit: the desktop Apple look, a 13 pt body, small push buttons, an accent-blue NSSwitch |
@@ -90,7 +90,7 @@ sits in the application's merged dictionaries.
   chevron in the theme's colors, and the browser's own pop-ups (a select's list, the date and time pickers) follow
   the theme's light or dark scheme and accent.
 - **Skia, Impeller and Microsoft.Maui.Graphics**: all of the above, and the drawn controls take the theme's shapes
-  everywhere: Cupertino draws UIKit's round check box, UISwitch and rounded-rect fields; Material 3 its outlined text
+  everywhere: Cupertino draws UIKit's round check box, UISwitch and rounded-rect fields; Material 3 its filled text
   fields and capsule search bar; Fluent WinUI's 40 x 20 toggle and 4 px text boxes; Adwaita GTK's pill switch and
   filled entries; macOS NSSwitch, 14 px check boxes and pop-up buttons; High Contrast 2 px edges. Under the system's
   increased-contrast setting a theme's edges and secondary text turn to the text color.

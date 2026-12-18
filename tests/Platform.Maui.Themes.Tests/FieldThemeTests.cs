@@ -1,3 +1,4 @@
+using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Platform.Skia;
 using Microsoft.Maui.Platform.Skia.Controls;
@@ -68,7 +69,7 @@ public class FieldThemeTests
 	public void EachThemeDrawsItsOwnFieldFrames()
 	{
 		Assert.Equal(SkiaFieldFrame.RoundedRect, Frames(MauiThemes.Cupertino).EntryFrame.Kind);
-		Assert.Equal(SkiaFieldFrame.Outline, Frames(MauiThemes.Material).EntryFrame.Kind);
+		Assert.Equal(SkiaFieldFrame.FilledUnderline, Frames(MauiThemes.Material).EntryFrame.Kind);
 		Assert.Equal(SkiaFieldFrame.Filled, Frames(MauiThemes.Material).SearchBarFrame.Kind);
 		Assert.Equal(SkiaFieldFrame.Outline, Frames(MauiThemes.Fluent).PickerFrame.Kind);
 		Assert.Equal(SkiaFieldFrame.Filled, Frames(MauiThemes.Adwaita).EntryFrame.Kind);
@@ -118,14 +119,17 @@ public class FieldStyleTests
 	}
 
 	[Fact]
-	public void MaterialFieldsAreOutlinedAndItsSearchBarAFilledCapsule()
+	public void MaterialFieldsAreM3FilledAndItsSearchBarAFilledCapsule()
 	{
 		var theme = new ThemeFieldTheme(MauiThemes.Material, true);
 		var palette = MauiThemes.Material.Dark.Palette;
 
 		var entry = ThemeFieldStyles.Resolve(theme, ThemeFieldKind.Entry);
-		Assert.Equal(ThemeFieldFrameKind.Outline, entry.Kind);
-		Assert.Equal(palette.Outline, entry.Edge);
+		Assert.Equal(ThemeFieldFrameKind.FilledUnderline, entry.Kind);
+		Assert.Equal(Color.FromArgb("#CAC4D0"), entry.Edge);
+		Assert.Equal(Color.FromArgb("#36343B"), entry.Fill);
+		Assert.Equal(4f, entry.CornerRadius);
+		Assert.Equal(palette.OnSurface, entry.HoverEdge);
 		Assert.Equal(palette.Primary, entry.ActiveEdge);
 		Assert.Equal(56, entry.MinHeight);
 		Assert.True(entry.Dark);

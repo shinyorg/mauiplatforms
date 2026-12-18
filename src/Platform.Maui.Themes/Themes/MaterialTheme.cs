@@ -6,7 +6,7 @@ namespace Platform.Maui.Themes.Definitions;
 
 /// <summary>
 /// Google's Material 3 with its baseline scheme (seed #6750A4): tonal surfaces, pill buttons, the M3 type scale in
-/// Roboto, and on the drawn backends the Material controls with M3 outlined text fields and a filled search bar.
+/// Roboto, and on the drawn backends the Material controls with M3 filled text fields and a filled search bar.
 /// </summary>
 static class MaterialTheme
 {
@@ -14,7 +14,7 @@ static class MaterialTheme
 	{
 		Id = "material",
 		Name = "Material 3",
-		Description = "Google's Material You baseline: tonal purple, pill buttons, outlined fields, Roboto.",
+		Description = "Google's Material You baseline: tonal purple, pill buttons, filled text fields, Roboto.",
 		Typography = ThemeTypography.Roboto with
 		{
 			// Display Small, Headline Medium, Title Large, Title Medium, Body Large, Body Small, Label Large.
@@ -99,19 +99,23 @@ static class MaterialTheme
 	// capsule on surfaceContainerHigh with the magnifying glass 28 in).
 	static ThemeControls Controls(bool dark)
 	{
-		var outlined = new ThemeFieldFrame
+		// M3's filled text field, the default one (Compose's TextField): a surfaceContainerHighest container with 4 dp top
+		// corners and an onSurfaceVariant active indicator, 2 dp and primary while focused.
+		var filled = new ThemeFieldFrame
 		{
-			Kind = ThemeFieldFrameKind.Outline,
+			Kind = ThemeFieldFrameKind.FilledUnderline,
 			CornerRadius = 4,
-			Padding = new Thickness(16, 14),
+			Fill = dark ? Hex("#36343B") : Hex("#E6E0E9"),
+			Color = dark ? Hex("#CAC4D0") : Hex("#49454F"),
+			Padding = new Thickness(16, 16),
 			MinHeight = 56,
 		};
 		return new ThemeControls
 		{
 			BaseLook = ThemeLook.Material,
-			EntryFrame = outlined,
-			EditorFrame = outlined with { Padding = new Thickness(16) },
-			PickerFrame = outlined with { Padding = null },
+			EntryFrame = filled,
+			EditorFrame = filled with { Padding = new Thickness(16) },
+			PickerFrame = filled with { Padding = null },
 			SearchBarFrame = new ThemeFieldFrame
 			{
 				Kind = ThemeFieldFrameKind.Filled,

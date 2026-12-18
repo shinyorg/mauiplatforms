@@ -118,11 +118,11 @@ public class ThemeTests
 	}
 
 	[Fact]
-	public void MaterialDrawsOutlinedFieldsAndACapsuleSearchBar()
+	public void MaterialDrawsM3FilledFieldsAndACapsuleSearchBar()
 	{
 		var theme = MauiThemes.Material;
 		var skia = DrawnThemeBridge.Build(theme, theme.Dark, dark: true, highContrast: false);
-		Assert.Equal(SkiaFieldFrame.Outline, skia.Controls.EntryFrame.Kind);
+		Assert.Equal(SkiaFieldFrame.FilledUnderline, skia.Controls.EntryFrame.Kind);
 		Assert.Equal(4f, skia.Controls.EntryFrame.CornerRadius);
 		Assert.Equal(56, skia.Controls.EntryFrame.MinHeight);
 		Assert.Equal(SkiaFieldFrame.Filled, skia.Controls.SearchBarFrame.Kind);

@@ -202,20 +202,77 @@ public class ControlsPage : ContentPage
 			},
 		}, 1, 2);
 
-		var picker = new Picker { Title = "Frameless picker", ItemsSource = new[] { "Low", "Medium", "High" } };
-		BackendViewProperties.SetShowFrame(picker, false);
-		var entry = new Entry { Placeholder = "Frameless entry" };
-		BackendViewProperties.SetShowFrame(entry, false);
-		var outlined = new VerticalStackLayout
+		return new VerticalStackLayout { Spacing = 12, Children = { grid, BuildFramelessDemo() } };
+	}
+
+	static readonly string[] s_levels = ["Low", "Medium", "High"];
+
+	// Each field with its frame beside the same field with ShowFrame false and nothing around it (only its text and
+	// the picker's chevron are left), then the frameless pair inside a container of the app's own, which supplies the
+	// frame instead (as a search box or a chat composer does).
+	static View BuildFramelessDemo()
+	{
+		static Entry Entry(string placeholder, bool frame)
 		{
-			Spacing = 0,
-			Children =
+			var entry = new Entry { Placeholder = placeholder };
+			BackendViewProperties.SetShowFrame(entry, frame);
+			return entry;
+		}
+
+		static Picker Picker(string title, bool frame)
+		{
+			var picker = new Picker { Title = title, ItemsSource = s_levels };
+			BackendViewProperties.SetShowFrame(picker, frame);
+			return picker;
+		}
+
+		static Label Caption(string text) => new() { Text = text, FontSize = 12, Opacity = 0.7 };
+
+		var sideBySide = new Grid
+		{
+			ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
+			RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto) },
+			ColumnSpacing = 16,
+			RowSpacing = 8,
+		};
+		sideBySide.Add(Caption("With its frame (the theme's)"), 0, 0);
+		sideBySide.Add(Caption("ShowFrame = false: no frame at all"), 1, 0);
+		sideBySide.Add(Entry("Entry", frame: true), 0, 1);
+		sideBySide.Add(Entry("Frameless entry", frame: false), 1, 1);
+		sideBySide.Add(Picker("Picker", frame: true), 0, 2);
+		sideBySide.Add(Picker("Frameless picker", frame: false), 1, 2);
+
+		// The app's own container draws the frame: a tinted, rounded fill with a search glyph.
+		var container = new Border
+		{
+			BackgroundColor = Colors.DodgerBlue.WithAlpha(0.12f),
+			StrokeThickness = 0,
+			StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 20 },
+			Padding = new Thickness(14, 2),
+			Content = new Grid
 			{
-				new Border { Stroke = Colors.Gray, StrokeThickness = 1, Padding = new Thickness(4, 0), Content = picker },
-				new Border { Stroke = Colors.Gray, StrokeThickness = 1, Padding = new Thickness(4, 0), Margin = new Thickness(0, 8, 0, 0), Content = entry },
+				ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(new GridLength(110)) },
+				ColumnSpacing = 8,
+				Children =
+				{
+					new Label { Text = "🔍", VerticalOptions = LayoutOptions.Center },
+				},
 			},
 		};
-		return new VerticalStackLayout { Spacing = 8, Children = { grid, outlined } };
+		var row = (Grid)container.Content;
+		row.Add(Entry("Frameless entry in the app's own container", frame: false), 1, 0);
+		row.Add(Picker("Level", frame: false), 2, 0);
+
+		return new VerticalStackLayout
+		{
+			Spacing = 8,
+			Children =
+			{
+				sideBySide,
+				Caption("Frameless fields inside a container of the app's own, which draws the frame instead:"),
+				container,
+			},
+		};
 	}
 #endif
 

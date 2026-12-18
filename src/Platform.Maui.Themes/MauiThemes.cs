@@ -16,7 +16,7 @@ public static class MauiThemes
 
 	/// <summary>Apple's iOS look: system blue, grouped backgrounds, a green UISwitch, San Francisco.</summary>
 	public static MauiTheme Cupertino => s_cupertino ??= CupertinoTheme.Create();
-	/// <summary>Google's Material 3 (Material You) baseline: tonal purple, pill buttons, outlined fields, Roboto.</summary>
+	/// <summary>Google's Material 3 (Material You) baseline: tonal purple, pill buttons, filled text fields, Roboto.</summary>
 	public static MauiTheme Material => s_material ??= MaterialTheme.Create();
 	/// <summary>Microsoft's Fluent 2 as Windows 11 draws it: the Windows accent, 4 px corners, compact controls, Segoe UI.</summary>
 	public static MauiTheme Fluent => s_fluent ??= FluentTheme.Create();

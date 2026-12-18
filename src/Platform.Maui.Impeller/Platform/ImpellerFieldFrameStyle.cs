@@ -26,6 +26,11 @@ public enum ImpellerFieldFrame
 	/// height or more draws a capsule.
 	/// </summary>
 	Filled,
+	/// <summary>
+	/// Material 3's filled text field: a tinted container with rounded top corners and a square bottom, and a line along
+	/// its bottom edge, 2 wide and in the primary color while focused or open, in the text color under the pointer.
+	/// </summary>
+	FilledUnderline,
 }
 
 /// <summary>
@@ -83,7 +88,7 @@ public sealed record ImpellerFieldFrameStyle
 	/// True when the frame fills the field (a box): the field's own Background is drawn as the frame's fill. Otherwise the
 	/// field draws its Background as any view does and the frame (an underline) over it.
 	/// </summary>
-	internal bool FillsField => Kind is ImpellerFieldFrame.Outline or ImpellerFieldFrame.RoundedRect or ImpellerFieldFrame.Filled;
+	internal bool FillsField => Kind is ImpellerFieldFrame.Outline or ImpellerFieldFrame.RoundedRect or ImpellerFieldFrame.Filled or ImpellerFieldFrame.FilledUnderline;
 
 	/// <summary>
 	/// Draws the frame of a field of <paramref name="size"/>: <paramref name="active"/> while it is focused or open,
@@ -104,6 +109,9 @@ public sealed record ImpellerFieldFrameStyle
 				break;
 			case ImpellerFieldFrame.Outline:
 				DrawBox(canvas, theme, bounds, background, active, hovered);
+				break;
+			case ImpellerFieldFrame.FilledUnderline:
+				DrawFilledUnderline(canvas, theme, bounds, background, active, hovered);
 				break;
 			default:
 				DrawBox(canvas, theme, bounds, background, active: false, hovered: false);
@@ -132,6 +140,23 @@ public sealed record ImpellerFieldFrameStyle
 			Color = active ? theme.Primary : hovered ? theme.OnSurfaceMuted : Color ?? theme.Outline,
 		};
 		canvas.DrawRoundRect(shape, outline);
+	}
+
+	// Material 3's filled field: the container's bottom corners are clipped away, leaving only the top ones round.
+	void DrawFilledUnderline(ImpellerCanvas canvas, ImpellerTheme theme, Rect bounds, Paint? background, bool active, bool hovered)
+	{
+		var radius = (float)Math.Max(0, Math.Min(CornerRadius ?? theme.CornerRadius, Math.Min(bounds.Width, bounds.Height) / 2));
+		canvas.Save();
+		canvas.ClipRect(bounds.ToRenderRect());
+		var shape = ImpellerPaints.RoundRect(new Rect(bounds.X, bounds.Y, bounds.Width, bounds.Height + radius), radius);
+		var fill = new RenderPaint { IsAntialias = true, Color = Fill ?? theme.Surface };
+		if (background is not null && !background.IsNullOrEmpty())
+			ImpellerPaints.Apply(fill, background, bounds);
+		canvas.DrawRoundRect(shape, fill);
+		canvas.Restore();
+		var height = active ? 2 : Width;
+		var line = new RenderPaint { IsAntialias = true, Color = active ? theme.Primary : hovered ? theme.OnSurface : Color ?? theme.Outline };
+		canvas.DrawRect((float)bounds.Left, (float)(bounds.Bottom - height), (float)bounds.Width, height, line);
 	}
 
 	// The Material EditText underline: inset 4 from the sides, 8 above the bottom.

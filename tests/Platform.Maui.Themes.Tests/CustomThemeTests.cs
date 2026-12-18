@@ -50,6 +50,22 @@ public class CustomThemeTests
 	}
 
 	[Fact]
+	public void TheBasesTintedNeutralsTakeTheNewHue()
+	{
+		var theme = MauiThemes.Create(new ThemeOptions { Id = "teal", Name = "Teal", BasedOn = MauiThemes.Material, Primary = Color.FromArgb("#00696D") });
+
+		// Material's lavender field fill and surfaces turn teal-gray: more green than red now.
+		var fill = theme.Light.Controls.EntryFrame!.Fill!;
+		Assert.True(fill.Green > fill.Red, fill.ToArgbHex());
+		Assert.True(theme.Light.Palette.SurfaceContainer.Green > theme.Light.Palette.SurfaceContainer.Red);
+		// About as light as before.
+		Assert.Equal(ThemeColors.Luminance(MauiThemes.Material.Light.Controls.EntryFrame!.Fill!), ThemeColors.Luminance(fill), 1);
+		// Plain grays stay gray.
+		var fluent = MauiThemes.Create(new ThemeOptions { Id = "f", Name = "F", BasedOn = MauiThemes.Fluent, Primary = Color.FromArgb("#00696D") });
+		Assert.Equal(MauiThemes.Fluent.Light.Palette.Surface, fluent.Light.Palette.Surface);
+	}
+
+	[Fact]
 	public void ColorsTheBaseChoseApartFromItsAccentStay()
 	{
 		var theme = MauiThemes.Create(new ThemeOptions { Id = "pink", Name = "Pink", BasedOn = MauiThemes.Cupertino, Primary = Color.FromArgb("#E91E63") });

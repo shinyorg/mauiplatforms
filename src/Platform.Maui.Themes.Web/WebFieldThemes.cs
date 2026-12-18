@@ -50,6 +50,15 @@ static class WebFieldThemes
 		    border-bottom-color: var(--mf-active);
 		    box-shadow: inset 0 -1px 0 var(--mf-active);
 		}
+		:is(.maui-entry, .maui-editor, .maui-search-bar, .maui-picker, .maui-date-picker, .maui-time-picker)[data-maui-field="filled-underline"]:not(.maui-borderless) {
+		    border-width: 0 0 var(--mf-width) 0;
+		    border-radius: var(--mf-radius) var(--mf-radius) 0 0;
+		}
+		:is(.maui-entry, .maui-editor, .maui-search-bar, .maui-picker, .maui-date-picker, .maui-time-picker)[data-maui-field="filled-underline"]:not(.maui-borderless):hover { border-bottom-color: var(--mf-hover); }
+		:is(.maui-entry, .maui-editor, .maui-search-bar, .maui-picker, .maui-date-picker, .maui-time-picker)[data-maui-field="filled-underline"]:not(.maui-borderless):focus {
+		    border-bottom-color: var(--mf-active);
+		    box-shadow: inset 0 -1px 0 var(--mf-active);
+		}
 		:is(.maui-entry, .maui-editor, .maui-search-bar, .maui-picker, .maui-date-picker, .maui-time-picker)[data-maui-field="none"]:not(.maui-borderless) { border-color: transparent; }
 		:is(.maui-entry, .maui-editor, .maui-search-bar, .maui-picker, .maui-date-picker, .maui-time-picker)[data-maui-field="none"]:not(.maui-borderless):focus { box-shadow: none; }
 		/* A SearchBar's magnifying glass, at the theme's distance from the start edge. */
@@ -140,6 +149,7 @@ static class WebFieldThemes
 			ThemeFieldFrameKind.Underline => "underline",
 			ThemeFieldFrameKind.RoundedRect => "rounded",
 			ThemeFieldFrameKind.Filled => "filled",
+			ThemeFieldFrameKind.FilledUnderline => "filled-underline",
 			_ => "outline",
 		};
 		var edge = style.Kind == ThemeFieldFrameKind.Filled && style.Width <= 0 ? Colors.Transparent : style.Edge;

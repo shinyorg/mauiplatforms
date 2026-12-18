@@ -94,13 +94,21 @@ public static class ThemeFieldStyles
 		var variant = theme.Variant;
 		var palette = variant.Palette;
 		var frame = ThemeField.FrameOf(theme, kind) ?? LookFrame(variant.Controls.BaseLook, kind, theme.Dark);
-		var filled = frame.Kind is ThemeFieldFrameKind.Filled or ThemeFieldFrameKind.RoundedRect or ThemeFieldFrameKind.Outline;
+		var filled = frame.Kind is ThemeFieldFrameKind.Filled or ThemeFieldFrameKind.RoundedRect or ThemeFieldFrameKind.Outline
+			or ThemeFieldFrameKind.FilledUnderline;
 		return new ThemeFieldStyle
 		{
 			Kind = frame.Kind,
 			Edge = frame.Color ?? palette.Outline,
-			HoverEdge = frame.Kind == ThemeFieldFrameKind.Outline ? palette.OnSurfaceVariant : frame.Color ?? palette.Outline,
-			ActiveEdge = frame.Kind is ThemeFieldFrameKind.Outline or ThemeFieldFrameKind.Underline ? palette.Primary : frame.Color ?? palette.Outline,
+			HoverEdge = frame.Kind switch
+			{
+				ThemeFieldFrameKind.Outline => palette.OnSurfaceVariant,
+				ThemeFieldFrameKind.FilledUnderline => palette.OnSurface,
+				_ => frame.Color ?? palette.Outline,
+			},
+			ActiveEdge = frame.Kind is ThemeFieldFrameKind.Outline or ThemeFieldFrameKind.Underline or ThemeFieldFrameKind.FilledUnderline
+				? palette.Primary
+				: frame.Color ?? palette.Outline,
 			Width = frame.Width,
 			CornerRadius = frame.Kind == ThemeFieldFrameKind.Underline ? 0 : frame.CornerRadius ?? theme.Theme.Shape.ControlRadius,
 			Fill = filled ? frame.Fill ?? palette.Surface : null,

@@ -62,7 +62,7 @@ What it derives:
 - After `SurfaceTint`, text and edges keep the contrast they had.
 - Increased-contrast variants are re-derived from the new colors.
 
-Choosing `BasedOn`: `Material` (Android look, Roboto, outlined fields), `Fluent` (Windows look, compact, Segoe UI),
+Choosing `BasedOn`: `Material` (Android look, Roboto, M3 filled text fields), `Fluent` (Windows look, compact, Segoe UI),
 `Cupertino` (iOS controls, SF), `MacOS` (desktop Apple, small controls), `Adwaita` (GNOME, filled entries),
 `HighContrast` (accessibility). Material, Fluent and High Contrast meet WCAG contrast everywhere; the Apple and GNOME
 themes keep their platforms' colors, some of which don't.

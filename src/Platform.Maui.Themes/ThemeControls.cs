@@ -41,6 +41,8 @@ public enum ThemeFieldFrameKind
 	Underline,
 	/// <summary>A filled shape, optionally edged.</summary>
 	Filled,
+	/// <summary>Material 3's filled text field: a container with rounded top corners and a line along its bottom.</summary>
+	FilledUnderline,
 }
 
 /// <summary>The frame of one kind of field on the drawn backends (see the backends' FieldFrameStyle).</summary>

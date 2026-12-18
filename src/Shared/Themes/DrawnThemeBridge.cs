@@ -175,6 +175,7 @@ static class DrawnThemeBridge
 			ThemeFieldFrameKind.RoundedRect => BackendFieldFrame.RoundedRect,
 			ThemeFieldFrameKind.Underline => BackendFieldFrame.Underline,
 			ThemeFieldFrameKind.Filled => BackendFieldFrame.Filled,
+			ThemeFieldFrameKind.FilledUnderline => BackendFieldFrame.FilledUnderline,
 			_ => BackendFieldFrame.Outline,
 		},
 		Color = Optional(frame.Color),

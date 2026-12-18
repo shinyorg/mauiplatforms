@@ -34,7 +34,12 @@ static class ThemeBuilder
 		if (options.SurfaceTint > 0)
 			palette = Tinted(palette, options.Primary is { } tint ? Tone(tint, dark) : palette.Primary, options.SurfaceTint);
 		if (options.Primary is { } primary)
-			palette = WithPrimary(palette, Legible(Tone(primary, dark), palette.Background, dark), dark);
+		{
+			var accent = Tone(primary, dark);
+			// Neutrals the base tinted with its own accent (Material's lavender surfaces) take the new one's hue instead.
+			palette = Retinted(palette, accent);
+			palette = WithPrimary(palette, Legible(accent, palette.Background, dark), dark);
+		}
 		if (options.Secondary is { } secondary)
 		{
 			var tone = Legible(Tone(secondary, dark), palette.Background, dark);
@@ -48,7 +53,10 @@ static class ThemeBuilder
 		if (options.Palette is { } custom)
 			palette = custom(palette, dark);
 
-		return new ThemeVariant(palette, Controls(source.Controls, old, palette, options));
+		var controls = Controls(source.Controls, old, palette, options);
+		if (options.Primary is not null)
+			controls = RetintedFrames(controls, Tone(options.Primary, dark));
+		return new ThemeVariant(palette, controls);
 	}
 
 	// The color as given in light mode, a lighter tone of it in dark mode.
@@ -94,6 +102,62 @@ static class ThemeBuilder
 	static Color? Follow(Color? role, Color oldAccent) => SameAs(role, oldAccent) ? null : role;
 
 	static bool SameAs(Color? a, Color b) => a is not null && a.ToArgbHex(true) == b.ToArgbHex(true);
+
+	static ThemePalette Retinted(ThemePalette p, Color accent) => p with
+	{
+		Background = Retint(p.Background, accent),
+		Surface = Retint(p.Surface, accent),
+		SurfaceContainer = Retint(p.SurfaceContainer, accent),
+		SurfaceVariant = Retint(p.SurfaceVariant, accent),
+		OnSurfaceVariant = Retint(p.OnSurfaceVariant, accent),
+		Outline = Retint(p.Outline, accent),
+		OutlineVariant = Retint(p.OutlineVariant, accent),
+		NavigationBar = p.NavigationBar is { } bar ? Retint(bar, accent) : null,
+		TabBar = p.TabBar is { } tabs ? Retint(tabs, accent) : null,
+	};
+
+	static ThemeControls RetintedFrames(ThemeControls c, Color accent)
+	{
+		static ThemeFieldFrame? Frame(ThemeFieldFrame? frame, Color accent) => frame is null ? null : frame with
+		{
+			Color = frame.Color is { } edge ? Retint(edge, accent) : null,
+			Fill = frame.Fill is { } fill ? Retint(fill, accent) : null,
+			IconColor = frame.IconColor is { } icon ? Retint(icon, accent) : null,
+		};
+		return c with
+		{
+			EntryFrame = Frame(c.EntryFrame, accent),
+			EditorFrame = Frame(c.EditorFrame, accent),
+			SearchBarFrame = Frame(c.SearchBarFrame, accent),
+			PickerFrame = Frame(c.PickerFrame, accent),
+		};
+	}
+
+	// A color with a hue of its own (HSL saturation 0.1 or more): the gray of its luminance, tinted toward the accent by as
+	// much color as it had. A plain gray, white or black is left alone.
+	static Color Retint(Color color, Color accent)
+	{
+		var max = Math.Max(color.Red, Math.Max(color.Green, color.Blue));
+		var min = Math.Min(color.Red, Math.Min(color.Green, color.Blue));
+		var lightness = (max + min) / 2;
+		var saturation = max == min ? 0 : (max - min) / (1 - Math.Abs(2 * lightness - 1));
+		if (saturation < 0.1)
+			return color;
+		var accentChroma = Math.Max(accent.Red, Math.Max(accent.Green, accent.Blue)) - Math.Min(accent.Red, Math.Min(accent.Green, accent.Blue));
+		var amount = Math.Clamp((max - min) / Math.Max(0.05, accentChroma), 0, 0.5);
+		var gray = Gray(Luminance(color), color.Alpha);
+		var tinted = Mix(gray, accent.WithAlpha(color.Alpha), amount);
+		// Keep the luminance, so text on it reads as well as before.
+		return EnsureContrast(tinted, Luminance(color) > 0.5 ? Colors.Black : Colors.White, Contrast(color, Luminance(color) > 0.5 ? Colors.Black : Colors.White));
+	}
+
+	// The gray with this WCAG luminance.
+	static Color Gray(double luminance, float alpha)
+	{
+		var linear = Math.Clamp(luminance, 0, 1);
+		var channel = linear <= 0.0031308 ? linear * 12.92 : 1.055 * Math.Pow(linear, 1 / 2.4) - 0.055;
+		return new Color((float)channel, (float)channel, (float)channel, alpha);
+	}
 
 	static ThemePalette Tinted(ThemePalette p, Color tint, double amount)
 	{
