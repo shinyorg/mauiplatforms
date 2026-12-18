@@ -52,6 +52,36 @@
         #backend-switch a.runner:hover { filter: brightness(1.12); }
         #backend-switch .runner[aria-current="page"] { outline: 2px solid #EEEAFB; outline-offset: -2px; }
         #backend-switch .runner small { opacity: .85; }
+        /* Collapsed: the Shiny and GitHub links shrink to their logos beside an expander, and only the page's own renderer
+           (or the runner) shows; the rest folds away. The switch opens when the page loads, folds down a few seconds later,
+           and opens again under the pointer, on focus, on a tap or with the expander. */
+        #backend-switch .fold {
+            max-width: 640px; overflow: hidden;
+            transition: max-width .4s ease, opacity .3s ease, padding .4s ease, margin .4s ease;
+        }
+        #backend-switch, #backend-switch .renderers { transition: gap .4s ease; }
+        #backend-switch.collapsed { gap: 4px; }
+        #backend-switch.collapsed .renderers { gap: 0; }
+        #backend-switch.collapsed .fold {
+            max-width: 0; opacity: 0; padding-left: 0; padding-right: 0; margin: 0; pointer-events: none;
+        }
+        #backend-switch .brand a { transition: padding .4s ease, gap .4s ease; }
+        #backend-switch .brand-text { max-width: 120px; overflow: hidden; transition: max-width .4s ease, opacity .3s ease; }
+        #backend-switch.collapsed .brand a { gap: 0; padding: 6px 7px; }
+        #backend-switch.collapsed .brand-text { max-width: 0; opacity: 0; }
+        #backend-switch .expander {
+            display: flex; align-items: center; justify-content: center; width: 24px; padding: 0; border: 0; border-radius: 10px;
+            background: none; color: #EEEAFB; cursor: pointer;
+        }
+        #backend-switch .expander:hover { background: rgba(255, 255, 255, .14); }
+        #backend-switch .expander:focus-visible { outline: 2px solid #9B87FF; outline-offset: -2px; }
+        #backend-switch .expander svg { width: 14px; height: 14px; transition: transform .4s ease; }
+        #backend-switch.collapsed .expander svg { transform: rotate(180deg); }
+        #backend-switch.collapsed [aria-current="page"] { cursor: pointer; }
+        @media (prefers-reduced-motion: reduce) {
+            #backend-switch, #backend-switch .renderers, #backend-switch .fold, #backend-switch .brand a,
+            #backend-switch .brand-text, #backend-switch .expander svg { transition: none; }
+        }
         @keyframes switch-glow {
             0% { box-shadow: 0 6px 24px rgba(27, 21, 48, .35), 0 0 0 1px rgba(155, 135, 255, .5); }
             40% { box-shadow: 0 6px 24px rgba(27, 21, 48, .35), 0 0 0 6px rgba(155, 135, 255, .35); }
@@ -81,7 +111,7 @@
          (Platform.Maui.Impeller.Web, this one) under impeller/. Runner links to the MAUI Web Runner under runner/. -->
     <nav id="backend-switch" aria-label="The gallery's renderers, and the MAUI Web Runner">
         <div class="brand" role="group" aria-label="Shiny">
-            <a href="https://shinylib.net/mauiplatforms/" title="Shiny MAUI Platforms documentation on shinylib.net"><img src="shiny-logo.png" alt="" />shinylib.net</a>
+            <a href="https://shinylib.net/mauiplatforms/" title="Shiny MAUI Platforms documentation on shinylib.net"><img src="shiny-logo.png" alt="" /><span class="brand-text">shinylib.net</span></a>
             <a href="https://github.com/shinyorg/mauiplatforms" title="The source on GitHub (shinyorg/mauiplatforms)" aria-label="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
         </div>
         <div class="renderers" role="group" aria-label="The same gallery, rendered with">
@@ -93,6 +123,58 @@
         </div>
         <a class="runner" href="../runner/" title="Run your own MAUI app's Android APK or iOS IPA in the browser">▶ Try your APK/IPA<small>MAUI Web Runner</small></a>
     </nav>
+    <script>
+        // Opens on arrival, then folds down to the logos and the page's own renderer after a few seconds. The pointer, the
+        // keyboard focus, a tap or the expander opens it again; it folds again a few seconds after the pointer (or focus)
+        // leaves. The expander also folds it by hand.
+        (() => {
+            const nav = document.getElementById('backend-switch');
+            if (!nav || nav.classList.contains('inline')) return;
+            const current = nav.querySelector('[aria-current="page"]');
+            if (!current) return;
+            // Everything but the logos that doesn't hold the current tab folds: whole groups, and the other tabs of the
+            // current's group.
+            for (const child of [...nav.children].filter(c => !c.classList.contains('brand'))) {
+                if (!child.contains(current)) child.classList.add('fold');
+                else if (child !== current)
+                    for (const item of child.children)
+                        if (item !== current) item.classList.add('fold');
+            }
+            const expander = document.createElement('button');
+            expander.type = 'button';
+            expander.className = 'expander';
+            expander.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+            (nav.querySelector('.brand') ?? nav).prepend(expander);
+
+            let timer = 0;
+            const setCollapsed = collapsed => {
+                nav.classList.toggle('collapsed', collapsed);
+                expander.setAttribute('aria-expanded', String(!collapsed));
+                expander.setAttribute('aria-label', collapsed ? 'Show the other renderers' : 'Hide the other renderers');
+                expander.title = expander.getAttribute('aria-label');
+            };
+            const collapseIn = ms => { clearTimeout(timer); timer = setTimeout(() => { if (!nav.matches(':hover, :focus-within')) setCollapsed(true); }, ms); };
+            const expand = () => { clearTimeout(timer); setCollapsed(false); };
+            setCollapsed(false);
+            nav.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') expand(); });
+            nav.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') collapseIn(3000); });
+            nav.addEventListener('focusin', e => { if (e.target !== expander) expand(); });
+            nav.addEventListener('focusout', e => { if (!nav.contains(e.relatedTarget)) collapseIn(3000); });
+            expander.addEventListener('click', () => {
+                clearTimeout(timer);
+                setCollapsed(!nav.classList.contains('collapsed'));
+            });
+            // A tap (or click) on the folded renderer opens the switch; the logos stay links. On touch it folds again a
+            // while after the last tap, or at once on a tap elsewhere.
+            nav.addEventListener('click', e => {
+                if (e.target.closest('.expander')) return;
+                if (nav.classList.contains('collapsed') && !e.target.closest('a')) { e.preventDefault(); expand(); }
+                collapseIn(nav.matches(':hover') ? 3000 : 5000);
+            }, true);
+            document.addEventListener('pointerdown', e => { if (!nav.contains(e.target)) { clearTimeout(timer); setCollapsed(true); } }, true);
+            collapseIn(4000);
+        })();
+    </script>
     <div id="maui-loading">Starting .NET…</div>
     <script>
         // Each renderer tab shows the newest version of its package on nuget.org (the flat container answers any origin).
