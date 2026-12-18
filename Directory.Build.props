@@ -23,7 +23,7 @@
             - pushing a tag vX.Y.Z publishes exactly X.Y.Z (ReleaseVersion, set by CI from the tag): only tags publish
             - local builds are $(NextVersion)-dev, so they never look like a release
         -->
-        <NextVersion>0.9.3</NextVersion>
+        <NextVersion>0.9.4</NextVersion>
         <PreviewLabel Condition="'$(PreviewLabel)' == ''">dev</PreviewLabel>
         <PlatformsPackageVersion Condition="'$(ReleaseVersion)' != ''">$(ReleaseVersion)</PlatformsPackageVersion>
         <PlatformsPackageVersion Condition="'$(ReleaseVersion)' == ''">$(NextVersion)-$(PreviewLabel)</PlatformsPackageVersion>
@@ -37,12 +37,12 @@
             - a vX.Y.Z tag never publishes them, and a skia-v tag never publishes tvOS or web
             - other builds are $(SkiaNextVersion)-$(PreviewLabel)
         -->
-        <SkiaNextVersion>0.3.5</SkiaNextVersion>
+        <SkiaNextVersion>0.3.7</SkiaNextVersion>
         <SkiaPackageVersion Condition="'$(SkiaReleaseVersion)' != ''">$(SkiaReleaseVersion)</SkiaPackageVersion>
         <SkiaPackageVersion Condition="'$(SkiaReleaseVersion)' == ''">$(SkiaNextVersion)-$(PreviewLabel)</SkiaPackageVersion>
 
         <!-- The Impeller-drawn backend (Platform.Maui.Impeller*): its own version, released by impeller-vX.Y.Z tags. -->
-        <ImpellerNextVersion>0.3.5</ImpellerNextVersion>
+        <ImpellerNextVersion>0.3.7</ImpellerNextVersion>
         <ImpellerPackageVersion Condition="'$(ImpellerReleaseVersion)' != ''">$(ImpellerReleaseVersion)</ImpellerPackageVersion>
         <ImpellerPackageVersion Condition="'$(ImpellerReleaseVersion)' == ''">$(ImpellerNextVersion)-$(PreviewLabel)</ImpellerPackageVersion>
         <!--
@@ -51,7 +51,7 @@
             - a vX.Y.Z or skia-vX.Y.Z tag never publishes them, and an mg-v tag never publishes anything else
             - other builds are $(MgNextVersion)-$(PreviewLabel)
         -->
-        <MgNextVersion>0.2.3</MgNextVersion>
+        <MgNextVersion>0.2.5</MgNextVersion>
         <MgPackageVersion Condition="'$(MgReleaseVersion)' != ''">$(MgReleaseVersion)</MgPackageVersion>
         <MgPackageVersion Condition="'$(MgReleaseVersion)' == ''">$(MgNextVersion)-$(PreviewLabel)</MgPackageVersion>
         <!--
@@ -69,7 +69,7 @@
             released version (the release job sets SkiaReleaseVersion, ImpellerReleaseVersion and MgReleaseVersion from the
             newest skia-v, impeller-v and mg-v tags), so release the backends first.
         -->
-        <ThemesNextVersion>0.1.0</ThemesNextVersion>
+        <ThemesNextVersion>0.1.2</ThemesNextVersion>
         <ThemesPackageVersion Condition="'$(ThemesReleaseVersion)' != ''">$(ThemesReleaseVersion)</ThemesPackageVersion>
         <ThemesPackageVersion Condition="'$(ThemesReleaseVersion)' == ''">$(ThemesNextVersion)-$(PreviewLabel)</ThemesPackageVersion>
         <!--
