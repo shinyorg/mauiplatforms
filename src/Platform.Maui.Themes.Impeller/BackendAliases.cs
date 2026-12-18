@@ -10,3 +10,6 @@ global using BackendFlyoutItemStyle = Microsoft.Maui.Platform.Impeller.ImpellerF
 global using BackendFlyoutItemLook = Microsoft.Maui.Platform.Impeller.ImpellerFlyoutItemLook;
 global using BackendFonts = Microsoft.Maui.Platform.Impeller.ImpellerFonts;
 global using BackendColor = Microsoft.Maui.Platform.Impeller.RenderColor;
+global using BackendView = Microsoft.Maui.Platform.Impeller.ImpellerView;
+global using BackendAccessibilitySettings = Microsoft.Maui.Platform.Impeller.ImpellerAccessibilitySettings;
+global using BackendHandlers = Microsoft.Maui.Platform.Impeller.Handlers;

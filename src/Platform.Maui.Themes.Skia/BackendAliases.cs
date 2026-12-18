@@ -10,3 +10,6 @@ global using BackendFlyoutItemStyle = Microsoft.Maui.Platform.Skia.SkiaFlyoutIte
 global using BackendFlyoutItemLook = Microsoft.Maui.Platform.Skia.SkiaFlyoutItemLook;
 global using BackendFonts = Microsoft.Maui.Platform.Skia.SkiaFonts;
 global using BackendColor = SkiaSharp.SKColor;
+global using BackendView = Microsoft.Maui.Platform.Skia.SkiaView;
+global using BackendAccessibilitySettings = Microsoft.Maui.Platform.Skia.SkiaAccessibilitySettings;
+global using BackendHandlers = Microsoft.Maui.Platform.Skia.Handlers;

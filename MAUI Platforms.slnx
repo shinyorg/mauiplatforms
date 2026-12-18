@@ -21,6 +21,7 @@
         <Project Path="src/Platform.Maui.Themes.Skia/Platform.Maui.Themes.Skia.csproj"/>
         <Project Path="src/Platform.Maui.Themes.Impeller/Platform.Maui.Themes.Impeller.csproj"/>
         <Project Path="src/Platform.Maui.Themes.Graphics/Platform.Maui.Themes.Graphics.csproj"/>
+        <Project Path="src/Platform.Maui.Themes.Web/Platform.Maui.Themes.Web.csproj"/>
         <Project Path="tests/Platform.Maui.Themes.Tests/Platform.Maui.Themes.Tests.csproj"/>
     </Folder>
     <Folder Name="/src/Drawn/">

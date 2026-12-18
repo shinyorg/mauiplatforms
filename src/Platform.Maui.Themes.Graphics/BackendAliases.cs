@@ -10,3 +10,6 @@ global using BackendFlyoutItemStyle = Microsoft.Maui.Platform.MauiGraphics.MgFly
 global using BackendFlyoutItemLook = Microsoft.Maui.Platform.MauiGraphics.MgFlyoutItemLook;
 global using BackendFonts = Microsoft.Maui.Platform.MauiGraphics.MgFonts;
 global using BackendColor = Microsoft.Maui.Platform.MauiGraphics.RenderColor;
+global using BackendView = Microsoft.Maui.Platform.MauiGraphics.MgView;
+global using BackendAccessibilitySettings = Microsoft.Maui.Platform.MauiGraphics.MgAccessibilitySettings;
+global using BackendHandlers = Microsoft.Maui.Platform.MauiGraphics.Handlers;

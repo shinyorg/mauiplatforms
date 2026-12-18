@@ -27,6 +27,46 @@ public class SkiaView
 
 	public SkiaView? Parent { get; private set; }
 
+	SkiaTheme? _scopedTheme;
+
+	/// <summary>
+	/// A theme for this view and everything in it, in place of <see cref="SkiaTheme.Current"/>: a theme applied to part of an
+	/// app (Platform.Maui.Themes styles a field this way), or a popup drawn in its field's theme. Null takes the parent's.
+	/// The controls that honor it draw with <see cref="CurrentTheme"/>.
+	/// </summary>
+	public SkiaTheme? ScopedTheme
+	{
+		get => _scopedTheme;
+		set
+		{
+			if (ReferenceEquals(_scopedTheme, value))
+				return;
+			_scopedTheme = value;
+			OnScopedThemeChanged();
+			InvalidateLayout();
+			Invalidate();
+		}
+	}
+
+	/// <summary>The theme this view draws with: the nearest <see cref="ScopedTheme"/> up from it, else <see cref="SkiaTheme.Current"/>.</summary>
+	public SkiaTheme CurrentTheme
+	{
+		get
+		{
+			for (var view = this; view is not null; view = view.Parent)
+			{
+				if (view._scopedTheme is { } theme)
+					return theme;
+			}
+			return SkiaTheme.Current;
+		}
+	}
+
+	/// <summary>Called when <see cref="ScopedTheme"/> changes, for a view that caches what it measured or drew with the theme.</summary>
+	protected virtual void OnScopedThemeChanged()
+	{
+	}
+
 	public IReadOnlyList<SkiaView> Children => _children;
 
 	/// <summary>The window this node is shown in, once it is attached to one.</summary>

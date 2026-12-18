@@ -113,13 +113,13 @@ public class MgCalendarView : MgView
 	{
 		if (IsEffectivelyEnabled)
 		{
-			_grid.Draw(canvas, Area, IsRightToLeft, IsFocused);
+			_grid.Draw(canvas, Area, IsRightToLeft, IsFocused, CurrentTheme);
 			return;
 		}
 		// Disabled: the whole calendar faded.
 		var layer = new RenderPaint { Color = RenderColors.White.WithAlpha(110) };
 		canvas.SaveLayer(layer);
-		_grid.Draw(canvas, Area, IsRightToLeft, false);
+		_grid.Draw(canvas, Area, IsRightToLeft, false, CurrentTheme);
 		canvas.Restore();
 	}
 }
@@ -240,9 +240,9 @@ internal sealed class MgMonthGrid
 		return (true, null);
 	}
 
-	public void Draw(MgCanvas canvas, Rect area, bool rtl, bool showFocus)
+	public void Draw(MgCanvas canvas, Rect area, bool rtl, bool showFocus, MgTheme? theme = null)
 	{
-		var theme = MgTheme.Current;
+		theme ??= MgTheme.Current;
 		var culture = CultureInfo.CurrentCulture;
 		var title = new TextLayout(Month.ToString("MMMM yyyy", culture), new TextStyle { FontSize = 15, FontWeight = 600, Color = theme.OnSurface }, new TextLayoutOptions());
 		title.Draw(canvas, (float)(area.X + (area.Width - title.Size.Width) / 2), (float)(area.Y + (HeaderHeight - title.Size.Height) / 2), (float)title.Size.Width);

@@ -38,6 +38,11 @@ triggers:
   - UseMauiAppImpeller
   - UseMauiAppMg
   - OperatingSystem.IsSkia
+  - Platform.Maui.Themes
+  - MauiThemes
+  - ThemeOptions
+  - maui theme
+  - custom maui theme
   - OperatingSystem.IsImpeller
   - OperatingSystem.IsMg
   - "#if SKIA"
@@ -205,6 +210,13 @@ plus a head per host, all compiling the pages in `samples/SampleGallery`), `samp
 5. Do platform-specific work behind the symbols or runtime checks above, never `#if ANDROID`/`#if IOS` alone (the web, Linux and Windows heads define neither).
 6. Say clearly what is beta, preview or unreleased; don't promise features the status sections in the backend skills list as missing.
 
+## Themes
+
+`Platform.Maui.Themes` gives any of these backends (and native MAUI) full runtime-switchable themes. To make one, use
+`MauiThemes.Create(new ThemeOptions { Id, Name, BasedOn, Primary, ... })`, `MauiThemes.Register` it for pickers, and
+check it with `ThemeContrast.Check(theme, comparedTo: base)` in a test. Recipe and every option: `reference/themes.md`.
+
 ## Reference Files
 
 - `reference/packages.md` - every package id, TFM, host class, Essentials call and namespace
+- `reference/themes.md` - using the themes, making your own (`ThemeOptions`), checking contrast

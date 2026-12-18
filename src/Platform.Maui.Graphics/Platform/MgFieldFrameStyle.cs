@@ -90,9 +90,9 @@ public sealed record MgFieldFrameStyle
 	/// <paramref name="hovered"/> under the pointer; <paramref name="background"/> is the field's own Background. The
 	/// <see cref="Inset"/> is mirrored right to left.
 	/// </summary>
-	internal void Draw(MgCanvas canvas, Size size, Paint? background, bool active, bool hovered, bool rightToLeft)
+	internal void Draw(MgCanvas canvas, Size size, Paint? background, bool active, bool hovered, bool rightToLeft, MgTheme? theme = null)
 	{
-		var theme = MgTheme.Current;
+		theme ??= MgTheme.Current;
 		var left = rightToLeft ? Inset.Right : Inset.Left;
 		var bounds = new Rect(left, Inset.Top, Math.Max(0, size.Width - Inset.HorizontalThickness), Math.Max(0, size.Height - Inset.VerticalThickness));
 		switch (Kind)
@@ -143,11 +143,11 @@ public sealed record MgFieldFrameStyle
 	}
 
 	/// <summary>Draws the magnifying glass centered <see cref="IconCenter"/> from the start edge of a field <paramref name="size"/> wide.</summary>
-	internal void DrawSearchIcon(MgCanvas canvas, Size size, bool rightToLeft, float opacity)
+	internal void DrawSearchIcon(MgCanvas canvas, Size size, bool rightToLeft, float opacity, MgTheme? theme = null)
 	{
 		if (IconCenter <= 0)
 			return;
-		var theme = MgTheme.Current;
+		theme ??= MgTheme.Current;
 		var cx = (float)(rightToLeft ? size.Width - IconCenter : IconCenter);
 		var cy = (float)(Inset.Top + (size.Height - Inset.VerticalThickness) / 2);
 		var paint = new RenderPaint

@@ -27,10 +27,39 @@ public static class MauiThemes
 	/// <summary>An accessibility theme: black and white, strong edges, larger text, yellow accents in the dark.</summary>
 	public static MauiTheme HighContrast => s_highContrast ??= HighContrastTheme.Create();
 
-	/// <summary>Every built-in theme, for a theme picker.</summary>
-	public static IReadOnlyList<MauiTheme> All => [Cupertino, Material, Fluent, Adwaita, MacOS, HighContrast];
+	static readonly List<MauiTheme> s_registered = [];
 
-	/// <summary>The built-in theme with this <see cref="MauiTheme.Id"/>, or null.</summary>
+	/// <summary>Every built-in theme, then the ones registered with <see cref="Register"/>, for a theme picker.</summary>
+	public static IReadOnlyList<MauiTheme> All => [Cupertino, Material, Fluent, Adwaita, MacOS, HighContrast, .. s_registered];
+
+	/// <summary>
+	/// A theme of your own from a few choices: a built-in theme to start from, a brand color, a font, a corner radius
+	/// (<see cref="ThemeOptions"/>). Light, dark and increased-contrast colors follow. Check it with
+	/// <see cref="ThemeContrast.Check"/>; <see cref="Register"/> it to list it with the built-in ones.
+	/// </summary>
+	public static MauiTheme Create(ThemeOptions options) => ThemeBuilder.Create(options);
+
+	/// <summary>
+	/// Lists <paramref name="theme"/> in <see cref="All"/> and <see cref="Find"/>, so theme pickers offer it and a saved
+	/// choice finds it. A theme with the same <see cref="MauiTheme.Id"/> is replaced.
+	/// </summary>
+	public static MauiTheme Register(MauiTheme theme)
+	{
+		ArgumentNullException.ThrowIfNull(theme);
+		if (s_builtInIds.Contains(theme.Id, StringComparer.OrdinalIgnoreCase))
+			throw new ArgumentException($"'{theme.Id}' is a built-in theme's id: give the theme its own.", nameof(theme));
+		Unregister(theme.Id);
+		s_registered.Add(theme);
+		return theme;
+	}
+
+	/// <summary>Takes a registered theme out of <see cref="All"/>; false if none has this id.</summary>
+	public static bool Unregister(string id)
+		=> s_registered.RemoveAll(t => string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase)) > 0;
+
+	static readonly string[] s_builtInIds = ["cupertino", "material", "fluent", "adwaita", "macos", "high-contrast"];
+
+	/// <summary>The theme (built-in or registered) with this <see cref="MauiTheme.Id"/>, or null.</summary>
 	public static MauiTheme? Find(string? id)
 		=> string.IsNullOrEmpty(id) ? null : All.FirstOrDefault(t => string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase));
 

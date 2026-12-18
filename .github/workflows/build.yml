@@ -509,7 +509,7 @@ jobs:
         if [[ "${{ steps.version.outputs.prerelease }}" == "true" ]]; then flags+=(--prerelease); fi
         gh release create "$GITHUB_REF_NAME" "${flags[@]}" artifacts/drawn/*.nupkg $(ls artifacts/drawn/*.snupkg 2>/dev/null)
 
-  # The themes (themes.slnf: Platform.Maui.Themes and its .Skia, .Impeller and .Graphics bridges): only for a
+  # The themes (themes.slnf: Platform.Maui.Themes and its .Skia, .Impeller, .Graphics and .Web bridges): only for a
   # themes-vX.Y.Z tag, publishing exactly X.Y.Z of the four. Each bridge depends on its backend's newest released
   # version (the newest skia-v, impeller-v and mg-v tags), so release those first.
   themes-release:
@@ -545,9 +545,11 @@ jobs:
         # The backends' newest releases (a prerelease sorts before its release: versionsort.suffix).
         latest() { git -c versionsort.suffix=- tag --list "$1*" --sort=-v:refname | head -1 | sed "s/^$1//"; }
         skia=$(latest skia-v); impeller=$(latest impeller-v); mg=$(latest mg-v)
-        if [[ -z "$skia" || -z "$impeller" || -z "$mg" ]]; then echo "A backend has no release tag"; exit 1; fi
-        echo "backends=-p:SkiaReleaseVersion=$skia -p:ImpellerReleaseVersion=$impeller -p:MgReleaseVersion=$mg" >> "$GITHUB_OUTPUT"
-        echo "Themes release $version on Skia $skia, Impeller $impeller, Maui.Graphics $mg"
+        # Platform.Maui.Web's (for Platform.Maui.Themes.Web): its tags are v*, so the others' prefixes are ruled out.
+        web=$(git -c versionsort.suffix=- tag --list "v[0-9]*" --sort=-v:refname | head -1 | sed "s/^v//")
+        if [[ -z "$skia" || -z "$impeller" || -z "$mg" || -z "$web" ]]; then echo "A backend has no release tag"; exit 1; fi
+        echo "backends=-p:SkiaReleaseVersion=$skia -p:ImpellerReleaseVersion=$impeller -p:MgReleaseVersion=$mg -p:ReleaseVersion=$web" >> "$GITHUB_OUTPUT"
+        echo "Themes release $version on Skia $skia, Impeller $impeller, Maui.Graphics $mg, Web $web"
 
     - name: Build and Pack
       run: dotnet build themes.slnf -c Release -p:ThemesReleaseVersion=${{ steps.version.outputs.version }} ${{ steps.version.outputs.backends }}
@@ -556,13 +558,13 @@ jobs:
       run: dotnet test tests/Platform.Maui.Themes.Tests/Platform.Maui.Themes.Tests.csproj --no-build -c Release -p:ThemesReleaseVersion=${{ steps.version.outputs.version }} ${{ steps.version.outputs.backends }}
 
     - name: Check Package Versions
-      # The four themes packages at the tag's version; the backend packages built alongside are left out.
+      # The five themes packages at the tag's version; the backend packages built alongside are left out.
       run: |
         mkdir -p artifacts/themes
         mv artifacts/nuget/Platform.Maui.Themes*.${{ steps.version.outputs.version }}.*nupkg artifacts/themes/
         ls artifacts/themes
         count=$(ls artifacts/themes/*.nupkg | wc -l)
-        if [[ "$count" -ne 4 ]]; then echo "Expected 4 themes packages, found $count"; exit 1; fi
+        if [[ "$count" -ne 5 ]]; then echo "Expected 5 themes packages, found $count"; exit 1; fi
 
     - name: NuGet Login (OIDC)
       id: nuget-login

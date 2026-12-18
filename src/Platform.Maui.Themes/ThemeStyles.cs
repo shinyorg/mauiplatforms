@@ -43,7 +43,7 @@ public static class ThemeStyles
 		AddPages(resources);
 		AddText(resources, type);
 		AddButtons(resources, theme);
-		AddInputs(resources, type, theme.Light.Palette.SwitchThumb is not null);
+		AddInputs(resources, type, theme.Light.Palette.SwitchThumb is not null, new ThemeFieldTheme(theme, dark));
 		AddContainers(resources, shape);
 		return resources;
 	}
@@ -257,14 +257,17 @@ public static class ThemeStyles
 
 	// ── Inputs ──────────────────────────────────────────────────────────────
 
-	static void AddInputs(ResourceDictionary resources, ThemeTypography type, bool themedSwitchThumb)
+	static void AddInputs(ResourceDictionary resources, ThemeTypography type, bool themedSwitchThumb, ThemeFieldTheme field)
 	{
+		// Every field carries its theme (ThemeField), so a backend bridge draws it in the theme's frame. First, as
+		// WithFamily drops the last setter.
 		var family = type.FontFamily;
 		var size = type.Body.Size;
 
-		foreach (var field in new[] { typeof(Entry), typeof(Editor) })
+		foreach (var fieldType in new[] { typeof(Entry), typeof(Editor) })
 		{
-			resources.Add(Implicit(field, WithFamily(family,
+			resources.Add(Implicit(fieldType, WithFamily(family,
+				(ThemeField.ThemeProperty, field),
 				(InputView.TextColorProperty, Dynamic(ThemeKeys.OnSurface)),
 				(InputView.PlaceholderColorProperty, Dynamic(ThemeKeys.OnSurfaceVariant)),
 				(InputView.FontSizeProperty, size),
@@ -272,6 +275,7 @@ public static class ThemeStyles
 		}
 
 		resources.Add(Implicit(typeof(SearchBar), WithFamily(family,
+			(ThemeField.ThemeProperty, field),
 			(InputView.TextColorProperty, Dynamic(ThemeKeys.OnSurface)),
 			(InputView.PlaceholderColorProperty, Dynamic(ThemeKeys.OnSurfaceVariant)),
 			(SearchBar.CancelButtonColorProperty, Dynamic(ThemeKeys.Primary)),
@@ -279,15 +283,18 @@ public static class ThemeStyles
 			(InputView.FontFamilyProperty, family))));
 
 		resources.Add(Implicit(typeof(Picker), WithFamily(family,
+			(ThemeField.ThemeProperty, field),
 			(Picker.TextColorProperty, Dynamic(ThemeKeys.OnSurface)),
 			(Picker.TitleColorProperty, Dynamic(ThemeKeys.OnSurfaceVariant)),
 			(Picker.FontSizeProperty, size),
 			(Picker.FontFamilyProperty, family))));
 		resources.Add(Implicit(typeof(DatePicker), WithFamily(family,
+			(ThemeField.ThemeProperty, field),
 			(DatePicker.TextColorProperty, Dynamic(ThemeKeys.OnSurface)),
 			(DatePicker.FontSizeProperty, size),
 			(DatePicker.FontFamilyProperty, family))));
 		resources.Add(Implicit(typeof(TimePicker), WithFamily(family,
+			(ThemeField.ThemeProperty, field),
 			(TimePicker.TextColorProperty, Dynamic(ThemeKeys.OnSurface)),
 			(TimePicker.FontSizeProperty, size),
 			(TimePicker.FontFamilyProperty, family))));

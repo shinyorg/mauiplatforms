@@ -72,7 +72,7 @@ public class ImpellerButtonView : ImpellerView
 		Invalidate();
 	}
 
-	RenderColor ForegroundColor => _textColor?.ToRender() ?? (HasCustomBackground ? ImpellerTheme.Current.OnSurface : ImpellerTheme.Current.OnPrimary);
+	RenderColor ForegroundColor => _textColor?.ToRender() ?? (HasCustomBackground ? CurrentTheme.OnSurface : CurrentTheme.OnPrimary);
 
 	TextStyle Style => _style ??= TextStyle.From(_font, ForegroundColor, _characterSpacing);
 
@@ -90,12 +90,12 @@ public class ImpellerButtonView : ImpellerView
 		var imageWidth = image.Width > 0 ? image.Width + (_text.Length > 0 ? _imageSpacing : 0) : 0;
 		var text = _text.Length > 0 ? Layout(widthConstraint - _padding.HorizontalThickness - imageWidth).Size : Size.Zero;
 		var height = Math.Max(text.Height, image.Height) + _padding.VerticalThickness;
-		return new Size(text.Width + imageWidth + _padding.HorizontalThickness, Math.Max(height, ImpellerTheme.Current.ControlHeight));
+		return new Size(text.Width + imageWidth + _padding.HorizontalThickness, Math.Max(height, CurrentTheme.ControlHeight));
 	}
 
 	protected override void DrawBackground(ImpellerCanvas canvas)
 	{
-		var theme = ImpellerTheme.Current;
+		var theme = CurrentTheme;
 		var radius = _cornerRadius >= 0 ? _cornerRadius : theme.CornerRadius;
 		var bounds = Bounds;
 		var shape = ImpellerPaints.RoundRect(bounds, radius);
@@ -131,7 +131,7 @@ public class ImpellerButtonView : ImpellerView
 
 	protected override void OnDraw(ImpellerCanvas canvas)
 	{
-		var opacity = IsEffectivelyEnabled ? 1f : ImpellerTheme.Current.DisabledOpacity;
+		var opacity = IsEffectivelyEnabled ? 1f : CurrentTheme.DisabledOpacity;
 		var content = new Rect(_padding.Left, _padding.Top, Width - _padding.HorizontalThickness, Height - _padding.VerticalThickness);
 		var image = ImageSize;
 		var imageWidth = image.Width > 0 ? image.Width + (_text.Length > 0 ? _imageSpacing : 0) : 0;
@@ -157,7 +157,7 @@ public class ImpellerButtonView : ImpellerView
 	protected override void OnDrawOverlay(ImpellerCanvas canvas)
 	{
 		if (IsFocused && Root?.ShowFocusRings == true)
-			ImpellerControlChrome.DrawFocusRing(canvas, Bounds, _cornerRadius >= 0 ? _cornerRadius : ImpellerTheme.Current.CornerRadius);
+			ImpellerControlChrome.DrawFocusRing(canvas, Bounds, _cornerRadius >= 0 ? _cornerRadius : CurrentTheme.CornerRadius);
 	}
 
 	protected override void OnPointerPressed(ImpellerPointerEventArgs e)
@@ -198,7 +198,7 @@ public static class ImpellerControlChrome
 	/// disabled, from the theme's <see cref="ImpellerControlStyle"/>.
 	/// </summary>
 	public static double StateLayer(ImpellerView view)
-		=> ImpellerTheme.Current.Controls.StateLayerOpacity(view.IsEffectivelyEnabled, view.IsPressed, view.IsPointerOver);
+		=> view.CurrentTheme.Controls.StateLayerOpacity(view.IsEffectivelyEnabled, view.IsPressed, view.IsPointerOver);
 
 	public static void DrawFocusRing(ImpellerCanvas canvas, Rect bounds, double radius)
 	{

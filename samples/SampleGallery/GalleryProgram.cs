@@ -16,17 +16,22 @@ public static class GalleryProgram
 	/// </summary>
 	public static MauiAppBuilder ConfigureGallery(this MauiAppBuilder builder)
 	{
-		// Platform.Maui.Themes, picked on the Themes page or in the menu (GalleryThemes). A drawn backend's bridge also
-		// redraws its controls in the theme's shapes and loads the themes' fonts into the backend.
+		// Platform.Maui.Themes, picked on the Themes page or in the menu (GalleryThemes). A backend's bridge also draws its
+		// fields (and on the drawn backends every control) in the theme's shapes; a drawn one loads the themes' fonts.
 #if SKIA
 		Platform.Maui.Themes.Skia.SkiaThemesHostBuilderExtensions.UseSkiaThemes(builder);
 #elif IMPELLER
 		Platform.Maui.Themes.Impeller.ImpellerThemesHostBuilderExtensions.UseImpellerThemes(builder);
 #elif MAUIGRAPHICS
 		Platform.Maui.Themes.Graphics.MgThemesHostBuilderExtensions.UseGraphicsThemes(builder);
+#elif WEB
+		// The DOM backend's bridge styles text and picker fields in the theme's frames.
+		Platform.Maui.Themes.Web.WebThemesHostBuilderExtensions.UseWebThemes(builder);
 #else
 		Platform.Maui.Themes.ThemesHostBuilderExtensions.UseMauiThemes(builder);
 #endif
+		// A theme of the gallery's own (MauiThemes.Create), offered with the built-in ones.
+		SampleThemes.Register();
 		builder
 			// The Shiny Shell tab: Shiny.Maui.Shell with its ShinyDialogs and UxDiversDialogs add-ons.
 			.UseShinyShellDemo()

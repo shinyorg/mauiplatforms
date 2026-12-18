@@ -1,5 +1,8 @@
 // Compiled into each drawn backend's themes bridge (Platform.Maui.Themes.Skia / .Impeller / .Graphics). The backend's
 // types arrive under shared names (BackendTheme, BackendControlStyle, ...) from the project's BackendAliases.cs.
+using System.Runtime.CompilerServices;
+using Microsoft.Maui;
+using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Hosting;
 
@@ -23,8 +26,43 @@ static class DrawnThemeBridge
 			return;
 		s_started = true;
 		LoadFonts();
+		MapFields();
 		MauiThemes.Changed += static (_, _) => Sync();
 		Sync();
+	}
+
+	/// <summary>
+	/// Draws each text and picker field, with its drop-down, calendar or clock, in the theme its style carries
+	/// (<see cref="ThemeField"/>): the theme's own frame (outlined, underlined, filled, rounded) and colors, also where
+	/// the theme styles only part of the app.
+	/// </summary>
+	static void MapFields()
+	{
+		var key = ThemeField.ThemeProperty.PropertyName;
+		BackendHandlers.EntryHandler.Mapper.AppendToMapping(key, static (h, v) => ScopeField(h.PlatformView, v));
+		BackendHandlers.EditorHandler.Mapper.AppendToMapping(key, static (h, v) => ScopeField(h.PlatformView, v));
+		BackendHandlers.SearchBarHandler.Mapper.AppendToMapping(key, static (h, v) => ScopeField(h.PlatformView, v));
+		BackendHandlers.PickerHandler.Mapper.AppendToMapping(key, static (h, v) => ScopeField(h.PlatformView, v));
+		BackendHandlers.DatePickerHandler.Mapper.AppendToMapping(key, static (h, v) => ScopeField(h.PlatformView, v));
+		BackendHandlers.TimePickerHandler.Mapper.AppendToMapping(key, static (h, v) => ScopeField(h.PlatformView, v));
+	}
+
+	static readonly ConditionalWeakTable<MauiTheme, BackendTheme?[]> s_fieldThemes = [];
+
+	internal static void ScopeField(BackendView field, IView view)
+		=> field.ScopedTheme = view is BindableObject bindable && ThemeField.GetTheme(bindable) is { } scoped ? FieldTheme(scoped) : null;
+
+	// Built once per theme and variant: light, dark and their increased-contrast versions.
+	internal static BackendTheme FieldTheme(ThemeFieldTheme scoped)
+	{
+		var highContrast = BackendAccessibilitySettings.IncreaseContrast;
+		var built = s_fieldThemes.GetValue(scoped.Theme, static _ => new BackendTheme?[4]);
+		var slot = (scoped.Dark ? 1 : 0) + (highContrast ? 2 : 0);
+		return built[slot] ??= Build(
+			scoped.Theme,
+			highContrast ? scoped.Theme.HighContrastVariant(scoped.Dark) : scoped.Variant,
+			scoped.Dark,
+			highContrast);
 	}
 
 	/// <summary>Loads the themes' embedded fonts into the backend, under the aliases the themes use.</summary>

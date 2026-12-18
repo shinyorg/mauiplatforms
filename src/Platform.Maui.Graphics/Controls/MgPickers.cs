@@ -67,6 +67,8 @@ public class MgPickerFieldView : MgView
 	/// </summary>
 	public bool ShowFrame { get => _showFrame; set => Set(ref _showFrame, value); }
 
+	protected override void OnScopedThemeChanged() => Changed();
+
 	void Changed()
 	{
 		_layout = null;
@@ -86,7 +88,7 @@ public class MgPickerFieldView : MgView
 			if (_layout is not null)
 				return _layout;
 			var showPlaceholder = _text.Length == 0;
-			var color = showPlaceholder ? _placeholderColor?.ToRender() ?? MgTheme.Current.OnSurfaceMuted : _textColor?.ToRender() ?? MgTheme.Current.OnSurface;
+			var color = showPlaceholder ? _placeholderColor?.ToRender() ?? CurrentTheme.OnSurfaceMuted : _textColor?.ToRender() ?? CurrentTheme.OnSurface;
 			return _layout = new TextLayout(showPlaceholder ? _placeholder : _text, TextStyle.From(_font, color, _characterSpacing),
 				new TextLayoutOptions { LineBreakMode = LineBreakMode.TailTruncation, Alignment = _alignment });
 		}
@@ -98,21 +100,21 @@ public class MgPickerFieldView : MgView
 	public override Size Measure(double widthConstraint, double heightConstraint)
 	{
 		var text = Layout.Size;
-		return new Size(Math.Max(text.Width, 80) + Padding * 2 + Chevron, Math.Max(text.Height + 16, MgTheme.Current.ControlHeight));
+		return new Size(Math.Max(text.Width, 80) + Padding * 2 + Chevron, Math.Max(text.Height + 16, CurrentTheme.ControlHeight));
 	}
 
 	protected override void DrawBackground(MgCanvas canvas)
 	{
-		var frame = MgTheme.Current.Controls.PickerFrame;
+		var frame = CurrentTheme.Controls.PickerFrame;
 		if (!_showFrame || !frame.FillsField)
 			base.DrawBackground(canvas);
 		if (_showFrame)
-			frame.Draw(canvas, new Size(Width, Height), Background, active: IsOpen || IsFocused, hovered: IsPointerOver, IsRightToLeft);
+			frame.Draw(canvas, new Size(Width, Height), Background, active: IsOpen || IsFocused, hovered: IsPointerOver, IsRightToLeft, CurrentTheme);
 	}
 
 	protected override void OnDraw(MgCanvas canvas)
 	{
-		var theme = MgTheme.Current;
+		var theme = CurrentTheme;
 		var opacity = IsEffectivelyEnabled ? 1 : theme.DisabledOpacity;
 		var rtl = IsRightToLeft;
 		var textWidth = Math.Max(0, Width - Padding * 2 - Chevron);
@@ -225,7 +227,7 @@ public abstract class MgAnchoredPopup : MgOverlay
 
 	protected override void DrawBackground(MgCanvas canvas)
 	{
-		var theme = MgTheme.Current;
+		var theme = CurrentTheme;
 		var shadow = new RenderPaint { IsAntialias = true, ImageFilter = RenderImageFilter.CreateDropShadowOnly(0, 4, 10, 10, new RenderColor(0, 0, 0, 0x40)) };
 		var card = MgPaints.RoundRect(_card, 10);
 		canvas.DrawRoundRect(card, shadow);
@@ -333,7 +335,7 @@ public sealed class MgListPopupRows : MgScrollView
 		_selected = selected;
 		_rowHeight = rowHeight;
 		_highlight = selected;
-		var style = new TextStyle { FontSize = 14, Color = MgTheme.Current.OnSurface };
+		var style = new TextStyle { FontSize = 14, Color = CurrentTheme.OnSurface };
 		_layouts = items.Select(i => new TextLayout(i, style, new TextLayoutOptions { LineBreakMode = LineBreakMode.TailTruncation })).ToList();
 		HandlesInput = true;
 		Semantics.Role = MgSemanticRole.List;
@@ -432,7 +434,7 @@ public sealed class MgListPopupRows : MgScrollView
 
 	protected override void OnDraw(MgCanvas canvas)
 	{
-		var theme = MgTheme.Current;
+		var theme = CurrentTheme;
 		var first = Math.Max(0, (int)(ScrollOffset.Y / _rowHeight));
 		var last = Math.Min(_items.Count - 1, (int)((ScrollOffset.Y + Height) / _rowHeight));
 		var paint = new RenderPaint { IsAntialias = true };
@@ -522,7 +524,7 @@ public sealed class MgCalendarPopup : MgAnchoredPopup
 			Pick(day);
 	}
 
-	protected override void OnDraw(MgCanvas canvas) => _grid.Draw(canvas, Card, IsRightToLeft, true);
+	protected override void OnDraw(MgCanvas canvas) => _grid.Draw(canvas, Card, IsRightToLeft, true, CurrentTheme);
 }
 
 /// <summary>Hour and minute columns (TimePicker), with AM/PM when the format uses a 12-hour clock.</summary>

@@ -73,7 +73,7 @@ public class SkiaButtonView : SkiaView
 		Invalidate();
 	}
 
-	SKColor ForegroundColor => _textColor?.ToSK() ?? (HasCustomBackground ? SkiaTheme.Current.OnSurface : SkiaTheme.Current.OnPrimary);
+	SKColor ForegroundColor => _textColor?.ToSK() ?? (HasCustomBackground ? CurrentTheme.OnSurface : CurrentTheme.OnPrimary);
 
 	TextStyle Style => _style ??= TextStyle.From(_font, ForegroundColor, _characterSpacing);
 
@@ -91,12 +91,12 @@ public class SkiaButtonView : SkiaView
 		var imageWidth = image.Width > 0 ? image.Width + (_text.Length > 0 ? _imageSpacing : 0) : 0;
 		var text = _text.Length > 0 ? Layout(widthConstraint - _padding.HorizontalThickness - imageWidth).Size : Size.Zero;
 		var height = Math.Max(text.Height, image.Height) + _padding.VerticalThickness;
-		return new Size(text.Width + imageWidth + _padding.HorizontalThickness, Math.Max(height, SkiaTheme.Current.ControlHeight));
+		return new Size(text.Width + imageWidth + _padding.HorizontalThickness, Math.Max(height, CurrentTheme.ControlHeight));
 	}
 
 	protected override void DrawBackground(SKCanvas canvas)
 	{
-		var theme = SkiaTheme.Current;
+		var theme = CurrentTheme;
 		var radius = _cornerRadius >= 0 ? _cornerRadius : theme.CornerRadius;
 		var bounds = Bounds;
 		using var shape = SkiaPaints.RoundRect(bounds, radius);
@@ -132,7 +132,7 @@ public class SkiaButtonView : SkiaView
 
 	protected override void OnDraw(SKCanvas canvas)
 	{
-		var opacity = IsEffectivelyEnabled ? 1f : SkiaTheme.Current.DisabledOpacity;
+		var opacity = IsEffectivelyEnabled ? 1f : CurrentTheme.DisabledOpacity;
 		var content = new Rect(_padding.Left, _padding.Top, Width - _padding.HorizontalThickness, Height - _padding.VerticalThickness);
 		var image = ImageSize;
 		var imageWidth = image.Width > 0 ? image.Width + (_text.Length > 0 ? _imageSpacing : 0) : 0;
@@ -158,7 +158,7 @@ public class SkiaButtonView : SkiaView
 	protected override void OnDrawOverlay(SKCanvas canvas)
 	{
 		if (IsFocused && Root?.ShowFocusRings == true)
-			SkiaControlChrome.DrawFocusRing(canvas, Bounds, _cornerRadius >= 0 ? _cornerRadius : SkiaTheme.Current.CornerRadius);
+			SkiaControlChrome.DrawFocusRing(canvas, Bounds, _cornerRadius >= 0 ? _cornerRadius : CurrentTheme.CornerRadius);
 	}
 
 	protected override void OnPointerPressed(SkiaPointerEventArgs e)
@@ -199,7 +199,7 @@ public static class SkiaControlChrome
 	/// disabled, from the theme's <see cref="SkiaControlStyle"/>.
 	/// </summary>
 	public static double StateLayer(SkiaView view)
-		=> SkiaTheme.Current.Controls.StateLayerOpacity(view.IsEffectivelyEnabled, view.IsPressed, view.IsPointerOver);
+		=> view.CurrentTheme.Controls.StateLayerOpacity(view.IsEffectivelyEnabled, view.IsPressed, view.IsPointerOver);
 
 	public static void DrawFocusRing(SKCanvas canvas, Rect bounds, double radius)
 	{

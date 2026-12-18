@@ -91,9 +91,9 @@ public sealed record SkiaFieldFrameStyle
 	/// <paramref name="hovered"/> under the pointer; <paramref name="background"/> is the field's own Background. The
 	/// <see cref="Inset"/> is mirrored right to left.
 	/// </summary>
-	internal void Draw(SKCanvas canvas, Size size, Paint? background, bool active, bool hovered, bool rightToLeft)
+	internal void Draw(SKCanvas canvas, Size size, Paint? background, bool active, bool hovered, bool rightToLeft, SkiaTheme? theme = null)
 	{
-		var theme = SkiaTheme.Current;
+		theme ??= SkiaTheme.Current;
 		var left = rightToLeft ? Inset.Right : Inset.Left;
 		var bounds = new Rect(left, Inset.Top, Math.Max(0, size.Width - Inset.HorizontalThickness), Math.Max(0, size.Height - Inset.VerticalThickness));
 		switch (Kind)
@@ -144,11 +144,11 @@ public sealed record SkiaFieldFrameStyle
 	}
 
 	/// <summary>Draws the magnifying glass centered <see cref="IconCenter"/> from the start edge of a field <paramref name="size"/> wide.</summary>
-	internal void DrawSearchIcon(SKCanvas canvas, Size size, bool rightToLeft, float opacity)
+	internal void DrawSearchIcon(SKCanvas canvas, Size size, bool rightToLeft, float opacity, SkiaTheme? theme = null)
 	{
 		if (IconCenter <= 0)
 			return;
-		var theme = SkiaTheme.Current;
+		theme ??= SkiaTheme.Current;
 		var cx = (float)(rightToLeft ? size.Width - IconCenter : IconCenter);
 		var cy = (float)(Inset.Top + (size.Height - Inset.VerticalThickness) / 2);
 		using var paint = new SKPaint

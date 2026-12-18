@@ -72,7 +72,7 @@ public class MgButtonView : MgView
 		Invalidate();
 	}
 
-	RenderColor ForegroundColor => _textColor?.ToRender() ?? (HasCustomBackground ? MgTheme.Current.OnSurface : MgTheme.Current.OnPrimary);
+	RenderColor ForegroundColor => _textColor?.ToRender() ?? (HasCustomBackground ? CurrentTheme.OnSurface : CurrentTheme.OnPrimary);
 
 	TextStyle Style => _style ??= TextStyle.From(_font, ForegroundColor, _characterSpacing);
 
@@ -90,12 +90,12 @@ public class MgButtonView : MgView
 		var imageWidth = image.Width > 0 ? image.Width + (_text.Length > 0 ? _imageSpacing : 0) : 0;
 		var text = _text.Length > 0 ? Layout(widthConstraint - _padding.HorizontalThickness - imageWidth).Size : Size.Zero;
 		var height = Math.Max(text.Height, image.Height) + _padding.VerticalThickness;
-		return new Size(text.Width + imageWidth + _padding.HorizontalThickness, Math.Max(height, MgTheme.Current.ControlHeight));
+		return new Size(text.Width + imageWidth + _padding.HorizontalThickness, Math.Max(height, CurrentTheme.ControlHeight));
 	}
 
 	protected override void DrawBackground(MgCanvas canvas)
 	{
-		var theme = MgTheme.Current;
+		var theme = CurrentTheme;
 		var radius = _cornerRadius >= 0 ? _cornerRadius : theme.CornerRadius;
 		var bounds = Bounds;
 		var shape = MgPaints.RoundRect(bounds, radius);
@@ -131,7 +131,7 @@ public class MgButtonView : MgView
 
 	protected override void OnDraw(MgCanvas canvas)
 	{
-		var opacity = IsEffectivelyEnabled ? 1f : MgTheme.Current.DisabledOpacity;
+		var opacity = IsEffectivelyEnabled ? 1f : CurrentTheme.DisabledOpacity;
 		var content = new Rect(_padding.Left, _padding.Top, Width - _padding.HorizontalThickness, Height - _padding.VerticalThickness);
 		var image = ImageSize;
 		var imageWidth = image.Width > 0 ? image.Width + (_text.Length > 0 ? _imageSpacing : 0) : 0;
@@ -157,7 +157,7 @@ public class MgButtonView : MgView
 	protected override void OnDrawOverlay(MgCanvas canvas)
 	{
 		if (IsFocused && Root?.ShowFocusRings == true)
-			MgControlChrome.DrawFocusRing(canvas, Bounds, _cornerRadius >= 0 ? _cornerRadius : MgTheme.Current.CornerRadius);
+			MgControlChrome.DrawFocusRing(canvas, Bounds, _cornerRadius >= 0 ? _cornerRadius : CurrentTheme.CornerRadius);
 	}
 
 	protected override void OnPointerPressed(MgPointerEventArgs e)
@@ -198,7 +198,7 @@ public static class MgControlChrome
 	/// disabled, from the theme's <see cref="MgControlStyle"/>.
 	/// </summary>
 	public static double StateLayer(MgView view)
-		=> MgTheme.Current.Controls.StateLayerOpacity(view.IsEffectivelyEnabled, view.IsPressed, view.IsPointerOver);
+		=> view.CurrentTheme.Controls.StateLayerOpacity(view.IsEffectivelyEnabled, view.IsPressed, view.IsPointerOver);
 
 	public static void DrawFocusRing(MgCanvas canvas, Rect bounds, double radius)
 	{

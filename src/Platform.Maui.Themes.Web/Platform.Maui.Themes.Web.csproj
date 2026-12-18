@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        Platform.Maui.Themes on Platform.Maui.Web (the DOM backend): each Entry, Editor, SearchBar, Picker, DatePicker and
+        TimePicker styled by a theme takes the theme's field frame (outlined, underlined, filled, rounded rect), its
+        focus accent and light or dark browser pop-ups (UseWebThemes). The drawn backends' web heads use their own bridges.
+    -->
+    <PropertyGroup>
+        <TargetFramework>$(WebTargetFramework)</TargetFramework>
+        <RootNamespace>Platform.Maui.Themes.Web</RootNamespace>
+        <PackageId>Platform.Maui.Themes.Web</PackageId>
+        <PackageVersion>$(ThemesPackageVersion)</PackageVersion>
+        <Description>Platform.Maui.Themes on the .NET MAUI web backend (Platform.Maui.Web): text and picker fields in the theme's own frames, focus accent and light or dark pop-ups (UseWebThemes).</Description>
+        <PackageTags>$(PackageTags) themes web wasm browser</PackageTags>
+        <IsTrimmable>true</IsTrimmable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Themes\Platform.Maui.Themes.csproj" />
+        <ProjectReference Include="..\Platform.Maui.Web\Platform.Maui.Web.csproj" />
+    </ItemGroup>
+
+    <!-- Package consumers get this from Platform.Maui.Web's build/ folder; a project reference must import it. -->
+    <Import Project="..\Platform.Maui.Web\buildTransitive\Platform.Maui.Web.targets" />
+
+    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

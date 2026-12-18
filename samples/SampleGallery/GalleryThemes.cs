@@ -17,8 +17,10 @@ public static class GalleryThemes
 	static Application? s_app;
 	static ResourceDictionary? s_galleryStyles;
 
-	/// <summary>The choices, in order: null is the gallery's own look.</summary>
-	public static IReadOnlyList<MauiTheme?> Choices { get; } = [null, .. MauiThemes.All];
+	static IReadOnlyList<MauiTheme?>? s_choices;
+
+	/// <summary>The choices, in order: null is the gallery's own look, then the built-in and registered themes.</summary>
+	public static IReadOnlyList<MauiTheme?> Choices => s_choices ??= [null, .. MauiThemes.All];
 
 	public static string NameOf(MauiTheme? theme) => theme?.Name ?? "Gallery";
 

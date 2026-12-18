@@ -89,6 +89,7 @@ every web head uses `Platform.Maui.Web.Essentials` and `UseWebEssentials()`. Nev
 | `Platform.Maui.Themes.Skia` | `net11.0` | `UseSkiaThemes()` instead of `UseMauiThemes()` (`Platform.Maui.Themes.Skia`) |
 | `Platform.Maui.Themes.Impeller` | `net11.0` | `UseImpellerThemes()` (`Platform.Maui.Themes.Impeller`) |
 | `Platform.Maui.Themes.Graphics` | `net11.0` | `UseGraphicsThemes()` (`Platform.Maui.Themes.Graphics`) |
+| `Platform.Maui.Themes.Web` | `net11.0-browser` | `UseWebThemes()` on Platform.Maui.Web: fields in the theme's frames (`Platform.Maui.Themes.Web`) |
 
 Themes: `Cupertino`, `Material`, `Fluent`, `Adwaita`, `MacOS`, `HighContrast` (or `null` for none); docs in `docs/themes`.
 

@@ -138,7 +138,7 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 	{
 		get
 		{
-			var controls = SkiaTheme.Current.Controls;
+			var controls = CurrentTheme.Controls;
 			return _fieldKind switch
 			{
 				SkiaTextFieldKind.Editor => controls.EditorFrame,
@@ -223,13 +223,15 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 		InvalidateLayout();
 	}
 
+	protected override void OnScopedThemeChanged() => TextChanged();
+
 	void TextChanged()
 	{
 		_layout = null;
 		Invalidate();
 	}
 
-	SKColor ForegroundColor => _textColor?.ToSK() ?? SkiaTheme.Current.OnSurface;
+	SKColor ForegroundColor => _textColor?.ToSK() ?? CurrentTheme.OnSurface;
 
 	TextStyle Style => TextStyle.From(_font, ForegroundColor, _characterSpacing);
 
@@ -284,7 +286,7 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 		var oneLine = new TextLayout("Xg", Style, new TextLayoutOptions()).Size.Height;
 		var width = Math.Max(Math.Max(text.Size.Width, placeholder.Size.Width), 100) + padding.HorizontalThickness + 2;
 		var height = Math.Max(_isMultiline ? Math.Max(text.Size.Height, placeholder.Size.Height) : oneLine, oneLine) + padding.VerticalThickness;
-		var minHeight = _showFrame && FrameStyle.MinHeight > 0 ? FrameStyle.MinHeight : SkiaTheme.Current.ControlHeight;
+		var minHeight = _showFrame && FrameStyle.MinHeight > 0 ? FrameStyle.MinHeight : CurrentTheme.ControlHeight;
 		return new Size(width, Math.Max(height, minHeight));
 	}
 
@@ -318,13 +320,13 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 		if (!_showFrame)
 			return;
 		var size = new Size(Width, Height);
-		frame.Draw(canvas, size, Background, active: IsFocused, hovered: IsPointerOver, IsRightToLeft);
-		frame.DrawSearchIcon(canvas, size, IsRightToLeft, IsEffectivelyEnabled ? 1f : SkiaTheme.Current.DisabledOpacity);
+		frame.Draw(canvas, size, Background, active: IsFocused, hovered: IsPointerOver, IsRightToLeft, CurrentTheme);
+		frame.DrawSearchIcon(canvas, size, IsRightToLeft, IsEffectivelyEnabled ? 1f : CurrentTheme.DisabledOpacity, CurrentTheme);
 	}
 
 	protected override void OnDraw(SKCanvas canvas)
 	{
-		var theme = SkiaTheme.Current;
+		var theme = CurrentTheme;
 		var content = ContentRect;
 		var layout = CurrentLayout;
 		var opacity = IsEffectivelyEnabled ? 1f : theme.DisabledOpacity;

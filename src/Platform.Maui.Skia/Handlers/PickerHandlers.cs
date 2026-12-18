@@ -37,6 +37,8 @@ public abstract class PickerFieldHandler<TVirtualView> : SkiaViewHandler<TVirtua
 		if (_popup is not null || PlatformView.Root is not { } root)
 			return;
 		var popup = CreatePopup(PlatformView.BoundsInRoot());
+		// The drop-down, calendar or clock in the field's own theme (one applied to part of the app).
+		popup.ScopedTheme = PlatformView.CurrentTheme;
 		_popup = popup;
 		popup.Closed += (_, _) =>
 		{

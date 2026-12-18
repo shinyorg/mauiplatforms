@@ -71,7 +71,7 @@
         <!-- MAUI's Map control on the web, drawn by Leaflet. -->
         <ProjectReference Include="..\..\src\Platform.Maui.Web.Maps\Platform.Maui.Web.Maps.csproj" />
         <!-- Platform.Maui.Themes: the Themes page and the menu's theme picker. -->
-        <ProjectReference Include="..\..\src\Platform.Maui.Themes\Platform.Maui.Themes.csproj" />
+        <ProjectReference Include="..\..\src\Platform.Maui.Themes.Web\Platform.Maui.Themes.Web.csproj" />
         <!-- Shiny Controls tab: web backends for CameraView and MediaElement (they bring in the Shiny
              Camera and MediaElement packages), plus the core Shiny controls package. -->
         <ProjectReference Include="..\..\src\Shiny.Maui.Controls.Camera.Web\Shiny.Maui.Controls.Camera.Web.csproj" />

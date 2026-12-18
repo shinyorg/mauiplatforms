@@ -893,15 +893,16 @@ projects rather than the packages.
 Adwaita, macOS and High Contrast, each with light and dark colors, a type ramp and fonts, shapes, and implicit styles
 for every stock control (plus style classes such as `Title`, `Tonal`, `Outlined` and `Card`). They work on native
 .NET MAUI and Platform.Maui.Web as plain styles; on the drawn backends a bridge (`UseSkiaThemes()`,
-`UseImpellerThemes()`, `UseGraphicsThemes()`) also redraws the switch, check box and text fields in the theme's
-shapes.
+`UseImpellerThemes()`, `UseGraphicsThemes()`) also redraws the switch, check box, text and picker fields (with their
+drop-downs, calendars and clocks) in the theme's shapes, and on Platform.Maui.Web `UseWebThemes()` gives text and
+picker fields the theme's frames.
 
 ```csharp
 builder.UseMauiApp<App>().UseMauiThemes();   // App: MauiThemes.Apply(MauiThemes.Cupertino, this);
 MauiThemes.Apply(MauiThemes.Material);         // anywhere, at any time
 ```
 
-Packages `Platform.Maui.Themes`, `.Skia`, `.Impeller` and `.Graphics` (0.1.0-beta). See [docs/themes](docs/themes/readme.md); the gallery's Themes page and menu switch between them.
+Packages `Platform.Maui.Themes`, `.Skia`, `.Impeller`, `.Graphics` and `.Web` (0.1.0-beta; `.Web` from 0.1.1-beta). See [docs/themes](docs/themes/readme.md); the gallery's Themes page and menu switch between them.
 
 ## Performance
 
