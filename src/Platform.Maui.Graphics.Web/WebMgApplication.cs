@@ -10,6 +10,8 @@ using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.MauiGraphics.Controls;
 using Microsoft.Maui.Platform.MauiGraphics.Hosting;
 using Microsoft.Maui.Platform.MauiGraphics.Web.Interop;
+using Microsoft.Maui.Platform.MauiGraphics.Handlers;
+using Microsoft.Maui.Platform.Drawn.Web;
 
 namespace Microsoft.Maui.Platform.MauiGraphics.Web;
 
@@ -94,6 +96,13 @@ public abstract class WebMgApplication : MgMauiApplication
 		if (QueryValue("maui-mg-tour") is "1" or "true")
 			Environment.SetEnvironmentVariable("MG_TOUR", "/tmp/mg-tour");
 	}
+
+	/// <summary>
+	/// Whether the browser's Back button (and mobile browsers' back gesture) steps back through the app: it closes an open
+	/// popup or flyout, pops the top modal or pushed page, and leaves the page from the root. Forward is ignored. On by
+	/// default; override to return false to leave browser history to the app.
+	/// </summary>
+	protected internal virtual bool HandlesBrowserBack => true;
 
 	protected override AppTheme InitialSystemTheme => _darkAtStart ? AppTheme.Dark : AppTheme.Light;
 
@@ -181,6 +190,28 @@ public sealed class WebMgWindowHost : IMgWindowHost, IMgNativeViews, IMgFullScre
 	{
 		Root = root;
 		root.FrameRendered += (_, _) => _semantics.Invalidate();
+		if (_application.HandlesBrowserBack)
+			AttachHistory(root);
+	}
+
+	DrawnBrowserHistory? _history;
+
+	/// <summary>Browser Back steps back through the app (see <see cref="DrawnBrowserHistory"/>); checked after every frame.</summary>
+	void AttachHistory(MgRoot root)
+	{
+		_history = new DrawnBrowserHistory(
+			() => root.VirtualWindow,
+			() =>
+			{
+				if (!root.OnKeyDown("Escape", MgKeyModifiers.None))
+					return false;
+				root.OnKeyUp("Escape", MgKeyModifiers.None);
+				return true;
+			},
+			FlyoutPageHandler.IsSplit,
+			MgWebJs.HistorySync);
+		MgWebJs.HistoryInit(_history.OnBrowserBack);
+		root.FrameRendered += (_, _) => _history.Update();
 	}
 
 	readonly WebSemantics _semantics;

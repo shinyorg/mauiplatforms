@@ -417,12 +417,16 @@ img.maui-image-failed { visibility: hidden; }
 }
 .maui-navbar button:hover, .maui-tabbar button:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
 .maui-navbar button[hidden] { display: none; }
+/* No taps on Back (or anything else in the bar), or on Shell's tabs, while a push or pop animates
+   (WebNavigationBar.SetNavigating, ShellHandler.SetNavigating). */
+.maui-navbar.maui-navigating, .maui-tabbar.maui-navigating { pointer-events: none; }
 .maui-navbar button[aria-label="Open navigation"] { font-size: 20px; padding: 6px 10px; }
 .maui-navbar button img, .maui-tabbar button img { width: 20px; height: 20px; object-fit: contain; }
 .maui-nav-content { overflow: hidden; }
 .maui-nav-content > .maui-view { transition: none; }
-.maui-nav-content > .entering { animation: maui-nav-in 180ms ease-out; }
-@keyframes maui-nav-in { from { transform: translateX(24px); opacity: 0; } }
+/* Push and pop transitions (maui-web.js pageTransition): pages are see-through unless they set a Background, so while
+   two of them overlap each paints the window's background. */
+.maui-nav-content > .maui-page-transition { background-color: var(--maui-page-bg, var(--maui-bg)); }
 
 .maui-tabbar {
     display: flex; align-items: stretch; gap: 2px;
@@ -472,24 +476,22 @@ img.maui-image-failed { visibility: hidden; }
 .maui-shell-item.selected { color: var(--maui-accent); background: color-mix(in srgb, var(--maui-accent) 12%, transparent); font-weight: 600; }
 .maui-shell-item img { width: 20px; height: 20px; object-fit: contain; }
 
-.maui-modal-backdrop { position: absolute; inset: 0; background: var(--maui-backdrop); z-index: 10; animation: maui-fade-in 160ms ease-out; }
+.maui-modal-backdrop { position: absolute; inset: 0; background: var(--maui-backdrop); z-index: 10; }
 .maui-modal-dialog {
     overflow: hidden; border-radius: 14px; background: var(--maui-bg);
-    box-shadow: 0 16px 56px rgb(0 0 0 / 0.35); animation: maui-dialog-in 180ms ease-out;
+    box-shadow: 0 16px 56px rgb(0 0 0 / 0.35);
 }
-@keyframes maui-fade-in { from { opacity: 0; } }
-@keyframes maui-dialog-in { from { transform: translateY(12px) scale(0.98); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .maui-modal-backdrop, .maui-modal-dialog, .maui-modal-layer { animation: none; } }
+/* Modals slide up and down (full-window) or fade and rise (dialogs) with maui-web.js pageTransition, when the push or
+   pop is animated and the user hasn't asked for reduced motion. */
 /* The layer itself is see-through so a modal page with a transparent Background shows the page
    below it (popup-style pages). Pages without a Background still get the opaque default. */
-.maui-modal-layer { position: absolute; inset: 0; --maui-page-bg: var(--maui-bg); z-index: 10; animation: maui-modal-in 200ms ease-out; }
+.maui-modal-layer { position: absolute; inset: 0; --maui-page-bg: var(--maui-bg); z-index: 10; }
 /* WebWindow.AddOverlay: full-window views (popup libraries) above pages and modals. The view draws its own
    backdrop and animations, so the layer is transparent and unanimated. */
 .maui-overlay-layer { position: absolute; inset: 0; z-index: 20; }
 /* WebWindow.AddUnderlay: a full-window view behind the content (an app-wide backdrop). The window is a
    stacking context, so -1 puts it above the window's own background and below everything else. */
 .maui-underlay-layer { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-@keyframes maui-modal-in { from { transform: translateY(32px); opacity: 0; } }
 
 /* Collections */
 /* Rows are absolutely positioned and the handler keeps the visible ones in place itself. */

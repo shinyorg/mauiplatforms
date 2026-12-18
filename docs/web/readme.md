@@ -204,6 +204,16 @@ and bottom tabs, back button behavior), modal pages (full-window, or centered di
 `WebPage.SetModalPresentationStyle`, mirroring the GTK backend's `GtkPage`), DisplayAlert /
 DisplayActionSheet / DisplayPromptAsync.
 
+**Page transitions:** navigation animates as on iOS and Android. A page pushed on a NavigationPage or
+a Shell section slides in from the right over the previous page, which shifts a little to the left and
+fades; a pop slides the top page back out to the right. Full-window modal pages slide up from the bottom
+and back down when popped, and dialog modals fade in and out over their backdrop. Right-to-left windows
+(`FlowDirection.RightToLeft`) mirror the slide. `PushAsync`, `PopAsync`, `PushModalAsync` and
+`PopModalAsync` complete once the animation has ended; pass `animated: false`, or turn on the
+operating system's reduce-motion setting (`prefers-reduced-motion`), and pages change at once. The page
+leaving takes no input while it animates, and neither does the navigation bar. Switching tabs, flyout
+items or Shell items doesn't animate.
+
 **Browser Back and Forward:** the browser's Back button (and the back gesture of mobile browsers)
 steps back through the app the way Android's Back button does. An open popover flyout closes, and
 otherwise `IWindow.BackButtonClicked` runs, so the top modal pops, NavigationPage and Shell pop,

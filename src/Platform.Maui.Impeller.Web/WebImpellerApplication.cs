@@ -10,6 +10,8 @@ using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Impeller.Controls;
 using Microsoft.Maui.Platform.Impeller.Hosting;
 using Microsoft.Maui.Platform.Impeller.Web.Interop;
+using Microsoft.Maui.Platform.Impeller.Handlers;
+using Microsoft.Maui.Platform.Drawn.Web;
 
 namespace Microsoft.Maui.Platform.Impeller.Web;
 
@@ -112,6 +114,13 @@ public abstract class WebImpellerApplication : ImpellerMauiApplication
 			.Select(pair => Uri.UnescapeDataString(pair[1].Replace('+', ' ')))
 			.FirstOrDefault();
 	}
+
+	/// <summary>
+	/// Whether the browser's Back button (and mobile browsers' back gesture) steps back through the app: it closes an open
+	/// popup or flyout, pops the top modal or pushed page, and leaves the page from the root. Forward is ignored. On by
+	/// default; override to return false to leave browser history to the app.
+	/// </summary>
+	protected internal virtual bool HandlesBrowserBack => true;
 
 	protected override AppTheme InitialSystemTheme => _darkAtStart ? AppTheme.Dark : AppTheme.Light;
 
@@ -240,6 +249,28 @@ public sealed class WebImpellerWindowHost : IImpellerWindowHost, IImpellerNative
 	{
 		Root = root;
 		root.FrameRendered += (_, _) => _semantics.Invalidate();
+		if (_application.HandlesBrowserBack)
+			AttachHistory(root);
+	}
+
+	DrawnBrowserHistory? _history;
+
+	/// <summary>Browser Back steps back through the app (see <see cref="DrawnBrowserHistory"/>); checked after every frame.</summary>
+	void AttachHistory(ImpellerRoot root)
+	{
+		_history = new DrawnBrowserHistory(
+			() => root.VirtualWindow,
+			() =>
+			{
+				if (!root.OnKeyDown("Escape", ImpellerKeyModifiers.None))
+					return false;
+				root.OnKeyUp("Escape", ImpellerKeyModifiers.None);
+				return true;
+			},
+			FlyoutPageHandler.IsSplit,
+			ImpellerWebJs.HistorySync);
+		ImpellerWebJs.HistoryInit(_history.OnBrowserBack);
+		root.FrameRendered += (_, _) => _history.Update();
 	}
 
 	readonly WebSemantics _semantics;

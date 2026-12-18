@@ -956,6 +956,124 @@ export function measureText(font, text) {
     return [m.width, (m.actualBoundingBoxAscent ?? 0) + (m.actualBoundingBoxDescent ?? 0)];
 }
 
+// ---- page transitions (Platform/WebPageTransition.cs) ----------------------
+
+// Page navigation as iOS and Android animate it. 'push': the new page slides in from the trailing edge over the old
+// one, which shifts a little toward the leading edge and fades. 'pop': the top page slides out to the trailing edge,
+// revealing the one below as it slides back. 'modal-push'/'modal-pop': a full-window modal slides up from the
+// bottom and back down. 'dialog-push'/'dialog-pop': a dialog modal's backdrop fades while its panel rises and scales.
+// The animations use the translate, scale and opacity properties, so a page's own transform (TranslationX, Rotation,
+// Scale) is left alone. The outgoing page takes no input while it animates (pointer-events, inert) and is hidden from
+// assistive technology (aria-hidden).
+// The promise settles when the animations end or are cancelled (endPageTransition), or shortly after they should
+// have ended: a background tab may not run animation frames, and navigation must not hang on them.
+const pageTransitionStates = new WeakMap();
+const pageTransitionEase = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+const pageTransitionMs = 280;
+const modalTransitionMs = 300;
+const dialogTransitionMs = 200;
+
+export function pageTransition(kind, incoming, outgoing) {
+    const host = incoming?.parentElement ?? outgoing?.parentElement;
+    if (!host || prefersReducedMotion()) return Promise.resolve();
+
+    // Pages slide toward the trailing edge: mirrored right to left.
+    const sign = getComputedStyle(host).direction === 'rtl' ? -1 : 1;
+    const animations = [];
+    const run = (el, keyframes, duration) => {
+        if (!el) return;
+        const state = pageTransitionState(el);
+        const animation = el.animate(keyframes, { duration, easing: pageTransitionEase, fill: 'forwards' });
+        state.animations.push(animation);
+        animations.push(animation);
+    };
+    const shifted = `${-30 * sign}% 0`;
+    const offscreen = `${100 * sign}% 0`;
+    let duration = pageTransitionMs;
+
+    switch (kind) {
+        case 'push':
+            takeNoInput(outgoing);
+            run(incoming, [{ translate: offscreen }, { translate: '0 0' }], duration);
+            run(outgoing, [{ translate: '0 0', opacity: 1 }, { translate: shifted, opacity: 0.6 }], duration);
+            break;
+        case 'pop':
+            takeNoInput(outgoing);
+            // The page coming back was appended after the one leaving; the one leaving stays on top.
+            if (outgoing) pageTransitionState(outgoing).zIndex(1);
+            run(outgoing, [{ translate: '0 0' }, { translate: offscreen }], duration);
+            run(incoming, [{ translate: shifted, opacity: 0.6 }, { translate: '0 0', opacity: 1 }], duration);
+            break;
+        case 'modal-push':
+            duration = modalTransitionMs;
+            run(incoming, [{ translate: '0 100%' }, { translate: '0 0' }], duration);
+            break;
+        case 'modal-pop':
+            duration = modalTransitionMs;
+            takeNoInput(outgoing);
+            run(outgoing, [{ translate: '0 0' }, { translate: '0 100%' }], duration);
+            break;
+        case 'dialog-push': {
+            duration = dialogTransitionMs;
+            run(incoming, [{ opacity: 0 }, { opacity: 1 }], duration);
+            run(incoming?.querySelector(':scope > .maui-modal-dialog'),
+                [{ translate: '0 12px', scale: 0.98, opacity: 0 }, { translate: '0 0', scale: 1, opacity: 1 }], duration);
+            break;
+        }
+        case 'dialog-pop': {
+            duration = dialogTransitionMs;
+            takeNoInput(outgoing);
+            run(outgoing, [{ opacity: 1 }, { opacity: 0 }], duration);
+            run(outgoing?.querySelector(':scope > .maui-modal-dialog'),
+                [{ translate: '0 0', scale: 1 }, { translate: '0 12px', scale: 0.98 }], duration);
+            break;
+        }
+    }
+
+    if (animations.length === 0) return Promise.resolve();
+    const ended = Promise.all(animations.map(a => a.finished)).then(() => {}, () => {});
+    const fallback = new Promise(resolve => setTimeout(resolve, duration + 250));
+    return Promise.race([ended, fallback]);
+}
+
+// Ends the transitions running on these elements at once (a quick second navigation, or the page or window going
+// away) and puts back what they changed. Safe to call for elements that aren't animating.
+export function endPageTransition(incoming, outgoing) {
+    for (const el of [incoming, outgoing].filter(e => e && pageTransitionStates.has(e))) {
+        const state = pageTransitionStates.get(el);
+        pageTransitionStates.delete(el);
+        for (const animation of state.animations) animation.cancel();
+        state.restore();
+    }
+}
+
+function pageTransitionState(el) {
+    let state = pageTransitionStates.get(el);
+    if (state) return state;
+    const saved = { pointerEvents: el.style.pointerEvents, zIndex: el.style.zIndex, inert: el.inert, hidden: el.getAttribute('aria-hidden') };
+    let touched = false;
+    state = {
+        animations: [],
+        noInput() { touched = true; el.style.pointerEvents = 'none'; el.inert = true; el.setAttribute('aria-hidden', 'true'); },
+        zIndex(value) { touched = true; el.style.zIndex = String(value); },
+        restore() {
+            el.classList.remove('maui-page-transition');
+            if (!touched) return;
+            el.style.pointerEvents = saved.pointerEvents;
+            el.style.zIndex = saved.zIndex;
+            el.inert = saved.inert;
+            if (saved.hidden === null) el.removeAttribute('aria-hidden');
+            else el.setAttribute('aria-hidden', saved.hidden);
+        },
+    };
+    // Pages are see-through unless they set a Background; while two overlap they paint the window's background.
+    el.classList.add('maui-page-transition');
+    pageTransitionStates.set(el, state);
+    return state;
+}
+
+function takeNoInput(el) { if (el) pageTransitionState(el).noInput(); }
+
 // ---- dialogs --------------------------------------------------------------
 
 function createDialog(title, message) {

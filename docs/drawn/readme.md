@@ -112,12 +112,36 @@ The backends find a child's node from its handler's `PlatformView` as well as fr
 `<Backend>ViewHandler.ConnectNode(view, node)` gives a node made outside a backend handler its view, focus and
 gestures; that's what the bridges use.
 
+## Browser Back on the web heads
+
+On Skia, Impeller and Maui.Graphics in the browser, the browser's Back button (and the back gesture of mobile
+browsers) steps back through the app the way Android's Back button does on the drawn Android hosts. Escape goes to the
+window first, which closes an open popup, picker or flyout. Otherwise `Window.BackButtonClicked` runs: the top modal pops,
+NavigationPage and Shell pop, and a page's `OnBackButtonPressed` override gets it first. On the root page, Back leaves
+the site as usual.
+
+The page keeps one history entry for each step Back can take: pushed pages, modals and an open popover flyout. The
+host checks that count after every frame (`src/Shared/Web/DrawnBrowserHistory.cs`, compiled into each web head, and the
+`history*` functions of its module). In-app back, such as the navigation bar's back button or `PopAsync`, removes the
+matching entries. **Forward is ignored.** It lands on an entry deeper than the app, and the page steps straight back.
+To leave browser history to the app, override `HandlesBrowserBack` to return false on `WebSkiaApplication`,
+`WebImpellerApplication` or `WebMgApplication`.
+
+Entries are added as the app navigates, normally right after a tap. Chrome skips entries that a page adds without user
+activation. So if an app pushes pages on its own, without a tap, Back may skip over them.
+
 ## Verifying
 
 ```bash
 dotnet publish samples/SampleSkia/SampleSkia.Web -c Release -p:RunAOTCompilation=false -o artifacts/skia-web
 node tests/browser/drawn-controls.mjs artifacts/skia-web/wwwroot /tmp/drawn-shots
+node tests/browser/drawn-back.mjs artifacts/skia-web/wwwroot
 ```
+
+`drawn-back.mjs` pushes pages on the gallery's Navigation page with real clicks. It then uses the browser's own Back and
+Forward (`Page.navigateToHistoryEntry`) and checks the page shown and the history entry after each step: Back pops,
+Forward is ignored, an in-app pop removes the entry, and two quick Backs pop two pages. Without Google Chrome installed,
+point `CHROME` at Playwright's `chrome-headless-shell`.
 
 The test runs in headless Chrome. It drags the knob, scrolls over it, and sends Home, ArrowUp and End. It checks the
 values the page logs and that the knob holds the focus, then opens the Frosted Glass, Staggered Grid, Carousel Gallery,

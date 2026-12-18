@@ -133,6 +133,14 @@ internal static partial class MgWebJs
 
 	[JSImport("clearTimer", Module)]
 	public static partial void ClearTimer(int id);
+
+	/// <summary>Starts browser history tracking: <paramref name="onBack"/> gets how many steps browser Back took.</summary>
+	[JSImport("historyInit", Module)]
+	public static partial void HistoryInit([JSMarshalAs<JSType.Function<JSType.Number>>] Action<int> onBack);
+
+	/// <summary>How many steps Back can take inside the app now.</summary>
+	[JSImport("historySync", Module)]
+	public static partial void HistorySync(int depth);
 }
 
 /// <summary>Callbacks from wwwroot/maui-mg-web.js into the running app.</summary>

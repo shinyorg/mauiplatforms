@@ -582,3 +582,67 @@ export function updateSemantics(json) {
         }
     }
 }
+
+// ---- browser history (Shared/Web/DrawnBrowserHistory.cs) ------------------
+// One history entry per step Back can take inside the app (pushed pages, modals, an open popover flyout), each tagged
+// with its depth. Entries are added as the app navigates, normally while the user's tap still counts as user
+// activation, so browsers don't skip them as a back-button trap. Browser Back lands on a shallower entry and asks .NET
+// to go back; in-app back makes the app shallower and history.go() steps back to match. From the root entry, Back
+// leaves the page. Forward is ignored: it lands on an entry deeper than the app and steps straight back.
+const historyState = { entryDepth: 0, appDepth: 0, settling: false, onBack: null };
+
+function historyReconcile() {
+    const h = historyState;
+    if (h.settling) return;
+    if (h.appDepth > h.entryDepth) {
+        while (h.entryDepth < h.appDepth)
+            history.pushState({ ...history.state, mauiDepth: ++h.entryDepth }, '');
+    } else if (h.appDepth < h.entryDepth) {
+        h.settling = true;
+        history.go(h.appDepth - h.entryDepth);
+    }
+}
+
+export function historyInit(onBack) {
+    const h = historyState;
+    if (h.onBack) { h.onBack = onBack; return; }
+    h.onBack = onBack;
+    // A fresh load or a reload always starts the app at its root.
+    history.replaceState({ ...history.state, mauiDepth: 0 }, '');
+
+    addEventListener('popstate', e => {
+        const depth = e.state?.mauiDepth;
+        if (typeof depth !== 'number') {
+            // An entry that isn't ours (the user edited the URL's hash): adopt it at the app's depth.
+            history.replaceState({ ...(e.state ?? {}), mauiDepth: h.appDepth }, '');
+            h.entryDepth = h.appDepth;
+            return;
+        }
+        const ours = h.settling;
+        h.settling = false;
+        h.entryDepth = depth;
+        if (!ours && depth < h.appDepth) {
+            // Back, or a jump back several entries from the history menu. Count the app at the target depth until
+            // .NET reports otherwise, so a second quick Back isn't taken as two.
+            const steps = h.appDepth - depth;
+            h.appDepth = depth;
+            h.onBack?.(steps);
+            return;
+        }
+        // Our own history.go() settled, or Forward onto an entry deeper than the app: line up again.
+        historyReconcile();
+    });
+
+    // Restored from the back/forward cache: the entries are still ours.
+    addEventListener('pageshow', e => {
+        if (!e.persisted) return;
+        h.entryDepth = Number(history.state?.mauiDepth ?? 0);
+        h.settling = false;
+        historyReconcile();
+    });
+}
+
+export function historySync(depth) {
+    historyState.appDepth = depth;
+    historyReconcile();
+}

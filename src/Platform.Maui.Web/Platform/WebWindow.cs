@@ -11,7 +11,13 @@ public class WebWindow
 	readonly List<Modal> _modals = new();
 	readonly List<(IView View, WebElement Layer)> _overlays = new();
 
-	sealed record Modal(IView Page, WebElement Layer, WebElement? Panel, IDisposable? BackdropClick);
+	sealed record Modal(IView Page, WebElement Layer, WebElement? Panel, IDisposable? BackdropClick)
+	{
+		public WebPageTransition? Transition { get; set; }
+	}
+
+	// Modals sliding out: no longer on the stack, still in the DOM until their animation ends.
+	readonly List<Modal> _leaving = new();
 	readonly IDisposable _resize;
 	WebElement? _content;
 	WebMenuBar? _menuBar;
@@ -68,15 +74,22 @@ public class WebWindow
 		WebLayoutScheduler.Request();
 	}
 
-	public void PushModal(IView page, WebElement platformPage)
+	public void PushModal(IView page, WebElement platformPage) => PushModalAsync(page, platformPage, true).FireAndForget("Modal push");
+
+	/// <summary>
+	/// Shows <paramref name="page"/> over the window: a full-window modal slides up from the bottom, a dialog fades in
+	/// over its backdrop. Completes once it is in place.
+	/// </summary>
+	public Task PushModalAsync(IView page, WebElement platformPage, bool animated)
 	{
 		var bindable = page as Microsoft.Maui.Controls.BindableObject;
+		Modal modal;
 		if (bindable is null || WebPage.GetModalPresentationStyle(bindable) == WebModalPresentationStyle.FullWindow)
 		{
 			var layer = new WebElement("div", "maui-modal-layer");
 			layer.Append(platformPage);
 			Root.Append(layer);
-			_modals.Add(new Modal(page, layer, null, null));
+			modal = new Modal(page, layer, null, null);
 		}
 		else
 		{
@@ -95,21 +108,51 @@ public class WebWindow
 					VirtualWindow is Microsoft.Maui.Controls.Window window)
 					window.Navigation.PopModalAsync().FireAndForget("Dismiss modal");
 			});
-			_modals.Add(new Modal(page, backdrop, panel, new Subscriptions(stop, click)));
+			modal = new Modal(page, backdrop, panel, new Subscriptions(stop, click));
 		}
+		_modals.Add(modal);
+		// The page needs its frame before it slides in.
 		WebLayoutScheduler.Request();
+		WebLayoutScheduler.Flush();
+		modal.Transition = WebPageTransition.Start(
+			modal.Panel is null ? WebPageTransitionKind.ModalPush : WebPageTransitionKind.DialogPush,
+			modal.Layer, null, animated, null);
+		return modal.Transition?.Completion ?? Task.CompletedTask;
 	}
 
-	public void PopModal(IView page)
+	public void PopModal(IView page) => PopModalAsync(page, false).FireAndForget("Modal pop");
+
+	/// <summary>
+	/// Removes <paramref name="page"/>, shown with <see cref="PushModalAsync"/>: a full-window modal slides down out of
+	/// the window, a dialog fades out. Completes once it is gone; does nothing for a page that isn't shown.
+	/// </summary>
+	public Task PopModalAsync(IView page, bool animated)
 	{
 		var index = _modals.FindLastIndex(m => m.Page == page);
 		if (index < 0)
-			return;
+			return Task.CompletedTask;
 		var modal = _modals[index];
+		// A pop while the page is still sliding in starts from where the push ends.
+		modal.Transition?.Finish();
 		modal.BackdropClick?.Dispose();
-		Root.Remove(modal.Layer);
 		_modals.RemoveAt(index);
+		_leaving.Add(modal);
 		WebLayoutScheduler.Request();
+		modal.Transition = WebPageTransition.Start(
+			modal.Panel is null ? WebPageTransitionKind.ModalPop : WebPageTransitionKind.DialogPop,
+			null, modal.Layer, animated, () =>
+			{
+				_leaving.Remove(modal);
+				Root.Remove(modal.Layer);
+			});
+		return modal.Transition?.Completion ?? Task.CompletedTask;
+	}
+
+	/// <summary>Ends the modals' running transitions at once, leaving each where its animation would.</summary>
+	internal void FinishModalTransitions()
+	{
+		foreach (var modal in _modals.Concat(_leaving).ToArray())
+			modal.Transition?.Finish();
 	}
 
 	/// <summary>
@@ -165,6 +208,7 @@ public class WebWindow
 
 	public void Close()
 	{
+		FinishModalTransitions();
 		_menuBar?.Dispose();
 		_menuBar = null;
 		_resize.Dispose();
