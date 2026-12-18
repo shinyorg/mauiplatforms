@@ -1021,6 +1021,7 @@ public sealed class ImpellerRoot : ImpellerView
 		public ImpellerView? Target;
 		public bool Intercepted;
 		public List<(ImpellerView Node, Action<ImpellerPointerEventArgs> Released)>? Watchers;
+		public List<Action>? EndWatchers;
 	}
 
 	/// <summary>
@@ -1033,6 +1034,31 @@ public sealed class ImpellerRoot : ImpellerView
 	{
 		if (_pointers.TryGetValue(pointerId, out var state))
 			(state.Watchers ??= new()).Add((node, released));
+	}
+
+	/// <summary>
+	/// Calls <paramref name="ended"/> once when pointer <paramref name="pointerId"/> stops being a press: it lifts, it is
+	/// canceled, or a view takes the drag over (a scroll view, a swipe, a pan). For views that arm something on a press
+	/// without capturing it, such as a long press: the press is usually captured by another view (the one under it, or
+	/// an ancestor that handles taps), and only that one hears the release or the cancel.
+	/// </summary>
+	public void WatchPointerEnd(long pointerId, Action ended)
+	{
+		if (_pointers.TryGetValue(pointerId, out var state))
+			(state.EndWatchers ??= new()).Add(ended);
+		else
+			ended();
+	}
+
+	/// <summary>Tells the press's end watchers it is over (once).</summary>
+	static void EndPress(PointerState state)
+	{
+		var watchers = state.EndWatchers;
+		state.EndWatchers = null;
+		if (watchers is null)
+			return;
+		foreach (var ended in watchers)
+			ended();
 	}
 
 	ImpellerView? HitTestActive(Point position)
@@ -1077,19 +1103,33 @@ public sealed class ImpellerRoot : ImpellerView
 		if (button == ImpellerPointerButtons.Primary || device != ImpellerPointerDevice.Mouse)
 			Focus(focusTarget);
 
-		// Ancestors see the press first (a scroll view notes where a drag may start).
+		// Ancestors see the press first (a scroll view notes where a drag may start), outermost first. One may claim it
+		// (Handled): a gliding scroll view stopped by the touch, which is then its own and never reaches the views
+		// under the finger (no tap, no long press), as on iOS and Android.
 		var ancestors = new List<ImpellerView>();
 		for (var v = target?.Parent; v is not null && v != this; v = v.Parent)
 			ancestors.Add(v);
-		for (var i = ancestors.Count - 1; i >= 0; i--)
+		ImpellerView? claimant = null;
+		for (var i = ancestors.Count - 1; i >= 0 && claimant is null; i--)
 		{
 			e.Position = ancestors[i].FromRoot(position);
 			ancestors[i].RaisePreviewPointerPressed(e);
+			if (e.Handled)
+				claimant = ancestors[i];
 		}
 		SetShowFocusRings(false);
 
 		var state = new PointerState { Target = target };
+		// A press under the same id that never ended (a lost release) ends now.
+		if (_pointers.TryGetValue(id, out var previous))
+			EndPress(previous);
 		_pointers[id] = state;
+		if (claimant is not null)
+		{
+			state.Capture = claimant;
+			state.Intercepted = true;
+			return true;
+		}
 		var handler = Bubble(target, e, static (v, args) => v.RaisePointerPressed(args));
 		state.Capture = handler ?? target;
 		if (state.Capture is { } captured && captured.IsEffectivelyEnabled)
@@ -1119,6 +1159,8 @@ public sealed class ImpellerRoot : ImpellerView
 						capture.Invalidate();
 					state.Capture = capture = interceptor;
 					state.Intercepted = true;
+					// No longer a press on what was under it: a long press armed there stands down.
+					EndPress(state);
 				}
 			}
 
@@ -1199,6 +1241,8 @@ public sealed class ImpellerRoot : ImpellerView
 				released(e);
 			}
 		}
+		if (state is not null)
+			EndPress(state);
 		if (device == ImpellerPointerDevice.Mouse)
 			UpdateHover(position, e);
 		else
@@ -1216,6 +1260,8 @@ public sealed class ImpellerRoot : ImpellerView
 			if (capture.DrawsPointerState)
 				capture.Invalidate();
 		}
+		if (state is not null)
+			EndPress(state);
 	}
 
 	/// <summary>The pointer left the window.</summary>

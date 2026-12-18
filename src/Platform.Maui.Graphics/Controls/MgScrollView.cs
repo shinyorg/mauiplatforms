@@ -458,10 +458,22 @@ public class MgScrollView : MgView
 
 	bool Drags(MgPointerEventArgs e) => e.Device != MgPointerDevice.Mouse || AllowsMouseDrag;
 
+	/// <summary>A fling still moving at least this fast (units per second) is caught by a touch, which is then the scroll view's alone.</summary>
+	const double CatchSpeed = 50;
+
 	protected internal override void OnPreviewPointerPressed(MgPointerEventArgs e)
 	{
-		if (Drags(e))
-			BeginDrag(e);
+		if (!Drags(e))
+			return;
+		var gliding = _flinging && !IsOverscrolled && Math.Abs(_velocity.X) + Math.Abs(_velocity.Y) > CatchSpeed;
+		BeginDrag(e);
+		if (!gliding)
+			return;
+		// The touch that stops a glide is this view's (as on iOS and Android): it drags from here, and what's under the
+		// finger gets no tap and no long press from it (a finger resting after stopping a flick opened a context menu).
+		_dragging = true;
+		StartDrag(e);
+		e.Handled = true;
 	}
 
 	protected internal override bool OnInterceptPointerMoved(MgPointerEventArgs e)

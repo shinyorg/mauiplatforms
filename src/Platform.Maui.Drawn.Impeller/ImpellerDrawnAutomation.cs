@@ -39,9 +39,21 @@ sealed class ImpellerDrawnAutomationWindow(ImpellerRoot root) : IDrawnAutomation
 		root.UpdateLayout();
 		if (ImpellerDrawnAutomation.NodeOf(view) is not { } node)
 			return false;
-		for (var hit = root.HitTestWindow(point); hit is not null; hit = hit.Parent)
+		var hit = root.HitTestWindow(point);
+		// The view itself, or one inside it, takes the input there.
+		for (var at = hit; at is not null; at = at.Parent)
 		{
-			if (hit == node)
+			if (at == node)
+				return true;
+		}
+		// A view that takes no input (a label in a row that handles taps) lets it through to an ancestor, as it does a
+		// real finger: that counts, as long as the point is in what shows of the view, inside every view between the two
+		// (so not a label scrolled out of its scroll view's viewport, the point landing on the page behind it).
+		for (var at = node; at is not null; at = at.Parent)
+		{
+			if (!at.Bounds.Contains(at.FromRoot(point)))
+				return false;
+			if (at == hit)
 				return true;
 		}
 		return false;

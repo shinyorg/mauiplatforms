@@ -458,6 +458,7 @@ internal sealed class SkiaPointerExtras : IDisposable
 	IDispatcherTimer? _timer;
 	Point _pointer;
 	bool _longPressArmed;
+	int _pressGeneration;
 	Controls.SkiaToolTip? _shown;
 
 	public SkiaPointerExtras(SkiaView node)
@@ -489,6 +490,17 @@ internal sealed class SkiaPointerExtras : IDisposable
 		{
 			_pointer = e.WindowPosition;
 			_longPressArmed = true;
+			// The press is seldom this view's own (the view under the finger, or an ancestor handling taps, captures
+			// it), so its release, its cancel and a scroll view taking it over may never reach this view: the root
+			// says when it ends, whoever has it, and the long press stands down then.
+			var generation = ++_pressGeneration;
+			_node.Root?.WatchPointerEnd(e.PointerId, () =>
+			{
+				if (generation != _pressGeneration || !_longPressArmed)
+					return;
+				_longPressArmed = false;
+				_timer?.Stop();
+			});
 			Start(TimeSpan.FromMilliseconds(550), () =>
 			{
 				if (_longPressArmed)
