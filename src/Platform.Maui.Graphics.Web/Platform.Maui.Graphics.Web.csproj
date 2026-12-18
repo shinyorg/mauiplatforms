@@ -18,6 +18,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\Shared\Web\DrawnBrowserHistory.cs" Link="DrawnBrowserHistory.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <!-- libHarfBuzzSharp.a, linked into dotnet.native.wasm the same way (text shaping). -->
         <PackageReference Include="HarfBuzzSharp.NativeAssets.WebAssembly" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
     </ItemGroup>

@@ -58,6 +58,9 @@ public static class AppHostBuilderExtensions
 		builder.Services.RemoveAll<ITicker>();
 		builder.Services.AddSingleton<ITicker, WebTicker>();
 
+		// Modal pages are shown in the WebWindow, animated, and PushModalAsync/PopModalAsync wait for the animation.
+		builder.Services.TryAddSingleton<Microsoft.Maui.Controls.Platform.IModalNavigationPlatformFactory, WebModalNavigationFactory>();
+
 		builder.ConfigureMauiHandlers(handlers => handlers.AddWebHandlers());
 		return builder;
 	}

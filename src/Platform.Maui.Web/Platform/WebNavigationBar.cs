@@ -65,6 +65,12 @@ public sealed class WebNavigationBar : IDisposable
 
 	public void SetTitle(string? title) => _title.SetText(title);
 
+	/// <summary>
+	/// Whether a push or pop is animating. The bar takes no taps meanwhile, as on iOS: a Back tapped while a Shell
+	/// push is still sliding in would pop before the push has finished building the stack.
+	/// </summary>
+	public void SetNavigating(bool navigating) => Element.ToggleClass("maui-navigating", navigating);
+
 	public void ShowMenu(bool visible) => _menu.SetProperty("hidden", !visible);
 
 	public void ShowBack(bool visible, string? text)

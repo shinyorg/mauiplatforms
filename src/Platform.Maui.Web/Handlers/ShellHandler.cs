@@ -10,6 +10,11 @@ namespace Microsoft.Maui.Platform.Web.Handlers;
 /// Shell: flyout (overlay, or docked when Locked), navigation bar, top tabs for a section's
 /// contents, bottom tabs for an item's sections, and the current page of the current section.
 /// </summary>
+/// <remarks>
+/// Pages pushed on and popped off the current section animate as on NavigationPage (<see cref="WebPageTransition"/>),
+/// and the section's push or pop completes once the animation ends. Switching items, sections or contents doesn't
+/// animate, as on iOS and Android.
+/// </remarks>
 public class ShellHandler : WebElementHandler<Shell, WebElement>, IPageHost
 {
 	const double TopTabsHeight = 44;
@@ -54,6 +59,9 @@ public class ShellHandler : WebElementHandler<Shell, WebElement>, IPageHost
 	readonly List<BindableObject> _chromeSources = new();
 	Page? _page;
 	WebElement? _pageElement;
+	WebPageTransition? _transition;
+	// The push or pop the current section asked for, while Refresh shows its result.
+	(WebPageTransitionKind Kind, bool Animated)? _requestedTransition;
 	bool _showTopTabs, _showBottomTabs, _docked;
 
 	IShellController Controller => (IShellController)VirtualView;
@@ -101,6 +109,8 @@ public class ShellHandler : WebElementHandler<Shell, WebElement>, IPageHost
 
 	protected override void DisconnectHandler(WebElement platformView)
 	{
+		_transition?.Finish();
+		_transition = null;
 		_bar.MenuClicked -= OnMenu;
 		_bar.BackClicked -= OnBack;
 		VirtualView.Navigated -= OnNavigated;
@@ -131,7 +141,34 @@ public class ShellHandler : WebElementHandler<Shell, WebElement>, IPageHost
 
 	void OnStructureChanged(object? sender, EventArgs e) => Refresh();
 
-	void OnSectionNavigationRequested(object? sender, NavigationRequestedEventArgs e) => Refresh();
+	void OnSectionNavigationRequested(object? sender, NavigationRequestedEventArgs e)
+	{
+		WebPageTransitionKind? kind = e.RequestType switch
+		{
+			NavigationRequestType.Push => WebPageTransitionKind.Push,
+			NavigationRequestType.Pop or NavigationRequestType.PopToRoot => WebPageTransitionKind.Pop,
+			_ => null,
+		};
+		_requestedTransition = kind is { } k ? (k, e.Animated) : null;
+		try
+		{
+			Refresh();
+		}
+		finally
+		{
+			_requestedTransition = null;
+		}
+
+		// The section's PushAsync/PopAsync completes once the page has finished sliding.
+		if (_transition is { IsRunning: true } transition)
+			e.Task = AfterTransition(transition, e.Task);
+	}
+
+	static async Task<bool> AfterTransition(WebPageTransition transition, Task<bool>? other)
+	{
+		await transition.Completion;
+		return other is null || await other;
+	}
 
 	void OnSectionPropertyChanged(object? sender, PropertyChangedEventArgs e)
 	{
@@ -194,9 +231,14 @@ public class ShellHandler : WebElementHandler<Shell, WebElement>, IPageHost
 			: section.Stack.Count > 1 ? section.Stack[^1]
 			: (section.CurrentItem as IShellContentController)?.GetOrCreateContent();
 
-		if (page != _page)
+		WebElement? outgoing = null;
+		var changed = page != _page;
+		if (changed)
 		{
-			_pageElement?.Detach();
+			// A transition still running ends first, so its outgoing page is gone before this change places its own.
+			_transition?.Finish();
+			_transition = null;
+			outgoing = _pageElement;
 			_page = page;
 			_pageElement = page is null ? null : ToPlatform(page);
 			if (_pageElement is not null)
@@ -209,6 +251,31 @@ public class ShellHandler : WebElementHandler<Shell, WebElement>, IPageHost
 		BuildFlyoutItems();
 		WebLayoutScheduler.Request();
 		WebHistory.Invalidate();
+
+		if (!changed)
+			return;
+		// Only a push or pop of the current section slides; switching items, sections or contents swaps at once.
+		var requested = _requestedTransition;
+		var animated = requested is { Animated: true } && outgoing is not null && _pageElement is not null;
+		if (animated)
+			// The incoming page needs its frame before it slides in.
+			WebLayoutScheduler.Flush();
+		SetNavigating(animated);
+		_transition = WebPageTransition.Start(requested?.Kind ?? WebPageTransitionKind.Push, _pageElement, outgoing, animated, () =>
+		{
+			SetNavigating(false);
+			outgoing?.Detach();
+		});
+	}
+
+	// While a push or pop animates the bar and the tabs take no taps: the section's navigation is still in progress,
+	// and Shell would fold a tab switch made now into it (no Navigated event of its own), or a Back into a push that
+	// hasn't finished building the stack.
+	void SetNavigating(bool navigating)
+	{
+		_bar.SetNavigating(navigating);
+		_topTabs.ToggleClass("maui-navigating", navigating);
+		_bottomTabs.ToggleClass("maui-navigating", navigating);
 	}
 
 	void UpdateBar(ShellSection? section)

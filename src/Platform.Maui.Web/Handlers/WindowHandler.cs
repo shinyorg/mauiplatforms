@@ -60,20 +60,10 @@ public class WindowHandler : ElementHandler<IWindow, WebWindow>
 		base.DisconnectHandler(platformView);
 	}
 
-	void OnModalPushed(object? sender, ModalPushedEventArgs e)
-	{
-		if (MauiContext is null)
-			return;
-		var platformPage = (WebElement)Microsoft.Maui.Platform.ElementExtensions.ToPlatform(e.Modal, MauiContext);
-		PlatformView.PushModal(e.Modal, platformPage);
-		WebHistory.Invalidate();
-	}
+	// The pages themselves are shown and removed by WebModalNavigation, which .NET MAUI awaits; these run after it.
+	void OnModalPushed(object? sender, ModalPushedEventArgs e) => WebHistory.Invalidate();
 
-	void OnModalPopped(object? sender, ModalPoppedEventArgs e)
-	{
-		PlatformView.PopModal(e.Modal);
-		WebHistory.Invalidate();
-	}
+	void OnModalPopped(object? sender, ModalPoppedEventArgs e) => WebHistory.Invalidate();
 
 	// The page's window owns the document title (an unset title keeps index.html's <title>); a framed window shows its
 	// title in its frame.

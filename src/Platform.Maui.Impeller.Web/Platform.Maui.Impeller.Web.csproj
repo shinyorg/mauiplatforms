@@ -20,6 +20,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\Shared\Web\DrawnBrowserHistory.cs" Link="DrawnBrowserHistory.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <!-- libImpellerSharp.a with Graphite and Dawn's emdawnwebgpu port, linked into the app's dotnet.native.wasm
              (WasmBuildNative, which needs the wasm-tools workload). -->
         <!-- libHarfBuzzSharp.a, linked into dotnet.native.wasm the same way (text shaping). -->

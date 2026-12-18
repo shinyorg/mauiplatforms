@@ -187,6 +187,12 @@ internal static partial class Dom
 	[JSImport("prefersReducedMotion", Module)]
 	public static partial bool PrefersReducedMotion();
 
+	[JSImport("pageTransition", Module)]
+	public static partial Task PageTransition(string kind, JSObject? incoming, JSObject? outgoing);
+
+	[JSImport("endPageTransition", Module)]
+	public static partial void EndPageTransition(JSObject? incoming, JSObject? outgoing);
+
 	[JSImport("setDocumentTitle", Module)]
 	public static partial void SetDocumentTitle(string? title);
 

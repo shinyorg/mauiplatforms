@@ -6,8 +6,14 @@ namespace Microsoft.Maui.Platform.Web.Handlers;
 
 /// <summary>
 /// NavigationPage: a navigation bar over the top page of the stack. Only the visible page is
-/// attached to the DOM; the others keep their handlers so returning to them is instant.
+/// attached to the DOM (and, while a push or pop animates, the page leaving); the others keep their
+/// handlers so returning to them is instant.
 /// </summary>
+/// <remarks>
+/// An animated push slides the new page in from the trailing edge over the old one, and a pop slides the top page out
+/// again (<see cref="WebPageTransition"/>); the navigation is reported finished, completing <c>PushAsync</c> or
+/// <c>PopAsync</c>, once the animation ends.
+/// </remarks>
 public class NavigationPageHandler : WebElementHandler<IStackNavigationView, WebElement>, IPageHost
 {
 	public static IPropertyMapper<IStackNavigationView, NavigationPageHandler> Mapper =
@@ -31,6 +37,8 @@ public class NavigationPageHandler : WebElementHandler<IStackNavigationView, Web
 	WebElement _content = null!;
 	IView? _current;
 	WebElement? _currentElement;
+	IReadOnlyList<IView> _stack = [];
+	WebPageTransition? _transition;
 
 	protected override WebElement CreatePlatformView()
 	{
@@ -51,6 +59,8 @@ public class NavigationPageHandler : WebElementHandler<IStackNavigationView, Web
 
 	protected override void DisconnectHandler(WebElement platformView)
 	{
+		_transition?.Finish();
+		_transition = null;
 		_bar.BackClicked -= OnBack;
 		_bar.MenuClicked -= OnMenu;
 		_bar.Dispose();
@@ -116,23 +126,47 @@ public class NavigationPageHandler : WebElementHandler<IStackNavigationView, Web
 
 	void Navigate(IStackNavigationView view, NavigationRequest request)
 	{
-		var handler = this;
+		// NavigationPage sends one request at a time, but a transition still running (a disconnect raced it, say) ends
+		// here first, so its outgoing page is gone before this one's pages are placed.
+		_transition?.Finish();
+		_transition = null;
 
 		var stack = request.NavigationStack;
+		var previousStack = _stack;
+		_stack = stack.ToArray();
 		var top = stack.Count > 0 ? stack[^1] : null;
-		if (top != handler._current)
+		if (top == _current)
 		{
-			handler._currentElement?.Detach();
-			handler._current = top;
-			handler._currentElement = top is null ? null : handler.ToPlatform(top);
-			if (handler._currentElement is { } element)
-			{
-				handler._content.Append(element);
-				element.ToggleClass("entering", request.Animated);
-			}
+			Finished(view, stack);
+			return;
 		}
 
-		handler.UpdateBar();
+		var outgoing = _currentElement;
+		// Back to a page that was already on the stack is a pop; a page new to the stack is a push.
+		var kind = top is not null && previousStack.Contains(top) ? WebPageTransitionKind.Pop : WebPageTransitionKind.Push;
+		_current = top;
+		_currentElement = top is null ? null : ToPlatform(top);
+		if (_currentElement is { } element)
+			_content.Append(element);
+
+		UpdateBar();
+		// The incoming page needs its frame before it slides in.
+		WebLayoutScheduler.Request();
+		WebLayoutScheduler.Flush();
+		var animated = request.Animated && outgoing is not null && _currentElement is not null;
+		_bar.SetNavigating(animated);
+		_transition = WebPageTransition.Start(kind, _currentElement, outgoing, animated, () =>
+		{
+			_bar.SetNavigating(false);
+			outgoing?.Detach();
+			view.NavigationFinished(stack);
+			WebHistory.Invalidate();
+		});
+	}
+
+	void Finished(IStackNavigationView view, IReadOnlyList<IView> stack)
+	{
+		UpdateBar();
 		WebLayoutScheduler.Request();
 		view.NavigationFinished(stack);
 		WebHistory.Invalidate();
