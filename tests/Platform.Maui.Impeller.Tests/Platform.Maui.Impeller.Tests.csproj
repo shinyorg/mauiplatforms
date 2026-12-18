@@ -18,6 +18,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\Platform.Maui.Impeller\Platform.Maui.Impeller.csproj" />
+        <ProjectReference Include="..\..\src\Platform.Maui.Drawn.Impeller\Platform.Maui.Drawn.Impeller.csproj" />
     </ItemGroup>
 
     <ItemGroup>

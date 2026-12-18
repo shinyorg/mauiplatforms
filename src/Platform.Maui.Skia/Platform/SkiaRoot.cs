@@ -154,6 +154,9 @@ public sealed class SkiaRoot : SkiaView
 	}
 
 	/// <summary>Shows a node above everything (a dialog, a menu). It lays itself out in <see cref="SkiaOverlay.Layout"/>.</summary>
+	/// <summary>The overlays shown over the window's content (menus, tooltips, toasts), the one shown first first.</summary>
+	public IReadOnlyList<SkiaOverlay> Overlays => _overlayLayer.Children.OfType<SkiaOverlay>().ToList();
+
 	public void ShowOverlay(SkiaOverlay overlay)
 	{
 		_restoreFocus[overlay] = FocusedView;
@@ -1316,6 +1319,16 @@ public sealed class SkiaRoot : SkiaView
 	public bool OnKeyDown(string key, SkiaKeyModifiers modifiers, bool isRepeat = false, string? code = null)
 	{
 		var e = new SkiaKeyEventArgs(key, modifiers, isRepeat) { Code = code };
+		// An open menu has the keyboard first, as a native one does: Escape closes it rather than doing what the app
+		// maps Escape to (closing the page under it, and leaving the menu open over the next one).
+		if (_overlayLayer.Children.OfType<Controls.SkiaMenu>().LastOrDefault() is { } menu)
+		{
+			menu.RaiseKeyDown(e);
+			if (!e.Handled && key == "Escape" && menu.DismissOnEscape())
+				e.Handled = true;
+			if (e.Handled)
+				return true;
+		}
 		PreviewKeyDown?.Invoke(this, e);
 		if (e.Handled)
 			return true;

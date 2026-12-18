@@ -16,7 +16,7 @@
     The session identity is metadata-only — it never modifies ApplicationId.
   -->
   <Target Name="_DrawnDevFlowReadConfig" BeforeTargets="_DrawnDevFlowSetIdentity"
-          Condition="'$(MauiDevFlowPort)' == '' AND Exists('$(MSBuildProjectDirectory)/.mauidevflow')">
+          Condition="'$(MauiDevFlowPort)' == '' AND Exists('$(MSBuildProjectDirectory)/.mauidevflow') AND '$(OutputType)' != 'Library'">
     <PropertyGroup>
       <_MauiDevFlowConfigContent>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/.mauidevflow'))</_MauiDevFlowConfigContent>
       <_MauiDevFlowConfigHasPort>$([System.Text.RegularExpressions.Regex]::IsMatch($(_MauiDevFlowConfigContent), '"port"\s*:'))</_MauiDevFlowConfigHasPort>
@@ -39,9 +39,14 @@
            Text="MauiDevFlowPort must be between 1 and 65535." />
   </Target>
 
+  <!--
+    Only the app gets an identity: a library referencing the package (an app's shared UI project) would set its own,
+    and whichever module initializer ran last would name the app to the broker (as "MyApp.UI.csproj").
+  -->
   <Target Name="_DrawnDevFlowSetIdentity"
           BeforeTargets="PrepareForBuild;CoreCompile"
-          DependsOnTargets="_DrawnDevFlowValidatePort">
+          DependsOnTargets="_DrawnDevFlowValidatePort"
+          Condition="'$(OutputType)' != 'Library'">
     <PropertyGroup>
       <_MauiDevFlowPortFile>$(IntermediateOutputPath)DrawnDevFlowIdentity.g.cs</_MauiDevFlowPortFile>
       <!-- Session identity: allow explicit override via property or environment variable -->
@@ -90,7 +95,7 @@ namespace Microsoft.Maui.Platform.Drawn.DevFlow.Generated
   <Target Name="_DrawnDevFlowAndroidManifest"
           AfterTargets="_DrawnDevFlowSetIdentity"
           BeforeTargets="_MergeManifest"
-          Condition="'$(_DevFlowTargetPlatform)' == 'android' and '$(MauiDevFlowSessionId)' != ''">
+          Condition="'$(_DevFlowTargetPlatform)' == 'android' and '$(MauiDevFlowSessionId)' != '' and '$(OutputType)' != 'Library'">
     <PropertyGroup>
       <_DevFlowManifestOverlay>$(IntermediateOutputPath)DevFlowManifestOverlay.xml</_DevFlowManifestOverlay>
     </PropertyGroup>
@@ -110,7 +115,7 @@ namespace Microsoft.Maui.Platform.Drawn.DevFlow.Generated
   <Target Name="_DrawnDevFlowiOSPlist"
           AfterTargets="_DrawnDevFlowSetIdentity"
           BeforeTargets="_DetectAppManifest"
-          Condition="('$(_DevFlowTargetPlatform)' == 'ios' or '$(_DevFlowTargetPlatform)' == 'maccatalyst') and '$(MauiDevFlowSessionId)' != ''">
+          Condition="('$(_DevFlowTargetPlatform)' == 'ios' or '$(_DevFlowTargetPlatform)' == 'maccatalyst') and '$(MauiDevFlowSessionId)' != '' and '$(OutputType)' != 'Library'">
     <PropertyGroup>
       <_DevFlowPartialPlist>$(IntermediateOutputPath)DevFlowInfo.plist</_DevFlowPartialPlist>
     </PropertyGroup>

@@ -11,7 +11,7 @@ namespace Microsoft.Maui.Platform.Impeller.MacOS;
 /// A WKWebView over the Impeller canvas, in a <see cref="MacPlatformViewSlot"/>: the backend places it each frame where
 /// its node is, showing only the part its clipping ancestors (scroll views) show, and hides it when it's covered or detached.
 /// </summary>
-abstract class MacWebViewBase : IImpellerNativeView
+abstract class MacWebViewBase : IImpellerNativeView, IImpellerNativeSnapshot
 {
 	readonly MacPlatformViewSlot _slot;
 
@@ -23,7 +23,36 @@ abstract class MacWebViewBase : IImpellerNativeView
 
 	protected WKWebView WebView { get; }
 
-	public void Place(Rect bounds, Rect clip, bool visible) => _slot.Place(bounds, clip, visible);
+	public (Rect Bounds, Rect Clip)? Placement { get; private set; }
+
+	/// <summary>WKWebView's own snapshot of what it shows (WebKit draws it; the layer tree can't be captured).</summary>
+	public Task<byte[]?> SnapshotPngAsync(double scale)
+	{
+		var result = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+		if (Placement is null)
+		{
+			result.SetResult(null);
+			return result.Task;
+		}
+		WebView.TakeSnapshot(new WKSnapshotConfiguration(), (image, error) =>
+		{
+			var cgImage = image?.CGImage;
+			if (cgImage is null)
+			{
+				result.TrySetResult(null);
+				return;
+			}
+			using var rep = new NSBitmapImageRep(cgImage);
+			result.TrySetResult(rep.RepresentationUsingTypeProperties(NSBitmapImageFileType.Png)?.ToArray());
+		});
+		return result.Task;
+	}
+
+	public void Place(Rect bounds, Rect clip, bool visible)
+	{
+		Placement = visible ? (bounds, clip) : null;
+		_slot.Place(bounds, clip, visible);
+	}
 
 	public virtual void Dispose()
 	{

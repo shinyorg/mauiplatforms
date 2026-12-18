@@ -64,7 +64,7 @@ sealed class AndroidPlatformViewSlot : IImpellerNativeView
 /// frame where its node is, showing only the part its clipping ancestors (scroll views) show, and hides it when it's
 /// covered or detached.
 /// </summary>
-abstract class AndroidWebViewBase : IImpellerNativeView
+abstract class AndroidWebViewBase : IImpellerNativeView, IImpellerNativeSnapshot
 {
 	readonly AndroidPlatformViewSlot _slot;
 
@@ -78,7 +78,28 @@ abstract class AndroidWebViewBase : IImpellerNativeView
 
 	protected AWebView WebView { get; }
 
-	public void Place(Rect bounds, Rect clip, bool visible) => _slot.Place(bounds, clip, visible);
+	public (Rect Bounds, Rect Clip)? Placement { get; private set; }
+
+	/// <summary>The web view drawn into a bitmap (what it shows, at its scroll position).</summary>
+	public Task<byte[]?> SnapshotPngAsync(double scale)
+	{
+		var width = WebView.Width;
+		var height = WebView.Height;
+		if (Placement is null || width <= 0 || height <= 0)
+			return Task.FromResult<byte[]?>(null);
+		using var bitmap = global::Android.Graphics.Bitmap.CreateBitmap(width, height, global::Android.Graphics.Bitmap.Config.Argb8888!);
+		using var canvas = new global::Android.Graphics.Canvas(bitmap);
+		WebView.Draw(canvas);
+		using var stream = new MemoryStream();
+		bitmap.Compress(global::Android.Graphics.Bitmap.CompressFormat.Png!, 100, stream);
+		return Task.FromResult<byte[]?>(stream.ToArray());
+	}
+
+	public void Place(Rect bounds, Rect clip, bool visible)
+	{
+		Placement = visible ? (bounds, clip) : null;
+		_slot.Place(bounds, clip, visible);
+	}
 
 	/// <summary>A JavaScript string literal for <paramref name="value"/>.</summary>
 	protected static string Literal(string value) => "\"" + JsonEncodedText.Encode(value) + "\"";

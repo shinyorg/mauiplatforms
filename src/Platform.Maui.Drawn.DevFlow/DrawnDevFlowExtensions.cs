@@ -40,7 +40,15 @@ public static class DrawnDevFlowExtensions
 	/// </summary>
 	public static MauiAppBuilder AddMauiDevFlowAgent(this MauiAppBuilder builder, Action<AgentOptions>? configure = null)
 	{
-		var options = new AgentOptions();
+		var options = new AgentOptions
+		{
+			// DevFlow's CLI takes a new lease in every process and never gives it back, so with the agent's 10 s lease each
+			// command was refused for up to 10 s after the one before ("Another DevFlow session is driving this app").
+			// This is the agent's own lease, used when no broker runs; a broker keeps its own (10 s, not configurable).
+			// A second (the least DevFlow allows) after a command, the next can take it. `maui devflow batch` runs commands
+			// under one lease with no wait either way.
+			MutationLeaseTimeoutMs = 1000,
+		};
 		configure?.Invoke(options);
 		// A browser can't listen for the CLI; its agent needs DevFlow's broker tunnel (dotnet/maui-labs#887).
 		if (!options.Enabled || OperatingSystem.IsBrowser())

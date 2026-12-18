@@ -150,6 +150,9 @@ public sealed class MgRoot : MgView
 	}
 
 	/// <summary>Shows a node above everything (a dialog, a menu). It lays itself out in <see cref="MgOverlay.Layout"/>.</summary>
+	/// <summary>The overlays shown over the window's content (menus, tooltips, toasts), the one shown first first.</summary>
+	public IReadOnlyList<MgOverlay> Overlays => _overlayLayer.Children.OfType<MgOverlay>().ToList();
+
 	public void ShowOverlay(MgOverlay overlay)
 	{
 		_restoreFocus[overlay] = FocusedView;
@@ -1317,6 +1320,16 @@ public sealed class MgRoot : MgView
 	public bool OnKeyDown(string key, MgKeyModifiers modifiers, bool isRepeat = false, string? code = null)
 	{
 		var e = new MgKeyEventArgs(key, modifiers, isRepeat) { Code = code };
+		// An open menu has the keyboard first, as a native one does: Escape closes it rather than doing what the app
+		// maps Escape to (closing the page under it, and leaving the menu open over the next one).
+		if (_overlayLayer.Children.OfType<Controls.MgMenu>().LastOrDefault() is { } menu)
+		{
+			menu.RaiseKeyDown(e);
+			if (!e.Handled && key == "Escape" && menu.DismissOnEscape())
+				e.Handled = true;
+			if (e.Handled)
+				return true;
+		}
 		PreviewKeyDown?.Invoke(this, e);
 		if (e.Handled)
 			return true;

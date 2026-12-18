@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.DevFlow.Agent.Core;
 using Microsoft.Maui.Dispatching;
@@ -45,7 +47,9 @@ public class DrawnAgentService : MauiDevFlowAgentService
 
 	protected override string IdiomName => IsTouchHost ? "Phone" : OperatingSystem.IsBrowser() ? "Web" : "Desktop";
 
-	protected override VisualTreeWalker CreateTreeWalker() => new DrawnVisualTreeWalker();
+	DrawnVisualTreeWalker? _walker;
+
+	protected override VisualTreeWalker CreateTreeWalker() => _walker = new DrawnVisualTreeWalker();
 
 	// Screenshots come back at the window's own scale.
 	protected override bool SupportsScreenshotResolutionHints => false;
@@ -63,19 +67,25 @@ public class DrawnAgentService : MauiDevFlowAgentService
 
 	// ── Screenshots ─────────────────────────────────────────────────────────
 
+	// Platform views over the canvas (web views) are captured by their hosts and drawn in: the canvas alone has a hole there.
+
 	protected override Task<byte[]?> CaptureScreenshotAsync(VisualElement rootElement)
-		=> Task.FromResult(WindowOf(rootElement)?.SnapshotPng());
+		=> Snapshot(rootElement.Dispatcher, () => WindowOf(rootElement) is { } window ? (window, null) : null);
 
 	protected override Task<byte[]?> CaptureElementScreenshotAsync(VisualElement element)
-		=> Task.FromResult(WindowOf(element) is { } window && window.BoundsOf(element) is { } bounds ? window.SnapshotPng(bounds) : null);
+		=> Snapshot(element.Dispatcher, () => WindowOf(element) is { } window && window.BoundsOf(element) is { } bounds ? (window, bounds) : null);
 
 	protected override Task<byte[]?> CaptureFullScreenAsync(int? windowIndex = null)
 	{
 		var windows = Application.Current?.Windows;
 		var index = windowIndex ?? 0;
 		var window = windows is not null && index >= 0 && index < windows.Count ? windows[index] : null;
-		return Task.FromResult(WindowOf(window)?.SnapshotPng());
+		return window is null ? Task.FromResult<byte[]?>(null) : Snapshot(window.Dispatcher, () => WindowOf(window) is { } w ? (w, null) : null);
 	}
+
+	// On the UI thread: the scene and the platform views are read there.
+	static Task<byte[]?> Snapshot(IDispatcher dispatcher, Func<(IDrawnAutomationWindow Window, Rect? Crop)?> target)
+		=> dispatcher.DispatchAsync(() => target() is { } t ? t.Window.SnapshotPngAsync(t.Crop) : Task.FromResult<byte[]?>(null));
 
 	// ── Taps ────────────────────────────────────────────────────────────────
 
@@ -95,6 +105,9 @@ public class DrawnAgentService : MauiDevFlowAgentService
 		window.PointerMoved(id, point, device, DrawnPointerButtons.None);
 		window.PointerPressed(id, point, device);
 		window.PointerReleased(id, point, device);
+		// No real pointer stays there: a hover left behind would bring up tooltips over the next screenshot.
+		if (device == DrawnPointerDevice.Mouse)
+			window.PointerExited();
 		return true;
 	}
 
@@ -283,4 +296,213 @@ public class DrawnAgentService : MauiDevFlowAgentService
 
 	protected override Task<bool> TryNativeScrollOnHandler(IView view, double deltaX, double deltaY)
 		=> view is VisualElement element ? TryNativeScroll(element, deltaX, deltaY) : base.TryNativeScrollOnHandler(view, deltaX, deltaY);
+
+	// ── The tree ────────────────────────────────────────────────────────────
+
+	/// <summary>
+	/// DevFlow's tree, with two corrections: a window that's open shows as visible and enabled (DevFlow's walker only
+	/// reads those from views, so every window came out hidden and disabled), and a tree deeper than System.Text.Json's
+	/// default 64 levels (each element is two: itself and its children) is still returned: DevFlow's response fails on
+	/// one, and real apps' trees reach 32 elements deep.
+	/// </summary>
+	protected override async Task<HttpResponse> HandleTree(HttpRequest request)
+	{
+		HttpResponse response;
+		try
+		{
+			response = await base.HandleTree(request);
+		}
+		catch (JsonException)
+		{
+			return await DeepTree(request);
+		}
+		return response.StatusCode == 200 && response.Body is { } body ? WithOpenWindows(response, body) : response;
+	}
+
+	static readonly JsonSerializerOptions DeepJson = new() { WriteIndented = true, MaxDepth = 4096 };
+
+	/// <summary>The tree walked and serialized here, without the depth limit (and without DevFlow's capture stamps).</summary>
+	async Task<HttpResponse> DeepTree(HttpRequest request)
+	{
+		if (_app is not { } app || _walker is not { } walker)
+			return HttpResponse.Error("Agent not bound to app", 400, null, null);
+		var depth = request.QueryParams.TryGetValue("depth", out var d) && int.TryParse(d, out var parsed) ? parsed : 0;
+		var windowIndex = ParseWindowIndex(request);
+		var tree = await app.Dispatcher.DispatchAsync(() => walker.WalkTree(app, depth, windowIndex));
+		foreach (var window in tree.Where(e => e.Type == "Window"))
+		{
+			window.IsVisible = true;
+			window.IsEnabled = true;
+		}
+		var envelope = request.QueryParams.TryGetValue("envelope", out var e) && bool.TryParse(e, out var wrap) && wrap;
+		object body = envelope ? new Dictionary<string, object> { ["elements"] = tree } : tree;
+		return new HttpResponse { Body = AgentJson.Serialize(body, DeepJson) };
+	}
+
+	static HttpResponse WithOpenWindows(HttpResponse response, string body)
+	{
+		try
+		{
+			var node = JsonNode.Parse(body, documentOptions: new JsonDocumentOptions { MaxDepth = 4096 });
+			var elements = node is JsonObject wrapper ? wrapper["elements"] as JsonArray : node as JsonArray;
+			foreach (var window in (elements ?? []).OfType<JsonObject>().Where(w => (string?)w["type"] == "Window"))
+			{
+				window["isVisible"] = true;
+				window["isEnabled"] = true;
+				// "state" repeats them, and DevFlow's client reads them from there.
+				if (window["state"] is JsonObject state)
+				{
+					state["displayed"] = true;
+					state["enabled"] = true;
+				}
+			}
+			response.Body = node?.ToJsonString(DeepJson) ?? body;
+		}
+		catch (JsonException)
+		{
+		}
+		return response;
+	}
+
+	/// <summary>
+	/// DevFlow's query, with the elements that show first: `ui tap --text` takes the first match, and an app with a
+	/// layout per window size has a hidden copy of the same text (the wide layout's, at phone size) earlier in the tree.
+	/// </summary>
+	protected override async Task<HttpResponse> HandleQuery(HttpRequest request)
+	{
+		var response = await base.HandleQuery(request);
+		if (response.StatusCode != 200 || response.Body is not { } body)
+			return response;
+		try
+		{
+			if (JsonNode.Parse(body, documentOptions: new JsonDocumentOptions { MaxDepth = 4096 }) is JsonArray elements)
+			{
+				var ordered = elements.OrderBy(e => e?["isVisible"]?.GetValue<bool>() == true ? 0 : 1).Select(e => e?.DeepClone()).ToArray();
+				response.Body = new JsonArray(ordered).ToJsonString(DeepJson);
+			}
+		}
+		catch (JsonException)
+		{
+		}
+		return response;
+	}
+
+	// ── Menus ───────────────────────────────────────────────────────────────
+
+	// Drawn menus (context menus, drop-downs) are drawn in the scene, not the platform's: `ui menu list` shows the open
+	// ones as the native menu, and `ui menu invoke` picks their items. `ui menu invoke --key` with no menu item for the
+	// key presses it in the scene instead (Escape closes a menu; any key reaches the focused view).
+
+	protected override bool IsNativeMenusSupported => true;
+
+	protected override Task<object?> GetNativeMenusAsync()
+		=> OnMain(() => (object?)new Dictionary<string, object>
+		{
+			["source"] = "drawn",
+			["items"] = Windows().SelectMany(w => w.Window.OpenMenus.Select((menu, m) => (Menu: menu, Id: $"drawn:w{w.Index}/m{m}")))
+				.SelectMany(menu => MenuItems(menu.Menu.Items, menu.Id, ""))
+				.ToList(),
+		});
+
+	static List<object> MenuItems(IReadOnlyList<DrawnMenuItem> items, string idPrefix, string pathPrefix)
+		=> items.Select((item, i) => (object)new Dictionary<string, object?>
+		{
+			["id"] = $"{idPrefix}/{i}",
+			["title"] = item.Text,
+			["path"] = item.IsSeparator ? null : CombineMenuPath(pathPrefix, item.Text),
+			["enabled"] = item.IsEnabled,
+			["separator"] = item.IsSeparator,
+			["checked"] = item.IsChecked,
+			["shortcut"] = item.Shortcut,
+			["hasSubmenu"] = item.Items is { Count: > 0 },
+			["items"] = item.Items is { Count: > 0 } children ? MenuItems(children, $"{idPrefix}/{i}", CombineMenuPath(pathPrefix, item.Text)) : null,
+		}).ToList();
+
+	protected override Task<MenuInvokeResult?> InvokeNativeMenuAsync(MenuInvokeRequest request) => OnMain(() => InvokeDrawnMenu(request));
+
+	MenuInvokeResult? InvokeDrawnMenu(MenuInvokeRequest request)
+	{
+		var windows = Windows().Where(w => request.Window is not { } index || w.Index == index).ToList();
+		var match = windows
+			.SelectMany(w => w.Window.OpenMenus.Select((menu, m) => (w.Window, Found: FindMenuItem(menu.Items, $"drawn:w{w.Index}/m{m}", "", [], request))))
+			.FirstOrDefault(m => m.Found is not null);
+		if (match.Found is { } found)
+		{
+			var picked = match.Window.InvokeMenuItem(found.Titles);
+			return new MenuInvokeResult
+			{
+				Success = picked,
+				Source = "drawn",
+				Title = found.Titles[^1],
+				Path = found.Path,
+				Error = picked ? null : $"Menu item '{found.Path}' is disabled",
+			};
+		}
+		if (string.IsNullOrWhiteSpace(request.Key) || windows.FirstOrDefault() is not { Window: { } target })
+			return null;
+		var key = KeyName(request.Key.Trim());
+		var modifiers = Modifiers(request.Modifiers);
+		target.KeyDown(key, modifiers);
+		target.KeyUp(key, modifiers);
+		return new MenuInvokeResult { Success = true, Source = "drawn", Action = "key", Title = key };
+	}
+
+	/// <summary>The item the request names (by id, path or title), with the titles leading to it.</summary>
+	static (string Path, IReadOnlyList<string> Titles)? FindMenuItem(IReadOnlyList<DrawnMenuItem> items, string idPrefix, string pathPrefix, IReadOnlyList<string> titles, MenuInvokeRequest request)
+	{
+		var candidates = items.Select((item, i) => (Item: item, Id: $"{idPrefix}/{i}", Path: CombineMenuPath(pathPrefix, item.Text), Titles: (IReadOnlyList<string>)[.. titles, item.Text]))
+			.Where(c => !c.Item.IsSeparator)
+			.ToList();
+		var direct = candidates.FirstOrDefault(c => c.Item.Items is not { Count: > 0 }
+			&& ((request.Id is { } id && id == c.Id)
+				|| (request.Path is { } path && string.Equals(path.Trim().Trim('/'), c.Path, StringComparison.OrdinalIgnoreCase))
+				|| (request.Title is { } title && string.Equals(title, c.Item.Text, StringComparison.OrdinalIgnoreCase))));
+		if (direct.Item is not null)
+			return (direct.Path, direct.Titles);
+		return candidates.Where(c => c.Item.Items is { Count: > 0 })
+			.Select(c => FindMenuItem(c.Item.Items!, c.Id, c.Path, c.Titles, request))
+			.FirstOrDefault(found => found is not null);
+	}
+
+	static string KeyName(string key) => key.ToLowerInvariant() switch
+	{
+		"esc" or "escape" => "Escape",
+		"enter" or "return" => "Enter",
+		"tab" => "Tab",
+		"space" => " ",
+		"backspace" => "Backspace",
+		"delete" or "del" => "Delete",
+		"up" or "arrowup" => "ArrowUp",
+		"down" or "arrowdown" => "ArrowDown",
+		"left" or "arrowleft" => "ArrowLeft",
+		"right" or "arrowright" => "ArrowRight",
+		"home" => "Home",
+		"end" => "End",
+		"pageup" => "PageUp",
+		"pagedown" => "PageDown",
+		_ => key,
+	};
+
+	static DrawnKeyModifiers Modifiers(string? modifiers)
+		=> (modifiers ?? "").Split([',', '+', ' ', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+			.Select(m => m.ToLowerInvariant() switch
+			{
+				"shift" => DrawnKeyModifiers.Shift,
+				"ctrl" or "control" => DrawnKeyModifiers.Control,
+				"alt" or "option" or "opt" => DrawnKeyModifiers.Alt,
+				"cmd" or "command" or "meta" or "super" or "win" => DrawnKeyModifiers.Meta,
+				// ⌘ on Apple platforms, Ctrl elsewhere, as Shiny's keyboard shortcuts read it.
+				"primary" => OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() || OperatingSystem.IsMacCatalyst() ? DrawnKeyModifiers.Meta : DrawnKeyModifiers.Control,
+				_ => DrawnKeyModifiers.None,
+			})
+			.Aggregate(DrawnKeyModifiers.None, (all, m) => all | m);
+
+	/// <summary>The app's drawn windows, with their index in Application.Windows.</summary>
+	static IEnumerable<(int Index, IDrawnAutomationWindow Window)> Windows()
+		=> (Application.Current?.Windows ?? []).Select((window, i) => (Index: i, Window: WindowOf(window)))
+			.Where(w => w.Window is not null)
+			.Select(w => (w.Index, w.Window!));
+
+	Task<T> OnMain<T>(Func<T> action)
+		=> (_app?.Dispatcher ?? Application.Current?.Dispatcher) is { } dispatcher ? dispatcher.DispatchAsync(action) : Task.FromResult(action());
 }

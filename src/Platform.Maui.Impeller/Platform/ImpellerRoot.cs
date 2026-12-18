@@ -150,6 +150,9 @@ public sealed class ImpellerRoot : ImpellerView
 	}
 
 	/// <summary>Shows a node above everything (a dialog, a menu). It lays itself out in <see cref="ImpellerOverlay.Layout"/>.</summary>
+	/// <summary>The overlays shown over the window's content (menus, tooltips, toasts), the one shown first first.</summary>
+	public IReadOnlyList<ImpellerOverlay> Overlays => _overlayLayer.Children.OfType<ImpellerOverlay>().ToList();
+
 	public void ShowOverlay(ImpellerOverlay overlay)
 	{
 		_restoreFocus[overlay] = FocusedView;
@@ -1369,6 +1372,16 @@ public sealed class ImpellerRoot : ImpellerView
 	public bool OnKeyDown(string key, ImpellerKeyModifiers modifiers, bool isRepeat = false, string? code = null)
 	{
 		var e = new ImpellerKeyEventArgs(key, modifiers, isRepeat) { Code = code };
+		// An open menu has the keyboard first, as a native one does: Escape closes it rather than doing what the app
+		// maps Escape to (closing the page under it, and leaving the menu open over the next one).
+		if (_overlayLayer.Children.OfType<Controls.ImpellerMenu>().LastOrDefault() is { } menu)
+		{
+			menu.RaiseKeyDown(e);
+			if (!e.Handled && key == "Escape" && menu.DismissOnEscape())
+				e.Handled = true;
+			if (e.Handled)
+				return true;
+		}
 		PreviewKeyDown?.Invoke(this, e);
 		if (e.Handled)
 			return true;

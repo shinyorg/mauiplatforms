@@ -12,7 +12,7 @@ namespace Microsoft.Maui.Platform.MauiGraphics.Android;
 /// An Android WebView over the Mg surface: the backend places it each frame where its node is, showing only the part
 /// its clipping ancestors (scroll views) show, and hides it when it's covered or detached.
 /// </summary>
-abstract class AndroidWebViewBase : IMgNativeView
+abstract class AndroidWebViewBase : IMgNativeView, IMgNativeSnapshot
 {
 	readonly AndroidMgWindowHost _host;
 	readonly FrameLayout _clip;
@@ -32,8 +32,26 @@ abstract class AndroidWebViewBase : IMgNativeView
 
 	protected AWebView WebView { get; }
 
+	public (Rect Bounds, Rect Clip)? Placement { get; private set; }
+
+	/// <summary>The web view drawn into a bitmap (what it shows, at its scroll position).</summary>
+	public Task<byte[]?> SnapshotPngAsync(double scale)
+	{
+		var width = WebView.Width;
+		var height = WebView.Height;
+		if (Placement is null || width <= 0 || height <= 0)
+			return Task.FromResult<byte[]?>(null);
+		using var bitmap = global::Android.Graphics.Bitmap.CreateBitmap(width, height, global::Android.Graphics.Bitmap.Config.Argb8888!);
+		using var canvas = new global::Android.Graphics.Canvas(bitmap);
+		WebView.Draw(canvas);
+		using var stream = new MemoryStream();
+		bitmap.Compress(global::Android.Graphics.Bitmap.CompressFormat.Png!, 100, stream);
+		return Task.FromResult<byte[]?>(stream.ToArray());
+	}
+
 	public void Place(Rect bounds, Rect clip, bool visible)
 	{
+		Placement = visible ? (bounds, clip) : null;
 		_clip.Visibility = visible ? global::Android.Views.ViewStates.Visible : global::Android.Views.ViewStates.Gone;
 		if (!visible)
 			return;

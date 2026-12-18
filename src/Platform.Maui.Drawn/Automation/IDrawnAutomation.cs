@@ -33,6 +33,32 @@ public interface IDrawnAutomationWindow
 	/// <summary>The window drawn into a PNG at its scale, cropped to <paramref name="crop"/> when given; null when the backend can't draw off screen here.</summary>
 	byte[]? SnapshotPng(Rect? crop = null);
 
+	/// <summary>
+	/// <see cref="SnapshotPng"/> with the platform views shown over the canvas (web views) drawn in where they are, as
+	/// far as the host can capture them; the canvas alone draws them as empty.
+	/// </summary>
+	Task<byte[]?> SnapshotPngAsync(Rect? crop = null);
+
+	/// <summary>
+	/// Whether <paramref name="view"/> shows in this window: its node and every ancestor are visible and not fully
+	/// transparent, and some of it lies inside the window and every clipping ancestor. A view in a hidden container
+	/// (a layout kept for another window size) or scrolled out of its scroll view doesn't.
+	/// </summary>
+	bool IsShown(IView view);
+
+	/// <summary>The drawn menus open in the window (context menus, drop-downs), the one opened first first.</summary>
+	IReadOnlyList<DrawnMenu> OpenMenus { get; }
+
+	/// <summary>
+	/// Picks the item at <paramref name="path"/> (titles from the open menu's top level down through submenus) in the
+	/// most recently opened menu that has it, as a click would: the menu closes and the item runs. False when no open
+	/// menu has it, or it's disabled.
+	/// </summary>
+	bool InvokeMenuItem(IReadOnlyList<string> path);
+
+	/// <summary>The mouse pointer left the window: hover ends (tooltips hide, pointer-over states clear).</summary>
+	void PointerExited();
+
 	/// <summary>A pointer pressed at <paramref name="point"/>. Returns whether the scene handled it.</summary>
 	bool PointerPressed(long id, Point point, DrawnPointerDevice device, DrawnPointerButtons button = DrawnPointerButtons.Primary, DrawnKeyModifiers modifiers = DrawnKeyModifiers.None);
 
@@ -63,3 +89,9 @@ public interface IDrawnAutomationWindow
 	/// <summary>Asks for the next frame and runs <paramref name="callback"/> before it is drawn.</summary>
 	void RequestAnimationFrame(Action<TimeSpan> callback);
 }
+
+/// <summary>A drawn menu open in a window.</summary>
+public sealed record DrawnMenu(IReadOnlyList<DrawnMenuItem> Items);
+
+/// <summary>An item of a drawn menu: a command, a separator, or a submenu (with <see cref="Items"/>).</summary>
+public sealed record DrawnMenuItem(string Text, bool IsEnabled, bool IsSeparator, bool IsChecked, string? Shortcut, IReadOnlyList<DrawnMenuItem>? Items);

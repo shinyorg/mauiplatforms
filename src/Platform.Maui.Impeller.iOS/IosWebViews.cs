@@ -64,7 +64,7 @@ sealed class IosPlatformViewSlot : IImpellerNativeView
 /// A WKWebView over the Impeller canvas, in an <see cref="IosPlatformViewSlot"/>: the backend places it each frame where
 /// its node is, showing only the part its clipping ancestors (scroll views) show, and hides it when it's covered or detached.
 /// </summary>
-abstract class IosWebViewBase : IImpellerNativeView
+abstract class IosWebViewBase : IImpellerNativeView, IImpellerNativeSnapshot
 {
 	readonly IosPlatformViewSlot _slot;
 
@@ -76,7 +76,26 @@ abstract class IosWebViewBase : IImpellerNativeView
 
 	protected WKWebView WebView { get; }
 
-	public void Place(Rect bounds, Rect clip, bool visible) => _slot.Place(bounds, clip, visible);
+	public (Rect Bounds, Rect Clip)? Placement { get; private set; }
+
+	/// <summary>WKWebView's own snapshot of what it shows (WebKit draws it; the layer tree can't be captured).</summary>
+	public Task<byte[]?> SnapshotPngAsync(double scale)
+	{
+		var result = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+		if (Placement is null)
+		{
+			result.SetResult(null);
+			return result.Task;
+		}
+		WebView.TakeSnapshot(new WKSnapshotConfiguration(), (image, error) => result.TrySetResult(image?.AsPNG()?.ToArray()));
+		return result.Task;
+	}
+
+	public void Place(Rect bounds, Rect clip, bool visible)
+	{
+		Placement = visible ? (bounds, clip) : null;
+		_slot.Place(bounds, clip, visible);
+	}
 
 	public virtual void Dispose()
 	{

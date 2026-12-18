@@ -1,5 +1,6 @@
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.DevFlow.Agent.Core;
+using Microsoft.Maui.Platform.Drawn.Automation;
 
 namespace Microsoft.Maui.Platform.Drawn.DevFlow;
 
@@ -15,5 +16,13 @@ public class DrawnVisualTreeWalker : VisualTreeWalker
 	{
 		base.PopulateNativeInfo(info, ve);
 		info.NativeType ??= DrawnPlatform.CurrentOrNull?.Backend;
+		// MAUI's IsVisible is the view's own: one in a hidden container (a layout kept for another window size), under a
+		// transparent ancestor, scrolled out of view, or in no window at all (a recycled list cell) is still "visible"
+		// there. Visible here means it shows.
+		if (info.IsVisible && DrawnAgentService.Automation is { } automation && ve is not Page && !Shows(automation, ve))
+			info.IsVisible = false;
 	}
+
+	static bool Shows(IDrawnAutomation automation, VisualElement ve)
+		=> automation.WindowOf(ve) is { } window && window.IsShown(ve);
 }

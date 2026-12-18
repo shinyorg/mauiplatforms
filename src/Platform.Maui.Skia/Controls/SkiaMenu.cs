@@ -59,6 +59,25 @@ public sealed class SkiaMenu : SkiaOverlay
 
 	public override bool IsModal => false;
 
+	/// <summary>The menu's items.</summary>
+	public IReadOnlyList<SkiaMenuEntry> Entries => _entries;
+
+	/// <summary>Whether this is a submenu, opened from an item of another menu.</summary>
+	public bool IsSubmenu => _parentMenu is not null;
+
+	/// <summary>
+	/// Picks <paramref name="entry"/> (an item of this menu or of a submenu under it) as a click does: the menus close,
+	/// then it runs. False when it's disabled, a separator or a submenu.
+	/// </summary>
+	public bool Pick(SkiaMenuEntry entry)
+	{
+		if (!entry.IsEnabled || entry.IsSeparator || entry.Children is { Count: > 0 })
+			return false;
+		CloseAll();
+		entry.Invoked?.Invoke();
+		return true;
+	}
+
 	/// <summary>Shows a menu with its top-left at <paramref name="position"/> (window coordinates), kept inside the window.</summary>
 	public static SkiaMenu Show(SkiaRoot root, IReadOnlyList<SkiaMenuEntry> entries, Point position)
 	{
