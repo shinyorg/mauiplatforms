@@ -263,6 +263,22 @@ public class ImpellerScrollView : ImpellerView
 		Scrolled?.Invoke(this, clamped);
 	}
 
+	/// <summary>The scroll position as reported by <see cref="Scrolled"/>: inside the range.</summary>
+	internal Point ReportedOffset => _reported;
+
+	/// <summary>
+	/// The content above (or before) the viewport grew or shrank by a distance: moves the offset with it, so what shows
+	/// stays where it is. A drag, fling or animated scroll under way carries on from there.
+	/// </summary>
+	private protected void ShiftContent(double dx, double dy)
+	{
+		_offsetAtPress = new Point(_offsetAtPress.X + dx, _offsetAtPress.Y + dy);
+		if (_animation is { } a)
+			_animation = a with { From = new Point(a.From.X + dx, a.From.Y + dy), To = new Point(a.To.X + dx, a.To.Y + dy) };
+		var offset = ChildrenOffset;
+		SetOffset(new Point(offset.X + dx, offset.Y + dy), overscroll: _dragging || _flinging);
+	}
+
 	/// <summary>The raw (unresisted) offset of a visible one: where a drag would have put the content without resistance.</summary>
 	Point RawOffset(Point visible) => new(
 		ImpellerOverscroll.ToRaw(visible.X, MaxX, Width, OverscrollX),
