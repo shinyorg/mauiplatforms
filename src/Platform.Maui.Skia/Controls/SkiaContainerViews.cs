@@ -178,12 +178,17 @@ public class SkiaDrawableView : SkiaView
 }
 
 /// <summary>
-/// Microsoft.Maui.Graphics' <see cref="SkiaCanvas"/>, with its one SkiaSharp call that broke in SkiaSharp 4 replaced:
+/// Microsoft.Maui.Graphics' <see cref="SkiaCanvas"/>, with two of its transforms replaced.
 /// <c>ConcatenateTransform</c> (an IDrawable's arbitrary transforms, used by gauges, diagrams and charts) built its
-/// matrix in a way 4.x rejects ("The matrix array must have a length of 9").
+/// matrix in a way SkiaSharp 4 rejects ("The matrix array must have a length of 9"). <c>Scale</c> only scaled stroke
+/// widths, font sizes and later translations, not the shapes: an icon drawn in a 24-unit box came out at that size
+/// whatever the size of its view, off its center.
 /// </summary>
 public class SkiaGraphicsCanvas : SkiaCanvas
 {
 	protected override void PlatformConcatenateTransform(System.Numerics.Matrix3x2 transform)
 		=> Canvas.Concat(new SKMatrix(transform.M11, transform.M21, transform.M31, transform.M12, transform.M22, transform.M32, 0, 0, 1));
+
+	// The canvas' own scale covers strokes, text and translations too, so the state's stays at 1.
+	protected override void PlatformScale(float xFactor, float yFactor) => Canvas.Scale(xFactor, yFactor);
 }
