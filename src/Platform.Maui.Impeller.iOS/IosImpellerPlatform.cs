@@ -152,10 +152,18 @@ public sealed class ImpellerSceneDelegate : UIResponder, IUIWindowSceneDelegate
 	public void WillResignActive(UIScene scene) => Host?.OnSceneDeactivated();
 
 	[Export("sceneDidEnterBackground:")]
-	public void DidEnterBackground(UIScene scene) => IosImpellerApplication.Instance.OnStopped();
+	public void DidEnterBackground(UIScene scene)
+	{
+		Host?.OnSceneEnteredBackground();
+		IosImpellerApplication.Instance.OnStopped();
+	}
 
 	[Export("sceneWillEnterForeground:")]
-	public void WillEnterForeground(UIScene scene) => IosImpellerApplication.Instance.OnResumed();
+	public void WillEnterForeground(UIScene scene)
+	{
+		Host?.OnSceneEnteringForeground();
+		IosImpellerApplication.Instance.OnResumed();
+	}
 }
 
 internal static class IosTheme

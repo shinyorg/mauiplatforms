@@ -220,8 +220,13 @@ public sealed class IosImpellerWindowHost : IImpellerWindowHost, IImpellerNative
 			_window.OverrideUserInterfaceStyle = style;
 	}
 
+	internal void OnSceneEnteredBackground() => _view.StopDrawing();
+
+	internal void OnSceneEnteringForeground() => _view.ResumeDrawing();
+
 	internal void OnSceneActivated()
 	{
+		_view.ResumeDrawing();
 		if (_root is { } root)
 			_application.OnWindowActivated(root);
 	}
@@ -507,12 +512,36 @@ sealed class ImpellerMetalUIView : MTKView, IMTKViewDelegate
 
 	// ── Drawing ─────────────────────────────────────────────────────────────
 
+	// iOS refuses GPU work from an app in the background (its command buffers fail), and Impeller isn't told: glyphs a
+	// frame uploaded there count as being in its atlas though they never arrived, and text using them draws as garbage
+	// until the process ends. So nothing is drawn in the background.
+	bool _inBackground = UIApplication.SharedApplication.ApplicationState == UIApplicationState.Background;
+
+	internal void StopDrawing()
+	{
+		_inBackground = true;
+		_frameLink?.Paused = true;
+	}
+
+	internal void ResumeDrawing()
+	{
+		if (!_inBackground)
+			return;
+		_inBackground = false;
+		_retained.Invalidate();
+		_host.Root?.InvalidateVisual();
+		ScheduleFrame();
+	}
+
 	/// <summary>
 	/// Draws at the next display refresh. Not setNeedsDisplay: a scene that asks for a frame while drawing (animations)
 	/// would keep Core Animation's commit busy and starve the main queue (dispatched actions, timers).
 	/// </summary>
 	internal void ScheduleFrame()
 	{
+		// ResumeDrawing asks for the frame when the app is back.
+		if (_inBackground)
+			return;
 		if (_frameLink is null)
 		{
 			_frameLink = CADisplayLink.Create(OnFrameLink);
@@ -541,7 +570,8 @@ sealed class ImpellerMetalUIView : MTKView, IMTKViewDelegate
 
 	public void Draw(MTKView view)
 	{
-		if (_host.Root is not { } root)
+		// UIKit asks too (a resize for the app switcher's snapshots), not only ScheduleFrame.
+		if (_inBackground || _host.Root is not { } root)
 			return;
 		var size = DrawableSize;
 		if (size.Width <= 0 || size.Height <= 0)

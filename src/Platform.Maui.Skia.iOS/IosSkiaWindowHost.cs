@@ -216,8 +216,13 @@ public sealed class IosSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews, ISkia
 			_window.OverrideUserInterfaceStyle = style;
 	}
 
+	internal void OnSceneEnteredBackground() => _view.StopDrawing();
+
+	internal void OnSceneEnteringForeground() => _view.ResumeDrawing();
+
 	internal void OnSceneActivated()
 	{
+		_view.ResumeDrawing();
 		if (_root is { } root)
 			_application.OnWindowActivated(root);
 	}
@@ -400,7 +405,7 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 {
 	readonly IosSkiaWindowHost _host;
 	readonly IMTLCommandQueue _queue;
-	readonly GRContext _context;
+	GRContext _context;
 	// Lets video and camera frames be wrapped as textures on this view's context while it draws.
 	readonly AppleMetalFrame _gpuFrame;
 	// The last frame, kept for partial repaints.
@@ -416,7 +421,7 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 		_host = host;
 		var device = Device ?? throw new PlatformNotSupportedException("This device has no Metal device.");
 		_queue = device.CreateCommandQueue() ?? throw new PlatformNotSupportedException("Metal could not create a command queue.");
-		_context = GRContext.CreateMetal(new GRMtlBackendContext { Device = device, Queue = _queue })
+		_context = CreateContext(_queue)
 			?? throw new PlatformNotSupportedException("Skia could not create a Metal context.");
 		_gpuFrame = new AppleMetalFrame(_context, device, this);
 
@@ -505,12 +510,53 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 
 	// ── Drawing ─────────────────────────────────────────────────────────────
 
+	// iOS refuses GPU work from an app in the background (its command buffers fail), and Skia isn't told: the glyphs and
+	// pictures a frame uploaded there count as being in its textures though they never arrived, and text using them
+	// draws as garbage until the process ends. So nothing is drawn in the background, and the context starts over on
+	// the way back, for a frame that was still on its way when the app left.
+	bool _inBackground = UIApplication.SharedApplication.ApplicationState == UIApplicationState.Background;
+
+	internal void StopDrawing()
+	{
+		_inBackground = true;
+		_frameLink?.Paused = true;
+	}
+
+	internal void ResumeDrawing()
+	{
+		if (!_inBackground)
+			return;
+		_inBackground = false;
+		ReplaceContext();
+		_host.Root?.InvalidateVisual();
+		ScheduleFrame();
+	}
+
+	/// <summary>A new Skia context on the same device and queue: everything the old one had uploaded is uploaded again as it's drawn.</summary>
+	void ReplaceContext()
+	{
+		if (CreateContext(_queue) is not { } context)
+			return;
+		var old = _context;
+		// The offscreen frame lives on the context going away.
+		_retained.Dispose();
+		_context = context;
+		_gpuFrame.ReplaceContext(context);
+		old.AbandonContext(true);
+		old.Dispose();
+	}
+
+	static GRContext? CreateContext(IMTLCommandQueue queue) => GRContext.CreateMetal(new GRMtlBackendContext { Device = queue.Device, Queue = queue });
+
 	/// <summary>
 	/// Draws at the next display refresh. Not setNeedsDisplay: a scene that asks for a frame while drawing (animations)
 	/// would keep Core Animation's commit busy and starve the main queue (dispatched actions, timers).
 	/// </summary>
 	internal void ScheduleFrame()
 	{
+		// ResumeDrawing asks for the frame when the app is back.
+		if (_inBackground)
+			return;
 		if (_frameLink is null)
 		{
 			_frameLink = CADisplayLink.Create(OnFrameLink);
@@ -539,7 +585,8 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 
 	public void Draw(MTKView view)
 	{
-		if (_host.Root is not { } root)
+		// UIKit asks too (a resize for the app switcher's snapshots), not only ScheduleFrame.
+		if (_inBackground || _host.Root is not { } root)
 			return;
 		var size = DrawableSize;
 		if (size.Width <= 0 || size.Height <= 0)

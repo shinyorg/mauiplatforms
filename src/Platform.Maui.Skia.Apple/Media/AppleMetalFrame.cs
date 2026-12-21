@@ -18,7 +18,7 @@ namespace Microsoft.Maui.Platform.Skia.Apple.Media;
 /// </summary>
 internal sealed class AppleMetalFrame : ISkiaGpuFrame
 {
-	readonly GRContext _context;
+	GRContext _context;
 	List<Action>? _pending;
 
 	public AppleMetalFrame(GRContext context, IMTLDevice device, PlatformView view)
@@ -38,6 +38,16 @@ internal sealed class AppleMetalFrame : ISkiaGpuFrame
 	public IMTLDevice Device { get; }
 
 	public SkiaExternalTextureKind TextureKind => SkiaExternalTextureKind.Metal;
+
+	/// <summary>Changes whenever the host's context is replaced: images wrapped on the old one can't be drawn any more.</summary>
+	public int ContextGeneration { get; private set; }
+
+	/// <summary>The host draws with a new context from now on (iOS, back from the background).</summary>
+	public void ReplaceContext(GRContext context)
+	{
+		_context = context;
+		ContextGeneration++;
+	}
 
 	public SKImage? Wrap(in SkiaExternalTexture texture)
 	{

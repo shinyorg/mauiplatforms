@@ -152,10 +152,18 @@ public sealed class SkiaSceneDelegate : UIResponder, IUIWindowSceneDelegate
 	public void WillResignActive(UIScene scene) => Host?.OnSceneDeactivated();
 
 	[Export("sceneDidEnterBackground:")]
-	public void DidEnterBackground(UIScene scene) => IosSkiaApplication.Instance.OnStopped();
+	public void DidEnterBackground(UIScene scene)
+	{
+		Host?.OnSceneEnteredBackground();
+		IosSkiaApplication.Instance.OnStopped();
+	}
 
 	[Export("sceneWillEnterForeground:")]
-	public void WillEnterForeground(UIScene scene) => IosSkiaApplication.Instance.OnResumed();
+	public void WillEnterForeground(UIScene scene)
+	{
+		Host?.OnSceneEnteringForeground();
+		IosSkiaApplication.Instance.OnResumed();
+	}
 }
 
 internal static class IosTheme

@@ -24,6 +24,7 @@ internal sealed class AppleVideoSource : ISkiaVideoFrameSource, IDisposable
 	CVMetalTexture? _gpuTexture;
 	CVPixelBuffer? _gpuBuffer;
 	long _gpuFrame = -1;
+	int _gpuGeneration;
 
 	SKImage? _cpuImage;
 	long _cpuFrame = -1;
@@ -87,7 +88,7 @@ internal sealed class AppleVideoSource : ISkiaVideoFrameSource, IDisposable
 	SKImage? AcquireTexture(AppleMetalFrame gpu, CVPixelBuffer buffer)
 	{
 		// Unchanged since the last draw (paused, or a redraw for something else): the wrapped image is still valid.
-		if (_gpuImage is not null && _gpuFrame == _frame)
+		if (_gpuImage is not null && _gpuFrame == _frame && _gpuGeneration == gpu.ContextGeneration)
 			return _gpuImage;
 
 		if (_cache is null || !ReferenceEquals(_cacheDevice, gpu.Device))
@@ -137,6 +138,7 @@ internal sealed class AppleVideoSource : ISkiaVideoFrameSource, IDisposable
 		_gpuTexture = texture;
 		_gpuBuffer = buffer;
 		_gpuFrame = _frame;
+		_gpuGeneration = gpu.ContextGeneration;
 		return image;
 	}
 
