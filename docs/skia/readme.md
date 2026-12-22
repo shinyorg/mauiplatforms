@@ -368,6 +368,8 @@ from the callback to keep going. A node that isn't in a window yet ignores `Inva
    unsupported); cross-origin images without CORS headers on the web (an `<img>` overlay fallback or a proxy).
 5. **Text**: HarfBuzz shaping and UAX #9 bidi done ([text.md](text.md)). Next: caret affinity at direction
    boundaries, an LRU for the web's fallback glyph cache, optional bundled emoji/CJK fallback fonts.
-6. **Rendering**: dirty-region repaint done on macOS, iOS, Android and the web ([rendering.md](rendering.md)); web AOT
-   done (SkiaSharp.dll stays interpreted, everything else AOT-compiled: [web-aot.md](web-aot.md)). Next: retained
-   repaint on the Linux and Windows hosts, Graphite Metal on Apple, tests built on `Snapshot()`.
+6. **Rendering**: dirty-region repaint done on macOS, iOS, Android, the web and Linux, and written for Windows
+   (cross-built, not yet run there) ([rendering.md](rendering.md)); web AOT done (SkiaSharp.dll stays interpreted,
+   everything else AOT-compiled: [web-aot.md](web-aot.md)). Next: run the Windows renderers' repaint on Windows with
+   `SKIA_DEBUG_DAMAGE=verify`, upload only the damage on the Linux CPU path (GTK 4.16's `GdkMemoryTextureBuilder`),
+   Graphite Metal on Apple, tests built on `Snapshot()`.

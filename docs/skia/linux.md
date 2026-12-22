@@ -96,6 +96,8 @@ Works:
   current), on demand: the scene's frame requests become `gtk_gl_area_queue_render`; a request made while a frame
   draws (an animation) is re-queued from the next frame-clock tick, because GTK drops renders queued inside its render
   signal. If GL is unavailable the window falls back to CPU frames in a `GtkPicture` (or `SKIA_LINUX_RENDERER=software`).
+  Both paths repaint only the scene's damage into a retained frame and show it whole (see
+  [rendering.md](rendering.md)).
 - HiDPI: the surface's (fractional) scale, else GTK's scale factor; `scale-factor` changes relayout.
 - Input: mouse buttons, drags with capture (`GtkGestureDrag`, so a press keeps reporting after it moves), hover and
   leave, wheel and smooth touchpad scrolling (`GtkEventControllerScroll`), single-touch, pen; keys with DOM key names

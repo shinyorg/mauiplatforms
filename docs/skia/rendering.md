@@ -102,6 +102,15 @@ nothing.
 | Web, WebGL2 (Ganesh) | GL texture render target | drawn into the canvas framebuffer (`preserveDrawingBuffer` stays off) | resize, context recreation |
 | Web, CPU | the raster `SKSurface` it already kept | **(b) partial present**: only the damaged rows are marshalled and `putImageData` copies only the damaged columns (the 2D canvas keeps its pixels) | resize (canvas resize clears it, and the frame is whole anyway) |
 | Web, framed windows | (the page's surface) | | every frame while a framed window is open, and the frame after the last closes: their pixels are drawn over the page's |
+| Linux, GL (`GtkGLArea`, Ganesh GL) | GL texture render target on GTK's context | drawn into the GLArea's framebuffer on **every** render, damage or not: GTK 4 takes the GLArea's texture from a pool, so its framebuffer can't be trusted between renders | resize, scale change, context released (`unrealize` disposes it), a failed frame |
+| Linux, CPU (`GtkPicture`) | the raster `SKSurface` | copied whole into a `GdkMemoryTexture`; when a frame has no damage the picture keeps the texture it has | resize, scale change, the switch from GL to the CPU fallback (a new surface) |
+| Windows, Direct3D 12 | texture render target on the shared context | drawn into the flip-discard back buffer (its contents are undefined), presented | resize, a failed frame, device loss (the raster renderer takes over with a new surface) |
+| Windows, OpenGL (WGL) | GL texture render target | drawn into the double-buffered back buffer, `SwapBuffers` | resize, a failed frame |
+| Windows, CPU | the top-down DIB's `SKSurface` | `SetDIBitsToDevice` of the whole bitmap (a `WM_PAINT` may also be Windows asking to redraw an uncovered area) | resize, a failed frame |
+
+The Windows renderers are cross-built and unit tested, not yet run on Windows. Every desktop host copies the retained
+frame on each paint, damage or not: GTK and Windows can ask for a frame for their own reasons (an uncovered window, a
+new GLArea texture), and nothing presented by then would show undefined pixels.
 
 True partial present (b) was not done on the GPU hosts: CAMetalLayer has no partial present; EGL's
 `EGL_KHR_partial_update`/buffer age need per-device handling (and Android's compositor composites the whole surface
@@ -152,6 +161,26 @@ instead of all of it.
 | Hover 20×/s | CPU (partial `putImageData`) | render 3.96–4.01 ms, host 4.5 ms | render 0.36–0.38 ms, host 0.45–0.47 ms |
 
 The home page's wave repaints 14% of the web window per frame (it used to be 100%).
+
+**Linux head** (Ubuntu 24.04 in Docker on an Apple silicon Mac, Xvfb 1280×860, 1024×720 window at 1×, Mesa llvmpipe
+over EGL, so the "GPU" is the CPU too and the host time includes its rasterizing; `SKIA_BENCH` as on macOS, each pair
+back to back, the steady two-second windows after the first):
+
+| Scenario | Renderer | Whole frames (before) | Damage only (after) |
+|---|---|---|---|
+| Caret blink (Controls page) | GL | render 0.47–0.50 ms, host 7.8–15.3 ms, 100% repainted | render 0.66–0.87 ms, host 2.9–3.1 ms, 16 nodes, 2.2% |
+| Hover 20×/s (Controls page) | GL | render 0.31–0.37 ms, host 16.4–18.3 ms, 100% | render 0.18–0.27 ms, host 1.5–2.2 ms, 13 nodes, 4.8% |
+| Home page's wave, 60 frames/s | GL | render 0.46–0.49 ms, host 5.3–6.5 ms, 100% | render 0.35–0.36 ms, host 2.3–4.4 ms, 15 nodes, 19.5% |
+| Hover 20×/s (Controls page) | CPU (`SKIA_LINUX_RENDERER=software`) | render 2.4–2.9 ms, host 3.6–4.2 ms | render 0.23–0.55 ms, host 2.0–5.0 ms, 4.8% |
+| Home page's wave | CPU | render 2.5–2.7 ms, host 4.6–4.9 ms | render 1.1–1.2 ms, host 3.0–3.4 ms, 19.5% |
+
+On the CPU path the host time is now mostly the copy of the whole bitmap into a new `GdkMemoryTexture` (and GTK's
+upload of it). GTK 4.16's `GdkMemoryTextureBuilder` can update only a region of the previous texture; Ubuntu 24.04 has
+GTK 4.14, so that is left for later.
+
+Linux correctness: `SKIA_DEBUG_DAMAGE=verify` reported nothing on X11 (GL: idle wave, hover, caret; CPU: hover, wave),
+on headless weston (`GDK_BACKEND=wayland`, the wave), or across two window resizes (`xdotool windowsize`); X screen
+captures show the GL and CPU frames on screen with only the damage tinted.
 
 **Correctness**
 

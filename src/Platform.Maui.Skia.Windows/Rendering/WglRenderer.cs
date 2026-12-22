@@ -98,6 +98,7 @@ sealed unsafe class WglRenderer : IWindowsRenderer
 	}
 
 	bool _vsync;
+	readonly SkiaRetainedSurface _retained = new();
 
 	public void Resize(int width, int height)
 	{
@@ -110,11 +111,20 @@ sealed unsafe class WglRenderer : IWindowsRenderer
 			return true;
 		if (OpenGl32.wglMakeCurrent(_hdc, _glContext) == 0)
 			return false;
+		// The scene repaints its damage into a texture that keeps the last frame, then the whole texture is drawn into
+		// the back buffer, whose contents are undefined after a swap.
+		var context = _context;
+		var offscreen = _retained.Acquire(width, height, info => SKSurface.Create(context, true, info, 0, GRSurfaceOrigin.BottomLeft), out var preserved);
+		if (offscreen is not null)
+			WindowsRenderers.DrawRetained(root, _retained, offscreen, preserved);
 		using var target = new GRBackendRenderTarget(width, height, 0, 8, new GRGlFramebufferInfo(0, GlRgba8));
 		using var surface = SKSurface.Create(_context, target, GRSurfaceOrigin.BottomLeft, SKColorType.Rgba8888);
 		if (surface is null)
 			return false;
-		root.RenderFrame(surface.Canvas);
+		if (offscreen is not null)
+			_retained.Present(surface.Canvas);
+		else
+			root.RenderFrame(surface.Canvas);
 		surface.Flush();
 		_context.Flush();
 		Gdi32.SwapBuffers(_hdc);
@@ -129,6 +139,7 @@ sealed unsafe class WglRenderer : IWindowsRenderer
 			return;
 		OpenGl32.wglMakeCurrent(_hdc, _glContext);
 		// With the GL context current, so Skia frees its GPU resources.
+		_retained.Dispose();
 		_context?.Dispose();
 		_context = null;
 		_interface?.Dispose();

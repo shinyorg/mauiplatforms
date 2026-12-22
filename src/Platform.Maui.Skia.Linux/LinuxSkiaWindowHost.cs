@@ -352,7 +352,19 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 			var height = _pixelHeight > 0 ? _pixelHeight : (int)Math.Ceiling(_surface.GetHeight() * scale);
 			if (width <= 0 || height <= 0)
 				return;
+			// Read before anything else binds a framebuffer: drawing into the offscreen texture rebinds it.
 			var framebuffer = LinuxGl.CurrentFramebuffer();
+			var started = System.Diagnostics.Stopwatch.GetTimestamp();
+			var gr = _gr;
+			// The scene repaints its damage into a texture that keeps the last frame, then the whole texture is copied
+			// into the GLArea's framebuffer. The copy happens every render, even with no damage: GTK 4 hands the GLArea a
+			// texture from a pool, so its framebuffer's contents can't be trusted between renders.
+			var offscreen = _retained.Acquire(width, height, info => SKSurface.Create(gr, true, info, 0, GRSurfaceOrigin.BottomLeft), out var preserved);
+			if (offscreen is not null)
+			{
+				DrawScene(root, offscreen.Canvas, preserved);
+				offscreen.Flush();
+			}
 			// GL_RGBA8: the GLArea's color attachment.
 			using var target = new GRBackendRenderTarget(width, height, 0, 8, new GRGlFramebufferInfo((uint)framebuffer, 0x8058));
 			using var surface = SKSurface.Create(_gr, target, GRSurfaceOrigin.BottomLeft, SKColorType.Rgba8888);
@@ -361,13 +373,35 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 				FallBackToSoftware("Skia could not wrap the GLArea's framebuffer");
 				return;
 			}
-			root.RenderFrame(surface.Canvas);
+			if (offscreen is not null)
+				_retained.Present(surface.Canvas);
+			else
+				DrawScene(root, surface.Canvas, false);
 			surface.Flush();
 			_gr.Flush();
+			SkiaFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
 		}
 		catch (Exception ex)
 		{
+			_retained.Invalidate();
 			SkiaDiagnostics.ReportUnhandled("frame", ex);
+		}
+	}
+
+	/// <summary>The window's last frame, on the GL context (see <see cref="SkiaRetainedSurface"/>).</summary>
+	readonly SkiaRetainedSurface _retained = new();
+
+	SkiaFrameDamage DrawScene(SkiaRoot root, SKCanvas canvas, bool preserved)
+	{
+		try
+		{
+			return root.RenderFrameRetained(canvas, preserved);
+		}
+		catch (Exception ex)
+		{
+			_retained.Invalidate();
+			SkiaDiagnostics.ReportUnhandled("frame", ex);
+			return default;
 		}
 	}
 
@@ -378,6 +412,8 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 		if (_gr is null || _glArea is null)
 			return;
 		_glArea.MakeCurrent();
+		// The offscreen frame lives on the context going away.
+		_retained.Dispose();
 		_gr.AbandonContext(true);
 		_gr.Dispose();
 		_gr = null;
@@ -406,7 +442,8 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 	}
 
 	Gtk.Picture? _fallbackPicture;
-	SKSurface? _cpuSurface;
+	// The CPU frame: a raster surface that keeps the last frame, so only the damage is drawn into it.
+	readonly SkiaRetainedSurface _cpuRetained = new() { ColorType = SKColorType.Bgra8888 };
 
 	void RenderSoftware()
 	{
@@ -420,19 +457,31 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 			var size = Size;
 			var width = Math.Max(1, (int)Math.Ceiling(size.Width * scale));
 			var height = Math.Max(1, (int)Math.Ceiling(size.Height * scale));
-			if (_cpuSurface is null || _cpuSurface.Canvas.DeviceClipBounds.Width != width || _cpuSurface.Canvas.DeviceClipBounds.Height != height)
+			var started = System.Diagnostics.Stopwatch.GetTimestamp();
+			var cpuSurface = _cpuRetained.Acquire(width, height, SKSurface.Create, out var preserved);
+			if (cpuSurface is null)
+				return;
+			SkiaFrameDamage damage;
+			try
 			{
-				_cpuSurface?.Dispose();
-				_cpuSurface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
+				damage = root.RenderFrameRetained(cpuSurface.Canvas, preserved);
 			}
-			root.RenderFrame(_cpuSurface.Canvas);
-			_cpuSurface.Flush();
-			using var pixmap = _cpuSurface.PeekPixels();
+			catch
+			{
+				_cpuRetained.Invalidate();
+				throw;
+			}
+			// Nothing changed: the picture already shows this frame.
+			if (damage.IsEmpty && picture.GetPaintable() is not null)
+				return;
+			cpuSurface.Flush();
+			using var pixmap = cpuSurface.PeekPixels();
 			var span = pixmap.GetPixelSpan();
 			var copy = span.ToArray();
 			using var bytes = GLib.Bytes.New(copy);
 			var texture = Gdk.MemoryTexture.New(width, height, Gdk.MemoryFormat.B8g8r8a8Premultiplied, bytes, (nuint)pixmap.RowBytes);
 			picture.SetPaintable(texture);
+			SkiaFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
 		}
 		catch (Exception ex)
 		{

@@ -5,39 +5,33 @@ namespace Microsoft.Maui.Platform.Skia.Windows.Rendering;
 
 /// <summary>
 /// The fallback that always works: Skia draws into a CPU bitmap laid out as a top-down 32-bit DIB (BGRA, premultiplied,
-/// which GDI ignores the alpha of), copied to the window's paint DC with SetDIBitsToDevice.
+/// which GDI ignores the alpha of), copied to the window's paint DC with SetDIBitsToDevice. The bitmap keeps the last
+/// frame, so each paint draws only the scene's damage into it.
 /// </summary>
 sealed unsafe class RasterRenderer : IWindowsRenderer
 {
-	SKSurface? _surface;
-	int _width;
-	int _height;
+	// The window's last frame: only the damage is drawn into it, then it is copied whole to the paint DC.
+	readonly SkiaRetainedSurface _retained = new() { ColorType = SKColorType.Bgra8888 };
 
 	public WindowsRendererKind Kind => WindowsRendererKind.Raster;
 
+	// The retained surface follows the size Render is given.
 	public void Resize(int width, int height)
 	{
-		if (width == _width && height == _height)
-			return;
-		_surface?.Dispose();
-		_surface = null;
-		_width = width;
-		_height = height;
 	}
 
 	public bool Render(SkiaRoot root, nint hdc, int width, int height)
 	{
 		if (width <= 0 || height <= 0 || hdc == 0)
 			return true;
-		Resize(width, height);
-		_surface ??= SKSurface.Create(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
-		if (_surface is null)
+		var surface = _retained.Acquire(width, height, SKSurface.Create, out var preserved);
+		if (surface is null)
 			return true;
 
-		root.RenderFrame(_surface.Canvas);
-		_surface.Flush();
+		// A paint with no damage still copies: Windows asks for one when part of the window was uncovered.
+		WindowsRenderers.DrawRetained(root, _retained, surface, preserved);
 
-		using var pixels = _surface.PeekPixels();
+		using var pixels = surface.PeekPixels();
 		if (pixels is null)
 			return true;
 		var header = new BITMAPINFOHEADER
@@ -58,7 +52,6 @@ sealed unsafe class RasterRenderer : IWindowsRenderer
 
 	public void Dispose()
 	{
-		_surface?.Dispose();
-		_surface = null;
+		_retained.Dispose();
 	}
 }

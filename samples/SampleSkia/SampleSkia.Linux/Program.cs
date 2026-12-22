@@ -69,6 +69,15 @@ public class SampleApp : LinuxSkiaApplication
 		// SKIA_PAGE="Page title": opens that gallery page once the window is up.
 		if (Environment.GetEnvironmentVariable("SKIA_PAGE") is { Length: > 0 } page)
 			UiDispatcher.DispatchDelayed(TimeSpan.FromSeconds(1), () => MainShell.Current?.Navigate(page));
+		// SKIA_BENCH=idle|caret|hover: measures dirty-region repaint on the page (see SkiaDamageBench), then quits.
+		if (Environment.GetEnvironmentVariable("SKIA_BENCH") is { Length: > 0 } bench)
+		{
+			UiDispatcher.DispatchDelayed(TimeSpan.FromSeconds(3), () =>
+			{
+				if (Windows.FirstOrDefault()?.Handler?.PlatformView is Microsoft.Maui.Platform.Skia.SkiaRoot root)
+					SkiaDamageBench.Run(root, UiDispatcher, bench, TimeSpan.FromSeconds(6), () => GtkApplication.Quit());
+			});
+		}
 		// SKIA_SNAPSHOT=/path/to.png: writes the first window to a PNG once it has settled, for checking rendering.
 		if (Environment.GetEnvironmentVariable("SKIA_SNAPSHOT") is { Length: > 0 } path)
 		{

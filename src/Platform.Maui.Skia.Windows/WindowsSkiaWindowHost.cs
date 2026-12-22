@@ -378,14 +378,8 @@ public sealed unsafe class WindowsSkiaWindowHost : ISkiaWindowHost, ISkiaPositio
 		var hdc = User32.BeginPaint(_hwnd, &paint);
 		try
 		{
-			if (_root is { } root && _renderer is { } renderer && !renderer.Render(root, hdc, _pixelWidth, _pixelHeight))
-			{
-				// The GPU path failed (device lost, swap chain gone): carry on with the CPU.
-				WindowsRenderers.Log($"{renderer.Kind} stopped working; drawing on the CPU.");
-				renderer.Dispose();
-				_renderer = new RasterRenderer();
-				User32.InvalidateRect(_hwnd, null, 0);
-			}
+			if (_root is { } root && _renderer is { } renderer)
+				Paint(root, renderer, hdc);
 		}
 		catch (Exception ex)
 		{
@@ -394,6 +388,23 @@ public sealed unsafe class WindowsSkiaWindowHost : ISkiaWindowHost, ISkiaPositio
 		finally
 		{
 			User32.EndPaint(_hwnd, &paint);
+		}
+	}
+
+	void Paint(SkiaRoot root, IWindowsRenderer renderer, nint hdc)
+	{
+		var started = System.Diagnostics.Stopwatch.GetTimestamp();
+		if (renderer.Render(root, hdc, _pixelWidth, _pixelHeight))
+		{
+			SkiaFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+		}
+		else
+		{
+			// The GPU path failed (device lost, swap chain gone): carry on with the CPU.
+			WindowsRenderers.Log($"{renderer.Kind} stopped working; drawing on the CPU.");
+			renderer.Dispose();
+			_renderer = new RasterRenderer();
+			User32.InvalidateRect(_hwnd, null, 0);
 		}
 	}
 
