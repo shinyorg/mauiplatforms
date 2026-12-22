@@ -57,7 +57,11 @@ public class GalleryPage : ContentPage
     // a demo fills the screen; a hint at the bottom says how to get back
     async Task Open(GalleryEntry entry)
     {
-        await Navigation.PushModalAsync(entry.Create());
+        var page = entry.Create();
+        // a Shell can't be pushed modally: it takes the window, and its exit item puts the gallery back
+        if (WindowDemo.TryOpen(page, Window))
+            return;
+        await Navigation.PushModalAsync(page);
         var toaster = IPlatformApplication.Current?.Services.GetService(typeof(Shiny.Maui.Controls.Toast.IToaster)) as Shiny.Maui.Controls.Toast.IToaster;
         if (toaster != null)
             _ = toaster.ShowAsync("Menu ‹  Back to the gallery", c => c.Duration = TimeSpan.FromSeconds(3));
@@ -79,6 +83,10 @@ public class GalleryPage : ContentPage
         {
             Command = new Command(async () => await Open(entry)),
         });
+        // SAMPLETV_FOCUS=tile:<key> starts on that tile (for remote-driven tests of opening a demo from the gallery)
+        var focusTile = string.Equals(Environment.GetEnvironmentVariable("SAMPLETV_FOCUS"), "tile:" + entry.Key, StringComparison.OrdinalIgnoreCase);
+        if (focusTile)
+            tile.Loaded += (_, _) => tile.Dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1), () => tile.Focus());
         return tile;
     }
 }

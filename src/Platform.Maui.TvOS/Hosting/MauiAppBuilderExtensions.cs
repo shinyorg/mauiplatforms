@@ -39,6 +39,8 @@ public static class MauiAppBuilderExtensions
             handlers.AddHandler(typeof(Microsoft.Maui.Controls.CollectionView), typeof(CollectionViewHandler));
             handlers.AddHandler(typeof(Microsoft.Maui.Controls.CarouselView), typeof(CarouselViewHandler));
             handlers.AddHandler(typeof(Microsoft.Maui.Controls.TabbedPage), typeof(TabbedPageHandler));
+            handlers.AddHandler(typeof(Microsoft.Maui.Controls.FlyoutPage), typeof(FlyoutPageHandler));
+            handlers.AddHandler(typeof(Microsoft.Maui.Controls.Shell), typeof(ShellHandler));
             handlers.AddHandler<ISearchBar, SearchBarHandler>();
             handlers.AddHandler<Controls.MapView, MapViewHandler>();
             handlers.AddHandler<IGraphicsView, GraphicsViewHandler>();
