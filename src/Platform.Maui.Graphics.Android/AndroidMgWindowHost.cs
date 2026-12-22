@@ -470,8 +470,10 @@ sealed class MgSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographer.
 	void DrawKept(MgRoot root, Surface surface)
 	{
 		var started = System.Diagnostics.Stopwatch.GetTimestamp();
-		var preserved = _keptValid && _kept is not null && _keptWidth == Width && _keptHeight == Height && _keptOrigin == _host.Origin
-			&& _patches.Count < MaxPatches && AndroidFrameRetention.Pending < MaxHeldReleases;
+		// Android's renderer frees a node's display list once no frame draws it: a kept node that lost its recording
+		// makes this frame whole.
+		var preserved = _keptValid && _kept is { HasDisplayList: true } && _keptWidth == Width && _keptHeight == Height && _keptOrigin == _host.Origin
+			&& _patches.Count < MaxPatches && _patches.All(p => p.Node.HasDisplayList) && AndroidFrameRetention.Pending < MaxHeldReleases;
 		RenderPicture picture;
 		MgFrameDamage damage;
 		using (var recorder = new MgCanvas(RenderRect.Create(Width, Height)))

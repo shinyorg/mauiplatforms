@@ -174,7 +174,6 @@ Notes:
 1. Run the Windows host on Windows.
 2. Run DirectWrite text on Windows, and cache its coverage per run if GDI+ compositing shows up in frame times.
 3. Third-party MAUI libraries: shared integration plan with Skia and Impeller in [../plans/third-party-libraries.md](../plans/third-party-libraries.md).
-4. Android: after scrolling away and back, the gallery's headline and intro text above the fold stay blank (seen before partial repaints too, on db064a5).
 
 ## Compilation symbols
 
