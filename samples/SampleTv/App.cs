@@ -11,6 +11,11 @@ public class App : Microsoft.Maui.Controls.Application
                 Console.WriteLine($"[gallery]\t{e.Key}\t{e.Area}\t{e.Title}\t{e.Description}");
         }
 
+        // SAMPLETV_CHECK_HANDLERS=1 lists every control type that still resolves to one of MAUI's throwing stubs (the
+        // tvOS counterpart of the web's HandlerRegistrationTests, which can't run off a device): "[handlers] ok" when none
+        if (Environment.GetEnvironmentVariable("SAMPLETV_CHECK_HANDLERS") == "1" && activationState?.Context.Services is { } services)
+            Sample.HandlerCheck.Report(services);
+
         // SAMPLETV_PAGE=<gallery key> opens one demo full screen: how the headless snapshots reach each control
         if (Sample.Gallery.GalleryRegistry.Find(Environment.GetEnvironmentVariable("SAMPLETV_PAGE")) is { } entry)
             return new Window(entry.Create());
