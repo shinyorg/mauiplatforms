@@ -45,6 +45,7 @@
         <Compile Include="..\Shared\HotReload\HotReloadCore.cs" Link="Platform\HotReloadCore.cs" />
         <Compile Include="..\Shared\Measure\HandlerSize.cs" Link="Platform\HandlerSize.cs" />
         <Compile Include="..\Shared\Measure\SettlingGridLayoutManager.cs" Link="Platform\SettlingGridLayoutManager.cs" />
+        <Compile Include="..\Shared\Swipe\SwipeTransitions.cs" Link="Platform\SwipeTransitions.cs" />
     </ItemGroup>
 
 </Project>

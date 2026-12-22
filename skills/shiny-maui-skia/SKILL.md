@@ -239,7 +239,7 @@ better, a backend-neutral `DrawnRenderer` (`shiny-maui-drawn`).
 ## What works, and what doesn't
 
 Works: every page type (Shell with flyout, tabs, badges, query navigation), every layout, CollectionView (virtualized,
-grouping, selection), CarouselView, RefreshView, SwipeView, all input controls with IME and clipboard, drawn
+grouping, selection), CarouselView, RefreshView, SwipeView (Reveal and Drag transitions), all input controls with IME and clipboard, drawn
 Picker/DatePicker/TimePicker popups, Image (file, URI, stream, font glyph, SVG), Shapes, GraphicsView, WebView and
 HybridWebView (platform views over the canvas), gestures including pinch and drag/drop, hover, menu bars and
 accelerators on macOS, multiple windows, light/dark, accessibility (VoiceOver on macOS/iOS, TalkBack, ARIA mirror on

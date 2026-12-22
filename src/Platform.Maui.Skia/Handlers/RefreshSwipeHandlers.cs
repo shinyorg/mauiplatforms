@@ -301,6 +301,23 @@ public class SkiaSwipeView : SkiaView
 	public bool RightExecutes { get; set; }
 	public double Threshold { get; set; }
 
+	/// <summary>
+	/// <see cref="SwipeTransitionMode.Drag"/> attaches the items to the content's edge, so they slide in with it;
+	/// <see cref="SwipeTransitionMode.Reveal"/> (the default) leaves them in place and uncovers them as the content moves away.
+	/// </summary>
+	public SwipeTransitionMode TransitionMode
+	{
+		get => _transitionMode;
+		set
+		{
+			_transitionMode = value;
+			ItemsLayer.Invalidate();
+			Invalidate();
+		}
+	}
+
+	SwipeTransitionMode _transitionMode;
+
 	public event EventHandler<bool>? OpenChanged;
 
 	/// <summary>How far the content is moved: positive reveals the left items.</summary>
@@ -478,13 +495,17 @@ public class SkiaSwipeView : SkiaView
 		protected override Rect? ChildClipBounds => owner.RevealedBounds;
 	}
 
-	/// <summary>The revealed items' rectangles, left items from the left edge, right items from the right edge.</summary>
-	IEnumerable<(Item Item, Rect Bounds)> Layout()
+	/// <summary>
+	/// The revealed items' rectangles: left items from the left edge, right items from the right edge (Reveal), or
+	/// against the content's edge, moving with it (Drag). Past the items' width they stretch to fill the strip.
+	/// </summary>
+	internal IEnumerable<(Item Item, Rect Bounds)> ItemBounds()
 	{
+		var drag = _transitionMode == SwipeTransitionMode.Drag;
 		if (_offset > 0)
 		{
-			var x = 0.0;
 			var scale = Math.Max(1, _offset / Math.Max(1, LeftWidth));
+			var x = drag ? _offset - LeftWidth * scale : 0.0;
 			foreach (var item in LeftItems)
 			{
 				var w = item.Width * scale;
@@ -494,8 +515,8 @@ public class SkiaSwipeView : SkiaView
 		}
 		else if (_offset < 0)
 		{
-			var x = Width;
 			var scale = Math.Max(1, -_offset / Math.Max(1, RightWidth));
+			var x = drag ? Width + _offset + RightWidth * scale : Width;
 			foreach (var item in RightItems)
 			{
 				var w = item.Width * scale;
@@ -511,7 +532,7 @@ public class SkiaSwipeView : SkiaView
 		var contentRight = Width + _offset;
 		if (p.X >= contentLeft && p.X <= contentRight)
 			return null;
-		return Layout().FirstOrDefault(l => l.Bounds.Contains(p)).Item;
+		return ItemBounds().FirstOrDefault(l => l.Bounds.Contains(p)).Item;
 	}
 
 	/// <summary>Places custom SwipeItemViews (MAUI views) where they're revealed.</summary>
@@ -519,7 +540,7 @@ public class SkiaSwipeView : SkiaView
 	{
 		foreach (var item in LeftItems.Concat(RightItems).Where(i => i.CustomView is not null))
 		{
-			var bounds = Layout().FirstOrDefault(l => l.Item == item).Bounds;
+			var bounds = ItemBounds().FirstOrDefault(l => l.Item == item).Bounds;
 			item.Custom!.IsVisible = bounds.Width > 0;
 			if (bounds.Width > 0)
 			{
@@ -537,7 +558,7 @@ public class SkiaSwipeView : SkiaView
 		using var paint = new SKPaint { IsAntialias = true };
 		var save = canvas.Save();
 		canvas.ClipRect(RevealedBounds.ToSKRect());
-		foreach (var (item, bounds) in Layout().Where(l => l.Item.Custom is null))
+		foreach (var (item, bounds) in ItemBounds().Where(l => l.Item.Custom is null))
 		{
 			paint.Color = item.Background?.ToSK() ?? theme.Primary;
 			canvas.DrawRect(bounds.ToSKRect(), paint);
@@ -568,6 +589,7 @@ public class SwipeViewHandler : SkiaViewHandler<ISwipeView, SkiaSwipeView>
 			[nameof(ISwipeView.LeftItems)] = MapItems,
 			[nameof(ISwipeView.RightItems)] = MapItems,
 			[nameof(ISwipeView.Threshold)] = (h, v) => h.PlatformView.Threshold = v.Threshold,
+			[nameof(ISwipeView.SwipeTransitionMode)] = (h, v) => h.PlatformView.TransitionMode = Microsoft.Maui.Platform.Swipe.SwipeTransitions.Resolve(v),
 		};
 
 	public static CommandMapper<ISwipeView, SwipeViewHandler> CommandMapper = new(SkiaViewHandler.ViewCommandMapper)
