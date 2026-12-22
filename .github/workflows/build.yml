@@ -100,6 +100,12 @@ jobs:
       if: steps.version.outputs.release != 'true'
       run: dotnet test build.slnf --no-build -c Release ${{ steps.version.outputs.args }} --logger "console;verbosity=normal"
 
+    - name: Test Maui.Graphics Core
+      if: steps.version.outputs.release != 'true'
+      # Layout, text and path tests of the Maui.Graphics backend's core, headless (no GPU, no platform canvas). Not in
+      # build.slnf or graphics.slnf: those are packed and published by their tags. Nothing is packed here.
+      run: dotnet test tests/Platform.Maui.Graphics.Tests/Platform.Maui.Graphics.Tests.csproj -c Release -p:GeneratePackageOnBuild=false --logger "console;verbosity=normal"
+
     - name: Build Single Project Sample
       if: steps.version.outputs.release != 'true'
       # One MAUI project for Mac Catalyst and net11.0-browser (Platform.Maui.Web.Sdk), using a multi-targeted library
