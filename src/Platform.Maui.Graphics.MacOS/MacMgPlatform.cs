@@ -41,7 +41,8 @@ public abstract class MacMgApplication : MgMauiApplication
 		StartMaui();
 		ObserveTheme();
 		BuildMainMenu();
-		NSApplication.SharedApplication.ActivateIgnoringOtherApps(true);
+		if (!MacDebug.NoActivate)
+			NSApplication.SharedApplication.ActivateIgnoringOtherApps(true);
 	}
 
 	protected override AppTheme InitialSystemTheme => MacTheme.Current;
@@ -267,4 +268,14 @@ sealed class MacAppInfo : IAppInfo
 	public LayoutDirection RequestedLayoutDirection
 		=> NSApplication.SharedApplication.UserInterfaceLayoutDirection == NSUserInterfaceLayoutDirection.RightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight;
 	public void ShowSettingsUI() => NSWorkspace.SharedWorkspace.OpenUrl(new NSUrl("x-apple.systempreferences:"));
+}
+
+/// <summary>
+/// Debug switches of the macOS host. <c>MG_NO_ACTIVATE=1</c> leaves the app in the background: it isn't activated and
+/// its windows open behind the others instead of becoming key, so verification runs (tours, frame stats) don't take the
+/// keyboard and the front of the screen from someone working on the same Mac.
+/// </summary>
+internal static class MacDebug
+{
+	public static bool NoActivate { get; } = Environment.GetEnvironmentVariable("MG_NO_ACTIVATE") is { Length: > 0 } and not ("0" or "false");
 }

@@ -229,7 +229,8 @@ internal sealed class MgDamage
 	/// The frame's device-pixel rectangles for a window of <paramref name="width"/> by <paramref name="height"/> pixels
 	/// at <paramref name="scale"/>. Null when the frame must be drawn in full.
 	/// </summary>
-	public RenderRectI[]? Resolve(double scale, int width, int height)
+	/// <param name="grid">When above 0, each rectangle grows out to whole cells of a grid this many pixels wide.</param>
+	public RenderRectI[]? Resolve(double scale, int width, int height, int grid = 0)
 	{
 		if (Full)
 			return null;
@@ -237,7 +238,7 @@ internal sealed class MgDamage
 
 		var window = new RenderRectI(0, 0, width, height);
 		var rects = new List<RenderRectI>(_rects.Count);
-		foreach (var rect in _rects.Select(r => ToDevice(r, scale, window)).Where(r => !r.IsEmpty))
+		foreach (var rect in _rects.Select(r => Snap(ToDevice(r, scale, window), grid, window)).Where(r => !r.IsEmpty))
 			rects.Add(rect);
 		Merge(rects);
 
@@ -276,6 +277,18 @@ internal sealed class MgDamage
 		var device = new RenderRect(rect.Left * s - 1, rect.Top * s - 1, rect.Right * s + 1, rect.Bottom * s + 1);
 		var r = RenderRectI.Ceiling(device);
 		return RenderRectI.Intersect(r, window);
+	}
+
+	/// <summary>Grows <paramref name="rect"/> out to whole cells of a <paramref name="grid"/>-pixel grid, inside the window.</summary>
+	static RenderRectI Snap(RenderRectI rect, int grid, RenderRectI window)
+	{
+		if (grid <= 0 || rect.IsEmpty)
+			return rect;
+		var left = rect.Left / grid * grid;
+		var top = rect.Top / grid * grid;
+		var right = (rect.Right + grid - 1) / grid * grid;
+		var bottom = (rect.Bottom + grid - 1) / grid * grid;
+		return RenderRectI.Intersect(new RenderRectI(left, top, right, bottom), window);
 	}
 
 	/// <summary>Joins overlapping rectangles, then the pairs whose union wastes the least area, until few enough remain.</summary>

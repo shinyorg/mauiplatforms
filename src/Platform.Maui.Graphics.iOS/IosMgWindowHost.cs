@@ -54,6 +54,7 @@ public sealed class IosMgWindowHost : IMgWindowHost, IMgNativeViews, IMgFullScre
 	public void Attach(MgRoot root)
 	{
 		_root = root;
+		root.DamageGrid = _view.DamageGrid;
 		_view.Accessibility?.Dispose();
 		_view.Accessibility = new IosAccessibility(_view, this, root);
 	}
@@ -391,13 +392,13 @@ static class IosKeys
 /// <summary>
 /// The view a window's scene is drawn into (Microsoft.Maui.Graphics' CoreGraphics canvas), and where touches enter the
 /// scene (each touch its own pointer, so pinches and multi-finger gestures work). It draws on demand:
-/// <see cref="IosMgWindowHost.RequestFrame"/> draws at the next display refresh (a paused CADisplayLink), and UIKit's
-/// own redraws (resizes) come through setNeedsDisplay.
+/// <see cref="IosMgWindowHost.RequestFrame"/> renders a frame at the next display refresh (a paused CADisplayLink), into
+/// tile views that redraw only where the frame changed (see <see cref="Apple.AppleTiles"/>).
 /// </summary>
 sealed class MgCanvasUIView : UIView
 {
 	readonly IosMgWindowHost _host;
-	readonly PlatformCanvas _canvas;
+	readonly Apple.AppleTiles _tiles;
 	// Tells video sources which view draws them (frame pacing, picture-in-picture).
 	readonly AppleMetalFrame _gpuFrame;
 	readonly Dictionary<IntPtr, long> _touchIds = new();
@@ -410,10 +411,15 @@ sealed class MgCanvasUIView : UIView
 	{
 		_host = host;
 		_gpuFrame = new AppleMetalFrame(this);
-		var colorSpace = CGColorSpace.CreateSrgb();
-		_canvas = new PlatformCanvas(() => colorSpace);
+		_tiles = new Apple.AppleTiles(this, Record)
+		{
+			FrameDrawn = ms =>
+			{
+				if (_host.Root is { } root)
+					MgFrameStats.RecordHostFrame(root, ms);
+			},
+		};
 		Opaque = true;
-		ContentMode = UIViewContentMode.Redraw;
 		MultipleTouchEnabled = true;
 		ContentScaleFactor = UIScreen.MainScreen.Scale;
 
@@ -491,9 +497,8 @@ sealed class MgCanvasUIView : UIView
 	// ── Drawing ─────────────────────────────────────────────────────────────
 
 	/// <summary>
-	/// Marks the view for display at the next display refresh. Not setNeedsDisplay at once: a scene that asks for a
-	/// frame while drawing (animations) would keep Core Animation's commit busy and starve the main queue (dispatched
-	/// actions, timers).
+	/// Renders a frame at the next display refresh. Not at once: a scene that asks for a frame while drawing (animations)
+	/// would keep Core Animation's commit busy and starve the main queue (dispatched actions, timers).
 	/// </summary>
 	internal void ScheduleFrame()
 	{
@@ -507,8 +512,27 @@ sealed class MgCanvasUIView : UIView
 
 	void OnFrameLink()
 	{
+		// Tiles still waiting to draw the last frame: one frame at a time, so its damage isn't lost.
+		if (_tiles.IsBusy)
+			return;
 		_frameLink?.Paused = true;
-		SetNeedsDisplay();
+		_tiles.Present();
+	}
+
+	/// <summary>The tile grid the scene snaps its damage to.</summary>
+	internal int DamageGrid => _tiles.GridPixels;
+
+	/// <summary>
+	/// The scene's next frame, recorded in the window's pixels (the scene's pixels are the view's: it starts at the
+	/// corner), and what it repainted.
+	/// </summary>
+	(RenderPicture, MgFrameDamage) Record(bool preserved)
+	{
+		var scale = ContentScaleFactor;
+		var size = new CGSize(Bounds.Width * scale, Bounds.Height * scale);
+		using var canvas = new MgCanvas(RenderRect.Create((float)Math.Max(1, size.Width), (float)Math.Max(1, size.Height)));
+		var damage = _host.Root is { } root && size.Width > 0 && size.Height > 0 ? DrawScene(root, canvas, size, preserved) : default;
+		return (canvas.EndRecording(), damage);
 	}
 
 	protected override void Dispose(bool disposing)
@@ -524,41 +548,12 @@ sealed class MgCanvasUIView : UIView
 	public override void LayoutSubviews()
 	{
 		base.LayoutSubviews();
-		_host.Root?.InvalidateVisual();
-	}
-
-	public override void Draw(CGRect rect)
-	{
-		if (_host.Root is not { } root || UIGraphics.GetCurrentContext() is not { } context)
-			return;
-		var scale = (float)ContentScaleFactor;
-		var size = new CGSize(Bounds.Width * scale, Bounds.Height * scale);
-		if (size.Width <= 0 || size.Height <= 0)
-			return;
-		var started = System.Diagnostics.Stopwatch.GetTimestamp();
-		try
+		_tiles.Layout(Bounds.Size, ContentScaleFactor);
+		if (_host.Root is { } root)
 		{
-			// The scene records the whole window in pixels, then Maui.Graphics' canvas draws it into the view's
-			// context (which is in points: scaled back down).
-			using var canvas = new MgCanvas(RenderRect.Create((float)size.Width, (float)size.Height));
-			DrawScene(root, canvas, size, false);
-			var picture = canvas.EndRecording();
-			context.SaveState();
-			context.ScaleCTM(1 / scale, 1 / scale);
-			_canvas.Context = context;
-			_canvas.DisplayScale = scale;
-			new MgCanvasPlayer(_canvas, MgGraphics.Platform).Play(picture);
-			context.RestoreState();
+			root.DamageGrid = _tiles.GridPixels;
+			root.InvalidateVisual();
 		}
-		catch (Exception ex)
-		{
-			MgDiagnostics.ReportUnhandled("frame", ex);
-		}
-		finally
-		{
-			_canvas.Context = null;
-		}
-		MgFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
 	}
 
 	MgFrameDamage DrawScene(MgRoot root, MgCanvas canvas, CGSize size, bool preserved)

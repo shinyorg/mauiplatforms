@@ -396,17 +396,24 @@ sealed class MgSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographer.
 	public void SurfaceCreated(ISurfaceHolder holder)
 	{
 		_hasSurface = true;
+		_keptValid = false;
 		RequestRender();
 	}
 
 	public void SurfaceChanged(ISurfaceHolder holder, [GeneratedEnum] Format format, int width, int height)
 	{
+		_keptValid = false;
 		_host.OnLayoutChanged();
 		// Draw now: the system shows the surface once this returns, and an undrawn frame would flash.
 		DrawFrame();
 	}
 
-	public void SurfaceDestroyed(ISurfaceHolder holder) => _hasSurface = false;
+	public void SurfaceDestroyed(ISurfaceHolder holder)
+	{
+		_hasSurface = false;
+		_keptValid = false;
+		AndroidFrameRetention.Stop(this);
+	}
 
 	internal void RequestRender()
 	{
@@ -423,18 +430,150 @@ sealed class MgSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographer.
 	}
 
 	/// <summary>
-	/// Records the scene, then plays it through Maui.Graphics' canvas into the surface's hardware-accelerated canvas
-	/// (lockHardwareCanvas: drawn by Android's GPU renderer). Its buffer isn't kept, so every frame is whole.
+	/// Draws a frame into the surface's hardware-accelerated canvas (lockHardwareCanvas: drawn by Android's GPU renderer).
+	/// Its buffer isn't kept, so on Android 10+ the window is kept as RenderNodes instead (see <see cref="DrawKept"/>);
+	/// before that every frame is whole.
 	/// </summary>
 	void DrawFrame()
 	{
 		if (_host.Root is not { } root || !_hasSurface || Width <= 0 || Height <= 0 || Holder?.Surface is not { IsValid: true } surface)
 			return;
+		if (OperatingSystem.IsAndroidVersionAtLeast(29) && MgRenderDebug.DamageTracking)
+			DrawKept(root, surface);
+		else
+			DrawWhole(root, surface);
+		_accessibility.OnFrame();
+		_host.OnFrameSwapped();
+	}
+
+	// ── Kept frames (Android 10+) ───────────────────────────────────────────
+
+	/// <summary>More patches than this, or this many releases held for them, and the next frame is whole again.</summary>
+	const int MaxPatches = 8;
+	const int MaxHeldReleases = 128;
+
+	RenderNode? _kept;
+	readonly List<(RenderNode Node, RenderRectI[] Rects)> _patches = new();
+	bool _keptValid;
+	int _keptWidth, _keptHeight;
+	(int Left, int Top) _keptOrigin;
+
+	/// <summary>
+	/// The window is kept as a RenderNode holding the last whole frame plus a patch node for each later frame's damage
+	/// (the scene paints each damaged rectangle in full, so a patch covers what's under it). A frame renders only its
+	/// damage into a new patch, drops the patches it covers, then posts the kept nodes: a drawRenderNode each, their
+	/// display lists recorded once. A frame with no damage posts nothing (the surface keeps showing the last one).
+	/// The nodes refer to cached pictures' nodes and to image bitmaps, whose release <see cref="AndroidFrameRetention"/>
+	/// holds back until the next whole frame.
+	/// </summary>
+	[System.Runtime.Versioning.SupportedOSPlatform("android29.0")]
+	void DrawKept(MgRoot root, Surface surface)
+	{
+		var started = System.Diagnostics.Stopwatch.GetTimestamp();
+		var preserved = _keptValid && _kept is not null && _keptWidth == Width && _keptHeight == Height && _keptOrigin == _host.Origin
+			&& _patches.Count < MaxPatches && AndroidFrameRetention.Pending < MaxHeldReleases;
+		RenderPicture picture;
+		MgFrameDamage damage;
+		using (var recorder = new MgCanvas(RenderRect.Create(Width, Height)))
+		{
+			damage = DrawScene(root, recorder, preserved);
+			picture = recorder.EndRecording();
+		}
+		if (damage.IsEmpty && preserved)
+			return;
+
+		var dropped = new List<RenderNode>();
+		var whole = damage.IsFull || !preserved;
+		if (whole)
+		{
+			AndroidFrameRetention.BeginWholeFrame(this);
+			_kept ??= new RenderNode("maui-graphics-window");
+			Record(_kept, picture);
+			dropped.AddRange(_patches.Select(p => p.Node));
+			_patches.Clear();
+			_keptValid = true;
+			_keptWidth = Width;
+			_keptHeight = Height;
+			_keptOrigin = _host.Origin;
+		}
+		else
+		{
+			var rects = damage.Rects.ToArray();
+			// A patch whose every rectangle this frame repaints is hidden under the new one: drop it.
+			var covered = _patches.Where(p => p.Rects.All(r => rects.Any(n => Contains(n, r)))).ToList();
+			dropped.AddRange(covered.Select(p => p.Node));
+			_patches.RemoveAll(covered.Contains);
+			var node = new RenderNode("maui-graphics-patch");
+			Record(node, picture);
+			_patches.Add((node, rects));
+		}
+
+		Canvas? canvas = null;
+		var presenting = 0L;
+		try
+		{
+			canvas = surface.LockHardwareCanvas();
+			canvas.DrawRenderNode(_kept!);
+			foreach (var patch in _patches)
+				canvas.DrawRenderNode(patch.Node);
+		}
+		catch (Exception ex)
+		{
+			MgDiagnostics.ReportUnhandled("frame", ex);
+			_keptValid = false;
+		}
+		finally
+		{
+			presenting = System.Diagnostics.Stopwatch.GetTimestamp();
+			if (canvas is not null)
+				surface.UnlockCanvasAndPost(canvas);
+		}
+		// The posted frame no longer draws these.
+		foreach (var node in dropped)
+			new AndroidCanvas.NodeRelease(node).Dispose();
+		if (whole)
+			AndroidFrameRetention.Release();
+		MgFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+			System.Diagnostics.Stopwatch.GetElapsedTime(presenting).TotalMilliseconds);
+	}
+
+	static bool Contains(RenderRectI outer, RenderRectI inner)
+		=> outer.Left <= inner.Left && outer.Top <= inner.Top && outer.Right >= inner.Right && outer.Bottom >= inner.Bottom;
+
+	/// <summary>Plays <paramref name="picture"/> (the surface's pixels) into <paramref name="node"/>'s display list.</summary>
+	[System.Runtime.Versioning.SupportedOSPlatform("android29.0")]
+	void Record(RenderNode node, RenderPicture picture)
+	{
+		node.SetPosition(0, 0, Width, Height);
+		var recording = node.BeginRecording(Width, Height);
+		try
+		{
+			_canvas.Canvas = recording;
+			_canvas.DisplayScale = (float)_host.Scale;
+			new MgCanvasPlayer(_canvas, MgGraphics.Platform).Play(picture);
+		}
+		catch (Exception ex)
+		{
+			MgDiagnostics.ReportUnhandled("frame", ex);
+			_keptValid = false;
+		}
+		finally
+		{
+			_canvas.Canvas = null;
+			node.EndRecording();
+		}
+	}
+
+	// ── Whole frames (before Android 10, or MG_DAMAGE=0) ────────────────────
+
+	/// <summary>Records the scene, then plays all of it into the surface's canvas.</summary>
+	void DrawWhole(MgRoot root, Surface surface)
+	{
 		var started = System.Diagnostics.Stopwatch.GetTimestamp();
 		RenderPicture picture;
 		using (var recorder = new MgCanvas(RenderRect.Create(Width, Height)))
 		{
-			DrawScene(root, recorder);
+			DrawScene(root, recorder, false);
 			picture = recorder.EndRecording();
 		}
 		Canvas? canvas = null;
@@ -459,11 +598,9 @@ sealed class MgSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographer.
 		}
 		MgFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds,
 			System.Diagnostics.Stopwatch.GetElapsedTime(presenting).TotalMilliseconds);
-		_accessibility.OnFrame();
-		_host.OnFrameSwapped();
 	}
 
-	void DrawScene(MgRoot root, MgCanvas canvas)
+	MgFrameDamage DrawScene(MgRoot root, MgCanvas canvas, bool preserved)
 	{
 		try
 		{
@@ -471,12 +608,15 @@ sealed class MgSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographer.
 			var (left, top) = _host.Origin;
 			var save = canvas.Save();
 			canvas.Translate(left, top);
-			root.RenderFrame(canvas);
+			var damage = root.RenderFrameRetained(canvas, preserved);
 			canvas.RestoreToCount(save);
+			return damage;
 		}
 		catch (Exception ex)
 		{
 			MgDiagnostics.ReportUnhandled("frame", ex);
+			_keptValid = false;
+			return default;
 		}
 	}
 

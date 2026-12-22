@@ -76,6 +76,13 @@ public interface IMgPlatformCanvas
 
 	/// <summary>A platform image for premultiplied RGBA pixels, drawn with <see cref="ICanvas.DrawImage"/>; null when it can't.</summary>
 	Microsoft.Maui.Graphics.IImage? CreateImage(RenderBitmap bitmap);
+
+	/// <summary>
+	/// Releases a platform image the backend no longer draws (made by <see cref="CreateImage"/> or
+	/// <see cref="CreateMutableImage"/>). A platform that keeps earlier frames' drawing commands (Android's retained
+	/// frames) holds it until no kept frame refers to it.
+	/// </summary>
+	void ReleaseImage(Microsoft.Maui.Graphics.IImage image) => (image as IDisposable)?.Dispose();
 }
 
 /// <summary>One glyph run for <see cref="IMgPlatformCanvas.DrawGlyphs"/>.</summary>

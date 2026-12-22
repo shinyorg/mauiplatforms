@@ -53,6 +53,11 @@ the macOS, Linux and Windows heads' own Program.cs):
 - `MG_PAGE="Page title"`: opens a page.
 - `MG_SNAPSHOT=/path.png`: renders the window off screen (each platform's rasterizer).
 - `MG_TOUR=folder`: opens every page, snapshots each one, and logs backend errors after `[tour] <page>`.
+- `MG_FRAME_STATS=1`: logs frame counts (partial, full, empty), render and host times and how much of the window was
+  repainted, every 2 seconds. `MG_DAMAGE=0` repaints whole frames instead (to compare), `MG_DEBUG_DAMAGE=1` tints
+  what each frame repaints. On Android they are intent extras (`-e MG_FRAME_STATS 1`).
+- macOS only, `MG_NO_ACTIVATE=1`: the app isn't activated and its window opens behind the others, so a run doesn't
+  take the keyboard or the front of the screen.
 
 On the web they are `?maui-mg-page=...` and `?maui-mg-tour=1` (errors go to the console).
 
@@ -101,6 +106,24 @@ and drop shadows through `ICanvas`. Through `IMgPlatformCanvas` it asks the plat
 Done on the CPU, because Maui.Graphics has no equivalent: colour filters, dashes (cut into the outline), difference
 clips (an even-odd path around the shape), and shadow-only and elevation shadows (the shape clipped away).
 
+### Repainting only what changed
+
+The scene tracks damage (`MgRoot.RenderFrameRetained`): a frame repaints the rectangles that changed (at most four;
+past 60% of the window it is whole), and a frame where nothing visible changed draws nothing. Each host keeps the
+last frame's pixels so it only needs those rectangles:
+
+- **Web and Windows:** a retained canvas (an offscreen canvas, `GdiRenderer`'s bitmap) clipped to the damage.
+- **iOS and macOS:** the window is a grid of 256-point tile views (`AppleTiles`), because UIKit and AppKit redraw a
+  view's whole layer even for `setNeedsDisplayInRect`. The damage is snapped to the grid (`MgRoot.DamageGrid`), a
+  frame marks the tiles it touches, and each marked tile plays the frame clipped to itself, skipping the cached
+  subtrees outside it (`MgCanvasPlayer.Cull`). Frames are paced by a display link (`CADisplayLink`; on macOS the
+  view's own).
+- **Android (10+):** `lockHardwareCanvas` keeps no buffer, so the host keeps RenderNodes instead: one for the last
+  whole frame and a patch node for each later frame's damage (patches a newer one covers are dropped; after 8 the
+  next frame is whole). Posting draws those nodes, whose display lists are already recorded. Cached pictures' nodes
+  and image bitmaps they refer to are released after the next whole frame (`AndroidFrameRetention`), not when the
+  scene drops them. Android 9 draws whole frames.
+
 Approximated: blur and backdrop filters draw nothing extra. Sweep gradients become a solid colour, conical gradients
 become radial, and gradient strokes use one colour. Cairo and GDI+ shadows are unblurred, half-transparent copies.
 
@@ -120,15 +143,23 @@ Notes:
   outlines.
 - The AOT web build's `dotnet.native.wasm` is 57 MB uncompressed (10.6 MB as Brotli). Serve the precompressed `.br`
   files, or publish without AOT (26 MB in all) when the server can't.
-- Android frames are whole: `lockHardwareCanvas` keeps no buffer. Windows and web repaint only the damage.
+- 2026-12-22: the macOS, iOS and Android tours were re-run on the partial-repaint hosts (152 pages, no backend
+  errors; macOS with `MG_NO_ACTIVATE=1`).
+- Every platform repaints only what changed (see "Repainting only what changed"). Measured 2026-12-22 with
+  `MG_FRAME_STATS`, app CPU time over 10 s, against `MG_DAMAGE=0` in the same build:
+
+  | Platform | Home (animated wave, ~22–41% of the window) | Themes (spinner below the fold) |
+  |---|---|---|
+  | macOS | 2.9 s → 2.2 s, host 1.95 → 0.85 ms a frame | 3.7 s → 0.4 s (no frames drawn) |
+  | iOS simulator | 2.7 s → 2.4 s, host 2.2 → 1.9 ms, at 60 fps (the old drawRect host managed 30 fps here, 1.65 s) | 2.4 s (old host) → 0.6 s |
+  | Android emulator | about the same (4.4 s vs 4.3 s) | 3.7 s → 0.3 s |
 
 ## Next
 
 1. Run the Windows host on Windows.
 2. Make PingFang's CTFont from the system font (by name) instead of the extracted face.
-3. Partial repaints on Apple (setNeedsDisplayInRect with the damage) and Android (a retained bitmap).
-4. Native glyph runs on Linux (cairo_show_glyphs with a FreeType face) and Windows (DirectWrite), for hinted text.
-5. Third-party MAUI libraries: shared integration plan with Skia and Impeller in [../plans/third-party-libraries.md](../plans/third-party-libraries.md).
+3. Native glyph runs on Linux (cairo_show_glyphs with a FreeType face) and Windows (DirectWrite), for hinted text.
+4. Third-party MAUI libraries: shared integration plan with Skia and Impeller in [../plans/third-party-libraries.md](../plans/third-party-libraries.md).
 
 ## Compilation symbols
 
