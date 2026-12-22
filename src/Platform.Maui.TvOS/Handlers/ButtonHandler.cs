@@ -78,11 +78,14 @@ public class TvOSButton : UIButton
         {
             BackgroundColor = focused ? UIColor.White : DefaultBackground;
             SetTitleColor(focused ? DefaultFocusedText : _textColor, UIControlState.Normal);
+            // a template image (an SF Symbol: a check mark, a stepper's plus) follows the title
+            TintColor = focused ? DefaultFocusedText : _textColor;
         }
         else
         {
             BackgroundColor = focused ? Brighten(_customBackground) : _customBackground;
             SetTitleColor(_textColor, UIControlState.Normal);
+            TintColor = _textColor;
         }
         SetTitleColor(_textColor.ColorWithAlpha(0.4f), UIControlState.Disabled);
     }
