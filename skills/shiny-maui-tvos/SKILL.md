@@ -60,7 +60,7 @@ the Siri Remote moves the tvOS focus engine between them.
 | `Shiny.Maui.Controls.TvOS` | Remote-first controls and Shiny.Maui.Controls adapted for tvOS (controls-v family, latest 1.0.0-beta.1) |
 | `Shiny.Maui.Controls.TvOS.TopShelf` | Library for the Top Shelf app extension |
 
-Backend version: `vX.Y.Z` tags with the web packages (`v0.9.1-beta` at the time of writing). Prerelease.
+Backend version: its own `tvos-vX.Y.Z` tags (up to `v0.9.4-beta` it was released by the web packages' `vX.Y.Z` tags). Prerelease.
 
 Requirements: a Mac with the .NET 11 SDK, Xcode (tvOS SDK and Apple TV simulator), `dotnet workload install tvos`.
 No MAUI workload. **Build and run from the command line**: Rider and Visual Studio don't build `net11.0-tvos`.

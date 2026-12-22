@@ -11,6 +11,12 @@ namespace Microsoft.Maui.Platform.Web.Handlers;
 /// first item when the drag passes the threshold. Open and Close work from code too.
 /// </summary>
 /// <remarks>
+/// <see cref="SwipeTransitionMode"/>: Reveal (the default) uncovers the items where they sit; Drag slides them in
+/// from the edge with the content. MAUI's own <see cref="ISwipeView.SwipeTransitionMode"/> is always Reveal off
+/// iOS and Android, so the iOS and Android platform-specifics (<c>ios:SwipeView.SwipeTransitionMode</c>,
+/// <c>android:SwipeView.SwipeTransitionMode</c>) are honored here too, iOS's first.
+/// </remarks>
+/// <remarks>
 /// The items are rendered when a side starts to open, so changes to them made while the view is
 /// closed are picked up on the next swipe.
 /// </remarks>
@@ -28,6 +34,7 @@ public class SwipeViewHandler : WebElementHandler<ISwipeView, WebElement>
 			[nameof(ISwipeView.TopItems)] = MapSwipeItems,
 			[nameof(ISwipeView.BottomItems)] = MapSwipeItems,
 			[nameof(ISwipeView.IsOpen)] = MapIsOpen,
+			[nameof(ISwipeView.SwipeTransitionMode)] = MapSwipeTransitionMode,
 		};
 
 	public static CommandMapper<ISwipeView, SwipeViewHandler> CommandMapper =
@@ -166,6 +173,22 @@ public class SwipeViewHandler : WebElementHandler<ISwipeView, WebElement>
 			handler._panel?.Dispose();
 			handler._panel = null;
 		}
+	}
+
+	/// <summary>Drag mode moves the items with the content (maui-web.css); Reveal leaves them in place and uncovers them.</summary>
+	public static void MapSwipeTransitionMode(SwipeViewHandler handler, ISwipeView view)
+		=> handler.PlatformView.ToggleClass("maui-swipe-drag", TransitionMode(view) == SwipeTransitionMode.Drag);
+
+	/// <summary>The view's transition mode: its own when it isn't the default, else an iOS or Android platform-specific.</summary>
+	public static SwipeTransitionMode TransitionMode(ISwipeView view)
+	{
+		if (view.SwipeTransitionMode != SwipeTransitionMode.Reveal || view is not Microsoft.Maui.Controls.BindableObject bindable)
+			return view.SwipeTransitionMode;
+		if (bindable.IsSet(Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific.SwipeView.SwipeTransitionModeProperty))
+			return Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific.SwipeView.GetSwipeTransitionMode(bindable);
+		if (bindable.IsSet(Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific.SwipeView.SwipeTransitionModeProperty))
+			return Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific.SwipeView.GetSwipeTransitionMode(bindable);
+		return SwipeTransitionMode.Reveal;
 	}
 
 	public static void MapIsOpen(SwipeViewHandler handler, ISwipeView view)
@@ -463,6 +486,9 @@ public class SwipeViewHandler : WebElementHandler<ISwipeView, WebElement>
 			for (var i = 0; i < elements.Count; i++)
 				Place(elements[i].Item, elements[i].Element, new Rect(i * width, y, width, panel.Extent));
 		}
+
+		// Drag mode slides the panel in from the edge by its extent (maui-web.css).
+		element.SetStyle("--maui-swipe-extent", WebCss.Px(panel.Extent));
 
 		// An Execute swipe can travel past the items: the first item's color fills the rest.
 		if (items.Mode == SwipeMode.Execute && visible[0] is ISwipeItemMenuItem { Background: { } fill })

@@ -1083,8 +1083,8 @@ docs/
 | ListView | — | — (placeholder; use CollectionView) |
 | TableView | — | — (placeholder) |
 | IndicatorView | — | ✅ |
-| RefreshView | — | ✅ Spinner (no pull gesture) |
-| SwipeView | — | ✅ Pointer/touch drag reveals Left/Right/Top/Bottom items (Reveal and Execute modes), `Open`/`Close` from code |
+| RefreshView | — | ✅ Pull down at the top of the content (touch, pen or mouse) to refresh; content stays down with the spinner while refreshing |
+| SwipeView | — | ✅ Pointer/touch drag reveals Left/Right/Top/Bottom items (Reveal and Execute modes), `Open`/`Close` from code, `SwipeTransitionMode` Reveal and Drag (from the iOS/Android platform-specifics) |
 
 ### Layouts
 
@@ -1106,7 +1106,8 @@ All layouts work on both platforms: `VerticalStackLayout`, `HorizontalStackLayou
 | Tap | ✅ Select on the remote (the view becomes focusable) | ✅ |
 | Pan | — | ✅ |
 | Swipe | — | ✅ |
-| Pinch | — | — |
+| Pinch | — | ✅ Two touches, trackpad pinch, Ctrl + wheel |
+| Drag and drop | — | ✅ In-page drags (mouse, or a held touch), with a preview under the pointer; files and text dragged in from outside the page |
 | Pointer (Hover) | — | ✅ |
 
 ### Infrastructure
@@ -1433,15 +1434,19 @@ dotnet watch --project samples/SampleImpeller/SampleImpeller.MacOS
 
 ## Versions & releases
 
-The tvOS and web packages share one version, set by `NextVersion` in
+The web packages (`Platform.Maui.Web*`) have one version, set by `NextVersion` in
 [`Directory.Build.props`](Directory.Build.props). CI ([`.github/workflows/build.yml`](.github/workflows/build.yml))
 builds and tests every push and pull request:
 
 | Trigger | Packages | Published to |
 |---|---|---|
-| Tag `vX.Y.Z` or `vX.Y.Z-beta.N` | exactly `X.Y.Z` / `X.Y.Z-beta.N` | nuget.org, plus a GitHub Release with the packages and the web sample |
+| Tag `vX.Y.Z` or `vX.Y.Z-beta.N` | exactly `X.Y.Z` / `X.Y.Z-beta.N` of the web packages | nuget.org, plus a GitHub Release with the packages |
 | Branch pushes (including `main`), pull requests | `<NextVersion>-preview.<run number>` | build artifacts only |
 | Local builds | `<NextVersion>-dev` | `artifacts/nuget` |
+
+The tvOS packages (`Platform.Maui.TvOS`, `Platform.Maui.Essentials.TvOS`) have their own version, `TvOSNextVersion`:
+a tag `tvos-vX.Y.Z` (for example `tvos-v0.9.5-beta`) publishes exactly that version of the two and nothing else. Up to
+`v0.9.4-beta` they were released by the `v` tags together with web; a `vX.Y.Z` tag no longer publishes them.
 
 The Skia packages (`Platform.Maui.Skia*`) have their own version, `SkiaNextVersion`: a tag `skia-vX.Y.Z` (for example
 `skia-v0.1.0-beta.1`) publishes exactly that version of the Skia packages and nothing else, and a `vX.Y.Z` tag never
@@ -1450,12 +1455,12 @@ Impeller (`impeller-vX.Y.Z`) and drawn layer (`drawn-vX.Y.Z`) packages work the 
 
 The `Shiny.Maui.Controls.*` packages of this repo (the Shiny controls' web, drawn and tvOS backends, `controls.slnf`)
 share one version, `ControlsNextVersion`: a tag `controls-vX.Y.Z` (for example `controls-v1.0.0-beta.1`) publishes
-exactly that version of all ten and nothing else. Each depends on the newest released `v`, `skia-v` and `drawn-v`
-versions of the platform packages it uses, so release those first.
+exactly that version of all ten and nothing else. Each depends on the newest released `v`, `tvos-v`, `skia-v` and
+`drawn-v` versions of the platform packages it uses, so release those first.
 
 To release, push a tag, e.g. `git tag v0.4.0 && git push origin v0.4.0`. A tag with a suffix
 (`v0.4.0-beta.1`) is marked as a prerelease. After a release, bump `NextVersion` (here to `0.4.1` or
-`0.5.0`) so the next previews sort above it.
+`0.5.0`) so the next previews sort above it (`TvOSNextVersion` after a `tvos-v` tag, and so on).
 
 ## Key Technical Notes
 
@@ -1493,8 +1498,6 @@ the [handler tables](#handlers-implemented) above is also unsupported.
 ### Web
 
 **Not working yet**
-* **Gestures:** pull-to-refresh, `PinchGestureRecognizer` and drag and drop.
-  RefreshView shows its spinner only. SwipeView ignores `SwipeTransitionMode` (items always reveal).
 * **Not rendered:** ListView and TableView (obsolete; placeholders), BlazorWebView.
 * **Essentials from .NET MAUI's platform-neutral build:** `Permissions` and `FilePickerFileType`
   (and so `PickOptions`) throw on plain `net11.0`; pick files with an `<input accept>` string

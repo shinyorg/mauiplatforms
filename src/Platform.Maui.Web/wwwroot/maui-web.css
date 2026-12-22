@@ -229,6 +229,13 @@ html, body {
 .maui-swipe-items[data-side="right"] { clip-path: inset(0 0 0 calc(100% + var(--maui-swipe-offset))); }
 .maui-swipe-items[data-side="top"] { clip-path: inset(0 0 calc(100% - var(--maui-swipe-offset)) 0); }
 .maui-swipe-items[data-side="bottom"] { clip-path: inset(calc(100% + var(--maui-swipe-offset)) 0 0 0); }
+/* SwipeTransitionMode.Drag: the items slide in from the edge with the content instead of being uncovered in place.
+   The panel moves by the surface's offset less the items' extent, and stops once they are all in. */
+.maui-swipe-drag > .maui-swipe-items { clip-path: none; }
+.maui-swipe-drag > .maui-swipe-items[data-side="left"] { translate: calc(min(var(--maui-swipe-offset), var(--maui-swipe-extent)) - var(--maui-swipe-extent)) 0; }
+.maui-swipe-drag > .maui-swipe-items[data-side="right"] { translate: calc(max(var(--maui-swipe-offset), -1 * var(--maui-swipe-extent)) + var(--maui-swipe-extent)) 0; }
+.maui-swipe-drag > .maui-swipe-items[data-side="top"] { translate: 0 calc(min(var(--maui-swipe-offset), var(--maui-swipe-extent)) - var(--maui-swipe-extent)); }
+.maui-swipe-drag > .maui-swipe-items[data-side="bottom"] { translate: 0 calc(max(var(--maui-swipe-offset), -1 * var(--maui-swipe-extent)) + var(--maui-swipe-extent)); }
 .maui-swipe-item {
     position: absolute;
     left: 0;
@@ -382,6 +389,32 @@ html, body {
     animation: maui-spin 0.8s linear infinite;
 }
 .maui-activity-indicator:not(.running) { visibility: hidden; }
+
+/* RefreshView: the content follows the pull (--maui-pull) and eases back when it's let go or the refresh ends; the
+   indicator sits in the middle of the gap above the content, turning with the pull until the refresh spins it. */
+@property --maui-pull { syntax: '<length>'; inherits: true; initial-value: 0px; }
+.maui-refresh-view { transition: --maui-pull 0.24s ease-out; overscroll-behavior-y: contain; }
+.maui-refresh-view.maui-pulling { transition: none; }
+.maui-refresh-view > :not(.maui-refresh-indicator) { translate: 0 var(--maui-pull); }
+.maui-refresh-view > .maui-refresh-indicator {
+    position: absolute; z-index: 5; width: 36px; height: 36px; left: calc(50% - 18px);
+    top: calc(var(--maui-pull) / 2 - 18px);
+    border-radius: 50%; background: var(--maui-surface, #fff); box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+    clip-path: inset(-12px -12px calc(100% - var(--maui-pull) / 2 - 18px) -12px);
+}
+.maui-refresh-view > .maui-refresh-indicator > div { --maui-spinner-size: 22px; border-width: 2.5px; }
+.maui-refresh-view.maui-pull-open > .maui-refresh-indicator, .maui-refresh-view > .maui-refresh-indicator.running { visibility: visible; }
+.maui-refresh-view > .maui-refresh-indicator:not(.running) > div {
+    animation: none; transform: rotate(calc(var(--maui-pull-progress, 0) * 300deg)); opacity: calc(0.35 + var(--maui-pull-progress, 0) * 0.65);
+}
+@media (prefers-reduced-motion: reduce) { .maui-refresh-view { transition: none; } }
+
+/* An in-page drag's preview (DragGestureRecognizer): a translucent copy of the view under the pointer. */
+.maui-drag-preview {
+    position: fixed !important; z-index: 2147483646; pointer-events: none; opacity: 0.78;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.3); will-change: transform; transition: none !important;
+}
+html.maui-dragging, html.maui-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 @keyframes maui-spin { to { transform: rotate(360deg); } }
 
 /* Images & shapes */

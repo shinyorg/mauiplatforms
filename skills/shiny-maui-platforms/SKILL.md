@@ -164,7 +164,8 @@ Every family has its own version and its own git tag; only tags publish to nuget
 
 | Family | Packages | Tag | Latest tag at the time of writing |
 |---|---|---|---|
-| Web + tvOS | `Platform.Maui.Web*`, `Platform.Maui.TvOS`, `Platform.Maui.Essentials.TvOS`, `Platform.Maui.Web.Templates`, `Platform.Maui.Web.Sdk` | `vX.Y.Z` | `v0.9.4-beta` |
+| Web | `Platform.Maui.Web*` (with `Platform.Maui.Web.Essentials`, `.Maps`, `.SkiaSharp`, `.Templates`, `.Sdk`) | `vX.Y.Z` | `v0.9.4-beta` |
+| tvOS | `Platform.Maui.TvOS`, `Platform.Maui.Essentials.TvOS` | `tvos-vX.Y.Z` (released by `v` tags with web up to `v0.9.4-beta`) | `v0.9.4-beta` |
 | Skia | `Platform.Maui.Skia*` | `skia-vX.Y.Z` | `skia-v0.3.10-beta` |
 | Impeller | `Platform.Maui.Impeller*` | `impeller-vX.Y.Z` | `impeller-v0.3.10-beta` |
 | Maui.Graphics | `Platform.Maui.Graphics*` | `mg-vX.Y.Z` | `mg-v0.2.7-beta` |

@@ -6,8 +6,9 @@ using Microsoft.Maui.Platform.Web;
 namespace Microsoft.Maui.Platform.Web.Handlers;
 
 /// <summary>
-/// RefreshView: hosts its content and shows a spinner while IsRefreshing. Pull-to-refresh
-/// gestures are not implemented; set IsRefreshing (or invoke Command) from your own UI.
+/// RefreshView: pull down while the content is scrolled to its top (touch, pen or mouse) and let go past the
+/// threshold to refresh, which sets IsRefreshing and so runs the Command. The content follows the pull, and stays
+/// down while the view refreshes, with the spinner in the gap above it; it slides back up when IsRefreshing ends.
 /// </summary>
 public class RefreshViewHandler : ContentViewHandler
 {
@@ -22,23 +23,94 @@ public class RefreshViewHandler : ContentViewHandler
 	{
 	}
 
+	/// <summary>How far (in the pull's own units, after resistance) the content must come down to refresh.</summary>
+	public const double Threshold = 72;
+	const double MaxPull = 110;
+	/// <summary>How far the content stays down while it refreshes: the spinner sits in the gap above it.</summary>
+	const double RefreshingOffset = 64;
+	/// <summary>The pull moves the content by this fraction of the pointer's travel, as native pulls resist.</summary>
+	const double Resistance = 0.6;
+
 	WebElement _spinner = null!;
+	bool _pulling;
+	double _pull;
 
 	protected override WebElement CreatePlatformView()
 	{
 		var root = new WebElement("div", "maui-refresh-view maui-clip");
-		_spinner = new WebElement("div", "maui-activity-indicator");
+		_spinner = new WebElement("div", "maui-activity-indicator maui-refresh-indicator");
 		_spinner.Append(new WebElement("div"));
-		_spinner.SetStyle("left", "calc(50% - 16px)");
-		_spinner.SetStyle("top", "12px");
-		_spinner.SetStyle("z-index", "5");
-		_spinner.SetStyle("position", "absolute");
+		_spinner.SetAttribute("aria-hidden", "true");
 		root.Append(_spinner);
 		return root;
 	}
 
+	protected override void ConnectHandler(WebElement platformView)
+	{
+		base.ConnectHandler(platformView);
+		Track(platformView.OnPull(OnPull));
+	}
+
+	protected override void DisconnectHandler(WebElement platformView)
+	{
+		_pulling = false;
+		base.DisconnectHandler(platformView);
+	}
+
+	bool CanPull => VirtualView is IRefreshView { IsRefreshing: false, IsEnabled: true, IsRefreshEnabled: true };
+
+	// Pull kinds from maui-web.js listenPull: 0 may a pull start, 1 moved (dy), 2 released, 3 canceled.
+	bool OnPull(int kind, double dy)
+	{
+		switch (kind)
+		{
+			case 0:
+				return CanPull;
+			case 1:
+				_pulling = true;
+				_pull = Math.Min(MaxPull, dy * Resistance);
+				PlatformView.AddClass("maui-pulling");
+				SetOffset(_pull);
+				break;
+			case 2:
+			case 3:
+				EndPull(refresh: kind == 2 && _pull >= Threshold);
+				break;
+		}
+		return true;
+	}
+
+	void EndPull(bool refresh)
+	{
+		if (!_pulling)
+			return;
+		_pulling = false;
+		_pull = 0;
+		PlatformView.RemoveClass("maui-pulling");
+		if (refresh && VirtualView is IRefreshView view && CanPull)
+		{
+			// RefreshView runs its Command (and raises Refreshing) when IsRefreshing turns true.
+			view.IsRefreshing = true;
+			return;
+		}
+		SetOffset(0);
+	}
+
+	void SetOffset(double offset)
+	{
+		PlatformView.SetStyle("--maui-pull", WebCss.Px(offset));
+		PlatformView.SetStyle("--maui-pull-progress", Math.Min(1, offset / Threshold).ToString(System.Globalization.CultureInfo.InvariantCulture));
+		PlatformView.ToggleClass("maui-pull-open", offset > 0);
+	}
+
 	public static void MapIsRefreshing(RefreshViewHandler handler, IContentView view)
-		=> handler._spinner.ToggleClass("running", view is IRefreshView { IsRefreshing: true });
+	{
+		var refreshing = view is IRefreshView { IsRefreshing: true };
+		handler._spinner.ToggleClass("running", refreshing);
+		handler.PlatformView.SetAttribute("aria-busy", refreshing ? "true" : null);
+		if (!handler._pulling)
+			handler.SetOffset(refreshing ? RefreshingOffset : 0);
+	}
 
 	public static void MapRefreshColor(RefreshViewHandler handler, IContentView view)
 		=> handler._spinner.SetStyle("--maui-spinner", WebCss.PaintColor((view as IRefreshView)?.RefreshColor));

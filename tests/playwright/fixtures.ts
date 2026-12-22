@@ -133,7 +133,7 @@ export const galleryPages = [
   'Refresh & Swipe', 'Navigation', 'Modal Pages', 'Alerts & Dialogs', 'TabbedPage', 'FlyoutPage', 'Shell Navigation',
   'Menus & Shortcuts', 'Multiple Windows', 'HybridWebView', 'Error Handling', 'WebView', 'Maps', 'Device & App Info',
   'Battery & Network', 'Clipboard & Storage', 'Communication', 'Launch & Share', 'Location, Sensors & Speech',
-  'Theme', 'Accessibility',
+  'Themes', 'Theme', 'Accessibility',
 ];
 
 /** Every page in the flyout's Shiny Controls tab, in menu order. */

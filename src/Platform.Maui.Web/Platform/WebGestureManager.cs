@@ -66,11 +66,19 @@ internal sealed class WebGestureManager : IDisposable
 				case PointerGestureRecognizer pointer:
 					AttachPointer(pointer);
 					break;
+				case PinchGestureRecognizer pinch:
+					AttachPinch(pinch);
+					break;
+				case DragGestureRecognizer drag:
+					AttachDrag(drag);
+					break;
 			}
 			_attached[recognizer] = _subscriptions;
 		}
 
-		_element.SetStyle("touch-action", current.OfType<PanGestureRecognizer>().Any() ? "none" : null);
+		// A pan or pinch takes every touch on the view; the browser neither scrolls nor zooms under it.
+		_element.SetStyle("touch-action", current.Any(r => r is PanGestureRecognizer or PinchGestureRecognizer) ? "none" : null);
+		UpdateDropTarget(current.OfType<DropGestureRecognizer>().Any());
 		// Only clear a cursor this manager set, never one the view's handler or styles chose.
 		var tappable = current.OfType<TapGestureRecognizer>().Any();
 		if (tappable != _pointerCursor)
@@ -79,7 +87,7 @@ internal sealed class WebGestureManager : IDisposable
 
 		// A view you drag: a press held on it is the start of the drag, not the browser's long press, which on
 		// iOS selects the text around it and opens the Copy/Look Up menu. Like the cursor, only clear what we set.
-		var draggable = current.Any(r => r is PanGestureRecognizer or SwipeGestureRecognizer);
+		var draggable = current.Any(r => r is PanGestureRecognizer or SwipeGestureRecognizer or PinchGestureRecognizer or DragGestureRecognizer);
 		if (draggable != _noSelect)
 		{
 			var value = draggable ? "none" : null;
@@ -104,6 +112,7 @@ internal sealed class WebGestureManager : IDisposable
 		foreach (var subscriptions in _attached.Values)
 			Dispose(subscriptions);
 		_attached.Clear();
+		UpdateDropTarget(false);
 	}
 
 	void AttachTap(TapGestureRecognizer tap)
@@ -136,6 +145,9 @@ internal sealed class WebGestureManager : IDisposable
 			tap.Command.Execute(tap.CommandParameter);
 	}
 
+	// The pans in progress, by the gesture id they were started with: a pinch that starts cancels them.
+	readonly Dictionary<PanGestureRecognizer, int> _activePans = new();
+
 	void AttachPan(PanGestureRecognizer pan)
 	{
 		var controller = (IPanGestureController)pan;
@@ -149,15 +161,16 @@ internal sealed class WebGestureManager : IDisposable
 			{
 				case 1:
 					gestureId++;
+					_activePans[pan] = gestureId;
 					controller.SendPanStarted(_view, gestureId);
 					break;
-				case 2:
+				case 2 when _activePans.ContainsKey(pan):
 					controller.SendPan(_view, dx, dy, gestureId);
 					break;
-				case 3:
+				case 3 when _activePans.Remove(pan):
 					controller.SendPanCompleted(_view, gestureId);
 					break;
-				case 4:
+				case 4 when _activePans.Remove(pan):
 					controller.SendPanCanceled(_view, gestureId);
 					break;
 			}
@@ -183,6 +196,101 @@ internal sealed class WebGestureManager : IDisposable
 			if (swipe.Direction.HasFlag(direction))
 				swipe.SendSwiped(_view, direction);
 		}));
+	}
+
+	void AttachPinch(PinchGestureRecognizer pinch)
+	{
+		IPinchGestureController controller = pinch;
+		var pinching = false;
+		_subscriptions.Add(_element.OnPinch((kind, scale, x, y) =>
+		{
+			var origin = new Point(x, y);
+			switch (kind)
+			{
+				case 1 when _view.IsEnabled:
+					CancelPans();
+					pinching = true;
+					controller.SendPinchStarted(_view, origin);
+					break;
+				case 2 when pinching:
+					controller.SendPinch(_view, scale, origin);
+					break;
+				case 3 when pinching:
+					pinching = false;
+					controller.SendPinchEnded(_view);
+					break;
+				case 4 when pinching:
+					pinching = false;
+					controller.SendPinchCanceled(_view);
+					break;
+			}
+		}));
+	}
+
+	/// <summary>A pinch replaces the pans in progress on its view, as on the native platforms.</summary>
+	void CancelPans()
+	{
+		foreach (var (pan, id) in _activePans.ToList())
+			((IPanGestureController)pan).SendPanCanceled(_view, id);
+		_activePans.Clear();
+	}
+
+	void AttachDrag(DragGestureRecognizer drag)
+	{
+		WebDragSession? session = null;
+		_subscriptions.Add(_element.OnDrag(PanSlop, (kind, x, y) =>
+		{
+			var client = new Point(x, y);
+			switch (kind)
+			{
+				case 1:
+					session = WebDragSession.Start(_view, drag, client);
+					return session is not null;
+				case 2:
+					session?.Move(client);
+					break;
+				case 3:
+					session?.Complete(client);
+					session = null;
+					break;
+				case 4:
+					session?.Cancel();
+					session = null;
+					break;
+			}
+			return true;
+		}));
+		_subscriptions.Add(new Disposer(() =>
+		{
+			session?.Cancel();
+			session = null;
+		}));
+	}
+
+	int _dropTargetId;
+	IDisposable? _externalDrop;
+
+	/// <summary>Makes the view a drop target, for in-page drags and for data dragged in from outside the page.</summary>
+	void UpdateDropTarget(bool target)
+	{
+		if (target == (_dropTargetId != 0))
+			return;
+		if (target)
+		{
+			_dropTargetId = WebDropTargets.Register(_view, _element);
+			var external = new WebExternalDrop(_view);
+			_externalDrop = _element.OnExternalDrop(external.OnEvent);
+			return;
+		}
+		WebDropTargets.Unregister(_dropTargetId, _element);
+		_dropTargetId = 0;
+		_externalDrop?.Dispose();
+		_externalDrop = null;
+	}
+
+	sealed class Disposer(Action action) : IDisposable
+	{
+		public void Dispose() => action();
 	}
 
 	void AttachPointer(PointerGestureRecognizer pointer)
