@@ -11,7 +11,7 @@ namespace Microsoft.Maui.Platform.MauiGraphics.Linux;
 /// A Microsoft.Maui.Graphics <see cref="ICanvas"/> over a Cairo context (GTK 4's drawing areas draw with Cairo):
 /// paths, fills and strokes, linear and radial gradients, clips, transforms, alpha and blend modes. Maui.Graphics ships
 /// no Linux canvas; this is it. Cairo has no shadows: a shadow is drawn as an unblurred, half-transparent copy of the
-/// shape under it. Text goes through the backend's glyph runs (HarfBuzz outlines), not <see cref="DrawString(string, float, float, HorizontalAlignment)"/>.
+/// shape under it. Text goes through the backend's glyph runs (hinted FreeType glyphs, <see cref="CairoGlyphRuns"/>), not <see cref="DrawString(string, float, float, HorizontalAlignment)"/>.
 /// </summary>
 public sealed class CairoCanvas : ICanvas
 {
@@ -279,6 +279,13 @@ public sealed class CairoCanvas : ICanvas
 	public SizeF GetStringSize(string value, IFont font, float fontSize, HorizontalAlignment horizontalAlignment, VerticalAlignment verticalAlignment)
 		=> GetStringSize(value, font, fontSize);
 
+	/// <summary>A glyph run, hinted, with FreeType through cairo-ft (<see cref="CairoGlyphRuns"/>); false to fill its outlines instead.</summary>
+	internal bool DrawGlyphRun(in MgGlyphRunDraw run)
+	{
+		Context.Operator = _state.Operator;
+		return CairoGlyphRuns.Draw(Context, run, _state.Alpha, _state.ShadowOffset, _state.ShadowColor);
+	}
+
 	// ── Helpers ────────────────────────────────────────────────────────────
 
 	void FillShape(Action shape, bool evenOdd)
@@ -488,13 +495,14 @@ public sealed class CairoImage : Microsoft.Maui.Graphics.IImage
 
 /// <summary>
 /// What Cairo does beyond <see cref="ICanvas"/>: transparency layers (push_group / pop_group, painted with their alpha
-/// and operator) and images. Glyphs fall back to their outlines.
+/// and operator), images, and glyph runs drawn hinted by FreeType (<see cref="CairoGlyphRuns"/>; their outlines where
+/// it can't).
 /// </summary>
 public sealed class LinuxCanvas : IMgPlatformCanvas
 {
 	readonly Stack<(float Opacity, Operator Operator)> _layers = new();
 
-	public bool DrawGlyphs(ICanvas canvas, in MgGlyphRunDraw run) => false;
+	public bool DrawGlyphs(ICanvas canvas, in MgGlyphRunDraw run) => canvas is CairoCanvas cairo && cairo.DrawGlyphRun(run);
 
 	public bool BeginLayer(ICanvas canvas, RenderRect? bounds, float opacity, RenderBlendMode blendMode, RenderDropShadowFilter? shadow)
 	{
