@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+        <!-- Tests of the Maui.Graphics backend's platform-agnostic core, run on the host without a GPU or a platform
+             canvas: MAUI hosted headless, the scene laid out, text shaped and laid out, paths built and recorded into
+             MgCanvas. HarfBuzz (text) brings its desktop natives with HarfBuzzSharp.NativeAssets.*. Not in graphics.slnf:
+             that list is the mg-release job's, and everything built there is packed and published. -->
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.9.0" />
+        <PackageReference Include="xunit" Version="2.9.3" />
+        <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\Platform.Maui.Graphics\Platform.Maui.Graphics.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- The test font: the core has no system fonts without a host, so the tests register it as the fallback. -->
+        <None Include="..\..\src\Platform.Maui.Graphics.Web\wwwroot\fonts\OpenSans-Regular.ttf" Link="Fonts\OpenSans-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Xunit" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for the drawn backends, enforced at build time. -->
+    <Import Project="../../src/Platform.Maui.Skia/build/NoReflection.props" />
+
+</Project>

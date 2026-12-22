@@ -68,7 +68,9 @@ public sealed unsafe class AppleFontProvider : IMgFontProvider
 		// The typeface's bytes live as long as the app: CoreText reads them in place, not a copy.
 		using var data = BytesNoCopy(typeface.Data);
 		using var provider = new CoreGraphics.CGDataProvider(data);
-		using var cgFont = CoreGraphics.CGFont.CreateFromProvider(provider);
+		// A face CoreGraphics can't read from its bytes (PingFang's, copied out of its collection) is the system's font
+		// of the same name.
+		using var cgFont = CoreGraphics.CGFont.CreateFromProvider(provider) ?? AppleSystemFonts.CreateCGFont(typeface);
 		if (cgFont is null)
 			return null;
 		using var font = new CTFont(cgFont, size, null!);
@@ -173,6 +175,8 @@ public sealed unsafe class AppleFontProvider : IMgFontProvider
 		}
 		if (result is not null && variations.Count > 0)
 			result = result.Clone(variations);
+		if (result is not null && postScript.Length > 0)
+			AppleSystemFonts.Remember(result, postScript);
 		_files[key] = result;
 		return result;
 	}
@@ -237,4 +241,22 @@ public sealed unsafe class AppleFontProvider : IMgFontProvider
 		fixed (byte* pointer = bytes)
 			return NSData.FromBytesNoCopy((nint)pointer, (nuint)bytes.Length, false);
 	}
+}
+
+/// <summary>
+/// The PostScript names of the system fonts <see cref="AppleFontProvider"/> loaded, so a face CoreGraphics can't read
+/// from the bytes HarfBuzz shapes (a face copied out of a collection: PingFang, the Chinese and Japanese UI font) is
+/// drawn with the system's own font of that name: the same face, so the same glyph IDs.
+/// </summary>
+static class AppleSystemFonts
+{
+	static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Typeface, string> Names = new();
+
+	public static void Remember(Typeface typeface, string postScriptName) => Names.AddOrUpdate(typeface, postScriptName);
+
+	public static string? NameOf(Typeface typeface) => Names.TryGetValue(typeface, out var name) ? name : null;
+
+	/// <summary>The system's CoreGraphics font named as the typeface's face, or null for a font that isn't the system's.</summary>
+	public static CoreGraphics.CGFont? CreateCGFont(Typeface typeface)
+		=> NameOf(typeface) is { } name ? CoreGraphics.CGFont.CreateWithFontName(name) : null;
 }

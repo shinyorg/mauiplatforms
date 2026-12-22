@@ -33,13 +33,14 @@ publishes them. The Shiny bridges (`Shiny.Maui.Controls.*Graphics*`), the sample
 |---|---|
 | `src/Platform.Maui.Graphics` | The core. `Rendering/MgCanvas` records a frame into a managed display list (`RenderPicture`). `Rendering/MgCanvasPlayer` replays it onto any `ICanvas`. `IMgPlatformCanvas` (in `MgResources.cs`) is the hook for what `ICanvas` lacks: glyph runs, layers, bitmaps, shadow space, local transforms. `Text/GlyphOutlines` reads outlines through HarfBuzz's draw API, the glyph fallback everywhere. |
 | `src/Platform.Maui.Graphics.Web` (+ `.Essentials`) | The browser host: `WebCanvas2D`, `WebPlatformCanvas` (glyph runs as cached Path2Ds, layers as offscreen canvases), the browser image codec (createImageBitmap), and an offscreen rasterizer for snapshots. |
-| `src/Platform.Maui.Graphics.Apple`, `.MacOS` (+ `.Essentials`), `.iOS` | `AppleCanvas`: CoreText glyph runs from the shaped glyphs at their variation coordinates, transparency layers, CGImages and the CGBitmapContext rasterizer. |
+| `src/Platform.Maui.Graphics.Apple`, `.MacOS` (+ `.Essentials`), `.iOS` | `AppleCanvas`: CoreText glyph runs from the shaped glyphs at their variation coordinates, transparency layers, CGImages and the CGBitmapContext rasterizer. `AppleFontProvider` (CoreText's fonts and fallback) remembers each system face's PostScript name, so a face CoreGraphics can't read from its bytes (PingFang) is drawn with the system font of that name. |
 | `src/Platform.Maui.Graphics.Android` | `AndroidCanvas`: `Canvas.drawGlyphs` (Android 12+, colour emoji included), `saveLayer`, hardware bitmaps for images (GPU memory, not the Java heap), mutable bitmaps for video, and a Picture-based rasterizer. Also `AndroidFontProvider` (the system's fonts.xml), `AndroidImageCodec`, and video through an ImageReader. |
-| `src/Platform.Maui.Graphics.Linux` (+ `.Essentials`) | `CairoCanvas`, `LinuxCanvas` (Cairo groups for layers), `LinuxFontProvider` (fontconfig), `LinuxImageCodec` (GdkPixbuf), and `LinuxGlyphRasterizer` (colour emoji through Pango). |
-| `src/Platform.Maui.Graphics.Windows` (+ `.Essentials`) | `GdiCanvas`, `GdiRenderer` (a retained bitmap, so frames repaint only their damage), `WindowsFontProvider` (the registry's font list), and `WindowsImageCodec` (GDI+). |
+| `src/Platform.Maui.Graphics.Linux` (+ `.Essentials`) | `CairoCanvas`, `LinuxCanvas` (Cairo groups for layers), `CairoGlyphRuns` (hinted glyph runs: FreeType faces through cairo-ft), `LinuxFontProvider` (fontconfig), `LinuxImageCodec` (GdkPixbuf), and `LinuxGlyphRasterizer` (colour emoji through Pango). |
+| `src/Platform.Maui.Graphics.Windows` (+ `.Essentials`) | `GdiCanvas`, `GdiRenderer` (a retained bitmap, so frames repaint only their damage), `DirectWriteGlyphRuns` (hinted glyph runs rasterized by DirectWrite), `WindowsFontProvider` (the registry's font list), and `WindowsImageCodec` (GDI+). |
 | `src/Platform.Maui.Graphics.Maps` | MAUI's Map drawn from OpenStreetMap tiles. |
 | Shiny controls | Not in this backend: they come from `Shiny.Maui.Controls.Drawn` (`UseDrawnGraphics().UseShinyControlsDrawn()`, browser file drop included), `Shiny.Maui.Controls.Camera.Drawn` and `Shiny.Maui.Controls.MediaElement.Drawn`, written once for every drawn backend (see [../drawn/readme.md](../drawn/readme.md)). |
 | `graphics.slnf` | The released packages (what an `mg-v` tag packs). Build a sample head by its project. |
+| `tests/Platform.Maui.Graphics.Tests` | Headless tests of the core (no GPU, no platform canvas): layout and safe areas, text (shaping, bidi, line breaking, editing, platform metrics) copied from the Skia tests, and paths (SVG data, hit testing, measuring, dashes, boolean operations, what `MgCanvas` records). The build job runs them; they're in neither `build.slnf` nor `graphics.slnf`, whose builds are packed. |
 | `samples/SampleGraphics` | The full gallery: 149 pages over the MAUI, Shiny Controls and Shiny Shell tabs, with heads for every platform. It leaves out the SkiaSharp-drawn Shiny controls (Office, FloorPlan) and the web view pages. |
 
 Type names use the `Mg` prefix (`MgRoot`, `MgView`...). The namespace is `Microsoft.Maui.Platform.MauiGraphics`,
@@ -88,8 +89,12 @@ The player sends shapes, paths, solid colours, linear and radial gradients, stro
 and drop shadows through `ICanvas`. Through `IMgPlatformCanvas` it asks the platform for:
 - **Glyph runs.** `ICanvas` only draws strings, and the text is shaped by HarfBuzz. CoreText (Apple) and
   `Canvas.drawGlyphs` (Android 12+) draw the glyph ids from a font made from the same bytes, at the same variations.
-  The web caches each glyph's outline as a Path2D. Linux and Windows fill HarfBuzz outlines. Colour emoji that no
-  outline can draw are rasterized by the platform's text stack (CoreText, the browser, Pango) and drawn as images.
+  The web caches each glyph's outline as a Path2D. Linux draws them hinted with `cairo_show_glyphs` on a FreeType face
+  (slight hinting, grayscale antialiasing, the instance's variations through cairo's font options), and Windows
+  composites DirectWrite's grid-fitted grayscale coverage of the run (`IDWriteGlyphRunAnalysis` under the canvas
+  transform, on an in-memory face at the instance's axis values; `MG_DIRECTWRITE=0` turns it off). Where a platform
+  can't draw a run, the player fills HarfBuzz's outlines. Colour emoji that no outline can draw are rasterized by the
+  platform's text stack (CoreText, the browser, Pango) and drawn as images.
 - **Layers** (group opacity, a view's `Shadow`): transparency layers (CoreGraphics), `saveLayer` (Android), offscreen
   canvases (web), Cairo groups (Linux). GDI+ has none, so the opacity and shadow apply to each draw.
 - **Bitmaps**, made on first draw and kept on the `RenderImage`. A video source reuses one image and updates its
@@ -115,9 +120,19 @@ become radial, and gradient strokes use one colour. Cairo and GDI+ shadows are u
 | Linux | Ubuntu 24.04 in Docker (GTK 4, Xvfb) | 149-page tour, no backend errors |
 | Windows | builds only | can't run on macOS: never run, like the Skia Windows host |
 
+Since then (2026-12-22):
+- Linux text is hinted (FreeType through cairo-ft): the 152-page tour passes with no backend errors in Ubuntu 24.04
+  under Xvfb, and the Text shaping page lays out identically to the outline fill, with stems and baselines on the
+  pixel grid.
+- Windows text goes through DirectWrite: cross-built only, not yet run on Windows (`MG_DIRECTWRITE=0` falls back to
+  the outlines).
+- PingFang (Chinese and Japanese on Apple): CoreGraphics can't read the face copied out of the system's `.ttc`, so
+  `AppleCanvas` draws it with the system font of the same PostScript name (the same face, so the same glyph IDs).
+  Before this, the outline fallback left it out altogether in a headless CoreGraphics render.
+- `tests/Platform.Maui.Graphics.Tests`: 89 tests. Porting the Skia safe-area tests found a gap: a scroll view's
+  Default edges along the axis it doesn't scroll now come out as None, as on Skia.
+
 Notes:
-- PingFang (CJK on Apple): CoreGraphics can't read the face extracted from the system `.ttc`, so it is drawn from
-  outlines.
 - The AOT web build's `dotnet.native.wasm` is 57 MB uncompressed (10.6 MB as Brotli). Serve the precompressed `.br`
   files, or publish without AOT (26 MB in all) when the server can't.
 - Android frames are whole: `lockHardwareCanvas` keeps no buffer. Windows and web repaint only the damage.
@@ -125,9 +140,8 @@ Notes:
 ## Next
 
 1. Run the Windows host on Windows.
-2. Make PingFang's CTFont from the system font (by name) instead of the extracted face.
 3. Partial repaints on Apple (setNeedsDisplayInRect with the damage) and Android (a retained bitmap).
-4. Native glyph runs on Linux (cairo_show_glyphs with a FreeType face) and Windows (DirectWrite), for hinted text.
+4. Run DirectWrite text on Windows, and cache its coverage per run if GDI+ compositing shows up in frame times.
 5. Third-party MAUI libraries: shared integration plan with Skia and Impeller in [../plans/third-party-libraries.md](../plans/third-party-libraries.md).
 
 ## Compilation symbols

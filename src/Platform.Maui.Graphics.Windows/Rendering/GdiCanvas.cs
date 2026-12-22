@@ -23,7 +23,7 @@ namespace Microsoft.Maui.Platform.MauiGraphics.Windows.Rendering;
 /// paths, fills and strokes, linear and radial gradients, clips, transforms and alpha. Maui.Graphics' own Windows canvas
 /// (Win2D) needs the Windows App SDK, which this plain Win32 host doesn't use. GDI+ has no blend modes beyond copy and
 /// source-over, and no shadows: a shadow is an unblurred, half-transparent copy of the shape under it. Text goes through
-/// the backend's glyph runs (outlines), not <see cref="DrawString(string, float, float, HorizontalAlignment)"/>.
+/// the backend's glyph runs (hinted by DirectWrite, <see cref="DirectWriteGlyphRuns"/>), not <see cref="DrawString(string, float, float, HorizontalAlignment)"/>.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class GdiCanvas : ICanvas
@@ -297,6 +297,10 @@ public sealed class GdiCanvas : ICanvas
 
 	static int Clamp(float v) => Math.Clamp((int)MathF.Round(v * 255), 0, 255);
 
+	/// <summary>A glyph run rasterized by DirectWrite (<see cref="DirectWriteGlyphRuns"/>); false to fill its outlines instead.</summary>
+	internal bool DrawGlyphRun(in MgGlyphRunDraw run)
+		=> DirectWriteGlyphRuns.Draw(Graphics, run, _state.Alpha, _state.Copy, _state.ShadowOffset, _state.ShadowColor);
+
 	void Fill(GraphicsPath shape)
 	{
 		Graphics.CompositingMode = _state.Copy ? CompositingMode.SourceCopy : CompositingMode.SourceOver;
@@ -540,11 +544,14 @@ public sealed class GdiImage : Microsoft.Maui.Graphics.IImage
 	}
 }
 
-/// <summary>What the GDI+ canvas does beyond <see cref="ICanvas"/>: images. Glyphs and layers fall back to the player's own.</summary>
+/// <summary>
+/// What the GDI+ canvas does beyond <see cref="ICanvas"/>: images, and glyph runs rasterized hinted by DirectWrite
+/// (<see cref="DirectWriteGlyphRuns"/>; their outlines where it can't). Layers fall back to the player's own.
+/// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsCanvas : IMgPlatformCanvas
 {
-	public bool DrawGlyphs(ICanvas canvas, in MgGlyphRunDraw run) => false;
+	public bool DrawGlyphs(ICanvas canvas, in MgGlyphRunDraw run) => canvas is GdiCanvas gdi && gdi.DrawGlyphRun(run);
 
 	public bool BeginLayer(ICanvas canvas, RenderRect? bounds, float opacity, RenderBlendMode blendMode, RenderDropShadowFilter? shadow) => false;
 

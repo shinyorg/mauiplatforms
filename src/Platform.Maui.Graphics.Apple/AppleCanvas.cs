@@ -75,6 +75,9 @@ public sealed class AppleCanvas : IMgPlatformCanvas
 				using var provider = new CGDataProvider(bytes);
 				cache.Font = CGFont.CreateFromProvider(provider);
 			}
+			// CoreGraphics can't read a face copied out of a system collection (PingFang): the system's font of the same
+			// name is that face, so its glyph IDs are the ones HarfBuzz shaped.
+			cache.Font ??= AppleSystemFonts.CreateCGFont(typeface);
 			if (cache.Font is null)
 				Console.Error.WriteLine($"[maui-graphics] CoreGraphics can't read the font '{typeface.FamilyName}': its glyphs are drawn as outlines.");
 			cache.Descriptor = VariationDescriptor(typeface);
