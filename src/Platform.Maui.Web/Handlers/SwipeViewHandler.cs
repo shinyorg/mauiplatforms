@@ -180,16 +180,7 @@ public class SwipeViewHandler : WebElementHandler<ISwipeView, WebElement>
 		=> handler.PlatformView.ToggleClass("maui-swipe-drag", TransitionMode(view) == SwipeTransitionMode.Drag);
 
 	/// <summary>The view's transition mode: its own when it isn't the default, else an iOS or Android platform-specific.</summary>
-	public static SwipeTransitionMode TransitionMode(ISwipeView view)
-	{
-		if (view.SwipeTransitionMode != SwipeTransitionMode.Reveal || view is not Microsoft.Maui.Controls.BindableObject bindable)
-			return view.SwipeTransitionMode;
-		if (bindable.IsSet(Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific.SwipeView.SwipeTransitionModeProperty))
-			return Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific.SwipeView.GetSwipeTransitionMode(bindable);
-		if (bindable.IsSet(Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific.SwipeView.SwipeTransitionModeProperty))
-			return Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific.SwipeView.GetSwipeTransitionMode(bindable);
-		return SwipeTransitionMode.Reveal;
-	}
+	public static SwipeTransitionMode TransitionMode(ISwipeView view) => Microsoft.Maui.Platform.Swipe.SwipeTransitions.Resolve(view);
 
 	public static void MapIsOpen(SwipeViewHandler handler, ISwipeView view)
 	{

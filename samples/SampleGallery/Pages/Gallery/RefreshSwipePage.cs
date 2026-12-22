@@ -284,7 +284,7 @@ public class RefreshSwipePage : ContentPage
 	}
 
 	// SwipeTransitionMode.Drag: the items slide in with the content instead of being uncovered in place. MAUI reads it
-	// from a platform-specific; the web backend honors the iOS one (the drawn backends always reveal).
+	// from a platform-specific; the web and drawn backends honor the iOS one (then the Android one) everywhere.
 	static View BuildDragTransitionDemo()
 	{
 		var row = new SwipeView

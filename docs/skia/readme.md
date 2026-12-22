@@ -96,7 +96,7 @@ Caching across deploys: static hosts let browsers keep a script under the same U
   several windows: real windows on macOS, framed windows inside the page on the web), every page type (ContentPage,
   NavigationPage, TabbedPage, FlyoutPage, Shell with flyout, tabs, badges and query navigation), every Layout,
   Border/Frame, ScrollView, CollectionView (virtualized; linear and grid, grouping, selection, headers/footers,
-  RemainingItemsThreshold), CarouselView and IndicatorView, RefreshView, SwipeView, Label (spans), Button,
+  RemainingItemsThreshold), CarouselView and IndicatorView, RefreshView, SwipeView (Reveal and Drag transitions, from the iOS/Android platform-specifics), Label (spans), Button,
   ImageButton, Entry/Editor/SearchBar (IME, clipboard, undo), Picker/DatePicker/TimePicker (drawn popups), CheckBox,
   RadioButton, Switch, Slider, Stepper, ProgressBar, ActivityIndicator, Image (file, URI, stream, font glyph, SVG),
   BoxView and all Shapes, GraphicsView, WebView and HybridWebView (iframes over the canvas on the web), context menus
