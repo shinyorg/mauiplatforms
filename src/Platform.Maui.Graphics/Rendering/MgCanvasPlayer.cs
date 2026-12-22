@@ -44,6 +44,13 @@ public sealed class MgCanvasPlayer
 		_platform = platform;
 	}
 
+	/// <summary>
+	/// Where drawing can show, in the space the picture is played in (a tile of the window, clipped to it): recorded
+	/// pictures (cached subtrees) that fall entirely outside it are skipped instead of played into the clip. Null plays
+	/// everything.
+	/// </summary>
+	public RenderRect? Cull { get; init; }
+
 	/// <summary>Draws the picture in the canvas' current transform and clip; the canvas state is as it was afterwards.</summary>
 	public void Play(RenderPicture picture)
 	{
@@ -383,6 +390,14 @@ public sealed class MgCanvasPlayer
 
 	void DrawPicture(RenderPicture picture)
 	{
+		// A picture's cull rect holds all it paints (its subtree and shadows, see MgView.RecordingBounds), as damage
+		// tracking relies on: a pixel to spare for antialiasing.
+		if (Cull is { } cull && !picture.CullRect.IsEmpty)
+		{
+			var bounds = _matrix.MapRect(picture.CullRect);
+			if (bounds.Right + 1 < cull.Left || bounds.Left - 1 > cull.Right || bounds.Bottom + 1 < cull.Top || bounds.Top - 1 > cull.Bottom)
+				return;
+		}
 		// A platform recording draws the same only where nothing of the player's state reaches into it.
 		if (_platform is not null && _alpha >= 1 && !_shadowed && IsScaleTranslate(_matrix) && _platform.DrawPicture(_canvas, picture, _matrix))
 			return;

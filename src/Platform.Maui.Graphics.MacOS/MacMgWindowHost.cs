@@ -4,6 +4,8 @@ using Foundation;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Graphics.Platform;
 using ObjCRuntime;
+using CoreAnimation;
+using Microsoft.Maui.Platform.MauiGraphics.Apple;
 using Microsoft.Maui.Platform.MauiGraphics.Apple.Media;
 using Microsoft.Maui.Platform.MauiGraphics.Media;
 
@@ -37,7 +39,10 @@ public sealed class MacMgWindowHost : IMgWindowHost, IMgPositionedWindowHost, IM
 		_delegate = new WindowDelegate(this);
 		_window.Delegate = _delegate;
 		_window.Center();
-		_window.MakeKeyAndOrderFront(null);
+		if (MacDebug.NoActivate)
+			_window.OrderBack(null);
+		else
+			_window.MakeKeyAndOrderFront(null);
 		_window.MakeFirstResponder(_view);
 	}
 
@@ -46,6 +51,7 @@ public sealed class MacMgWindowHost : IMgWindowHost, IMgPositionedWindowHost, IM
 	public void Attach(MgRoot root)
 	{
 		_root = root;
+		root.DamageGrid = _view.DamageGrid;
 		_view.Accessibility?.Dispose();
 		_view.Accessibility = new MacAccessibility(_view, root);
 	}
@@ -153,7 +159,7 @@ public sealed class MacMgWindowHost : IMgWindowHost, IMgPositionedWindowHost, IM
 
 		public override void DidChangeBackingProperties(NSNotification notification)
 		{
-			host._view.NeedsDisplay = true;
+			host._view.BackingChanged();
 			host._root?.OnHostResized();
 		}
 
@@ -208,16 +214,16 @@ sealed class MacClipboard : IMgClipboard
 }
 
 /// <summary>
-/// The view a window's scene is drawn into (Microsoft.Maui.Graphics' CoreGraphics canvas, in drawRect), and where
-/// AppKit's mouse, keyboard and input method events enter the scene. It draws on demand:
-/// <see cref="MacMgWindowHost.RequestFrame"/> marks it as needing display.
+/// The view a window's scene is drawn into (Microsoft.Maui.Graphics' CoreGraphics canvas, in its tile views' drawRect),
+/// and where AppKit's mouse, keyboard and input method events enter the scene. It draws on demand:
+/// <see cref="MacMgWindowHost.RequestFrame"/> renders a frame at the next display refresh.
 /// </summary>
 sealed class MgCanvasView : NSView, INSTextInputClient
 {
 	readonly MacMgWindowHost _host;
 	// Tells video sources which view draws them (frame pacing, picture-in-picture).
 	readonly Apple.Media.AppleMetalFrame _gpuFrame;
-	readonly PlatformCanvas _canvas;
+	readonly AppleTiles _tiles;
 	NSTrackingArea? _tracking;
 	NSCursor _cursor = NSCursor.ArrowCursor;
 
@@ -225,8 +231,14 @@ sealed class MgCanvasView : NSView, INSTextInputClient
 	{
 		_host = host;
 		_gpuFrame = new Apple.Media.AppleMetalFrame(this);
-		var colorSpace = CGColorSpace.CreateSrgb();
-		_canvas = new PlatformCanvas(() => colorSpace);
+		_tiles = new AppleTiles(this, Record)
+		{
+			FrameDrawn = ms =>
+			{
+				if (_host.Root is { } root)
+					MgFrameStats.RecordHostFrame(root, ms);
+			},
+		};
 		WantsLayer = true;
 		LayerContentsRedrawPolicy = NSViewLayerContentsRedrawPolicy.OnSetNeedsDisplay;
 	}
@@ -256,8 +268,8 @@ sealed class MgCanvasView : NSView, INSTextInputClient
 	public override NSObject GetAccessibilityHitTest(CGPoint point)
 	{
 		var native = base.GetAccessibilityHitTest(point);
-		// A native view placed over the canvas (a web view) wins where it is.
-		if (native is not null && native != this)
+		// A native view placed over the canvas (a web view) wins where it is; the tiles under it are the canvas.
+		if (native is not null && native != this && !AppleTiles.IsTile(native as NSView))
 			return native;
 		return Accessibility?.HitTest(point) ?? this;
 	}
@@ -269,72 +281,89 @@ sealed class MgCanvasView : NSView, INSTextInputClient
 	public override void SetFrameSize(CGSize newSize)
 	{
 		base.SetFrameSize(newSize);
+		LayoutTiles();
 		_host.Root?.InvalidateVisual();
 	}
 
-	bool _drawing;
+	public override void ViewDidMoveToWindow()
+	{
+		base.ViewDidMoveToWindow();
+		LayoutTiles();
+	}
+
+	/// <summary>The window moved to a screen of another scale: the tiles draw a whole frame at the new one.</summary>
+	internal void BackingChanged()
+	{
+		LayoutTiles();
+		_host.Root?.InvalidateVisual();
+	}
+
+	void LayoutTiles()
+	{
+		_tiles.Layout(Bounds.Size, Window?.BackingScaleFactor ?? 2);
+		_host.Root?.DamageGrid = _tiles.GridPixels;
+	}
+
+	/// <summary>The tile grid the scene snaps its damage to.</summary>
+	internal int DamageGrid => _tiles.GridPixels;
+
+	CADisplayLink? _frameLink;
 
 	/// <summary>
-	/// Marks the view for display. A request made while drawing (the scene asking for its next animation frame) is
-	/// posted for after the draw: AppKit clears needsDisplay when drawRect returns.
+	/// Renders a frame at the next refresh of the window's display (a paused display link of this view), into tile views
+	/// that redraw only where the frame changed (see <see cref="AppleTiles"/>).
 	/// </summary>
 	internal void RequestDisplay()
 	{
-		if (!_drawing)
+		if (_frameLink is null)
 		{
-			NeedsDisplay = true;
-			return;
+			_frameLink = GetDisplayLink(this, new ObjCRuntime.Selector("mgFrame:"));
+			_frameLink.AddToRunLoop(NSRunLoop.Main, NSRunLoopMode.Common);
 		}
-		CoreFoundation.DispatchQueue.MainQueue.DispatchAsync(() => NeedsDisplay = true);
+		_frameLink.Paused = false;
 	}
 
-	public override void DrawRect(CGRect dirtyRect)
+	[Export("mgFrame:")]
+	void OnFrameLink(CADisplayLink link)
 	{
-		_drawing = true;
-		try
-		{
-			Draw();
-		}
-		finally
-		{
-			_drawing = false;
-		}
+		// Tiles still waiting to draw the last frame: one frame at a time, so its damage isn't lost.
+		if (_tiles.IsBusy)
+			return;
+		link.Paused = true;
+		_tiles.Present();
 	}
 
-	void Draw()
+	/// <summary>The scene's next frame, recorded in the window's pixels, and what it repainted.</summary>
+	(RenderPicture, MgFrameDamage) Record(bool preserved)
 	{
-		if (_host.Root is not { } root || NSGraphicsContext.CurrentContext?.CGContext is not { } context)
-			return;
-		var scale = (float)(Window?.BackingScaleFactor ?? 2);
-		var width = (float)Bounds.Width * scale;
-		var height = (float)Bounds.Height * scale;
-		if (width <= 0 || height <= 0)
-			return;
-		var started = System.Diagnostics.Stopwatch.GetTimestamp();
-		try
+		var scale = Window?.BackingScaleFactor ?? 2;
+		var width = (float)Math.Max(1, Bounds.Width * scale);
+		var height = (float)Math.Max(1, Bounds.Height * scale);
+		using var canvas = new MgCanvas(RenderRect.Create(width, height));
+		var damage = default(MgFrameDamage);
+		if (_host.Root is { } root && Bounds.Width > 0 && Bounds.Height > 0)
 		{
-			// The scene records the whole window in pixels, then Maui.Graphics' canvas draws it into the view's
-			// context (which is in points: scaled back down).
-			using var canvas = new MgCanvas(RenderRect.Create(width, height));
-			using (MgGpuFrame.Enter(_gpuFrame))
-				root.RenderFrame(canvas);
-			var picture = canvas.EndRecording();
-			context.SaveState();
-			context.ScaleCTM(1 / scale, 1 / scale);
-			_canvas.Context = context;
-			_canvas.DisplayScale = scale;
-			new MgCanvasPlayer(_canvas, MgGraphics.Platform).Play(picture);
-			context.RestoreState();
+			try
+			{
+				using (MgGpuFrame.Enter(_gpuFrame))
+					damage = root.RenderFrameRetained(canvas, preserved);
+			}
+			catch (Exception ex)
+			{
+				MgDiagnostics.ReportUnhandled("frame", ex);
+			}
 		}
-		catch (Exception ex)
+		return (canvas.EndRecording(), damage);
+	}
+
+	protected override void Dispose(bool disposing)
+	{
+		if (disposing)
 		{
-			MgDiagnostics.ReportUnhandled("frame", ex);
+			_frameLink?.Invalidate();
+			_frameLink = null;
 		}
-		finally
-		{
-			_canvas.Context = null;
-		}
-		MgFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+		base.Dispose(disposing);
 	}
 
 	// ── Mouse ───────────────────────────────────────────────────────────────

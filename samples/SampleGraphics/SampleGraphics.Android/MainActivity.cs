@@ -20,10 +20,16 @@ public class MainActivity : MgActivity
 {
 	static readonly string[] HookNames = ["MG_SNAPSHOT", "MG_PAGE", "MG_TOUR", "MG_START_PAGE", "MG_A11Y_DUMP", "MG_AUTH"];
 
+	// The renderer's debug switches (see MgRenderDebug and MgFrameStats), read once when the backend starts.
+	static readonly string[] RenderSwitches = ["MG_FRAME_STATS", "MG_DAMAGE", "MG_DEBUG_DAMAGE", "MG_RENDER_NODES", "MG_PICTURE_CACHE"];
+
 	protected override void OnCreate(Bundle? savedInstanceState)
 	{
-		foreach (var name in HookNames.Where(n => Intent?.GetStringExtra(n) is { Length: > 0 }))
+		foreach (var name in HookNames.Concat(RenderSwitches).Where(n => Intent?.GetStringExtra(n) is { Length: > 0 }))
 			System.Environment.SetEnvironmentVariable(name, Intent!.GetStringExtra(name));
+		// The frame stats print to stderr, which Android drops: send them to logcat with the rest (tag DOTNET).
+		if (System.Environment.GetEnvironmentVariable("MG_FRAME_STATS") is { Length: > 0 })
+			System.Console.SetError(System.Console.Out);
 		base.OnCreate(savedInstanceState);
 	}
 

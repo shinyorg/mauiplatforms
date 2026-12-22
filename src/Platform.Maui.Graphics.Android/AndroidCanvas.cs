@@ -153,7 +153,10 @@ public sealed class AndroidCanvas : IMgPlatformCanvas
 	static bool HasImages(DrawOp[] ops)
 		=> ops.Any(op => op is ImageOp || (op is PictureOp nested && HasImages(nested.Picture.Ops)));
 
-	/// <summary>A picture's RenderNode at a scale (null: the picture is replayed draw by draw), released with the picture.</summary>
+	/// <summary>
+	/// A picture's RenderNode at a scale (null: the picture is replayed draw by draw), released with the picture: once no
+	/// retained frame draws it any more (see <see cref="AndroidFrameRetention"/>).
+	/// </summary>
 	sealed class PictureNode(RenderNode? node, float scaleX, float scaleY) : IDisposable
 	{
 		public RenderNode? Node { get; private set; } = node;
@@ -164,12 +167,25 @@ public sealed class AndroidCanvas : IMgPlatformCanvas
 
 		public void Dispose()
 		{
-			if (Node is { } node && OperatingSystem.IsAndroidVersionAtLeast(29))
-				node.DiscardDisplayList();
-			Node?.Dispose();
+			if (Node is { } node)
+				AndroidFrameRetention.Retire(new NodeRelease(node));
 			Node = null;
 		}
 	}
+
+	/// <summary>Discards a RenderNode's display list and lets the node go.</summary>
+	internal sealed class NodeRelease(RenderNode node) : IDisposable
+	{
+		public void Dispose()
+		{
+			if (OperatingSystem.IsAndroidVersionAtLeast(29))
+				node.DiscardDisplayList();
+			node.Dispose();
+		}
+	}
+
+	/// <summary>An image's bitmap is recycled once no retained frame draws it (see <see cref="AndroidFrameRetention"/>).</summary>
+	public void ReleaseImage(Microsoft.Maui.Graphics.IImage image) => AndroidFrameRetention.Retire(image as IDisposable);
 
 	/// <summary>Maui.Graphics' Android canvas post-concatenates and sets the matrix outright: concatenated here instead, in local coordinates.</summary>
 	public bool ConcatenateTransform(ICanvas canvas, System.Numerics.Matrix3x2 m)

@@ -49,6 +49,13 @@ public sealed class MgRoot : MgView
 
 	public IMgWindowHost Host { get; }
 
+	/// <summary>
+	/// Device pixels of a grid that a partial frame of <see cref="RenderFrameRetained"/> repaints in whole cells of (0, the
+	/// default: no grid). A host that keeps the window in tiles, each redrawn whole when it changes (the iOS host's tile
+	/// views), sets its tile size: every tile the damage touches is then painted in full.
+	/// </summary>
+	public int DamageGrid { get; set; }
+
 	/// <summary>The window's menu bar (Page.MenuBarItems), above the content when it has items.</summary>
 	public Controls.MgMenuBarView MenuBar { get; } = new() { IsVisible = false };
 
@@ -611,7 +618,7 @@ public sealed class MgRoot : MgView
 		if (_damage.Trace is not null)
 			Console.Error.WriteLine($"[mg-damage-trace] {(_damage.Full ? "full" : _damage.Describe())}");
 		var nodes = _damage.NodeCount;
-		var rects = _damage.Resolve(scale, width, height);
+		var rects = _damage.Resolve(scale, width, height, DamageGrid);
 		_damage.Reset();
 
 		// MG_DEBUG_DAMAGE: the tints of earlier frames are repainted away along with this frame's damage (but only

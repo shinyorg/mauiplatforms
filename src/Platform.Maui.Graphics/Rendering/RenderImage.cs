@@ -278,7 +278,7 @@ public sealed class RenderImage : IDisposable
 			_pixelsChanged = false;
 			return _platformImage;
 		}
-		(_platformImage as IDisposable)?.Dispose();
+		Release(_platformImage);
 		_platformImage = _dynamic ? platform.CreateMutableImage(_bitmap) : platform.CreateImage(_bitmap);
 		_pixelsChanged = false;
 		return _platformImage;
@@ -296,17 +296,28 @@ public sealed class RenderImage : IDisposable
 		if (_filtered is { } cached && Equals(cached.Key, key))
 			return cached.Image;
 		var image = platform.CreateImage(ColorFilters.Apply(_bitmap, filter));
-		(_filtered?.Image as IDisposable)?.Dispose();
+		Release(_filtered?.Image);
 		_filtered = (key, image);
 		return image;
 	}
 
 	public void Dispose()
 	{
-		(_platformImage as IDisposable)?.Dispose();
+		Release(_platformImage);
 		_platformImage = null;
-		(_filtered?.Image as IDisposable)?.Dispose();
+		Release(_filtered?.Image);
 		_filtered = null;
 		Picture?.Dispose();
+	}
+
+	/// <summary>Through the platform, which may hold the image while kept frames still draw it (see <see cref="IMgPlatformCanvas.ReleaseImage"/>).</summary>
+	static void Release(Microsoft.Maui.Graphics.IImage? image)
+	{
+		if (image is null)
+			return;
+		if (MgGraphics.Platform is { } platform)
+			platform.ReleaseImage(image);
+		else
+			(image as IDisposable)?.Dispose();
 	}
 }
