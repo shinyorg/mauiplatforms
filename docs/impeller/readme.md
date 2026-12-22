@@ -10,7 +10,7 @@ Platform.Maui.Skia, which is unchanged. An Impeller app ships no libSkiaSharp.
 | `src/Platform.Maui.Impeller.Interop` | The generated binding: typed blittable handles, enums, structs and `LibraryImport` entry points for all 192 functions of the pinned `impeller.h`. No reflection, AOT and trim clean. |
 | `src/Platform.Maui.Impeller` (`net11.0`) | The core. `Rendering/` holds the backend's own drawing types: `RenderRect`/`RenderMatrix`/`RenderColor`..., `RenderPaint` (gradients, color filters, blur and drop-shadow filters, dashes), a managed `RenderPath` (SVG path data, arcs, flattening, hit testing, dashing, measuring, Clipper2 unions), `RenderImage`/`RenderBitmap`, `RenderPicture` (an Impeller display list) and `ImpellerCanvas`, an immediate-mode canvas over Impeller's display-list builder. `Text/Typeface.cs` reads fonts with HarfBuzz (tables, coverage, metrics, variation axes) and makes Impeller typefaces from the same bytes. |
 | `src/Platform.Maui.Impeller.Apple` | Shared by the Apple hosts: the Metal context, CoreText font matching and fallback, the ImageIO codec, the CoreText emoji rasterizer and AVFoundation media. |
-| `src/Platform.Maui.Impeller.iOS` | The UIKit host: a `UIWindowScene` per window with an `MTKView`, touch and the keyboard, MAUI's iOS Essentials. It bundles `impeller.framework`, and the interop's iOS build imports `@rpath/impeller.framework/impeller`. |
+| `src/Platform.Maui.Impeller.iOS` | The UIKit host: a `UIWindowScene` per window with an `MTKView`, touch and the keyboard (a full `UITextInput`, see [Text input on iOS](#text-input-on-ios)), MAUI's iOS Essentials. It bundles `impeller.framework`, and the interop's iOS build imports `@rpath/impeller.framework/impeller`. |
 | `src/Platform.Maui.Impeller.MacOS` (+ `.Essentials`) | The AppKit host: an `MTKView` per window whose drawables Impeller wraps, with input, IME, menus and accessibility, plus macOS Essentials. |
 | `src/Platform.Maui.Impeller.Android` | The Android host: one process-wide EGL context (OpenGL ES 3) with Impeller's GLES context on it and an EGL window surface per activity. The EGL side is made on a background thread while MAUI builds the first page; Impeller's context is made on the UI thread at the first window surface (its GLES reactor only works on the thread that made it). Fonts from the NDK's `AFontMatcher` (Android 10+, `fonts.xml` before), images through `BitmapFactory`, color emoji drawn by Android's text stack, and decoder/camera frames copied from their external OES texture into a 2D texture Impeller adopts. |
 | `src/Platform.Maui.Impeller.Linux` (+ `.Essentials`) | The GTK 4 host, on Wayland and X11: a `GtkGLArea` asked for an OpenGL ES context (EGL on both). Fonts through fontconfig, images through GdkPixbuf. Noto Color Emoji draws directly. |
@@ -164,10 +164,32 @@ an ARIA mirror (`#maui-impeller-semantics`) on the web. The audit against Skia, 
   `SIMCTL_CHILD_IMPELLER_START_PAGE`, on the web `?maui-impeller-start-page=conformance`.
 - `IMPELLER_A11Y_DUMP=path` writes the window's normalized tree on every change (Android: an intent extra, relative to
   the app's files folder). It must equal `tests/a11y/conformance.expected.json`, the golden shared with Skia.
-- `tests/Platform.Maui.Impeller.Tests` runs the core without a GPU: golden tree, monitor, keyboard, text navigation,
+- `tests/Platform.Maui.Impeller.Tests` runs the core without a GPU: golden tree, monitor, keyboard, text navigation, the
+  editing document an input method sees (`Text/TextEditingClientTests.cs`),
   preferences, and focus-ring damage (`UPDATE_A11Y_GOLDEN=1` rewrites the golden).
 - `tests/impeller-ios-uitests`: XCUITests against the installed iOS gallery (`xcodegen generate`, then `xcodebuild test
   -scheme A11yUITests`). `tests/skia-macos-ax/axtool.swift` walks and drives the macOS head's AX tree by pid.
+
+## Text input on iOS
+
+The on-screen keyboard types into `ImpellerKeyInputView` (`src/Platform.Maui.Impeller.iOS/IosTextInput.cs`), a full
+`UITextInput` ported from the Skia host: UIKit reads the text around the caret and edits it directly, so autocorrection,
+predictive text, automatic capitalization, dictation, the space bar's caret trackpad and the input methods that compose
+text (marked text for Japanese, Chinese and Korean keyboards) work. The field's document comes from the focused view's
+`IImpellerTextEditingClient` (implemented by `ImpellerTextBoxView`), read live; a composition is drawn underlined in
+place of the selection and becomes text when it's confirmed, the selection moves out of it, or the user touches the
+canvas. Changes that don't come from UIKit (a tap, a hardware key, the app setting `Text`) are reported to the keyboard.
+Entry's `IsTextPredictionEnabled` and `IsSpellCheckEnabled` reach the keyboard; corrections are off for password, email,
+URL, number and phone keyboards. The system selection handles and loupe (`UITextInteraction`) aren't used: the field
+keeps its own caret, selection and edit menu.
+
+`tests/impeller-ios-uitests/UITests/TextInputTests.swift` drives the system keyboard: capitalization ("h", "i" give
+"Hi"), autocorrection ("theyre" + space becomes "They’re "), typing over a Select All selection, and, with
+`TEST_RUNNER_IMPELLER_KEYBOARD=ja` on a simulator whose only keyboard is Japanese Romaji (`AppleKeyboards`
+`ja_JP-Romaji@sw=QWERTY-Japanese;hw=Automatic`, `AppleLanguages` `(ja, en)`, then rewrite `AppleKeyboards`, which the
+language change resets to the kana keyboard, and reboot), n-i-h-o-n-n composing にほん as marked text, the confirm key
+committing it and 日本 picked from the candidate bar. A fresh simulator first shows a slide-to-type card over the
+keyboard: write `DidShowContinuousPathIntroduction` true in `com.apple.keyboard.preferences` before the run.
 
 ## Platform views over the canvas (WebView, HybridWebView)
 
