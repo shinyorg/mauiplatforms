@@ -298,7 +298,23 @@ sealed class SkiaAccessibilityProvider : AccessibilityNodeProvider
 		if (node.Range is { } range)
 			info.SetRangeInfo(AccessibilityNodeInfo.RangeInfo.Obtain(node.Role == SkiaSemanticRole.ProgressBar ? RangeType.Percent : RangeType.Float, (float)range.Minimum, (float)range.Maximum, (float)range.Current));
 #pragma warning restore CA1422, CS0618
-		// No CollectionInfo: the tree only has what's on screen (lists virtualize), so a count would be wrong.
+		// Lists and grids count their data (virtualized rows included), as RecyclerView reports it, so TalkBack says
+		// "in list, 200 items" and "3 of 200" although only the rows on screen are nodes.
+#pragma warning disable CA1422, CS0618 // CollectionInfo.Obtain / CollectionItemInfo.Obtain give way to builders from API 33.
+		if (node.Collection is { } collection)
+		{
+			var grid = node.Role == SkiaSemanticRole.Grid;
+			info.SetCollectionInfo(AccessibilityNodeInfo.CollectionInfo.Obtain(
+				grid ? collection.RowCount : collection.ItemCount, grid ? Math.Max(1, collection.ColumnCount) : 1,
+				collection.IsHierarchical, SelectionMode(collection.SelectionMode)));
+		}
+		if (node.CollectionItem is { } item)
+		{
+			var row = item.Row >= 0 ? item.Row : item.Index;
+			var column = item.Column >= 0 ? item.Column : 0;
+			info.SetCollectionItemInfo(AccessibilityNodeInfo.CollectionItemInfo.Obtain(row, item.RowSpan, column, item.ColumnSpan, false, node.Selected == true));
+		}
+#pragma warning restore CA1422, CS0618
 		if (node.Role == SkiaSemanticRole.ScrollView)
 			info.Scrollable = node.Scroll.HasFlag(SkiaSemanticScroll.Forward) || node.Scroll.HasFlag(SkiaSemanticScroll.Backward);
 		if (node.IsEditable)
@@ -315,6 +331,13 @@ sealed class SkiaAccessibilityProvider : AccessibilityNodeProvider
 		if (node.LiveSetting != SkiaLiveSetting.Off)
 			info.LiveRegion = node.LiveSetting == SkiaLiveSetting.Assertive ? AccessibilityLiveRegion.Assertive : AccessibilityLiveRegion.Polite;
 	}
+
+	static global::Android.Views.Accessibility.SelectionMode SelectionMode(SkiaSemanticSelectionMode mode) => mode switch
+	{
+		SkiaSemanticSelectionMode.Single => global::Android.Views.Accessibility.SelectionMode.Single,
+		SkiaSemanticSelectionMode.Multiple => global::Android.Views.Accessibility.SelectionMode.Multiple,
+		_ => global::Android.Views.Accessibility.SelectionMode.None,
+	};
 
 	// Whatever the core says activates (buttons, toggles, menu items, list items, tap-only views) is clickable.
 	static bool IsClickable(SkiaSemanticNode node) => node.Enabled && node.Capabilities.HasFlag(SkiaSemanticCapabilities.Activate);

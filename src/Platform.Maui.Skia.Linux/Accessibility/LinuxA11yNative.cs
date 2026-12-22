@@ -224,6 +224,9 @@ static unsafe partial class LinuxA11yNative
 	[LibraryImport(GtkLib, EntryPoint = "gtk_accessible_reset_property")]
 	public static partial void AccessibleResetProperty(nint accessible, int property);
 
+	[LibraryImport(GtkLib, EntryPoint = "gtk_accessible_reset_relation")]
+	public static partial void AccessibleResetRelation(nint accessible, int relation);
+
 	[LibraryImport(GtkLib, EntryPoint = "gtk_accessible_reset_state")]
 	public static partial void AccessibleResetState(nint accessible, int state);
 

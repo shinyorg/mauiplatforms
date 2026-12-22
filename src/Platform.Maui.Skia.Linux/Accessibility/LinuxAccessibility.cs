@@ -204,6 +204,7 @@ sealed unsafe class LinuxAccessibleNode
 	readonly LinuxAccessibility _bridge;
 	readonly Dictionary<int, object?> _properties = new();
 	readonly Dictionary<int, object?> _states = new();
+	readonly Dictionary<int, object?> _relations = new();
 	readonly Dictionary<string, bool> _actions = new();
 	byte* _textUtf8;
 	SkiaTextSelection? _selection;
@@ -348,6 +349,23 @@ sealed unsafe class LinuxAccessibleNode
 		if (node.Role == SkiaSemanticRole.Stepper)
 			SetProperty(Gtk.AccessibleProperty.ReadOnly, true);
 		SetProperty(Gtk.AccessibleProperty.HasPopup, node.Capabilities.HasFlag(SkiaSemanticCapabilities.ShowMenu) ? true : null);
+		// "Boolean or undefined" states are collected as ints, like Selected.
+		SetState(Gtk.AccessibleState.Expanded, node.Expanded is { } expanded ? (expanded ? 1 : 0) : null);
+		SetState(Gtk.AccessibleState.Busy, node.IsBusy ? true : null);
+		SetProperty(Gtk.AccessibleProperty.Required, node.IsRequired ? true : null);
+		SetProperty(Gtk.AccessibleProperty.Modal, node.IsModal ? true : null);
+
+		// Lists and grids: their size from the data (virtualized items included), each item's place in it. GTK's AT-SPI
+		// backend exports these as the posinset / setsize / rowcount ... object attributes Orca reads ("3 of 200").
+		var collection = node.Collection;
+		SetRelation(Gtk.AccessibleRelation.RowCount, collection is { } rows && node.Role is SkiaSemanticRole.Grid ? rows.RowCount : null);
+		SetRelation(Gtk.AccessibleRelation.ColCount, collection is { } columns && node.Role is SkiaSemanticRole.Grid ? columns.ColumnCount : null);
+		var item = node.CollectionItem;
+		var inGrid = item is { Row: >= 0 } && node.Role == SkiaSemanticRole.Cell;
+		SetRelation(Gtk.AccessibleRelation.PosInSet, item is { } p && !inGrid ? p.PositionInSet : null);
+		SetRelation(Gtk.AccessibleRelation.SetSize, item is { } s && !inGrid ? s.SetSize : null);
+		SetRelation(Gtk.AccessibleRelation.RowIndex, inGrid ? item!.Value.Row + 1 : null);
+		SetRelation(Gtk.AccessibleRelation.ColIndex, inGrid && item!.Value.Column >= 0 ? item.Value.Column + 1 : null);
 
 		SetState(Gtk.AccessibleState.Disabled, !node.Enabled);
 		var toggles = node.Role is SkiaSemanticRole.CheckBox or SkiaSemanticRole.Switch or SkiaSemanticRole.RadioButton;
@@ -415,6 +433,27 @@ sealed unsafe class LinuxAccessibleNode
 		GValue v = default;
 		Fill(&v, value);
 		AccessibleUpdatePropertyValue(Handle, 1, &key, &v);
+		ValueUnset(&v);
+	}
+
+	/// <summary>Integer relations (positions and counts); null resets one.</summary>
+	void SetRelation(Gtk.AccessibleRelation relation, int? value)
+	{
+		var key = (int)relation;
+		var had = _relations.TryGetValue(key, out var old);
+		if (had && Equals(old, value))
+			return;
+		if (!had && value is null)
+			return;
+		_relations[key] = value;
+		if (value is not { } number)
+		{
+			AccessibleResetRelation(Handle, key);
+			return;
+		}
+		GValue v = default;
+		Fill(&v, number);
+		AccessibleUpdateRelationValue(Handle, 1, &key, &v);
 		ValueUnset(&v);
 	}
 
@@ -558,10 +597,31 @@ static class LinuxA11yRoles
 		SkiaSemanticRole.List => Gtk.AccessibleRole.List,
 		SkiaSemanticRole.Tab => Gtk.AccessibleRole.Tab,
 		SkiaSemanticRole.RadioButton => Gtk.AccessibleRole.Radio,
-		SkiaSemanticRole.Group => Gtk.AccessibleRole.Group,
+		SkiaSemanticRole.Group or SkiaSemanticRole.ScrollView => Landmark(node.Landmark) ?? Gtk.AccessibleRole.Group,
 		SkiaSemanticRole.Stepper => Gtk.AccessibleRole.SpinButton,
 		SkiaSemanticRole.MenuBar => Gtk.AccessibleRole.MenuBar,
 		SkiaSemanticRole.MenuItem => Gtk.AccessibleRole.MenuItem,
+		SkiaSemanticRole.ListItem => Gtk.AccessibleRole.ListItem,
+		SkiaSemanticRole.Grid => Gtk.AccessibleRole.Grid,
+		SkiaSemanticRole.Cell => Gtk.AccessibleRole.GridCell,
+		SkiaSemanticRole.Dialog => Gtk.AccessibleRole.Dialog,
+		SkiaSemanticRole.Alert => Gtk.AccessibleRole.AlertDialog,
+		SkiaSemanticRole.ComboBox => Gtk.AccessibleRole.ComboBox,
+		SkiaSemanticRole.Menu => Gtk.AccessibleRole.Menu,
+		SkiaSemanticRole.TabList => Gtk.AccessibleRole.TabList,
+		SkiaSemanticRole.Toolbar => Gtk.AccessibleRole.Toolbar,
+		SkiaSemanticRole.RadioGroup => Gtk.AccessibleRole.RadioGroup,
 		_ => Gtk.AccessibleRole.Generic,
+	};
+
+	/// <summary>A group that marks a landmark reads as it (GTK exports these as AT-SPI landmark roles).</summary>
+	static Gtk.AccessibleRole? Landmark(SkiaLandmark landmark) => landmark switch
+	{
+		SkiaLandmark.Navigation => Gtk.AccessibleRole.Navigation,
+		SkiaLandmark.Main => Gtk.AccessibleRole.Main,
+		SkiaLandmark.Search => Gtk.AccessibleRole.Search,
+		SkiaLandmark.Banner => Gtk.AccessibleRole.Banner,
+		SkiaLandmark.Region => Gtk.AccessibleRole.Region,
+		_ => null,
 	};
 }

@@ -20,8 +20,10 @@ sealed class IosAccessibility : IDisposable
 	readonly IosSkiaWindowHost _host;
 	readonly SkiaSemanticsMonitor _monitor;
 	readonly Dictionary<string, IosAccessibilityElement> _elements = new();
+	readonly Dictionary<string, IosAccessibilityContainer> _containers = new();
 	IReadOnlyList<SkiaSemanticNode>? _synced;
 	NSObject[] _items = [];
+	IosAccessibilityElement? _first;
 
 	public IosAccessibility(UIView view, IosSkiaWindowHost host, SkiaRoot root)
 	{
@@ -69,24 +71,62 @@ sealed class IosAccessibility : IDisposable
 		if (ReferenceEquals(nodes, _synced))
 			return;
 		_synced = nodes;
-		var ids = new HashSet<string>(nodes.Count);
-		var items = new List<NSObject>(nodes.Count);
-		// Flat here (containers are the iOS bridge's next step): nodes that only structure the tree stay out.
-		foreach (var node in nodes.Where(n => !SkiaAccessibility.IsStructural(n)))
+		// Nested as the tree is: a list, dialog, tab bar or labeled group is a container (VoiceOver says "list start",
+		// reads the group's name on the way in, and the rotor can jump between containers) holding its items. Containers
+		// that only structure the tree stay out and their items move up to the nearest container that is kept.
+		var nested = SkiaAccessibility.Nest(nodes);
+		var elementIds = new HashSet<string>(nested.Count);
+		var containerIds = new HashSet<string>();
+		var contents = new Dictionary<string, List<NSObject>>();
+		var top = new List<NSObject>();
+		_first = null;
+		foreach (var (node, parentId, hasChildren) in nested)
 		{
-			ids.Add(node.Id);
-			if (!_elements.TryGetValue(node.Id, out var element))
+			var parent = parentId is null ? null : _containers.GetValueOrDefault(parentId);
+			var list = parent is null ? top : contents[parent.Node.Id];
+			IosAccessibilityContainer? container = null;
+			if (hasChildren)
 			{
-				element = new IosAccessibilityElement(this, node);
-				_elements[node.Id] = element;
+				containerIds.Add(node.Id);
+				if (!_containers.TryGetValue(node.Id, out container))
+				{
+					container = new IosAccessibilityContainer(this, node);
+					_containers[node.Id] = container;
+				}
+				container.Node = node;
+				container.AccessibilityContainer = (NSObject?)parent ?? _view;
+				contents[node.Id] = new List<NSObject>();
+				list.Add(container);
 			}
-			element.Node = node;
-			items.Add(element);
+			// A container is no element of its own: an item that holds others but also reads or acts (a row with a
+			// button in it, a tappable card) is the first element inside its container.
+			if (container is null || ReadsOnItsOwn(node))
+			{
+				elementIds.Add(node.Id);
+				if (!_elements.TryGetValue(node.Id, out var element))
+				{
+					element = new IosAccessibilityElement(this, node);
+					_elements[node.Id] = element;
+				}
+				element.Node = node;
+				element.AccessibilityContainer = (NSObject?)container ?? (NSObject?)parent ?? _view;
+				(container is null ? list : contents[node.Id]).Add(element);
+				_first ??= element;
+			}
 		}
-		foreach (var stale in _elements.Keys.Where(id => !ids.Contains(id)).ToList())
+		foreach (var stale in _elements.Keys.Where(id => !elementIds.Contains(id)).ToList())
 			_elements.Remove(stale);
-		_items = items.ToArray();
+		foreach (var stale in _containers.Keys.Where(id => !containerIds.Contains(id)).ToList())
+			_containers.Remove(stale);
+		foreach (var container in _containers.Values)
+			container.Items = contents[container.Node.Id].ToArray();
+		_items = top.ToArray();
 	}
+
+	/// <summary>Whether a node that holds others still needs an element of its own: it acts, or it isn't just a container.</summary>
+	static bool ReadsOnItsOwn(SkiaSemanticNode node)
+		=> node.Capabilities.HasFlag(SkiaSemanticCapabilities.Activate) || node.CustomActions.Count > 0
+			|| (!SkiaAccessibility.IsContainer(node.Role) && node.Label.Length > 0);
 
 	void OnChanged(object? sender, SkiaSemanticChanges changes)
 	{
@@ -98,7 +138,7 @@ sealed class IosAccessibility : IDisposable
 		if (changes.ScreenChanged)
 		{
 			// A dialog or modal page opened or closed: VoiceOver starts over on it (the first item, or the field taking focus).
-			UIAccessibility.PostNotification(UIAccessibilityPostNotification.ScreenChanged, (NSObject?)focused ?? _items.FirstOrDefault());
+			UIAccessibility.PostNotification(UIAccessibilityPostNotification.ScreenChanged, (NSObject?)focused ?? _first);
 			return;
 		}
 		// Keyboard focus moved to a text field (the app focused it, or Tab): VoiceOver follows it, as with native fields.
@@ -143,8 +183,58 @@ sealed class IosAccessibility : IDisposable
 		_monitor.Requested -= OnRequested;
 		_monitor.Dispose();
 		_elements.Clear();
+		_containers.Clear();
 		_items = [];
+		_first = null;
 	}
+}
+
+/// <summary>
+/// A list, dialog, tab bar, radio group, menu, toolbar or labeled group of the drawn scene: a UIAccessibility container
+/// holding its items, so VoiceOver announces where a list starts and ends, reads a group's name on the way in, and the
+/// rotor's "containers" moves between them.
+/// </summary>
+sealed class IosAccessibilityContainer : UIAccessibilityElement
+{
+	readonly IosAccessibility _bridge;
+
+	public IosAccessibilityContainer(IosAccessibility bridge, SkiaSemanticNode node) : base(bridge.View)
+	{
+		_bridge = bridge;
+		Node = node;
+	}
+
+	public SkiaSemanticNode Node { get; set; }
+
+	/// <summary>The items inside, in reading order (elements and nested containers).</summary>
+	public NSObject[] Items { get; set; } = [];
+
+	public override bool IsAccessibilityElement { get => false; set { } }
+
+	public override CGRect AccessibilityFrame { get => _bridge.ToScreen((_bridge.Current(Node.Id) ?? Node).Bounds); set { } }
+
+	public override string? AccessibilityLabel { get => Node.Label.Length > 0 ? Node.Label : null; set { } }
+
+	public override string? AccessibilityIdentifier { get => Node.AutomationId; set { } }
+
+	[Export("accessibilityElements")]
+	public NSObject[] ContainerElements => Items;
+
+	[Export("accessibilityContainerType")]
+	public UIAccessibilityContainerType ContainerType => Node.Role switch
+	{
+		SkiaSemanticRole.List or SkiaSemanticRole.Grid => UIAccessibilityContainerType.List,
+		_ when Node.Landmark != SkiaLandmark.None => UIAccessibilityContainerType.Landmark,
+		_ => UIAccessibilityContainerType.SemanticGroup,
+	};
+
+	/// <summary>A dialog keeps VoiceOver inside it.</summary>
+	[Export("accessibilityViewIsModal")]
+	public bool ViewIsModal => Node.IsModal;
+
+	/// <summary>Scroll-to-visible for an item inside (see <see cref="IosAccessibilityElement.AccessibilityScrollToVisible"/>).</summary>
+	[Export("accessibilityScrollToVisibleWithChild:")]
+	public bool AccessibilityScrollToVisible(NSObject child) => child is IosAccessibilityElement element && element.AccessibilityScrollToVisible();
 }
 
 /// <summary>One item of the drawn scene as VoiceOver sees it: label, value, traits, frame and actions.</summary>
