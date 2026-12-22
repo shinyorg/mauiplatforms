@@ -18,8 +18,9 @@ namespace Microsoft.Maui.Platform.TvOS.Handlers;
 /// Supports LinearItemsLayout (vertical or horizontal) and GridItemsLayout with spacing,
 /// single and multiple selection with the "Selected" and "Focused" visual states,
 /// DataTemplateSelector, EmptyView, ScrollTo, Scrolled and RemainingItemsThreshold.
-/// A grouped source (IsGrouped) shows each group's GroupHeaderTemplate (not a focus stop) followed by its items.
-/// Group footers and the collection's own header and footer are not supported yet.
+/// A grouped source (IsGrouped) shows each group's GroupHeaderTemplate, its items, then its GroupFooterTemplate: the
+/// header and footer rows span the whole width (a grid starts a new row after them) and are not focus stops.
+/// Header and Footer (views, templates or text) scroll with the items, before and after them.
 /// </summary>
 public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UICollectionView>
 {
@@ -30,6 +31,7 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
             [nameof(ItemsView.ItemTemplate)] = MapItemTemplate,
             [nameof(GroupableItemsView.IsGrouped)] = MapItemsSource,
             [nameof(GroupableItemsView.GroupHeaderTemplate)] = MapItemTemplate,
+            [nameof(GroupableItemsView.GroupFooterTemplate)] = MapItemsSource,
             [nameof(StructuredItemsView.ItemsLayout)] = MapItemsLayout,
             [nameof(StructuredItemsView.ItemSizingStrategy)] = MapItemTemplate,
             [nameof(SelectableItemsView.SelectionMode)] = MapSelection,
@@ -77,7 +79,7 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
 
     protected override UICollectionView CreatePlatformView()
     {
-        var layout = new UICollectionViewFlowLayout
+        var layout = new AlignedFlowLayout
         {
             ScrollDirection = UICollectionViewScrollDirection.Vertical,
             MinimumLineSpacing = 0,
@@ -128,7 +130,12 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
 
     // ── Mappers ────────────────────────────────────────────────────────────
 
-    public static void MapItemsSource(CollectionViewHandler handler, CollectionView view) => handler.ReloadItems();
+    public static void MapItemsSource(CollectionViewHandler handler, CollectionView view)
+    {
+        // grouping changes how items are sized (group rows aren't uniform with the items)
+        handler.ApplyDelegate();
+        handler.ReloadItems();
+    }
 
     public static void MapItemTemplate(CollectionViewHandler handler, CollectionView view)
     {
@@ -210,7 +217,7 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
             return null;
         var first = PlatformView.IndexPathsForVisibleItems
             .Select(p => (int)p.Item)
-            .Where(i => i < _items.Count && _items[i] is not GroupHeaderItem && _items[i] != null)
+            .Where(i => i < _items.Count && _items[i] is not GroupRowItem && _items[i] != null)
             .OrderBy(i => i)
             .Select(i => (int?)i)
             .FirstOrDefault();
@@ -253,7 +260,7 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
         _observedGroups.Clear();
     }
 
-    /// <summary>The items in display order: a grouped source is flattened to each group's header, then its items.</summary>
+    /// <summary>The items in display order: a grouped source is flattened to each group's header, its items, then its footer.</summary>
     void Fill(IEnumerable source)
     {
         UnobserveGroups();
@@ -272,6 +279,8 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
                 foreach (var child in children)
                     _items.Add(child);
             }
+            if (VirtualView.GroupFooterTemplate != null)
+                _items.Add(new GroupFooterItem(group));
             if (group is INotifyCollectionChanged observable)
             {
                 observable.CollectionChanged += OnCollectionChanged;
@@ -280,22 +289,31 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
         }
     }
 
-    /// <summary>A group's header row in a grouped source; its view is bound to the group.</summary>
-    internal sealed class GroupHeaderItem(object? group)
+    /// <summary>A group's header or footer row in a grouped source; its view is bound to the group.</summary>
+    internal abstract class GroupRowItem(object? group)
     {
         public object? Group { get; } = group;
     }
 
-    /// <summary>What an item's view is bound to: the item, or a header row's group.</summary>
-    internal static object? ContextOf(object? item) => item is GroupHeaderItem header ? header.Group : item;
+    internal sealed class GroupHeaderItem(object? group) : GroupRowItem(group);
 
-    /// <summary>The position of display row <paramref name="index"/> among the items alone (group headers skipped).</summary>
+    internal sealed class GroupFooterItem(object? group) : GroupRowItem(group);
+
+    /// <summary>What an item's view is bound to: the item, or a group row's group.</summary>
+    internal static object? ContextOf(object? item) => item is GroupRowItem row ? row.Group : item;
+
+    /// <summary>The position of display row <paramref name="index"/> among the items alone (group rows skipped).</summary>
     int ItemIndexOf(int index) =>
-        index < 0 ? index : index - _items.Take(Math.Min(index, _items.Count)).Count(i => i is GroupHeaderItem);
+        index < 0 ? index : index - _items.Take(Math.Min(index, _items.Count)).Count(i => i is GroupRowItem);
 
     internal DataTemplate? TemplateFor(object? item)
     {
-        var template = item is GroupHeaderItem ? VirtualView.GroupHeaderTemplate : VirtualView.ItemTemplate;
+        var template = item switch
+        {
+            GroupHeaderItem => VirtualView.GroupHeaderTemplate,
+            GroupFooterItem => VirtualView.GroupFooterTemplate,
+            _ => VirtualView.ItemTemplate,
+        };
         if (template is DataTemplateSelector selector)
             return selector.SelectTemplate(item, VirtualView);
         return template;
@@ -345,7 +363,8 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
 
     // MeasureFirstItem: every item is the first one's size, so the flow layout gets one fixed ItemSize and no
     // per-item sizing delegate. Asking the delegate for every item made a 15,000-item list take seconds to lay out.
-    bool Uniform => VirtualView.ItemSizingStrategy == ItemSizingStrategy.MeasureFirstItem;
+    // Grouped, the header and footer rows differ from the items, so each row is asked for (items still share one size).
+    bool Uniform => VirtualView.ItemSizingStrategy == ItemSizingStrategy.MeasureFirstItem && !VirtualView.IsGrouped;
 
     void ApplyDelegate()
     {
@@ -404,20 +423,34 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
         else
             _sizedForWidth = extent.Width;
 
-        var key = VirtualView.ItemSizingStrategy == ItemSizingStrategy.MeasureFirstItem ? 0 : index;
+        var key = SizeKey(index);
         if (_sizeCache.TryGetValue(key, out var cached))
             return cached;
 
-        var size = MeasureItem(key < _items.Count ? _items[key] : null, extent);
+        var size = MeasureItem(index < _items.Count ? _items[index] : null, extent);
         _sizeCache[key] = size;
         return size;
+    }
+
+    // MeasureFirstItem: one size for every item (and one for every group header, one for every footer)
+    int SizeKey(int index)
+    {
+        if (VirtualView.ItemSizingStrategy != ItemSizingStrategy.MeasureFirstItem)
+            return index;
+        return index < _items.Count ? _items[index] switch
+        {
+            GroupHeaderItem => -1,
+            GroupFooterItem => -2,
+            _ => -3,
+        } : -3;
     }
 
     CGSize MeasureItem(object? item, CGSize extent)
     {
         var flow = FlowLayout;
         var inset = flow.SectionInset;
-        var span = Span;
+        // a group's header or footer takes a whole row (or column), whatever the span
+        var span = item is GroupRowItem ? 1 : Span;
 
         // The cell size across the scroll direction is fixed by the collection (and span);
         // along it the item's template decides.
@@ -499,37 +532,71 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
         if (_items.Count == 0)
             return new CGSize(extent.Width, IsHorizontal ? inset.Top + inset.Bottom : 0);
 
-        var span = Span;
         if (IsHorizontal)
         {
             // The tallest item sets the row height; each column is as wide as its widest item.
             double rowHeight = 0;
-            foreach (var item in _items)
+            foreach (var item in _items.Where(i => i is not GroupRowItem))
                 rowHeight = Math.Max(rowHeight, MeasureFree(item).Height);
+            var span = Span;
+            var itemsHeight = (rowHeight * span) + (flow.MinimumInteritemSpacing * (span - 1));
+            double groupRowsHeight = _items.OfType<GroupRowItem>().Select(r => MeasureFree(r).Height).DefaultIfEmpty(0).Max();
 
             double length = 0;
-            var columns = (_items.Count + span - 1) / span;
-            for (int column = 0; column < columns; column++)
+            var first = true;
+            foreach (var line in Lines())
             {
-                double width = 0;
-                for (int i = column * span; i < Math.Min(_items.Count, (column + 1) * span); i++)
-                    width = Math.Max(width, MeasureFree(_items[i]).Width);
-                length += width + (column > 0 ? flow.MinimumLineSpacing : 0);
+                var width = line.Select(i => MeasureFree(_items[i]).Width).DefaultIfEmpty(0).Max();
+                length += width + (first ? 0 : flow.MinimumLineSpacing);
+                first = false;
             }
 
-            var height = (rowHeight * span) + (flow.MinimumInteritemSpacing * (span - 1)) + inset.Top + inset.Bottom;
+            var height = Math.Max(itemsHeight, groupRowsHeight) + inset.Top + inset.Bottom;
             return new CGSize(length + inset.Left + inset.Right, Math.Ceiling(height));
         }
 
         nfloat total = inset.Top + inset.Bottom + flow.HeaderReferenceSize.Height + flow.FooterReferenceSize.Height;
-        for (int row = 0; row * span < _items.Count; row++)
+        var firstRow = true;
+        foreach (var line in Lines())
         {
             nfloat rowHeight = 0;
-            for (int i = row * span; i < Math.Min(_items.Count, (row + 1) * span); i++)
+            foreach (var i in line)
                 rowHeight = (nfloat)Math.Max(rowHeight, SizeForItem(i, extent).Height);
-            total += rowHeight + (row > 0 ? flow.MinimumLineSpacing : 0);
+            total += rowHeight + (firstRow ? 0 : flow.MinimumLineSpacing);
+            firstRow = false;
         }
         return new CGSize(extent.Width, total);
+    }
+
+    /// <summary>
+    /// The display rows (columns, when horizontal) as the flow layout fills them: up to Span items each, and every group
+    /// header or footer on a line of its own.
+    /// </summary>
+    IEnumerable<List<int>> Lines()
+    {
+        var span = Span;
+        var line = new List<int>();
+        for (var i = 0; i < _items.Count; i++)
+        {
+            if (_items[i] is GroupRowItem)
+            {
+                if (line.Count > 0)
+                    yield return line;
+                yield return [i];
+                line = new List<int>();
+            }
+            else
+            {
+                line.Add(i);
+                if (line.Count == span)
+                {
+                    yield return line;
+                    line = new List<int>();
+                }
+            }
+        }
+        if (line.Count > 0)
+            yield return line;
     }
 
     Size MeasureFree(object? item)
@@ -549,7 +616,7 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
 
     internal void ItemActivated(int index, MauiCollectionCell cell)
     {
-        if (index < 0 || index >= _items.Count || _items[index] is GroupHeaderItem)
+        if (index < 0 || index >= _items.Count || _items[index] is GroupRowItem)
             return;
 
         var item = _items[index];
@@ -640,12 +707,14 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
         view.ToTvOSPlatform(MauiContext);
         IView measured = view;
         var bounds = PlatformView.Bounds.Size;
+        // the header and footer line up with the items: inside the focus inset across the scroll direction
+        var inset = FocusInset;
         if (IsHorizontal)
         {
-            var height = bounds.Height > 0 ? (double)bounds.Height : double.PositiveInfinity;
+            var height = bounds.Height > 0 ? (double)bounds.Height - inset.VerticalThickness : double.PositiveInfinity;
             return new CGSize(Math.Ceiling(measured.Measure(double.PositiveInfinity, height).Width), 0);
         }
-        var width = bounds.Width > 0 ? (double)bounds.Width : 1920;
+        var width = (bounds.Width > 0 ? (double)bounds.Width : 1920) - inset.HorizontalThickness;
         return new CGSize(0, Math.Ceiling(measured.Measure(width, double.PositiveInfinity).Height));
     }
 
@@ -654,7 +723,9 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
         var host = (MauiCollectionSupplementaryView)collectionView.DequeueReusableSupplementaryView(kind, SupplementaryId, indexPath);
         var view = kind.ToString() == "UICollectionElementKindSectionHeader" ? _header : _footer;
         if (view != null && MauiContext != null)
-            host.Host(view, view.ToTvOSPlatform(MauiContext));
+            host.Host(view, view.ToTvOSPlatform(MauiContext), IsHorizontal
+                ? new Thickness(0, FocusInset.Top, 0, FocusInset.Bottom)
+                : new Thickness(FocusInset.Left, 0, FocusInset.Right, 0));
         return host;
     }
 
@@ -740,7 +811,7 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
     {
         var offset = PlatformView.ContentOffset;
         // grouped: the indexes count items only, as on iOS
-        var visible = PlatformView.IndexPathsForVisibleItems.Select(p => (int)p.Item).Where(i => !(i < _items.Count && _items[i] is GroupHeaderItem))
+        var visible = PlatformView.IndexPathsForVisibleItems.Select(p => (int)p.Item).Where(i => !(i < _items.Count && _items[i] is GroupRowItem))
             .Select(ItemIndexOf).OrderBy(i => i).DefaultIfEmpty(-1).ToArray();
         VirtualView.SendScrolled(new ItemsViewScrolledEventArgs
         {
@@ -797,9 +868,9 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
 
         public FlowDelegate(CollectionViewHandler handler) => _handler = new(handler);
 
-        // a group's header row is a label, not a stop
+        // a group's header or footer row is a label, not a stop
         public override bool CanFocusItem(UICollectionView collectionView, NSIndexPath indexPath) =>
-            !_handler.TryGetTarget(out var handler) || indexPath.Item >= handler._items.Count || handler._items[(int)indexPath.Item] is not GroupHeaderItem;
+            !_handler.TryGetTarget(out var handler) || indexPath.Item >= handler._items.Count || handler._items[(int)indexPath.Item] is not GroupRowItem;
 
         public override void ItemSelected(UICollectionView collectionView, NSIndexPath indexPath)
         {
@@ -823,18 +894,72 @@ public partial class CollectionViewHandler : TvOSViewHandler<CollectionView, UIC
     }
 }
 
+/// <summary>
+/// A flow layout that starts every line at the leading edge. UIKit's spreads a line that isn't full across the width
+/// (and centers a lone item), which a grouped grid hits at the end of every group but the last.
+/// </summary>
+sealed class AlignedFlowLayout : UICollectionViewFlowLayout
+{
+    public override UICollectionViewLayoutAttributes[] LayoutAttributesForElementsInRect(CGRect rect)
+    {
+        var attributes = base.LayoutAttributesForElementsInRect(rect);
+        if (attributes == null)
+            return attributes!;
+        var copies = attributes.Select(a => (UICollectionViewLayoutAttributes)a.Copy()).ToArray();
+        Align(copies.Where(a => a.RepresentedElementCategory == UICollectionElementCategory.Cell));
+        return copies;
+    }
+
+    public override UICollectionViewLayoutAttributes LayoutAttributesForItem(NSIndexPath indexPath)
+    {
+        var attributes = base.LayoutAttributesForItem(indexPath);
+        if (attributes == null || CollectionView == null)
+            return attributes!;
+        // the item's whole line, so it is placed after the items before it
+        var frame = attributes.Frame;
+        var content = CollectionViewContentSize;
+        var line = ScrollDirection == UICollectionViewScrollDirection.Vertical
+            ? new CGRect(0, frame.Y, Math.Max(content.Width, CollectionView.Bounds.Width), frame.Height)
+            : new CGRect(frame.X, 0, frame.Width, Math.Max(content.Height, CollectionView.Bounds.Height));
+        return LayoutAttributesForElementsInRect(line).FirstOrDefault(a =>
+            a.RepresentedElementCategory == UICollectionElementCategory.Cell && a.IndexPath.Item == indexPath.Item && a.IndexPath.Section == indexPath.Section)
+            ?? attributes;
+    }
+
+    void Align(IEnumerable<UICollectionViewLayoutAttributes> cells)
+    {
+        var vertical = ScrollDirection == UICollectionViewScrollDirection.Vertical;
+        // a line's items share their center across the scroll direction
+        var lines = cells.GroupBy(a => Math.Round((double)(vertical ? a.Center.Y : a.Center.X)));
+        foreach (var line in lines)
+        {
+            var position = vertical ? (double)SectionInset.Left : (double)SectionInset.Top;
+            foreach (var cell in line.OrderBy(a => vertical ? a.Frame.X : a.Frame.Y))
+            {
+                var frame = cell.Frame;
+                cell.Frame = vertical
+                    ? new CGRect(position, frame.Y, frame.Width, frame.Height)
+                    : new CGRect(frame.X, position, frame.Width, frame.Height);
+                position += (double)(vertical ? frame.Width : frame.Height) + (double)MinimumInteritemSpacing;
+            }
+        }
+    }
+}
+
 /// <summary>A collection's header or footer, hosting the MAUI view given to it.</summary>
 public class MauiCollectionSupplementaryView : UICollectionReusableView
 {
     IView? _view;
+    Thickness _inset;
 
     public MauiCollectionSupplementaryView() { }
 
     protected MauiCollectionSupplementaryView(ObjCRuntime.NativeHandle handle) : base(handle) { }
 
-    internal void Host(IView view, UIView platformView)
+    internal void Host(IView view, UIView platformView, Thickness inset)
     {
         _view = view;
+        _inset = inset;
         if (platformView.Superview != this)
         {
             platformView.RemoveFromSuperview();
@@ -848,8 +973,10 @@ public class MauiCollectionSupplementaryView : UICollectionReusableView
         base.LayoutSubviews();
         if (_view == null || Bounds.Width <= 0 || Bounds.Height <= 0)
             return;
-        _view.Measure(Bounds.Width, Bounds.Height);
-        _view.Arrange(new Rect(0, 0, Bounds.Width, Bounds.Height));
+        var width = Math.Max(0, Bounds.Width - _inset.HorizontalThickness);
+        var height = Math.Max(0, Bounds.Height - _inset.VerticalThickness);
+        _view.Measure(width, height);
+        _view.Arrange(new Rect(_inset.Left, _inset.Top, width, height));
     }
 }
 

@@ -42,6 +42,7 @@ public static class MauiAppBuilderExtensions
             handlers.AddHandler<ISearchBar, SearchBarHandler>();
             handlers.AddHandler<Controls.MapView, MapViewHandler>();
             handlers.AddHandler<IGraphicsView, GraphicsViewHandler>();
+            AddControlHandlers(handlers);
         });
 
         builder.Services.TryAddSingleton<IDispatcher, TvOSDispatcher>();
@@ -58,5 +59,28 @@ public static class MauiAppBuilderExtensions
         TvOSDialogs.Register(builder.Services);
 
         return builder;
+    }
+
+    // The input controls tvOS lacks natively, and the controls it can't show at all (they get a placeholder or show
+    // only their content, and log once, instead of failing with no handler)
+    static void AddControlHandlers(IMauiHandlersCollection handlers)
+    {
+        handlers.AddHandler<ICheckBox, CheckBoxHandler>();
+        handlers.AddHandler(typeof(Microsoft.Maui.Controls.RadioButton), typeof(RadioButtonHandler));
+        handlers.AddHandler<IStepper, StepperHandler>();
+        handlers.AddHandler<IDatePicker, DatePickerHandler>();
+        handlers.AddHandler<ITimePicker, TimePickerHandler>();
+        handlers.AddHandler(typeof(Microsoft.Maui.Controls.ImageButton), typeof(ImageButtonHandler));
+        handlers.AddHandler(typeof(Microsoft.Maui.Controls.IndicatorView), typeof(IndicatorViewHandler));
+        handlers.AddHandler<IEditor, EditorHandler>();
+
+        handlers.AddHandler(typeof(Microsoft.Maui.Controls.WebView), typeof(UnsupportedViewHandler));
+        handlers.AddHandler(typeof(Microsoft.Maui.Controls.HybridWebView), typeof(UnsupportedViewHandler));
+#pragma warning disable CS0618 // obsolete in MAUI: registered so they show a placeholder instead of failing
+        handlers.AddHandler(typeof(Microsoft.Maui.Controls.ListView), typeof(UnsupportedViewHandler));
+        handlers.AddHandler(typeof(Microsoft.Maui.Controls.TableView), typeof(UnsupportedViewHandler));
+#pragma warning restore CS0618
+        handlers.AddHandler(typeof(Microsoft.Maui.Controls.SwipeView), typeof(ContentOnlyViewHandler));
+        handlers.AddHandler(typeof(Microsoft.Maui.Controls.RefreshView), typeof(ContentOnlyViewHandler));
     }
 }
