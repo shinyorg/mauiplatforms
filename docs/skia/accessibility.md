@@ -166,14 +166,17 @@ and an opaque scrim, and text with `TextStyle.AutoScale` (MAUI's `FontAutoScalin
 ## macOS (VoiceOver)
 
 `MacAccessibility` per window, created in `MacSkiaWindowHost.Attach`. The Metal view stays an ignored container, so
-the items appear directly in the window (no "interact with group" step): its `accessibilityChildren` are one
-`MacAccessibilityElement` per node (kept by id, so VoiceOver's place survives updates), followed by the native views
-placed over the canvas (web views). `accessibilityHitTest:` returns the topmost on-screen item (or a native view over
+the items appear directly in the window (no "interact with group" step): its `accessibilityChildren` are the top-level
+`MacAccessibilityElement`s (one per node, kept by id, so VoiceOver's place survives updates), followed by the native
+views placed over the canvas (web views). Elements nest as the tree does (`SkiaAccessibility.Nest`): a list's rows,
+a tab bar's tabs, a radio group's buttons and a dialog's controls are the children of their container; containers that
+only structure the tree (an unlabeled group or scroll view) stay out. Lists report AXRowCount / AXColumnCount from the
+items source and their rows AXIndex; AXExpanded and AXModal follow the node. `accessibilityHitTest:` returns the topmost on-screen item (or a native view over
 the canvas); `accessibilityFocusedUIElement` the item holding the scene's keyboard focus.
 
 | Node | NSAccessibility |
 |---|---|
-| Role | Button → AXButton; TextField → AXTextField, or AXTextArea for an Editor, AXSecureTextField subrole for passwords; CheckBox → AXCheckBox; Switch → AXCheckBox / AXSwitch; RadioButton → AXRadioButton; Tab → AXRadioButton / AXTabButton; Slider → AXSlider; Stepper → AXIncrementor; ProgressBar → AXProgressIndicator; Image → AXImage; Header → AXHeading (value = level); Link → AXLink; List → AXList; Group → AXGroup; MenuBar / MenuItem → AXMenuBar / AXMenuItem; text → AXStaticText (the text is its value). |
+| Role | Button → AXButton; TextField → AXTextField, or AXTextArea for an Editor, AXSecureTextField subrole for passwords; CheckBox → AXCheckBox; Switch → AXCheckBox / AXSwitch; RadioButton → AXRadioButton; Tab → AXRadioButton / AXTabButton; Slider → AXSlider; Stepper → AXIncrementor; ProgressBar → AXProgressIndicator; Image → AXImage; Header → AXHeading (value = level); Link → AXLink; List → AXList; Grid → AXGrid; TabList → AXTabGroup; RadioGroup → AXRadioGroup; Toolbar → AXToolbar; Menu → AXMenu; Group, dialog → AXGroup (AXDialog subrole); MenuBar / MenuItem → AXMenuBar / AXMenuItem; text → AXStaticText (the text is its value). |
 | Text | Label → AXDescription (and AXTitle for buttons, menu items, toggles, tabs, links); Hint → AXHelp; placeholder → AXPlaceholderValue; AutomationId → AXIdentifier. |
 | Value / state | Field text (bullets for passwords); 0/1 for toggles and radio buttons; selected for tabs; sliders and progress bars as a percentage of their range (AXMinValue 0, AXMaxValue 100) with the control's own text as AXValueDescription; steppers their value. AXEnabled, AXSelected, AXFocused (settable: moves the scene's focus). |
 | Frame | Computed when asked (scene rect → window → screen), so it follows window moves and scrolling without notifications. Offscreen items report their real (offscreen) frame. |
@@ -221,8 +224,12 @@ and on the Controls page `AXSlider value="50" [AXIncrement,AXDecrement]`, `AXInc
 ## iOS (VoiceOver, Voice Control, XCUITest)
 
 `IosAccessibility` per window, created in `IosSkiaWindowHost.Attach`. The Metal view (`SkiaMetalUIView`) is not an
-element; its `accessibilityElements` are one `IosAccessibilityElement` per node (kept by id), then the native views
-placed over the scene (web views). The text input responder (`SkiaKeyInputView`) is untouched.
+element; its `accessibilityElements` are the top-level items (one `IosAccessibilityElement` per node, kept by id), then
+the native views placed over the scene (web views). Lists, grids, dialogs, tab bars, radio groups, menus, toolbars and
+labeled groups are `IosAccessibilityContainer`s holding their items (`SkiaAccessibility.Nest`):
+`accessibilityContainerType` list, landmark or semantic group (VoiceOver says "list start" / "list end" and the
+containers rotor moves between them), `accessibilityViewIsModal` for dialogs. A container that also acts or reads
+(a tappable card) is its own first element inside. The text input responder (`SkiaKeyInputView`) is untouched.
 
 | Node | UIAccessibility |
 |---|---|
@@ -284,13 +291,17 @@ didn't change that), so the slider and stepper actions were verified on macOS, w
   (`onSemanticAction(id, 'focus')`), so keys (a slider's arrows) reach the drawn control.
 - `menubar` / `menuitem` elements for the drawn menu bar (titles; selected while open) and for the entries of every
   drawn menu; `aria-haspopup="menu"` on items with a context menu.
-- Built, not yet exercised in a browser with a screen reader in this pass.
+- Nested (2026-12-22, `SkiaAccessibility.Nest`): a list (`listbox` when it selects) holds its `listitem` / `option`
+  elements with `aria-posinset` / `aria-setsize` counted over the whole items source; dialogs carry `aria-modal`;
+  tablist, radiogroup, toolbar and menu hold their items; landmark groups become navigation / main / search / banner /
+  complementary / contentinfo / region; `aria-expanded` and `aria-busy`. Each element is placed inside its parent's box.
+  Checked in headless Chromium on the conformance page (the Inbox list, "1 of 200", activating an item selects the row).
+- Not yet exercised with a screen reader (NVDA, VoiceOver for the web).
 
 ## What's left
 
-- **Hierarchy on Apple**: both Apple bridges expose a flat list (with offscreen items). Groups (a described Border,
-  `ParentId`) could become AXGroup / accessibility containers with children, and lists could report
-  `UIAccessibilityContainerType.list` / AXList with rows; the core already gives `ParentId`.
+- **Hierarchy on Apple**: done (2026-12-22, see above); not yet walked with axtool / VoiceOver. Grids report rows and
+  columns but not AXCell / table semantics.
 - **Virtualized lists**: CollectionView only realizes nearby items, so offscreen reading stops where realization stops;
   VoiceOver reaching the last realized item should scroll the list to realize more (three-finger scroll works).
 - **Text on iOS**: no `UITextInput` on the element, so VoiceOver's rotor can't move the caret by character/word inside

@@ -195,8 +195,9 @@ sealed class HapticFeedbackImplementation : IHapticFeedback
 }
 
 /// <summary>
-/// Announcements need the UI Automation bridge, which this host doesn't have yet; until then they are written to the
-/// debug output so they're visible while developing.
+/// The fallback for announcements: the window's UI Automation bridge raises them as notification events whenever a
+/// client (Narrator, NVDA) is listening; with none, or before Windows 10 1709, they are written to the debug output so
+/// they're visible while developing.
 /// </summary>
 sealed class SemanticScreenReaderImplementation : ISemanticScreenReader
 {

@@ -1,7 +1,8 @@
 # Accessibility plan: complete support on all six hosts
 
-Status: **phases 0 and 1 done** (2026-12-07, see "Progress" below); phases 2 to 5 (the host bridges, the new Linux and
-Windows bridges, CI) are open. Written 2026-12-07 against `skia-backend` at `2203957`. It builds on
+Status: **phases 0 and 1 done** (2026-12-07, see "Progress" below); the Linux bridge, the Windows UI Automation bridge
+(built and unit tested, not yet run on Windows) and nesting/lists on every bridge done (2026-12-22); the rest of phases
+2 to 5 (custom actions, text on labels, patches on the web, CI) is open. Written 2026-12-07 against `skia-backend` at `2203957`. It builds on
 [accessibility.md](accessibility.md) (core, macOS, iOS, web, and the **core contract** the bridge waves build on) and
 [accessibility-android.md](accessibility-android.md), and on the code they describe. The gap audit below (sections 1
 and 2) describes the code *before* phases 0 and 1; file:line references are to `2203957`. Anything not checked in code
@@ -48,6 +49,25 @@ or on a device is marked **(assumption)**.
   AppKit then answers AXWindows with the application element (axtool sees no window). Re-run axtool on an unlocked
   session.
 - All six heads build (Windows with `-p:EnableWindowsTargeting=true`).
+
+### Windows UI Automation (3.W) and nesting/lists (2.x): done (2026-12-22), Windows not yet run
+
+| Item | State |
+|---|---|
+| 3.W UIA bridge | Done as designed in 3.2, option 1 (source-generated COM: `[GeneratedComInterface]` / `[GeneratedComClass]` and a `StrategyBasedComWrappers`; no runtime `[ComImport]`, no reflection, AOT clean). `src/Platform.Maui.Skia.Windows/Accessibility`: `WM_GETOBJECT` (UiaRootObjectId) → `UiaRoot` (fragment root over the HWND's host provider) and one `UiaElement` per node (kept by id): Name, ControlType (and localized type for switch, toggle button, heading, radio group, dialog, alert, grid), AutomationId, HelpText, FullDescription (error text), HeadingLevel, LandmarkType, PositionInSet/SizeOfSet, IsDialog, LiveSetting, IsRequiredForForm, IsPassword, IsOffscreen, IsContent/ControlElement, LabeledBy, Culture, bounds, runtime ids. Patterns: Invoke, Toggle, Value, RangeValue, Selection / SelectionItem, ExpandCollapse, Scroll / ScrollItem, Text (+ TextRange over `ISkiaSemanticText`: character/format/word/line/paragraph/page/document units, bounding rectangles, selection, FindText). Events: focus, property changes per change kind, StructureChanged (ChildrenInvalidated), TextChanged, TextSelectionChanged, LiveRegionChanged, WindowOpened for dialogs; `Announce` → `UiaRaiseNotificationEvent`; providers disconnected when their node goes. Calls from other threads are marshalled to the UI thread. The mapping (`Accessibility/Portable`) is platform-neutral and unit-tested in `tests/Platform.Maui.Skia.Windows.Tests` (`UiaMappingTests`). `MAUI_SKIA_A11Y=0` turns it off. **Not yet run on Windows** (Inspect, Accessibility Insights, Narrator, FlaUI). |
+| Nesting (core) | `SkiaAccessibility.Nest(nodes)`: each node with the parent it nests under. Lists, grids, tab lists, radio groups, menus, toolbars and dialogs are kept even unlabeled (their items need them); containers that only structure the tree (unlabeled Group / ScrollView) drop out and their items move up. Test: `ConformanceTreeTests.NestingKeepsListsAndTheirItems`. |
+| 2.W Web | Mirror nested: list (listbox when the list selects) with listitem / option children carrying `aria-posinset` / `aria-setsize` (of the whole items source), dialog / alertdialog with `aria-modal`, tablist, radiogroup, toolbar, menu, landmarks (navigation, main, search, banner, complementary, contentinfo, region), `aria-expanded`, `aria-busy`. Children are placed inside their parent's box; elements are kept by id and move when their parent changes. Still open from 2.W: patches instead of the whole list, offscreen items, the canvas role, IME textarea, custom actions. |
+| 2.M macOS | Hierarchy from `Nest`: `accessibilityParent` / `accessibilityChildren` per element; AXList rows, AXTabGroup, AXRadioGroup, AXToolbar, AXMenu; AXRowCount / AXColumnCount (items source counts), AXIndex, AXExpanded, AXModal. |
+| 2.I iOS | `IosAccessibilityContainer` per kept container: `accessibilityContainerType` list (lists and grids), landmark, or semantic group; `accessibilityViewIsModal` for dialogs; a container that also acts (a tappable card) is its own first element. VoiceOver gets "list start/end" and the containers rotor. |
+| 2.A Android | `CollectionInfo` (list: items × 1, grid: rows × columns, hierarchical, selection mode) and `CollectionItemInfo` (row/column, spans, selected): TalkBack's "in list, 200 items" and "item 3 of 200". |
+| Linux | Roles list item, grid / grid cell, dialog / alert dialog, combo box, menu, tab list, toolbar, radio group, landmarks; relations PosInSet / SetSize, RowCount / ColCount, RowIndex / ColIndex; Expanded, Busy, Required, Modal. GTK 4.14 (the container's) doesn't export the position relations over AT-SPI (Orca counts siblings instead); newer GTKs do. |
+
+Verified (2026-12-22): `tests/Platform.Maui.Skia.Tests` 237 pass; `tests/Platform.Maui.Skia.Windows.Tests` 148 pass;
+the Windows library and SampleSkia.Windows (Release) cross-build with no warnings; the Linux AT-SPI tree of the
+conformance page in the Docker harness (`[list] 'Inbox'` holding `[list item]` rows, radio buttons, no GTK criticals);
+the web mirror in headless Chromium (`listbox 'Inbox'` > `option` "1 of 200", items inside the list's box, clicking the
+mirror's item 2 selects the drawn row); macOS, iOS and Android build. Not run this time: the macOS AX harness (it needs
+the app's window in front), VoiceOver on iOS, TalkBack.
 
 ### What the next waves start from
 

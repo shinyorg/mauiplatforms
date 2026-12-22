@@ -126,6 +126,9 @@ GtkApplicationWindow                      [frame]
 | Image | IMG → image |
 | Header | HEADING with LEVEL (GTK 4.16+ exports it as the `level` attribute) |
 | Link, List, Tab, Group | LINK, LIST, TAB (SELECTED), GROUP → panel with a name |
+| ListItem, Grid / Cell | LIST_ITEM with POS_IN_SET / SET_SIZE (of the whole items source); GRID with ROW_COUNT / COL_COUNT, GRID_CELL with ROW_INDEX / COL_INDEX (GTK 4.14 doesn't export these relations over AT-SPI; Orca counts the siblings there) |
+| Dialog, Alert, ComboBox, Menu, TabList, Toolbar, RadioGroup | DIALOG / ALERT_DIALOG (MODAL), COMBO_BOX (EXPANDED), MENU, TAB_LIST, TOOLBAR, RADIO_GROUP; BUSY, REQUIRED |
+| Landmarks | NAVIGATION, MAIN, SEARCH, BANNER, REGION (GTK has no complementary / contentinfo roles: those stay groups) |
 | MenuBar / MenuItem | MENU_BAR / MENU_ITEM |
 
 ## Verified (2026-12-07, Ubuntu 24.04 arm64 container, GTK 4.14.5, at-spi2-core, Orca 46, Xvfb + Mesa llvmpipe)

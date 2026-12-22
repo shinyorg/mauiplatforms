@@ -57,6 +57,30 @@ public class ConformanceTreeTests
 	}
 
 	[Fact]
+	public void NestingKeepsListsAndTheirItems()
+	{
+		var (_, nodes) = Read();
+		var nested = SkiaAccessibility.Nest(nodes);
+		var list = ById(nodes, "conf-list");
+		var listEntry = nested.Single(n => n.Node.Id == list.Id);
+		Assert.True(listEntry.HasChildren);
+		var items = nested.Where(n => n.ParentId == list.Id).ToList();
+		Assert.NotEmpty(items);
+		Assert.All(items, i => Assert.Equal(SkiaSemanticRole.ListItem, i.Node.Role));
+		// Containers that only structure the tree are gone, and every parent named is in the result, before its items.
+		Assert.DoesNotContain(nested, n => n.Node.Role is SkiaSemanticRole.Group or SkiaSemanticRole.ScrollView && SkiaAccessibility.IsStructural(n.Node));
+		var seen = new HashSet<string>();
+		foreach (var entry in nested)
+		{
+			Assert.True(entry.ParentId is null || seen.Contains(entry.ParentId), $"{entry.Node.Id} comes after its parent");
+			seen.Add(entry.Node.Id);
+		}
+		// The tap view holding a button keeps it.
+		var group = ById(nodes, "conf-tap-group");
+		Assert.Contains(nested, n => n.ParentId == group.Id && n.Node.AutomationId == "conf-tap-group-pay");
+	}
+
+	[Fact]
 	public void GridItemsHaveRowsAndColumns()
 	{
 		var (_, nodes) = Read();

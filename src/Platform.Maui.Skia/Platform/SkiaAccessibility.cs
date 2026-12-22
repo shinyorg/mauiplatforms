@@ -112,6 +112,9 @@ public sealed record SkiaSemanticNode(
 	public string? LabeledById { get; init; }
 }
 
+/// <summary>A node as a nesting bridge exposes it (<see cref="SkiaAccessibility.Nest"/>): the parent it nests under (null: the window) and whether it holds other nodes.</summary>
+public readonly record struct SkiaNestedSemanticNode(SkiaSemanticNode Node, string? ParentId, bool HasChildren);
+
 /// <summary>A part of a drawn view that reads as an item of its own (see <see cref="SkiaView.AddVirtualSemantics"/>).</summary>
 public readonly record struct SkiaVirtualSemantic(SkiaSemanticRole Role, string Label, Rect Bounds, bool? Selected)
 {
@@ -398,6 +401,34 @@ public static class SkiaAccessibility
 	/// <summary>Containers that only structure the tree (no text of their own); flat bridges can leave them out.</summary>
 	public static bool IsStructural(SkiaSemanticNode node) => node.Label.Length == 0 && node.CustomActions.Count == 0
 		&& !node.Capabilities.HasFlag(SkiaSemanticCapabilities.Activate) && IsContainer(node.Role) && node.Role != SkiaSemanticRole.MenuBar;
+
+	/// <summary>
+	/// The tree as a bridge that nests its elements exposes it: each node with the parent it nests under. Containers that
+	/// only structure the tree (an unlabeled group or scroll view) are left out and their items move up to the nearest
+	/// container that is kept; lists, grids, tab bars, radio groups, menus, toolbars and dialogs always stay, labeled or
+	/// not, because their items need them ("list, 200 items", "tab, 2 of 3"). Reading order is kept.
+	/// </summary>
+	public static IReadOnlyList<SkiaNestedSemanticNode> Nest(IReadOnlyList<SkiaSemanticNode> nodes)
+	{
+		var byId = new Dictionary<string, SkiaSemanticNode>(nodes.Count);
+		foreach (var node in nodes)
+			byId[node.Id] = node;
+		var kept = nodes.Where(IsNested).Select(n => n.Id).ToHashSet();
+		string? KeptParent(SkiaSemanticNode node)
+		{
+			var id = node.ParentId;
+			while (id is not null && !kept.Contains(id))
+				id = byId.TryGetValue(id, out var ancestor) ? ancestor.ParentId : null;
+			return id;
+		}
+		var nested = nodes.Where(n => kept.Contains(n.Id)).Select(n => (Node: n, Parent: KeptParent(n))).ToList();
+		var parents = nested.Where(n => n.Parent is not null).Select(n => n.Parent!).ToHashSet();
+		return nested.Select(n => new SkiaNestedSemanticNode(n.Node, n.Parent, parents.Contains(n.Node.Id))).ToList();
+	}
+
+	/// <summary>Whether <see cref="Nest"/> keeps a node: everything but containers that only structure the tree.</summary>
+	public static bool IsNested(SkiaSemanticNode node)
+		=> !IsStructural(node) || node.Role is not (SkiaSemanticRole.Group or SkiaSemanticRole.ScrollView);
 
 	/// <summary>Where an item reads: on screen (its visible part), offscreen in a scroll view (its whole bounds), or not at all.</summary>
 	static (Rect Bounds, bool Offscreen)? Place(Rect bounds, VisitArea area)

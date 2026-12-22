@@ -40,7 +40,7 @@ sealed class MacAccessibility : IDisposable
 
 	internal SkiaRoot Root => _monitor.Root;
 
-	/// <summary>The items, in reading order: asking for them turns change notifications on.</summary>
+	/// <summary>The top-level items, in reading order: asking for them turns change notifications on.</summary>
 	public NSObject[] Children
 	{
 		get
@@ -88,11 +88,13 @@ sealed class MacAccessibility : IDisposable
 		if (ReferenceEquals(nodes, _synced))
 			return;
 		_synced = nodes;
-		var ids = new HashSet<string>(nodes.Count);
-		var children = new List<NSObject>(nodes.Count + 1);
-		// The items are flat here (hierarchy is the macOS bridge's next step): containers that only structure the
-		// tree (an unnamed list, tab list or toolbar) stay out, as they did before the core emitted them.
-		foreach (var node in nodes.Where(n => !SkiaAccessibility.IsStructural(n)))
+		// Nested as the tree is (a list holds its rows, a dialog its controls); containers that only structure the tree
+		// (an unnamed group or scroll view) stay out and their items move up to the nearest container that is kept.
+		var nested = SkiaAccessibility.Nest(nodes);
+		var ids = new HashSet<string>(nested.Count);
+		var children = new Dictionary<string, List<NSObject>>();
+		var top = new List<NSObject>();
+		foreach (var (node, parentId, _) in nested)
 		{
 			ids.Add(node.Id);
 			if (!_elements.TryGetValue(node.Id, out var element))
@@ -101,7 +103,18 @@ sealed class MacAccessibility : IDisposable
 				_elements[node.Id] = element;
 			}
 			element.Node = node;
-			children.Add(element);
+			var parent = parentId is null ? null : _elements.GetValueOrDefault(parentId);
+			element.ParentElement = parent;
+			if (parent is null)
+			{
+				top.Add(element);
+			}
+			else
+			{
+				if (!children.TryGetValue(parent.Node.Id, out var list))
+					children[parent.Node.Id] = list = new List<NSObject>();
+				list.Add(element);
+			}
 		}
 		foreach (var stale in _elements.Keys.Where(id => !ids.Contains(id)).ToList())
 		{
@@ -109,7 +122,9 @@ sealed class MacAccessibility : IDisposable
 			_elements.Remove(stale);
 			NSAccessibility.PostNotification(element, ElementDestroyed);
 		}
-		_children = children.ToArray();
+		foreach (var element in _elements.Values)
+			element.ChildElements = children.TryGetValue(element.Node.Id, out var list) ? list.ToArray() : [];
+		_children = top.ToArray();
 	}
 
 	void OnChanged(object? sender, SkiaSemanticChanges changes)
@@ -217,6 +232,12 @@ sealed class MacAccessibilityElement : NSAccessibilityElement
 
 	public SkiaSemanticNode Node { get; set; }
 
+	/// <summary>The container element this one is in (null: directly in the view).</summary>
+	public MacAccessibilityElement? ParentElement { get; set; }
+
+	/// <summary>The elements inside this one (a list's rows), in reading order.</summary>
+	public NSObject[] ChildElements { get; set; } = [];
+
 	/// <summary>The item as the scene has it now (an action may have changed it since the last sync).</summary>
 	SkiaSemanticNode Fresh => _bridge.Current(Node.Id) ?? Node;
 
@@ -224,7 +245,32 @@ sealed class MacAccessibilityElement : NSAccessibilityElement
 
 	public override bool AccessibilityElement { get => true; set { } }
 
-	public override NSObject? AccessibilityParent { get => _bridge.View; set { } }
+	public override NSObject? AccessibilityParent { get => (NSObject?)ParentElement ?? _bridge.View; set { } }
+
+	public override NSObject[]? AccessibilityChildren { get => ChildElements; set { } }
+
+	// A list's or grid's size counts its data (rows that aren't realized included); an item knows its place in it.
+	public override nint AccessibilityRowCount
+	{
+		get => Node.Collection is { } c ? (Node.Role == SkiaSemanticRole.Grid ? c.RowCount : c.ItemCount) : 0;
+		set { }
+	}
+
+	public override nint AccessibilityColumnCount
+	{
+		get => Node.Collection is { } c ? Math.Max(1, c.ColumnCount) : 0;
+		set { }
+	}
+
+	public override nint AccessibilityIndex
+	{
+		get => Node.CollectionItem is { } item ? (item.Row >= 0 ? item.Row : item.Index) : 0;
+		set { }
+	}
+
+	public override bool AccessibilityExpanded { get => Fresh.Expanded == true; set { } }
+
+	public override bool AccessibilityModal { get => Node.IsModal; set { } }
 
 	public override CGRect AccessibilityFrame { get => _bridge.ToScreen(Fresh.Bounds); set { } }
 
@@ -245,8 +291,12 @@ sealed class MacAccessibilityElement : NSAccessibilityElement
 			SkiaSemanticRole.List => NSAccessibilityRoles.ListRole,
 			SkiaSemanticRole.Grid => NSAccessibilityRoles.GridRole,
 			SkiaSemanticRole.ComboBox => NSAccessibilityRoles.PopUpButtonRole,
-			SkiaSemanticRole.Group or SkiaSemanticRole.ScrollView or SkiaSemanticRole.Dialog or SkiaSemanticRole.Alert or SkiaSemanticRole.Toolbar
-				or SkiaSemanticRole.TabList or SkiaSemanticRole.RadioGroup or SkiaSemanticRole.Menu => NSAccessibilityRoles.GroupRole,
+			// Containers hold their items, so VoiceOver can say "tab group", "radio group" and "toolbar" and count them.
+			SkiaSemanticRole.TabList => NSAccessibilityRoles.TabGroupRole,
+			SkiaSemanticRole.RadioGroup => NSAccessibilityRoles.RadioGroupRole,
+			SkiaSemanticRole.Toolbar => NSAccessibilityRoles.ToolbarRole,
+			SkiaSemanticRole.Menu => NSAccessibilityRoles.MenuRole,
+			SkiaSemanticRole.Group or SkiaSemanticRole.ScrollView or SkiaSemanticRole.Dialog or SkiaSemanticRole.Alert => NSAccessibilityRoles.GroupRole,
 			// A list item or cell reads its merged texts; it presses when it selects.
 			SkiaSemanticRole.ListItem or SkiaSemanticRole.Cell when Node.Capabilities.HasFlag(SkiaSemanticCapabilities.Activate) => NSAccessibilityRoles.ButtonRole,
 			SkiaSemanticRole.MenuBar => "AXMenuBar",

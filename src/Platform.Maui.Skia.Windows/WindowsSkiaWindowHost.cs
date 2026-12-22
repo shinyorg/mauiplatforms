@@ -28,6 +28,8 @@ public sealed unsafe class WindowsSkiaWindowHost : ISkiaWindowHost, ISkiaPositio
 	nint _hwnd;
 	SkiaRoot? _root;
 	IWindowsRenderer? _renderer;
+	Accessibility.WindowsAccessibility? _accessibility;
+	bool _accessibilityOff;
 	double _scale = 1;
 	int _pixelWidth;
 	int _pixelHeight;
@@ -338,6 +340,8 @@ public sealed unsafe class WindowsSkiaWindowHost : ISkiaWindowHost, ISkiaPositio
 			case WinApi.WM_DESTROY:
 				OnDestroy();
 				return 0;
+			case WinApi.WM_GETOBJECT when Accessibility() is { } accessibility && accessibility.TryGetObject(wParam, lParam, out var provider):
+				return provider;
 
 			case WinApi.WM_POINTERDOWN or WinApi.WM_POINTERUP or WinApi.WM_POINTERUPDATE or WinApi.WM_POINTERLEAVE or WinApi.WM_POINTERCAPTURECHANGED:
 				if (OnPointer(msg, wParam))
@@ -471,10 +475,23 @@ public sealed unsafe class WindowsSkiaWindowHost : ISkiaWindowHost, ISkiaPositio
 		SkiaTheme.Changed -= OnThemeChanged;
 		s_windows.Remove(_hwnd);
 		_menu.Detach();
+		_accessibility?.Dispose();
+		_accessibility = null;
 		_renderer?.Dispose();
 		_renderer = null;
 		if (_root is { } root)
 			_application.OnWindowClosed(root);
+	}
+
+	/// <summary>The UI Automation bridge, made when a client first asks the window for its provider (WM_GETOBJECT).</summary>
+	Accessibility.WindowsAccessibility? Accessibility()
+	{
+		if (_accessibility is null && !_accessibilityOff && !_destroyed && _root is { } root)
+		{
+			_accessibility = Platform.Skia.Windows.Accessibility.WindowsAccessibility.TryCreate(_hwnd, root, () => _scale);
+			_accessibilityOff = _accessibility is null;
+		}
+		return _accessibility;
 	}
 
 	// ── Pointer input: mouse, touch and pen as WM_POINTER (EnableMouseInPointer) ──

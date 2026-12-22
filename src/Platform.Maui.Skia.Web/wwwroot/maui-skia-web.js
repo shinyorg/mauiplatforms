@@ -623,7 +623,8 @@ export function clearTimer(id) { clearTimeout(id); }
 // ── Accessibility ────────────────────────────────────────────────────────
 // The canvas is pixels to a screen reader, so .NET sends the scene's accessibility tree and this keeps a transparent
 // element per item over the canvas, in reading order and at the item's bounds (so VoiceOver/NVDA outline the right
-// place). Activating one (a screen reader's click) taps the drawn control at its center.
+// place), nested as the tree is: a list holds its items, a dialog its controls. Activating one (a screen reader's
+// click) taps the drawn control at its center.
 
 let semanticsLayer = null;
 const semanticElements = new Map();
@@ -638,19 +639,29 @@ function ensureSemanticsLayer() {
     return semanticsLayer;
 }
 
-const semanticActivatable = ['button', 'checkbox', 'radio', 'switch', 'tab', 'link', 'textbox', 'menuitem'];
+const semanticActivatable = ['button', 'checkbox', 'radio', 'switch', 'tab', 'link', 'textbox', 'menuitem', 'option'];
 const semanticAdjustable = ['slider', 'spinbutton'];
+// Roles whose name comes from their text: the element's text is the label (a container's text would be its children).
+const semanticTextual = ['text', 'heading', 'listitem', 'option'];
+
+function activates(node) {
+    return semanticActivatable.includes(node.role) || (node.activates && node.role === 'listitem');
+}
 
 function createSemanticElement(node) {
     const el = document.createElement('div');
     el.dataset.role = node.role;
+    el.dataset.act = activates(node) ? '1' : '';
     if (node.role !== 'text')
         el.setAttribute('role', node.role);
-    if (semanticActivatable.includes(node.role)) {
+    if (activates(node)) {
         el.addEventListener('click', e => {
+            // A click on an item inside this one (an option in a listbox) is the inner item's.
+            if (e.target !== el)
+                return;
             e.preventDefault();
             const b = el._bounds;
-            callbacks.onSemanticActivate(b.x + b.w / 2, b.y + b.h / 2);
+            callbacks.onSemanticActivate(b.ax + b.w / 2, b.ay + b.h / 2);
         });
     }
     if (semanticAdjustable.includes(node.role)) {
@@ -664,10 +675,13 @@ function createSemanticElement(node) {
             }
         });
     }
-    if (semanticActivatable.includes(node.role) || semanticAdjustable.includes(node.role)) {
+    if (activates(node) || semanticAdjustable.includes(node.role)) {
         el.tabIndex = -1;
         // A screen reader moving its focus here moves the scene's keyboard focus too (sliders then take arrow keys).
-        el.addEventListener('focus', () => callbacks.onSemanticAction(el._bounds.id, 'focus'));
+        el.addEventListener('focus', e => {
+            if (e.target === el)
+                callbacks.onSemanticAction(el._bounds.id, 'focus');
+        });
     }
     return el;
 }
@@ -681,14 +695,18 @@ function setAttr(el, name, value) {
     }
 }
 
-function applySemantics(el, node) {
+/// `origin` is the parent element's position in the window: children are placed inside their parent's box.
+function applySemantics(el, node, origin) {
     el._bounds = node;
-    el.style.cssText = `position:absolute;left:${node.x}px;top:${node.y}px;width:${node.w}px;height:${node.h}px;` +
-        'margin:0;padding:0;overflow:hidden;white-space:nowrap;font-size:1px;line-height:1px;outline:none;';
-    const textual = node.role === 'text' || node.role === 'heading';
-    const text = node.role === 'textbox' ? (node.value ?? '') : textual ? node.label : '';
-    if (el.textContent !== text)
-        el.textContent = text;
+    const container = !!node.container;
+    el.style.cssText = `position:absolute;left:${node.ax - origin.x}px;top:${node.ay - origin.y}px;width:${node.w}px;height:${node.h}px;` +
+        `margin:0;padding:0;overflow:${container ? 'visible' : 'hidden'};white-space:nowrap;font-size:1px;line-height:1px;outline:none;`;
+    const textual = semanticTextual.includes(node.role) && !container;
+    if (!container) {
+        const text = node.role === 'textbox' ? (node.value ?? '') : textual ? node.label : '';
+        if (el.textContent !== text)
+            el.textContent = text;
+    }
     setAttr(el, 'aria-label', textual ? null : node.label || null);
     setAttr(el, 'aria-level', node.role === 'heading' ? node.level || 2 : null);
     setAttr(el, 'aria-description', node.hint);
@@ -702,6 +720,12 @@ function applySemantics(el, node) {
     setAttr(el, 'aria-valuemax', ranged && node.fraction !== undefined ? 100 : null);
     setAttr(el, 'aria-haspopup', node.menu ? 'menu' : null);
     setAttr(el, 'aria-disabled', node.disabled ? 'true' : null);
+    // "3 of 200": positions count the whole data set, not just the rows that are realized.
+    setAttr(el, 'aria-posinset', node.posinset);
+    setAttr(el, 'aria-setsize', node.setsize);
+    setAttr(el, 'aria-expanded', node.expanded === undefined ? null : node.expanded ? 'true' : 'false');
+    setAttr(el, 'aria-modal', node.modal && (node.role === 'dialog' || node.role === 'alertdialog') ? 'true' : null);
+    setAttr(el, 'aria-busy', node.busy ? 'true' : null);
     // UI tests find items by the view's AutomationId (Playwright: page.locator('[data-automation-id=...]')).
     setAttr(el, 'data-automation-id', node.automationId);
 }
@@ -740,26 +764,42 @@ export function focusSemantics(id) {
     return document.activeElement === el;
 }
 
-/// Replaces the mirror with `json`: an array of { id, role, label, hint?, value?, placeholder?, checked?, selected?,
-/// level?, disabled?, fraction?, menu?, x, y, w, h } in reading order. Elements are kept by id, so a screen reader's place survives updates.
+/// Replaces the mirror with `json`: an array of { id, parent?, container?, role, label, hint?, value?, placeholder?,
+/// checked?, selected?, level?, disabled?, fraction?, menu?, activates?, posinset?, setsize?, expanded?, modal?, busy?,
+/// x, y, w, h } in reading order, a parent before its items. Elements are kept by id, so a screen reader's place
+/// survives updates; an item whose parent changed moves into the new one.
 export function updateSemantics(json) {
     const layer = ensureSemanticsLayer();
     const nodes = JSON.parse(json);
     const seen = new Set();
-    nodes.forEach((node, index) => {
+    const placed = new Map(); // parent element -> how many items it holds so far
+    for (const node of nodes) {
+        node.ax = node.x;
+        node.ay = node.y;
         let el = semanticElements.get(node.id);
-        if (!el || el.dataset.role !== node.role) {
-            el?.remove();
+        if (!el || el.dataset.role !== node.role || el.dataset.act !== (activates(node) ? '1' : '')) {
+            const old = el;
             el = createSemanticElement(node);
+            // Items of the replaced element move over (they are placed again below, but keep them out of the old one).
+            if (old) {
+                while (old.firstElementChild)
+                    el.appendChild(old.firstElementChild);
+                old.remove();
+            }
             semanticElements.set(node.id, el);
         }
-        applySemantics(el, node);
-        if (layer.children[index] !== el)
-            layer.insertBefore(el, layer.children[index] ?? null);
+        const parentEl = (node.parent && seen.has(node.parent) && semanticElements.get(node.parent)) || layer;
+        const origin = parentEl === layer ? { x: 0, y: 0 } : { x: parentEl._bounds.ax, y: parentEl._bounds.ay };
+        applySemantics(el, node, origin);
+        const index = placed.get(parentEl) ?? 0;
+        if (el.parentNode !== parentEl || parentEl.children[index] !== el)
+            parentEl.insertBefore(el, parentEl.children[index] ?? null);
+        placed.set(parentEl, index + 1);
         seen.add(node.id);
-    });
+    }
     for (const [id, el] of semanticElements) {
         if (!seen.has(id)) {
+            // Its items that are still in the tree were moved out above; whatever is left inside goes with it.
             el.remove();
             semanticElements.delete(id);
         }
