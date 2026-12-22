@@ -105,7 +105,10 @@ The order is **Direct3D 12 → OpenGL (WGL) → CPU**, decided per window at cre
   paced to the display with `DwmFlush`.
 
 Frames are drawn on demand: `RequestFrame` invalidates the window and the frame is drawn in `WM_PAINT` (which Windows
-coalesces), presented with vsync.
+coalesces), presented with vsync. Each renderer repaints only the scene's damage into a retained frame
+(`SkiaRetainedSurface`: a GPU texture on Direct3D 12 and OpenGL, the DIB itself on the CPU), then copies the whole frame
+to the screen, since flip-discard and double-buffered back buffers start undefined (see [rendering.md](rendering.md)).
+Not yet run on Windows.
 
 ### Input
 

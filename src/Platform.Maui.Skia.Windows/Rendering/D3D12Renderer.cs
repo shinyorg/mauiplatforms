@@ -141,6 +141,7 @@ sealed unsafe class D3D12Renderer : IWindowsRenderer
 	int _width;
 	int _height;
 	bool _broken;
+	readonly SkiaRetainedSurface _retained = new();
 
 	D3D12Renderer(D3D12Device device) => _device = device;
 
@@ -272,6 +273,13 @@ sealed unsafe class D3D12Renderer : IWindowsRenderer
 		if (_broken)
 			return false;
 
+		// The scene repaints its damage into a texture that keeps the last frame (flip-discard back buffers start with
+		// undefined contents), then the whole texture is drawn into the back buffer.
+		var context = _device.Context;
+		var offscreen = _retained.Acquire(_width, _height, info => SKSurface.Create(context, true, info, 0, GRSurfaceOrigin.TopLeft), out var preserved);
+		if (offscreen is not null)
+			WindowsRenderers.DrawRetained(root, _retained, offscreen, preserved);
+
 		var index = (int)D3D12.GetCurrentBackBufferIndex(_swapChain3);
 		WaitForFence(_bufferFence[index]);
 
@@ -288,7 +296,10 @@ sealed unsafe class D3D12Renderer : IWindowsRenderer
 		{
 			if (surface is null)
 				return Log("Skia could not wrap the back buffer");
-			root.RenderFrame(surface.Canvas);
+			if (offscreen is not null)
+				_retained.Present(surface.Canvas);
+			else
+				root.RenderFrame(surface.Canvas);
 			surface.Flush();
 		}
 		_device.Context.Flush(submit: true);
@@ -319,6 +330,7 @@ sealed unsafe class D3D12Renderer : IWindowsRenderer
 	{
 		if (!_broken)
 			WaitForGpu();
+		_retained.Dispose();
 		ReleaseBuffers();
 		D3D12.Release(ref _fence);
 		if (_fenceEvent != 0)

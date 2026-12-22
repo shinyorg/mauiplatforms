@@ -1,3 +1,5 @@
+using SkiaSharp;
+
 namespace Microsoft.Maui.Platform.Skia.Windows.Rendering;
 
 /// <summary>How a window's scene reaches the screen.</summary>
@@ -25,7 +27,9 @@ interface IWindowsRenderer : IDisposable
 
 	/// <summary>
 	/// Draws a frame of <paramref name="root"/> over the whole client area (<paramref name="width"/> by
-	/// <paramref name="height"/> pixels) and presents it. <paramref name="hdc"/> is the paint DC (BeginPaint), which
+	/// <paramref name="height"/> pixels) and presents it. Every renderer keeps the window's last frame in a
+	/// <see cref="SkiaRetainedSurface"/>, so only the scene's damage is drawn; the retained frame is then copied whole to
+	/// the screen (the swap chain's and the window's pixels can't be trusted between paints). <paramref name="hdc"/> is the paint DC (BeginPaint), which
 	/// only the raster renderer uses.
 	/// </summary>
 	bool Render(SkiaRoot root, nint hdc, int width, int height);
@@ -78,4 +82,23 @@ static class WindowsRenderers
 	}
 
 	public static void Log(string message) => Console.Error.WriteLine("[maui-skia] " + message);
+
+	/// <summary>
+	/// Repaints the scene's damage into <paramref name="offscreen"/>, the window's retained last frame (whole when
+	/// <paramref name="preserved"/> is false). A frame that throws leaves the surface half drawn, so the next one is whole.
+	/// </summary>
+	public static SkiaFrameDamage DrawRetained(SkiaRoot root, SkiaRetainedSurface retained, SKSurface offscreen, bool preserved)
+	{
+		try
+		{
+			var damage = root.RenderFrameRetained(offscreen.Canvas, preserved);
+			offscreen.Flush();
+			return damage;
+		}
+		catch
+		{
+			retained.Invalidate();
+			throw;
+		}
+	}
 }
