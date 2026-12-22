@@ -358,9 +358,11 @@ from the callback to keep going. A node that isn't in a window yet ignores `Inva
 2. **Linux** and **Windows**: hosts done ([linux.md](linux.md): GTK 4 + Ganesh GL, run in an Ubuntu container;
    [windows.md](windows.md): Win32 + Direct3D 12, cross-built and unit tested, **not yet run on Windows**). Next there:
    a Windows smoke test (checklist in windows.md), TSF instead of IMM32, WebView/media on Linux, Wayland and a real GPU.
-3. **Accessibility**: bridges done for macOS, iOS ([accessibility.md](accessibility.md)) and Android
-   ([accessibility-android.md](accessibility-android.md)); web slider adjustment, focus sync and menu bar semantics
-   done. Next: AT-SPI (Linux) and UI Automation (Windows), nesting/lists, character-level text on iOS; roadmap in
+3. **Accessibility**: bridges done for macOS, iOS ([accessibility.md](accessibility.md)), Android
+   ([accessibility-android.md](accessibility-android.md)), Linux AT-SPI ([accessibility-linux.md](accessibility-linux.md))
+   and the web; UI Automation on Windows built and unit tested ([windows.md](windows.md#accessibility-ui-automation));
+   nesting and lists (containers, list/list item, position in set, CollectionView rows) on every bridge. Next: run UIA
+   on Windows (Inspect, Narrator, FlaUI), custom actions, text on labels, character-level text on iOS; roadmap in
    [accessibility-plan.md](accessibility-plan.md).
 4. **Media**: picture-in-picture on an iOS device (done on macOS), iOS camera on a device, a real-camera barcode
    pass on hardware ([plan](media-camera-plan.md)); the rest of the Shiny controls work in

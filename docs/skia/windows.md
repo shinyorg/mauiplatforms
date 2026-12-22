@@ -78,8 +78,10 @@ $env:MAUI_SKIA_D3D12_DEBUG="1"            # the D3D12 debug layer (needs the Gra
 | `Interop/` | Source-generated `[LibraryImport]` P/Invoke (user32, kernel32, gdi32, imm32, dwmapi, shell32, opengl32), and DXGI/D3D12 COM calls as raw vtable calls through unmanaged function pointers |
 
 Zero reflection, as everywhere in the backend (NoReflection.props is imported): no `DllImport` marshalling stubs, no
-COM interop wrappers (`ComWrappers`/`[ComImport]`), the window procedure is an `[UnmanagedCallersOnly]` function pointer,
-services are registered with factories. Trim and AOT safe.
+runtime COM interop (`[ComImport]`, built-in COM), the window procedure is an `[UnmanagedCallersOnly]` function pointer,
+services are registered with factories. Trim and AOT safe. COM that Windows calls *into* (the UI Automation providers)
+uses the .NET COM source generator (`[GeneratedComInterface]` / `[GeneratedComClass]` with a `StrategyBasedComWrappers`),
+which is generated code, not reflection; calls *out* to COM stay raw vtable calls.
 
 ### Rendering: Direct3D 12 first
 
@@ -218,14 +220,33 @@ check:
 15. **Publish**: `dotnet publish -c Release -r win-x64 -p:PublishAot=true` produces a working native executable
     (trim/AOT warnings should be none from the host).
 
+## Accessibility: UI Automation
+
+`Accessibility/WindowsAccessibility.cs` answers `WM_GETOBJECT` for `UiaRootObjectId` with a fragment root
+(`UiaRoot`, its host provider from the HWND) whose fragments are one `UiaElement` per item of the scene's semantics
+tree, nested as the tree is (`SkiaAccessibility.Nest`): lists hold their items, dialogs their controls. Providers are
+source-generated COM classes (see above); the mapping from nodes to control types, properties, patterns and runtime ids
+is platform-neutral (`Accessibility/Portable`) and unit-tested on any OS (`UiaMappingTests`, `UiaTextNavigationTests`).
+
+| Node | UI Automation |
+|---|---|
+| Role | Button, Edit (Document for an Editor), CheckBox, Button + Toggle (switch, localized "toggle switch"), RadioButton, Slider, Spinner, ProgressBar, Image, Text (heading: HeadingLevel), Hyperlink, List / ListItem, DataGrid / DataItem, ComboBox, Menu / MenuBar / MenuItem, Tab / TabItem, ToolBar, Group (radio group, landmarks), Window (dialog, IsDialog), Pane (scroll views). |
+| Properties | Name (field: placeholder when unlabeled), AutomationId, HelpText, FullDescription (error text), IsEnabled, HasKeyboardFocus, IsKeyboardFocusable, IsOffscreen, IsPassword, IsRequiredForForm, LiveSetting, LandmarkType, PositionInSet / SizeOfSet (of the whole items source), LabeledBy, Culture, BoundingRectangle (screen pixels), RuntimeId. |
+| Patterns | Invoke, Toggle, Value (settable on fields; bullets for passwords), RangeValue, Selection / SelectionItem, ExpandCollapse, Scroll / ScrollItem, Text and TextRange (character, word, line, paragraph, document; bounds per line; Select moves the caret). |
+| Events | AutomationFocusChanged, property changes (name, value, toggle, selection, expanded, range, offscreen, positions, description), StructureChanged, TextChanged, TextSelectionChanged, LiveRegionChanged, WindowOpened (dialogs). `SemanticScreenReader.Announce` → `UiaRaiseNotificationEvent` (Windows 10 1709+; the Essentials implementation is the fallback). |
+
+COM calls that arrive on another thread are run on the UI thread (3 s timeout). `MAUI_SKIA_A11Y=0` turns the bridge
+off. **Not yet run on Windows**: check with Inspect (tree, patterns), Narrator (reading, lists "1 of 200", toggles,
+announcements) and FlaUI. Not done: Grid / GridItem / Table patterns, text attributes (fonts), the Text pattern on
+labels, high-contrast and text-scale settings (`SkiaAccessibilitySettings` hooks).
+
 ## What's left
 
 - **Run it** (the smoke test above), then fix what it finds. The highest-risk pieces are the raw D3D12/DXGI vtable calls
   and the RENDER_TARGET → PRESENT assumption, the WM_POINTER mouse path, and IMM32 placement.
 - **TSF** (ITextStoreACP) instead of IMM32: reconversion, per-character candidate placement, the touch keyboard's text
   suggestions, and showing the touch keyboard when a field gets focus on tablets.
-- **UI Automation** bridge (`WM_GETOBJECT` → IRawElementProviderSimple) over `SkiaAccessibility`, and
-  `SemanticScreenReader.Announce` through it.
+- **Run the UI Automation bridge** (below) with Inspect / Accessibility Insights, Narrator and FlaUI.
 - **WebView / HybridWebView** (`ISkiaNativeViews`): WebView2 needs its loader DLL and COM; an HWND child placed over the
   canvas, like the WKWebViews on macOS.
 - **Media** (`ISkiaMediaPlatform`): Media Foundation playback and capture into D3D12 textures for MediaElement and
