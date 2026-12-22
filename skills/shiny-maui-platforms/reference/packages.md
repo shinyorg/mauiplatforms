@@ -3,7 +3,7 @@
 All ids below are the NuGet `PackageId`s in the repository's `src/*/*.csproj`. Namespaces are the ones the
 registration methods live in.
 
-## Web (DOM) and tvOS family (`vX.Y.Z` tags)
+## Web (DOM) family (`vX.Y.Z` tags) and tvOS family (`tvos-vX.Y.Z` tags; `vX.Y.Z` with web up to 0.9.4-beta)
 
 | Package | TFM | What | Registration (namespace) |
 |---|---|---|---|

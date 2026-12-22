@@ -2,11 +2,15 @@
 
 # Builds and tests the tvOS and web backends on every push and pull request (and the Skia Windows host, on Windows).
 # - Only a tag publishes to nuget.org. Branch builds are <NextVersion>-preview.<run number>, kept as build artifacts.
-# - Pushing a tag vX.Y.Z (or vX.Y.Z-beta.1 and so on) publishes exactly that version to nuget.org
-#   and creates a GitHub Release with the packages attached. A tag build only builds, packs and publishes: no tests
+# - Pushing a tag vX.Y.Z (or vX.Y.Z-beta.1 and so on) publishes exactly that version of the web packages
+#   (Platform.Maui.Web*: the backend, its Essentials, Maps, SkiaSharp, SDK and templates) to nuget.org and creates a
+#   GitHub Release with them attached. A tag build only builds, packs and publishes: no tests
 #   and no samples (the same commit was already tested on main), so a release takes minutes, not ~20.
 # - The web samples (the galleries on GitHub Pages and the MAUI Web Runner) are built and deployed only by the Web Samples
 #   workflow (web-samples.yml), run by hand. Pushes and releases never build or deploy them.
+# - Pushing a tag tvos-vX.Y.Z (e.g. tvos-v0.9.5-beta) runs only the tvos-release job: it publishes the tvOS backend
+#   (Platform.Maui.TvOS, Platform.Maui.Essentials.TvOS, tvos.slnf) at exactly X.Y.Z, and nothing else. Until 0.9.4-beta
+#   tvOS was released by v tags with web; a v tag no longer publishes it.
 # - Pushing a tag skia-vX.Y.Z (e.g. skia-v0.1.0-beta.1) runs only the skia-release job: it publishes the Skia-drawn
 #   backend's packages (Platform.Maui.Skia*) at exactly X.Y.Z, and nothing of tvOS or web. A vX.Y.Z tag never
 #   publishes the Skia packages (build.slnf doesn't contain them).
@@ -19,7 +23,7 @@
 #   controls layer (Platform.Maui.Drawn*, drawn.slnf) at exactly X.Y.Z, on the backends' newest released versions.
 # - Pushing a tag themes-vX.Y.Z (e.g. themes-v0.1.0-beta) runs only the themes-release job: it publishes the themes
 #   (Platform.Maui.Themes*, themes.slnf) at exactly X.Y.Z, the bridges on the backends' newest released versions.
-# NextVersion, SkiaNextVersion, MgNextVersion, ImpellerNextVersion, DrawnNextVersion and ThemesNextVersion live in Directory.Build.props.
+# NextVersion, TvOSNextVersion, SkiaNextVersion, MgNextVersion, ImpellerNextVersion, DrawnNextVersion and ThemesNextVersion live in Directory.Build.props.
 
 on:
   workflow_dispatch:
@@ -30,6 +34,7 @@ on:
     - preview
     tags:
     - 'v*'
+    - 'tvos-v*'
     - 'skia-v*'
     - 'mg-v*'
     - 'impeller-v*'
@@ -52,9 +57,9 @@ concurrency:
 
 jobs:
   build:
-    # A skia-v, mg-v, impeller-v, drawn-v, themes-v or controls-v tag is that family's packages' release alone
-    # (skia-release, mg-release, impeller-release, drawn-release, themes-release and controls-release below).
-    if: ${{ !startsWith(github.ref, 'refs/tags/skia-v') && !startsWith(github.ref, 'refs/tags/mg-v') && !startsWith(github.ref, 'refs/tags/impeller-v') && !startsWith(github.ref, 'refs/tags/drawn-v') && !startsWith(github.ref, 'refs/tags/themes-v') && !startsWith(github.ref, 'refs/tags/controls-v') }}
+    # A tvos-v, skia-v, mg-v, impeller-v, drawn-v, themes-v or controls-v tag is that family's packages' release alone
+    # (tvos-release, skia-release, mg-release, impeller-release, drawn-release, themes-release and controls-release below).
+    if: ${{ !startsWith(github.ref, 'refs/tags/tvos-v') && !startsWith(github.ref, 'refs/tags/skia-v') && !startsWith(github.ref, 'refs/tags/mg-v') && !startsWith(github.ref, 'refs/tags/impeller-v') && !startsWith(github.ref, 'refs/tags/drawn-v') && !startsWith(github.ref, 'refs/tags/themes-v') && !startsWith(github.ref, 'refs/tags/controls-v') }}
     permissions:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create GitHub Releases for tags
@@ -158,14 +163,22 @@ jobs:
           artifacts/nuget/*.nupkg
           artifacts/nuget/*.snupkg
 
-    - name: Set Aside Controls Packages
-      # build.slnf builds the tvOS controls (Shiny.Maui.Controls.TvOS*), which are released by controls-v tags with the
-      # other Shiny.Maui.Controls.* packages, never by a v tag.
+    - name: Set Aside tvOS and Controls Packages
+      # build.slnf also builds the tvOS backend (released by tvos-v tags) and the tvOS controls (Shiny.Maui.Controls.TvOS*,
+      # released by controls-v tags with the other Shiny.Maui.Controls.* packages): a v tag publishes neither.
       if: steps.version.outputs.release == 'true'
       run: |
-        mkdir -p artifacts/controls-not-released
-        mv artifacts/nuget/Shiny.Maui.Controls.* artifacts/controls-not-released/ 2>/dev/null || true
+        mkdir -p artifacts/not-released
+        mv artifacts/nuget/Shiny.Maui.Controls.* artifacts/nuget/Platform.Maui.TvOS.* artifacts/nuget/Platform.Maui.Essentials.TvOS.* artifacts/not-released/ 2>/dev/null || true
         ls artifacts/nuget
+
+    - name: Check Package Versions
+      # Every package a v tag publishes must be a web package at the tag's version.
+      if: steps.version.outputs.release == 'true'
+      run: |
+        version="${GITHUB_REF_NAME#v}"
+        bad=$(ls artifacts/nuget/*.nupkg | grep -v -E "/Platform\.Maui\.Web(\.[A-Za-z]+)*\.${version}\.nupkg$" || true)
+        if [[ -n "$bad" ]]; then echo "Unexpected packages: $bad"; exit 1; fi
 
     - name: NuGet Login (OIDC)
       id: nuget-login
@@ -211,6 +224,68 @@ jobs:
 
     - name: Test
       run: dotnet test tests/Platform.Maui.Skia.Windows.Tests/Platform.Maui.Skia.Windows.Tests.csproj -c Release -p:GeneratePackageOnBuild=false --logger "console;verbosity=normal"
+
+  # The tvOS backend's release: only for a tvos-vX.Y.Z tag, publishing exactly X.Y.Z of the packages in tvos.slnf. Its
+  # version is separate from web (TvOSReleaseVersion, not ReleaseVersion).
+  tvos-release:
+    if: ${{ startsWith(github.ref, 'refs/tags/tvos-v') }}
+    permissions:
+      id-token: write   # required for NuGet trusted publishing (OIDC)
+      contents: write   # required to create the GitHub Release
+
+    runs-on: xcode-27
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+          fetch-depth: 0
+
+    - name: Select Xcode
+      run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
+
+    - name: Setup .NET 11.0
+      uses: actions/setup-dotnet@v6
+      with:
+          dotnet-version: '11.0.x'
+
+    - name: Add .NET Workloads
+      run: dotnet workload install maui tvos --version ${{ env.WORKLOAD_VERSION }}
+
+    - name: Version
+      id: version
+      run: |
+        version="${GITHUB_REF_NAME#tvos-v}"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        if [[ "$version" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
+        echo "tvOS release $version"
+
+    - name: Build and Pack
+      run: dotnet build tvos.slnf -c Release -p:TvOSReleaseVersion=${{ steps.version.outputs.version }}
+
+    - name: Check Package Versions
+      # Every package in artifacts/nuget must be a tvOS backend package at the tag's version.
+      run: |
+        ls artifacts/nuget
+        bad=$(ls artifacts/nuget/*.nupkg | grep -v -E "/Platform\.Maui\.(TvOS|Essentials\.TvOS)\.${{ steps.version.outputs.version }}\.nupkg$" || true)
+        if [[ -n "$bad" ]]; then echo "Unexpected packages: $bad"; exit 1; fi
+
+    - name: NuGet Login (OIDC)
+      id: nuget-login
+      uses: NuGet/login@v1
+      with:
+        user: aritchie
+
+    - name: Publish NuGets
+      run: dotnet nuget push "artifacts/nuget/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }} --skip-duplicate
+
+    - name: Create GitHub Release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        flags=(--title "$GITHUB_REF_NAME" --generate-notes)
+        if [[ "${{ steps.version.outputs.prerelease }}" == "true" ]]; then flags+=(--prerelease); fi
+        gh release create "$GITHUB_REF_NAME" "${flags[@]}" artifacts/nuget/*.nupkg $(ls artifacts/nuget/*.snupkg 2>/dev/null)
 
   # The Skia-drawn backend's release: only for a skia-vX.Y.Z tag, publishing exactly X.Y.Z of the packages in
   # skia.slnf. Its version is separate from tvOS and web (SkiaReleaseVersion, not ReleaseVersion).
@@ -585,7 +660,7 @@ jobs:
 
   # The Shiny.Maui.Controls.* packages of this repo (controls.slnf: the Shiny controls' drawn, web and tvOS backends):
   # only for a controls-vX.Y.Z tag, publishing exactly X.Y.Z of all of them. Each depends on the newest released
-  # version of the platform packages it uses (the newest v, skia-v and drawn-v tags), so release those first. The
+  # version of the platform packages it uses (the newest v, tvos-v, skia-v and drawn-v tags), so release those first. The
   # platform packages this build also packs are not published.
   controls-release:
     if: ${{ startsWith(github.ref, 'refs/tags/controls-v') }}
@@ -621,9 +696,11 @@ jobs:
         # The platform packages' newest releases (a prerelease sorts before its release: versionsort.suffix).
         latest() { git -c versionsort.suffix=- tag --list "$1*" --sort=-v:refname | grep -E "^$1[0-9]" | head -1 | sed "s/^$1//"; }
         platforms=$(latest v); skia=$(latest skia-v); drawn=$(latest drawn-v)
+        # tvOS has had its own tvos-v tags since 0.9.5; before that it was released by the v tags with web.
+        tvos=$(latest tvos-v); tvos=${tvos:-$platforms}
         if [[ -z "$platforms" || -z "$skia" || -z "$drawn" ]]; then echo "A platform family (v, skia-v, drawn-v) has no release tag"; exit 1; fi
-        echo "platforms=-p:ReleaseVersion=$platforms -p:SkiaReleaseVersion=$skia -p:DrawnReleaseVersion=$drawn" >> "$GITHUB_OUTPUT"
-        echo "Controls release $version on tvOS/web $platforms, Skia $skia, Drawn $drawn"
+        echo "platforms=-p:ReleaseVersion=$platforms -p:TvOSReleaseVersion=$tvos -p:SkiaReleaseVersion=$skia -p:DrawnReleaseVersion=$drawn" >> "$GITHUB_OUTPUT"
+        echo "Controls release $version on web $platforms, tvOS $tvos, Skia $skia, Drawn $drawn"
 
     - name: Build and Pack
       run: dotnet build controls.slnf -c Release -p:ControlsReleaseVersion=${{ steps.version.outputs.version }} ${{ steps.version.outputs.platforms }}
