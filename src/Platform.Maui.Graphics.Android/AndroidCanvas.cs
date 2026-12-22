@@ -95,7 +95,9 @@ public sealed class AndroidCanvas : IMgPlatformCanvas
 			|| canvas is not PlatformCanvas { Canvas: { IsHardwareAccelerated: true } native } platform)
 			return false;
 		var cached = picture.PlatformCache as PictureNode;
-		if (cached is not null && cached.Node is not null && (cached.ScaleX != matrix.ScaleX || cached.ScaleY != matrix.ScaleY))
+		// Recorded again at a new scale, and when the node has lost its recording: Android's renderer frees a node's
+		// display list once no frame draws it (its view scrolled off screen, say), and drawing it then draws nothing.
+		if (cached is not null && cached.Node is { } recorded && (cached.ScaleX != matrix.ScaleX || cached.ScaleY != matrix.ScaleY || !recorded.HasDisplayList))
 		{
 			cached.Dispose();
 			cached = null;
