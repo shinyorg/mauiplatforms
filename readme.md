@@ -1070,9 +1070,9 @@ docs/
 | ContentPage | ✅ | ✅ |
 | NavigationPage | ✅ Stack navigation | ✅ Navigation bar, back button, toolbar items |
 | TabbedPage | ✅ Custom tab bar | ✅ Tab strip (bottom on phone widths) |
-| FlyoutPage | — | ✅ Docked when split, otherwise an overlay |
-| Shell | — | ✅ Flyout, tabs, routes, push/pop |
-| Modal pages | ✅ Full-window, Menu dismisses | ✅ Full-window or dialog (`WebPage.SetModalPresentationStyle`) |
+| FlyoutPage | ✅ Side menu the focus opens: move left past the detail or press Menu; docked with `Split` | ✅ Docked when split, otherwise an overlay |
+| Shell | ✅ Sections as the top tab bar, contents as a second row, the flyout as FlyoutPage's side menu (`Locked` docks it), routes with query parameters, push/pop; Menu goes back | ✅ Flyout, tabs, routes, push/pop |
+| Modal pages | ✅ Full-window, nested; Menu dismisses the top one and the focus returns to what opened it | ✅ Full-window or dialog (`WebPage.SetModalPresentationStyle`) |
 
 ### Collections
 
@@ -1476,6 +1476,12 @@ There is no touch on Apple TV: the remote moves the system focus engine between 
 * **`view.Focus()`** moves focus programmatically.
 * **Menu** pops the current `NavigationPage` page (and leaves the app from the root), and focus returns to the item that opened the page.
 * **Tabs** switch as focus moves along the tab bar; moving up from a page returns to the selected tab.
+* **FlyoutPage, and Shell's flyout,** are a side menu: moving left past the page's leftmost item, or pressing Menu
+  where there is nothing to go back to, opens it over the page; moving right, or choosing an item, closes it and the
+  focus returns where it was. With the menu open, Menu leaves the app, as tvOS expects at an app's root.
+  `FlyoutLayoutBehavior.Split` (FlyoutPage) and `FlyoutBehavior.Locked` (Shell) dock it beside the page instead.
+* **Shell** shows an item's sections as the tab bar and a section's contents as a second, smaller row below it;
+  Menu goes back through Shell (the page's `OnBackButtonPressed`, `BackButtonBehavior`'s command, then a pop).
 
 `CollectionViewHandler.FocusInset` keeps room around items so a focused item can grow without being clipped.
 
@@ -1523,7 +1529,9 @@ More detail is in the [web guide](docs/web/readme.md#known-limitations).
 
 * **Missing controls:** Editor, Stepper, CheckBox, RadioButton, ImageButton, DatePicker, TimePicker,
   WebView, ListView, TableView, IndicatorView, RefreshView and SwipeView.
-* **Missing pages and navigation:** FlyoutPage, Shell and modal pages.
+* **Pages and navigation:** Shell's flyout lists its items as text (no icons or badges) and there is no navigation
+  bar (tvOS apps have none: Menu is the back button), so toolbar items and `BackButtonBehavior`'s text and icon
+  aren't shown; its command still runs on Menu. Page pushes and pops don't animate.
 * **Gestures:** only tap (Select on the remote).
 * **CollectionView:** grouping, headers and footers.
 * **Platform integration:** remote swipes and Play/Pause reach the app through `TvRemote` and `RemoteCatcher` in
