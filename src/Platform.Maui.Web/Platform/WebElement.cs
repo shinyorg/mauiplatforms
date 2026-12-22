@@ -155,6 +155,56 @@ public class WebElement
 			catch (Exception ex) { Report("swipeview", ex); return false; }
 		}));
 
+	/// <summary>
+	/// A pinch: two touches on the element, a trackpad pinch or Ctrl + wheel. The callback gets the kind (1 started,
+	/// 2 changed, 3 ended, 4 canceled), the scale since the last report and the center as a fraction of the size.
+	/// </summary>
+	public IDisposable OnPinch(Action<int, double, double, double> callback)
+		=> new Subscription(Dom.ListenPinch(Js, (kind, scale, origin) =>
+		{
+			WebSynchronizationContext.Install();
+			// The center comes packed: round(x * 4096) * 8192 + round(y * 4096) (see listenPinch).
+			var packed = (long)origin;
+			try { callback(kind, scale, (packed / 8192) / 4096.0, (packed % 8192) / 4096.0); }
+			catch (Exception ex) { Report("pinch", ex); }
+		}));
+
+	/// <summary>
+	/// A pull-to-refresh drag: a downward drag that starts while the content under the press is at its top. The
+	/// callback gets the kind (0 may it start, 1 moved by dy, 2 released, 3 canceled); its return value answers 0.
+	/// </summary>
+	public IDisposable OnPull(Func<int, double, bool> callback)
+		=> new Subscription(Dom.ListenPull(Js, (kind, dy) =>
+		{
+			WebSynchronizationContext.Install();
+			try { return callback(kind, dy); }
+			catch (Exception ex) { Report("pull", ex); return false; }
+		}));
+
+	/// <summary>
+	/// An in-page drag of this element with viewport coordinates: 1 starting (return false to cancel), 2 moved,
+	/// 3 dropped, 4 canceled. A translucent copy of the element follows the pointer while it runs.
+	/// </summary>
+	public IDisposable OnDrag(double slop, Func<int, double, double, bool> callback)
+		=> new Subscription(Dom.ListenDrag(Js, slop, (kind, x, y) =>
+		{
+			WebSynchronizationContext.Install();
+			try { return callback(kind, x, y); }
+			catch (Exception ex) { Report("drag", ex); return false; }
+		}));
+
+	/// <summary>
+	/// Data dragged in from outside the page (files, text, links) over this element: 1 over, 2 left, 3 dropped, with
+	/// viewport coordinates. Return true from 1 to accept the drop.
+	/// </summary>
+	public IDisposable OnExternalDrop(Func<int, double, double, bool> callback)
+		=> new Subscription(Dom.ListenExternalDrop(Js, (kind, x, y) =>
+		{
+			WebSynchronizationContext.Install();
+			try { return callback(kind, x, y); }
+			catch (Exception ex) { Report("drop", ex); return false; }
+		}));
+
 	/// <summary>A context menu request (right-click, or a long press on touch screens), with its viewport position.</summary>
 	public IDisposable OnContextMenu(Action<double, double> callback)
 		=> new Subscription(Dom.ListenContextMenu(Js, Guard("contextmenu", callback)));

@@ -20,7 +20,7 @@ public class RefreshSwipePage : ContentPage
 
 		_statusLabel = new Label
 		{
-			Text = "Tap the refresh button to reload items",
+			Text = "Pull the list down to reload its items",
 			HorizontalOptions = LayoutOptions.Center,
 			TextColor = Colors.Gray,
 			FontSize = 12,
@@ -32,6 +32,7 @@ public class RefreshSwipePage : ContentPage
 		RefreshView refreshView = null!;
 		refreshView = new RefreshView
 		{
+			AutomationId = "refresh-view",
 			Content = new ScrollView
 			{
 				Content = _itemsStack,
@@ -130,6 +131,7 @@ public class RefreshSwipePage : ContentPage
 					swipeStatusLabel,
 					BuildSwipeButtons(swipeDemo, swipeStatusLabel),
 					BuildExecuteSwipeDemo(),
+					BuildDragTransitionDemo(),
 					BuildSwipeInPanDemo(),
 
 					new BoxView { HeightRequest = 1, Color = Colors.LightGray },
@@ -143,6 +145,10 @@ public class RefreshSwipePage : ContentPage
 					new BoxView { HeightRequest = 1, Color = Colors.LightGray },
 
 					BuildPinchGestureDemo(),
+
+					new BoxView { HeightRequest = 1, Color = Colors.LightGray },
+
+					BuildDragDropDemo(),
 				}
 			}
 		};
@@ -277,6 +283,107 @@ public class RefreshSwipePage : ContentPage
 		return new VerticalStackLayout { Spacing = 6, Children = { outer, status } };
 	}
 
+	// SwipeTransitionMode.Drag: the items slide in with the content instead of being uncovered in place. MAUI reads it
+	// from a platform-specific; the drawn and web backends honor the iOS one everywhere.
+	static View BuildDragTransitionDemo()
+	{
+		var row = new SwipeView
+		{
+			AutomationId = "swipe-drag-mode",
+			LeftItems = new SwipeItems
+			{
+				new SwipeItem { Text = "Pin", BackgroundColor = Colors.Goldenrod },
+			},
+			RightItems = new SwipeItems
+			{
+				new SwipeItem { Text = "Mute", BackgroundColor = Colors.SlateGray },
+				new SwipeItem { Text = "Delete", BackgroundColor = Colors.Crimson },
+			},
+			Content = new Label
+			{
+				Text = "Drag mode: the items slide in with the row",
+				Padding = new Thickness(16, 18),
+				BackgroundColor = Colors.WhiteSmoke,
+				TextColor = Colors.Black,
+			},
+		};
+		Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific.SwipeView.SetSwipeTransitionMode(row, SwipeTransitionMode.Drag);
+		return row;
+	}
+
+	// DragGestureRecognizer / DropGestureRecognizer: drag a chip into the box. The box also takes files and text
+	// dragged in from outside the app (the web backend puts dropped files under Properties["Files"]).
+	static View BuildDragDropDemo()
+	{
+		var status = new Label { Text = "Drag a chip into the box", FontSize = 14, AutomationId = "drop-status" };
+		var box = new Border
+		{
+			AutomationId = "drop-box",
+			HeightRequest = 90,
+			Stroke = Colors.Gray,
+			StrokeDashArray = [4, 3],
+			StrokeThickness = 2,
+			BackgroundColor = Colors.Transparent,
+			Content = new Label { Text = "Drop here", HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, TextColor = Colors.Gray },
+		};
+		var drop = new DropGestureRecognizer();
+		drop.DragOver += (_, e) =>
+		{
+			e.AcceptedOperation = DataPackageOperation.Copy;
+			box.BackgroundColor = Colors.LightGreen.WithAlpha(0.4f);
+		};
+		drop.DragLeave += (_, _) => box.BackgroundColor = Colors.Transparent;
+		drop.Drop += async (_, e) =>
+		{
+			box.BackgroundColor = Colors.Transparent;
+			var text = await e.Data.GetTextAsync();
+			if (e.Data.Properties.TryGetValue("Files", out var value) && value is System.Collections.IEnumerable files)
+				status.Text = $"Dropped files: {string.Join(", ", files.Cast<object>())}";
+			else
+				status.Text = $"Dropped: {text}";
+		};
+		box.GestureRecognizers.Add(drop);
+
+		var chips = new HorizontalStackLayout { Spacing = 8 };
+		foreach (var (name, color) in new[] { ("Apple", Colors.IndianRed), ("Banana", Colors.Gold), ("Cherry", Colors.Crimson) })
+		{
+			var chip = new Border
+			{
+				AutomationId = $"chip-{name.ToLowerInvariant()}",
+				Padding = new Thickness(14, 8),
+				BackgroundColor = color,
+				StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 16 },
+				Content = new Label { Text = name, TextColor = Colors.White },
+			};
+			var drag = new DragGestureRecognizer();
+			drag.DragStarting += (_, e) =>
+			{
+				e.Data.Text = name;
+				status.Text = $"Dragging {name}…";
+			};
+			drag.DropCompleted += (_, _) =>
+			{
+				if (status.Text?.StartsWith("Dragging", StringComparison.Ordinal) == true)
+					status.Text = "Drag canceled";
+			};
+			chip.GestureRecognizers.Add(drag);
+			chips.Children.Add(chip);
+		}
+
+		return new VerticalStackLayout
+		{
+			Spacing = 8,
+			Children =
+			{
+				new Label { Text = "Drag & Drop", FontSize = 20, FontAttributes = FontAttributes.Bold },
+				new Label { Text = "Drag with the mouse, or hold a chip and then move on a touch screen. Files from the desktop drop too.", FontSize = 12, TextColor = Colors.Gray },
+				chips,
+				box,
+				status,
+			}
+		};
+	}
+
 	static View BuildPointerGestureDemo()
 	{
 		var stateLabel = new Label { Text = "Outside", FontSize = 14, FontAttributes = FontAttributes.Bold };
@@ -377,6 +484,7 @@ public class RefreshSwipePage : ContentPage
 
 		var target = new BoxView
 		{
+			AutomationId = "pinch-box",
 			Color = Colors.MediumSlateBlue,
 			WidthRequest = 100,
 			HeightRequest = 100,
@@ -389,7 +497,8 @@ public class RefreshSwipePage : ContentPage
 			switch (e.Status)
 			{
 				case GestureStatus.Running:
-					target.Scale = Math.Clamp(e.Scale, 0.3, 3.0);
+					// e.Scale is the change since the last update.
+					target.Scale = Math.Clamp(target.Scale * e.Scale, 0.3, 3.0);
 					scaleLabel.Text = $"Scale: {target.Scale:F2}x";
 					break;
 				case GestureStatus.Completed:
@@ -409,7 +518,7 @@ public class RefreshSwipePage : ContentPage
 			Children =
 			{
 				new Label { Text = "Pinch Gesture", FontSize = 20, FontAttributes = FontAttributes.Bold },
-				new Label { Text = "Use Ctrl+scroll to zoom the box", FontSize = 12, TextColor = Colors.Gray },
+				new Label { Text = "Pinch with two fingers, or Ctrl+scroll (a trackpad pinch) to zoom the box", FontSize = 12, TextColor = Colors.Gray },
 				scaleLabel,
 				target,
 			}

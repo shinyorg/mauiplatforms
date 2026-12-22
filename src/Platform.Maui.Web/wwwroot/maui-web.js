@@ -444,6 +444,435 @@ export function listenSwipeView(el, surface, callback) {
     return id;
 }
 
+// A PinchGestureRecognizer: two touches (or pens) pressed on the element, a trackpad pinch (Ctrl + wheel in
+// Chromium and Firefox, Safari's gesture events) or Ctrl + mouse wheel. callback(kind, scale, ox, oy): 1 started,
+// 2 changed (scale is the change since the last report, as MAUI's PinchGestureUpdatedEventArgs has it), 3 ended,
+// 4 canceled; the pinch center is a fraction (0-1) of the element's size, packed into one number (interop callbacks
+// take at most three): round(x * 4096) * 8192 + round(y * 4096). A two-touch pinch claims its pointers, so a pan
+// or swipe in progress on them gives way.
+export function listenPinch(el, report) {
+    const callback = (kind, scale, ox, oy) => {
+        const c = v => Math.round(Math.min(1, Math.max(0, v)) * 4096);
+        report(kind, scale, c(ox) * 8192 + c(oy));
+    };
+    const down = new Map();
+    let distance = 0, pinching = false, wheelPinching = false, wheelTimer = 0, gestureScale = 1;
+    const origin = (x, y) => {
+        const r = el.getBoundingClientRect();
+        return [r.width > 0 ? (x - r.left) / r.width : 0.5, r.height > 0 ? (y - r.top) / r.height : 0.5];
+    };
+    const pair = () => {
+        const [a, b] = [...down.values()];
+        return { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+    };
+    const move = e => {
+        if (!down.has(e.pointerId)) return;
+        down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (!pinching || down.size < 2) return;
+        const p = pair();
+        const scale = p.d / distance;
+        distance = p.d;
+        callback(2, scale, ...origin(p.cx, p.cy));
+    };
+    const stopTracking = () => {
+        window.removeEventListener('pointermove', move, true);
+        window.removeEventListener('pointerup', up, true);
+        window.removeEventListener('pointercancel', cancel, true);
+    };
+    const release = (e, canceled) => {
+        if (!down.has(e.pointerId)) return;
+        down.delete(e.pointerId);
+        if (pinching && down.size < 2) {
+            pinching = false;
+            callback(canceled ? 4 : 3, 1, 0.5, 0.5);
+            const id = e.pointerId;
+            setTimeout(() => panningPointers.delete(id), 0);
+            for (const other of down.keys()) panningPointers.delete(other);
+        }
+        if (down.size === 0) stopTracking();
+    };
+    const up = e => release(e, false);
+    const cancel = e => release(e, true);
+    const press = e => {
+        if (e.pointerType === 'mouse') return;
+        if (down.size === 0) {
+            window.addEventListener('pointermove', move, true);
+            window.addEventListener('pointerup', up, true);
+            window.addEventListener('pointercancel', cancel, true);
+        }
+        down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (down.size === 2 && !pinching) {
+            pinching = true;
+            for (const id of down.keys()) panningPointers.add(id);
+            clearSelection();
+            const p = pair();
+            distance = p.d;
+            callback(1, 1, ...origin(p.cx, p.cy));
+        }
+    };
+    const endWheel = () => { wheelTimer = 0; wheelPinching = false; callback(3, 1, 0.5, 0.5); };
+    const wheel = e => {
+        if (!e.ctrlKey) return;
+        e.preventDefault();
+        const [ox, oy] = origin(e.clientX, e.clientY);
+        if (!wheelPinching) { wheelPinching = true; callback(1, 1, ox, oy); }
+        // A line or page of wheel counts as a pixel delta of 16 or 400.
+        const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+        callback(2, Math.exp(-dy / 200), ox, oy);
+        clearTimeout(wheelTimer);
+        wheelTimer = setTimeout(endWheel, 250);
+    };
+    // Safari reports a trackpad pinch as gesture events, with the scale since the gesture began.
+    const gestureStart = e => { e.preventDefault(); gestureScale = 1; callback(1, 1, ...origin(e.clientX, e.clientY)); };
+    const gestureChange = e => {
+        e.preventDefault();
+        const scale = e.scale / gestureScale;
+        gestureScale = e.scale;
+        callback(2, scale, ...origin(e.clientX, e.clientY));
+    };
+    const gestureEnd = e => { e.preventDefault(); callback(3, 1, 0.5, 0.5); };
+    el.addEventListener('pointerdown', press);
+    el.addEventListener('wheel', wheel, { passive: false });
+    el.addEventListener('gesturestart', gestureStart);
+    el.addEventListener('gesturechange', gestureChange);
+    el.addEventListener('gestureend', gestureEnd);
+    const id = nextListenerId++;
+    listeners.set(id, {
+        dispose: () => {
+            el.removeEventListener('pointerdown', press);
+            el.removeEventListener('wheel', wheel, { passive: false });
+            el.removeEventListener('gesturestart', gestureStart);
+            el.removeEventListener('gesturechange', gestureChange);
+            el.removeEventListener('gestureend', gestureEnd);
+            stopTracking();
+            clearTimeout(wheelTimer);
+            if (pinching) for (const p of down.keys()) panningPointers.delete(p);
+        }
+    });
+    return id;
+}
+
+// A RefreshView's pull: a downward drag that starts while the content under the press is scrolled to its top.
+// callback(kind, dy) returns whether it accepts: 0 may a pull start, 1 moved (dy = the pointer's travel down),
+// 2 released, 3 canceled. Touch is followed with touch events, so the first downward move can be kept from
+// scrolling (or overscrolling) the page; a mouse or pen drag with pointer events, captured once it's a pull.
+// A pull claims its pointer (an ancestor's swipe ignores it) and swallows the click after the release.
+export function listenPull(el, callback) {
+    const slop = 10;
+    let start = null, pulling = false, pointerId = null;
+    const atTop = target => {
+        for (let n = target instanceof Element ? target : null; n && n !== el; n = n.parentElement) {
+            if (n.scrollTop > 0.5) return false;
+        }
+        return el.scrollTop <= 0.5;
+    };
+    // Decides, once the pointer has moved past the slop, whether this drag is a pull.
+    const decide = (dx, dy, target) => {
+        if (Math.hypot(dx, dy) < slop) return null;
+        return dy > 0 && dy > Math.abs(dx) * 1.5 && atTop(target) && !panningPointers.has(pointerId) && callback(0, 0);
+    };
+    const begin = () => {
+        pulling = true;
+        panningPointers.add(pointerId);
+        clearSelection();
+    };
+    const end = canceled => {
+        const was = pulling, id = pointerId;
+        start = null; pulling = false; pointerId = null;
+        if (!was) return;
+        clearSelection();
+        callback(canceled ? 3 : 2, 0);
+        setTimeout(() => panningPointers.delete(id), 0);
+        if (!canceled) swallowNextClick();
+    };
+    // Mouse and pen.
+    const pmove = e => {
+        if (e.pointerId !== pointerId || !start) return;
+        const dx = e.clientX - start.x, dy = e.clientY - start.y;
+        if (!pulling) {
+            const ok = decide(dx, dy, start.target);
+            if (ok === null) return;
+            if (!ok) { stopPointer(); start = null; pointerId = null; return; }
+            begin();
+            try { el.setPointerCapture(pointerId); } catch { /* not capturable */ }
+        }
+        // The press may have started a text selection before it became a pull; a pull selects nothing.
+        clearSelection();
+        callback(1, Math.max(0, dy));
+    };
+    const stopPointer = () => {
+        window.removeEventListener('pointermove', pmove, true);
+        window.removeEventListener('pointerup', pup, true);
+        window.removeEventListener('pointercancel', pcancel, true);
+    };
+    const pup = e => { if (e.pointerId === pointerId) { stopPointer(); end(false); } };
+    const pcancel = e => { if (e.pointerId === pointerId) { stopPointer(); end(true); } };
+    const pdown = e => {
+        if (e.pointerType === 'touch' || start || e.button !== 0) return;
+        start = { x: e.clientX, y: e.clientY, target: e.target }; pointerId = e.pointerId; pulling = false;
+        window.addEventListener('pointermove', pmove, true);
+        window.addEventListener('pointerup', pup, true);
+        window.addEventListener('pointercancel', pcancel, true);
+    };
+    // Touch: one finger only; a second finger ends the pull as canceled.
+    let touchId = null, refused = false;
+    const tstart = e => {
+        if (e.touches.length > 1) { if (pulling) end(true); start = null; touchId = null; return; }
+        const t = e.changedTouches[0];
+        start = { x: t.clientX, y: t.clientY, target: e.target }; touchId = t.identifier; pointerId = 'touch' + t.identifier;
+        pulling = false; refused = false;
+    };
+    const tmove = e => {
+        if (!start || refused) return;
+        const t = [...e.changedTouches].find(c => c.identifier === touchId);
+        if (!t) return;
+        const dx = t.clientX - start.x, dy = t.clientY - start.y;
+        if (!pulling) {
+            const ok = decide(dx, dy, start.target);
+            if (ok === null) { if (dy > 0 && atTop(start.target) && e.cancelable) e.preventDefault(); return; }
+            if (!ok) { refused = true; return; }
+            begin();
+        }
+        if (e.cancelable) e.preventDefault();
+        callback(1, Math.max(0, dy));
+    };
+    const tend = e => {
+        if (![...e.changedTouches].some(c => c.identifier === touchId)) return;
+        touchId = null;
+        end(e.type === 'touchcancel');
+    };
+    el.addEventListener('pointerdown', pdown, true);
+    el.addEventListener('touchstart', tstart, { capture: true, passive: true });
+    el.addEventListener('touchmove', tmove, { capture: true, passive: false });
+    el.addEventListener('touchend', tend, true);
+    el.addEventListener('touchcancel', tend, true);
+    const id = nextListenerId++;
+    listeners.set(id, {
+        dispose: () => {
+            el.removeEventListener('pointerdown', pdown, true);
+            el.removeEventListener('touchstart', tstart, { capture: true, passive: true });
+            el.removeEventListener('touchmove', tmove, { capture: true, passive: false });
+            el.removeEventListener('touchend', tend, true);
+            el.removeEventListener('touchcancel', tend, true);
+            stopPointer();
+            if (pulling) panningPointers.delete(pointerId);
+        }
+    });
+    return id;
+}
+
+// A DragGestureRecognizer: an in-page drag. A mouse or pen drag starts once the pointer moves past the slop; a
+// touch drag after the finger is held still for half a second (until then a move is the list's scroll, as on
+// the native platforms). While it runs, a translucent copy of the element follows the pointer, above everything
+// and transparent to input. callback(kind, x, y) gets viewport coordinates: 1 starting (return false to cancel,
+// as DragStarting's Cancel does), 2 moved, 3 dropped, 4 canceled (Escape, or the browser took the pointer).
+export function listenDrag(el, slop, callback) {
+    const holdMs = 500;
+    let start = null, pointerId = null, dragging = false, preview = null, grab = null, holdTimer = 0, armed = false;
+    const place = (x, y) => { if (preview) preview.style.transform = `translate3d(${x - grab.x}px, ${y - grab.y}px, 0)`; };
+    const makePreview = (x, y) => {
+        const r = el.getBoundingClientRect();
+        grab = { x: x - r.left, y: y - r.top };
+        preview = el.cloneNode(true);
+        preview.removeAttribute('id');
+        preview.classList.add('maui-drag-preview');
+        Object.assign(preview.style, { left: '0px', top: '0px', width: r.width + 'px', height: r.height + 'px', margin: '0' });
+        document.body.appendChild(preview);
+        place(x, y);
+    };
+    const begin = (x, y) => {
+        if (!callback(1, x, y)) { abandon(); return false; }
+        dragging = true;
+        panningPointers.add(pointerId);
+        if (typeof pointerId === 'number') { try { el.setPointerCapture(pointerId); } catch { /* not capturable */ } }
+        clearSelection();
+        makePreview(x, y);
+        document.documentElement.classList.add('maui-dragging');
+        window.addEventListener('keydown', key, true);
+        callback(2, x, y);
+        return true;
+    };
+    const finish = () => {
+        stopTracking();
+        clearTimeout(holdTimer);
+        preview?.remove();
+        preview = null;
+        document.documentElement.classList.remove('maui-dragging');
+        window.removeEventListener('keydown', key, true);
+        const id = pointerId;
+        if (dragging) setTimeout(() => panningPointers.delete(id), 0);
+        start = null; pointerId = null; dragging = false; armed = false;
+    };
+    const abandon = () => { stopTracking(); clearTimeout(holdTimer); start = null; pointerId = null; armed = false; };
+    const key = e => {
+        if (e.key !== 'Escape' || !dragging) return;
+        e.preventDefault(); e.stopPropagation();
+        finish();
+        callback(4, 0, 0);
+    };
+    const move = e => {
+        if (e.pointerId !== pointerId || !start) return;
+        if (!dragging) {
+            const far = Math.hypot(e.clientX - start.x, e.clientY - start.y) >= slop;
+            if (start.touch && !armed) { if (far) abandon(); return; }
+            if (!far && !armed) return;
+            if (panningPointers.has(pointerId)) { abandon(); return; }
+            if (!begin(e.clientX, e.clientY)) return;
+        }
+        place(e.clientX, e.clientY);
+        callback(2, e.clientX, e.clientY);
+    };
+    const up = e => {
+        if (e.pointerId !== pointerId) return;
+        const was = dragging;
+        finish();
+        if (was) { callback(3, e.clientX, e.clientY); swallowNextClick(); }
+    };
+    const cancel = e => {
+        if (e.pointerId !== pointerId) return;
+        const was = dragging;
+        finish();
+        if (was) callback(4, 0, 0);
+    };
+    // A held touch: the drag starts where the finger rests; its later moves must not scroll the page.
+    const touchMove = e => { if ((armed || dragging) && e.cancelable) e.preventDefault(); };
+    const stopTracking = () => {
+        window.removeEventListener('pointermove', move, true);
+        window.removeEventListener('pointerup', up, true);
+        window.removeEventListener('pointercancel', cancel, true);
+    };
+    const down = e => {
+        if (start || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        start = { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' }; pointerId = e.pointerId; dragging = false; armed = false;
+        window.addEventListener('pointermove', move, true);
+        window.addEventListener('pointerup', up, true);
+        window.addEventListener('pointercancel', cancel, true);
+        if (start.touch) {
+            holdTimer = setTimeout(() => {
+                if (!start || dragging || panningPointers.has(pointerId)) return;
+                armed = true;
+                begin(start.x, start.y);
+            }, holdMs);
+        }
+    };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('dragstart', preventNativeDrag);
+    el.addEventListener('touchmove', touchMove, { passive: false });
+    // A held press would otherwise open the browser's context menu (touch) or callout before the drag starts.
+    const menu = e => { if (start?.touch) e.preventDefault(); };
+    el.addEventListener('contextmenu', menu);
+    const id = nextListenerId++;
+    listeners.set(id, {
+        dispose: () => {
+            el.removeEventListener('pointerdown', down);
+            el.removeEventListener('dragstart', preventNativeDrag);
+            el.removeEventListener('touchmove', touchMove, { passive: false });
+            el.removeEventListener('contextmenu', menu);
+            if (dragging) { finish(); callback(4, 0, 0); }
+            else abandon();
+        }
+    });
+    return id;
+}
+
+// Drop targets: elements of views with a DropGestureRecognizer carry the id .NET knows them by. An in-page drag
+// asks for the targets under the pointer, innermost first (.NET picks the first that allows drops).
+export function setDropTarget(el, id) {
+    if (id > 0) el.__mauiDropId = id; else delete el.__mauiDropId;
+}
+
+export function dropTargetsAt(x, y) {
+    const ids = [];
+    for (let n = document.elementFromPoint(x, y); n; n = n.parentElement) {
+        if (n.__mauiDropId) ids.push(n.__mauiDropId);
+    }
+    return ids;
+}
+
+// Things dragged into the page from outside it (files from the desktop, text or links from another app or
+// page) onto a drop target. callback(kind, x, y) returns whether the target accepts: 1 over (also on enter),
+// 2 left, 3 dropped. What was dropped is read once, on drop: takeExternalDrop() returns it as JSON
+// ({ text, files: [{ id, name, type, size }] }), and each file's bytes are read by id.
+const droppedFiles = new Map();
+let nextDroppedFileId = 1;
+let lastExternalDrop = null;
+
+const carriesData = e => !!e.dataTransfer && [...(e.dataTransfer.types || [])].some(t => t === 'Files' || t.startsWith('text/'));
+
+export function listenExternalDrop(el, callback) {
+    let depth = 0;
+    const enter = e => {
+        if (!carriesData(e)) return;
+        depth++;
+        over(e);
+    };
+    const over = e => {
+        if (!carriesData(e)) return;
+        // The innermost target answers; an outer one doesn't override it.
+        if (e.__mauiDropHandled) return;
+        e.__mauiDropHandled = true;
+        const accepts = callback(1, e.clientX, e.clientY);
+        if (accepts) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }
+        else e.dataTransfer.dropEffect = 'none';
+    };
+    const leave = e => {
+        if (!carriesData(e)) return;
+        if (--depth <= 0) { depth = 0; callback(2, 0, 0); }
+    };
+    const drop = e => {
+        if (!carriesData(e) || e.__mauiDropHandled) return;
+        e.__mauiDropHandled = true;
+        e.preventDefault();
+        depth = 0;
+        const files = [...(e.dataTransfer.files || [])].map(f => {
+            const id = nextDroppedFileId++;
+            droppedFiles.set(id, f);
+            return { id, name: f.name, type: f.type || null, size: f.size };
+        });
+        const text = e.dataTransfer.getData('text/plain') || e.dataTransfer.getData('text/uri-list') || null;
+        lastExternalDrop = JSON.stringify({ text, files });
+        callback(3, e.clientX, e.clientY);
+        lastExternalDrop = null;
+    };
+    el.addEventListener('dragenter', enter);
+    el.addEventListener('dragover', over);
+    el.addEventListener('dragleave', leave);
+    el.addEventListener('drop', drop);
+    const id = nextListenerId++;
+    listeners.set(id, {
+        dispose: () => {
+            el.removeEventListener('dragenter', enter);
+            el.removeEventListener('dragover', over);
+            el.removeEventListener('dragleave', leave);
+            el.removeEventListener('drop', drop);
+        }
+    });
+    return id;
+}
+
+export function takeExternalDrop() { return lastExternalDrop; }
+
+// A dropped file's bytes, in two steps: readDroppedFile resolves with the length and parks the bytes, and
+// copyDroppedFile copies them into a .NET buffer of that size. The File stays readable while the page keeps
+// it, so a file can be opened again; releaseDroppedFile lets it go.
+const droppedBytes = new Map();
+
+export async function readDroppedFile(id) {
+    const file = droppedFiles.get(id);
+    if (!file) throw new Error('The dropped file is no longer available.');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    droppedBytes.set(id, bytes);
+    return bytes.length;
+}
+
+export function copyDroppedFile(id, view) {
+    const bytes = droppedBytes.get(id);
+    droppedBytes.delete(id);
+    if (bytes) view.set(bytes);
+}
+
+export function releaseDroppedFile(id) { droppedFiles.delete(id); droppedBytes.delete(id); }
+
 // A TapGestureRecognizer's click. As on the native platforms, the innermost recognizer that handles
 // a tap claims it, so ancestors with their own tap (a row around a chevron, a card around a button)
 // don't also fire; nor does a click that a nested native control (a Button, an Entry) consumed.

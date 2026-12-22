@@ -73,7 +73,7 @@ positioned by MAUI's own layout engine. No Blazor, no Razor, no canvas-drawn UI.
 | `Platform.Maui.Web.SkiaSharp` | `SKCanvasView` in the browser |
 | `Platform.Maui.Web.Maps` | MAUI's `Map` drawn with Leaflet |
 
-Prerelease, versioned with the tvOS packages (`vX.Y.Z` tags; `v0.9.1-beta` at the time of writing). Requires the
+Prerelease, released by `vX.Y.Z` tags (`v0.9.4-beta` at the time of writing; tvOS has its own `tvos-v` tags). Requires the
 .NET 11 SDK and MAUI 11.0.10+. **No workload** (`wasm-tools` only for AOT, or with `Platform.Maui.Web.SkiaSharp`).
 
 ## Quick start: templates
@@ -280,7 +280,10 @@ builder.ConfigureLifecycleEvents(events => events.AddWeb(web => web
 
 ## Known limitations
 
-- Not yet: pull-to-refresh gesture, `PinchGestureRecognizer`, drag and drop, BlazorWebView.
+- Not yet: BlazorWebView.
+- Pinch, drag and drop (files from the desktop arrive in `e.Data.Properties["Files"]` as `WebDroppedFile`s, read with
+  `OpenReadAsync()`), pull-to-refresh and SwipeView's `SwipeTransitionMode` (from the `ios:`/`android:`
+  platform-specific) work; see the web guide's Gestures section.
 - ListView and TableView (obsolete) render placeholders: use CollectionView.
 - CollectionView/CarouselView virtualize, so find-in-page doesn't see off-screen rows.
 - WebView script evaluation and history only for same-origin content.

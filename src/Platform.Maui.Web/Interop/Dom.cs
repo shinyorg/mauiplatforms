@@ -122,6 +122,41 @@ internal static partial class Dom
 	public static partial int ListenSwipeView(JSObject el, JSObject surface,
 		[JSMarshalAs<JSType.Function<JSType.Number, JSType.Number, JSType.Number, JSType.Boolean>>] Func<int, double, double, bool> callback);
 
+	[JSImport("listenPinch", Module)]
+	public static partial int ListenPinch(JSObject el,
+		[JSMarshalAs<JSType.Function<JSType.Number, JSType.Number, JSType.Number>>] Action<int, double, double> callback);
+
+	[JSImport("listenPull", Module)]
+	public static partial int ListenPull(JSObject el,
+		[JSMarshalAs<JSType.Function<JSType.Number, JSType.Number, JSType.Boolean>>] Func<int, double, bool> callback);
+
+	[JSImport("listenDrag", Module)]
+	public static partial int ListenDrag(JSObject el, double slop,
+		[JSMarshalAs<JSType.Function<JSType.Number, JSType.Number, JSType.Number, JSType.Boolean>>] Func<int, double, double, bool> callback);
+
+	[JSImport("setDropTarget", Module)]
+	public static partial void SetDropTarget(JSObject el, int id);
+
+	[JSImport("dropTargetsAt", Module)]
+	[return: JSMarshalAs<JSType.Array<JSType.Number>>]
+	public static partial int[] DropTargetsAt(double x, double y);
+
+	[JSImport("listenExternalDrop", Module)]
+	public static partial int ListenExternalDrop(JSObject el,
+		[JSMarshalAs<JSType.Function<JSType.Number, JSType.Number, JSType.Number, JSType.Boolean>>] Func<int, double, double, bool> callback);
+
+	[JSImport("takeExternalDrop", Module)]
+	public static partial string? TakeExternalDrop();
+
+	[JSImport("readDroppedFile", Module)]
+	public static partial Task<int> ReadDroppedFile(int id);
+
+	[JSImport("copyDroppedFile", Module)]
+	public static partial void CopyDroppedFile(int id, [JSMarshalAs<JSType.MemoryView>] Span<byte> view);
+
+	[JSImport("releaseDroppedFile", Module)]
+	public static partial void ReleaseDroppedFile(int id);
+
 	[JSImport("listenTap", Module)]
 	public static partial int ListenTap(JSObject el,
 		[JSMarshalAs<JSType.Function<JSType.Number, JSType.Number, JSType.Number, JSType.Boolean>>] Func<double, double, int, bool> callback);
