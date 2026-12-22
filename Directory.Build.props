@@ -25,7 +25,7 @@
               only tags publish
             - local builds are $(NextVersion)-dev, so they never look like a release
         -->
-        <NextVersion>0.9.5</NextVersion>
+        <NextVersion>0.9.6</NextVersion>
         <PreviewLabel Condition="'$(PreviewLabel)' == ''">dev</PreviewLabel>
         <PlatformsPackageVersion Condition="'$(ReleaseVersion)' != ''">$(ReleaseVersion)</PlatformsPackageVersion>
         <PlatformsPackageVersion Condition="'$(ReleaseVersion)' == ''">$(NextVersion)-$(PreviewLabel)</PlatformsPackageVersion>
@@ -38,7 +38,7 @@
             - pushing a tag tvos-vX.Y.Z publishes exactly X.Y.Z of the tvOS packages only (TvOSReleaseVersion, set by CI)
             - other builds are $(TvOSNextVersion)-$(PreviewLabel)
         -->
-        <TvOSNextVersion>0.9.5</TvOSNextVersion>
+        <TvOSNextVersion>0.9.6</TvOSNextVersion>
         <TvOSPackageVersion Condition="'$(TvOSReleaseVersion)' != ''">$(TvOSReleaseVersion)</TvOSPackageVersion>
         <TvOSPackageVersion Condition="'$(TvOSReleaseVersion)' == ''">$(TvOSNextVersion)-$(PreviewLabel)</TvOSPackageVersion>
 
@@ -48,12 +48,12 @@
             - a vX.Y.Z tag never publishes them, and a skia-v tag never publishes tvOS or web
             - other builds are $(SkiaNextVersion)-$(PreviewLabel)
         -->
-        <SkiaNextVersion>0.3.11</SkiaNextVersion>
+        <SkiaNextVersion>0.3.12</SkiaNextVersion>
         <SkiaPackageVersion Condition="'$(SkiaReleaseVersion)' != ''">$(SkiaReleaseVersion)</SkiaPackageVersion>
         <SkiaPackageVersion Condition="'$(SkiaReleaseVersion)' == ''">$(SkiaNextVersion)-$(PreviewLabel)</SkiaPackageVersion>
 
         <!-- The Impeller-drawn backend (Platform.Maui.Impeller*): its own version, released by impeller-vX.Y.Z tags. -->
-        <ImpellerNextVersion>0.3.11</ImpellerNextVersion>
+        <ImpellerNextVersion>0.3.12</ImpellerNextVersion>
         <ImpellerPackageVersion Condition="'$(ImpellerReleaseVersion)' != ''">$(ImpellerReleaseVersion)</ImpellerPackageVersion>
         <ImpellerPackageVersion Condition="'$(ImpellerReleaseVersion)' == ''">$(ImpellerNextVersion)-$(PreviewLabel)</ImpellerPackageVersion>
         <!--
@@ -62,7 +62,7 @@
             - a vX.Y.Z or skia-vX.Y.Z tag never publishes them, and an mg-v tag never publishes anything else
             - other builds are $(MgNextVersion)-$(PreviewLabel)
         -->
-        <MgNextVersion>0.2.8</MgNextVersion>
+        <MgNextVersion>0.2.9</MgNextVersion>
         <MgPackageVersion Condition="'$(MgReleaseVersion)' != ''">$(MgReleaseVersion)</MgPackageVersion>
         <MgPackageVersion Condition="'$(MgReleaseVersion)' == ''">$(MgNextVersion)-$(PreviewLabel)</MgPackageVersion>
         <!--

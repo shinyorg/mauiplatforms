@@ -73,7 +73,7 @@ positioned by MAUI's own layout engine. No Blazor, no Razor, no canvas-drawn UI.
 | `Platform.Maui.Web.SkiaSharp` | `SKCanvasView` in the browser |
 | `Platform.Maui.Web.Maps` | MAUI's `Map` drawn with Leaflet |
 
-Prerelease, released by `vX.Y.Z` tags (`v0.9.4-beta` at the time of writing; tvOS has its own `tvos-v` tags). Requires the
+Prerelease, released by `vX.Y.Z` tags (`v0.9.5-beta` at the time of writing; tvOS has its own `tvos-v` tags). Requires the
 .NET 11 SDK and MAUI 11.0.10+. **No workload** (`wasm-tools` only for AOT, or with `Platform.Maui.Web.SkiaSharp`).
 
 ## Quick start: templates
