@@ -354,7 +354,8 @@ from the callback to keep going. A node that isn't in a window yet ignores `Inva
 ## Next
 
 1. **iOS / Android**: done as a first pass (the asset swap, both hosts, both heads; iOS input exercised with
-   XCUITest; see [ios-android.md](ios-android.md)). Next there: `UITextInput`, multiple windows.
+   XCUITest; see [ios-android.md](ios-android.md)). iOS text input is `UITextInput` (autocorrection, capitalization,
+   dictation, marked text for CJK input methods). Next there: the system selection UI (`UITextInteraction`), multiple windows.
 2. **Linux** and **Windows**: hosts done ([linux.md](linux.md): GTK 4 + Ganesh GL, run in an Ubuntu container;
    [windows.md](windows.md): Win32 + Direct3D 12, cross-built and unit tested, **not yet run on Windows**). Next there:
    a Windows smoke test (checklist in windows.md), TSF instead of IMM32, WebView/media on Linux, Wayland and a real GPU.

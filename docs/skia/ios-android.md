@@ -86,7 +86,7 @@ permission for Battery, iOS `LSApplicationQueriesSchemes` for `CanOpen`).
 | Surface | `MTKView` with Skia Ganesh on Metal (the macOS host's drawing code). A frame the scene asks for is drawn at the next display refresh by a paused `CADisplayLink`, not with `setNeedsDisplay`: a page that asks for frames while drawing (an animation) otherwise kept Core Animation's commit busy and starved the main queue (the first tour hung on the Scheduler page). UIKit's own redraws (resizes) still come through `setNeedsDisplay`. |
 | Safe area, keyboard | The scene covers the whole view above the docked keyboard (`UIKeyboardWillChangeFrame`); the view's `SafeAreaInsets` (status bar, notch or Dynamic Island, home indicator, landscape side rails) are reported as `ISkiaWindowHost.SafeAreaInsets` and applied per element as .NET MAUI's `SafeAreaEdges` ask (see [Safe area](#safe-area-safeareaedges)); the home indicator's inset is dropped while the keyboard covers it. Rotation and resizes relayout. |
 | Touch | `touchesBegan/Moved/Ended/Cancelled`, one pointer id per `UITouch` (multi-touch on, so pinch works); Apple Pencil is `Pen`. An exception from a gesture handler is reported (`SkiaDiagnostics`) instead of being thrown back into UIKit, which ended the app. |
-| Text | A hidden responder implementing `UIKeyInput` plus the `UITextInputTraits` (keyboard type from `Entry.Keyboard`, secure entry, return key, sentence capitalization for the default/chat/text keyboards as in MAUI) takes the on-screen keyboard: text goes to the focused field, backspace and return as keys. Done on a single-line field fires Completed and ends editing (the keyboard goes away) unless Completed moved focus; the number and phone pads get MAUI's Done bar. When the keyboard comes up, or a field gains focus under it, the field is scrolled into view (`SkiaRoot.RevealTextInput`). The edit menu (`UIEditMenuInteraction`, iOS 16+: Cut, Copy, Paste, Select All, run as the field's own shortcuts) opens on a long press in the focused field and when a touch leaves text selected (double tap, drag). Hardware keyboards: `pressesBegan` offers every key to the scene first (shortcuts, arrows, backspace), and UIKit types it only when nothing handled it, as on the Mac; keys the field didn't take aren't offered a second time by the view controller. |
+| Text | A hidden responder implementing **`UITextInput`** (`IosTextInput.cs`) plus the `UITextInputTraits` takes the on-screen keyboard. It reads the focused field live through the core's `ISkiaTextEditingClient` (the field's text with the input method's composition in place of the selection, as UTF-16 offsets), so UIKit can read the text around the caret and edit it: **autocorrection and predictive text** (corrections arrive as `replaceRange:withText:`), **automatic capitalization** (the keyboard shifts at the start of a sentence), smart quotes and dashes, **marked text** for the input methods that compose (Japanese, Chinese, Korean: `setMarkedText:selectedRange:`, drawn underlined in place with the candidate bar above the keyboard; `unmarkText` or a picked candidate commits it), **dictation**, and the caret, first-rect and selection rects UIKit asks for (in the Metal view's coordinates, `textInputView`). Changes UIKit didn't make (a tap moving the caret, a hardware key, the app setting `Text`) are reported to its input delegate (`textWillChange:`/`selectionDidChange:`), so the keyboard drops stale suggestions; a touch commits a composition first, as in a native text view. Traits as in MAUI's iOS Entry: keyboard type from `Entry.Keyboard`, secure entry, return key, capitalization (sentences for the default/chat/text keyboards, a custom keyboard's flags), and autocorrection / spell checking unless `IsTextPredictionEnabled` / `IsSpellCheckEnabled` is false or the keyboard is a password, email, URL, numeric, telephone or plain one. Text goes to the focused field, backspace and return as keys. Done on a single-line field fires Completed and ends editing (the keyboard goes away) unless Completed moved focus; the number and phone pads get MAUI's Done bar. When the keyboard comes up, or a field gains focus under it, the field is scrolled into view (`SkiaRoot.RevealTextInput`). The edit menu (`UIEditMenuInteraction`, iOS 16+: Cut, Copy, Paste, Select All, run as the field's own shortcuts) opens on a long press in the focused field and when a touch leaves text selected (double tap, drag). Hardware keyboards: `pressesBegan` offers every key to the scene first (shortcuts, arrows, backspace), and UIKit types it only when nothing handled it, as on the Mac; keys the field didn't take aren't offered a second time by the view controller. |
 | Other | `CADisplayLink` ticker, main-queue dispatcher, `UIPasteboard` clipboard, light/dark from the trait collection (status bar style follows the theme), scene foreground/background as MAUI's Resumed/Stopped, `WKWebView` WebView and HybridWebView over the canvas (the macOS implementation, ported). |
 
 ## Android host (`Platform.Maui.Skia.Android`)
@@ -307,7 +307,7 @@ Verified on the iPhone 18 Pro simulator (iOS 27.2) and an arm64 Android 17 (API 
   | Field hidden by the keyboard | **Fixed**: the scene shrank but the focused field stayed under the keyboard; it is now scrolled into view (also in landscape and when focus moves between fields under the keyboard) |
   | Numeric keyboard | DecimalPad shows; **added** the Done bar (the pad has no return key) |
   | Cut / copy / paste / select all by touch | **Added**: the edit menu (there was no way to copy or paste by touch) |
-  | Autocorrection, marked text (CJK) | Not supported: needs `UITextInput` (open problem 1) |
+  | Autocorrection, capitalization, marked text (CJK) | **Added** with `UITextInput` (2026-12-22): see the text input tests below |
   | Hardware keyboard: letters, arrows, ⌘A, accelerators (⌘⇧B on Menus & Shortcuts) | Pass; unhandled keys were offered to the scene twice (fixed). XCUITest's `typeKey` for Delete/Return delivered no event at all to the app, so those two weren't verified with a hardware keyboard. |
   | Picker, DatePicker (month navigation, day), TimePicker wheels + Done | Pass; **fixed**: lifting a finger after scrolling a picker list picked the row under it |
   | FlyoutPage and Shell flyouts: hamburger, scrim tap | Pass; **added** edge swipe to open and swipe to close (`FlyoutPage.IsGestureEnabled`; Shell with `FlyoutBehavior.Flyout`), as the native iOS flyouts do |
@@ -316,14 +316,32 @@ Verified on the iPhone 18 Pro simulator (iOS 27.2) and an arm64 Android 17 (API 
   | CarouselView swipe | Pass |
   | Rotation (landscape and back, with the keyboard up), safe areas | Pass |
 
+  **Text input (UITextInput), 2026-12-22**: `tests/skia-ios-uitests/UITests/TextInputTests.swift`, run on throwaway
+  iPhone 17 Pro simulators (iOS 27.2), tapping the soft keyboard's own keys (XCUITest's `typeText` goes around the
+  input method):
+
+  | Test | Shows |
+  |---|---|
+  | `testCapitalizesStartOfSentence` | the keyboard comes up shifted in an empty field; "h", "i" give "Hi" |
+  | `testAutocorrectsMisspelledWord` | "theyre" + space becomes "They’re " (a correction and a smart apostrophe) |
+  | `testTypingReplacesSelection` | Select All from the edit menu, then typing replaces the selection |
+  | `testComposesJapaneseAsMarkedText` | with only the Japanese Romaji keyboard: n-i-h-o-n-n composes にほん as marked text (the field's value stays empty, the composition is drawn underlined with the caret, candidates show); the confirm key commits にほん |
+  | `testPicksKanjiCandidate` | the same composition, then tapping 日本 in the candidate bar commits 日本 |
+
+  The Japanese pair runs with `TEST_RUNNER_SKIA_KEYBOARD=ja` on a simulator set up with
+  `xcrun simctl spawn <udid> defaults write -g AppleKeyboards -array 'ja_JP-Romaji@sw=QWERTY-Japanese;hw=Automatic'`
+  (and `AppleLanguages` `(ja, en)`, then a reboot of the simulator); the others skip there. The rest of the suite
+  (bridge, conformance, controls) still passes.
+
   Screenshots of the key ones (tap, flick, swipe, pull, pinch, keyboard reveal, edit menu, landscape) were taken with
   `simctl io screenshot`; the web views' own input (WKWebView) and Apple Pencil weren't exercised.
 
 Open problems and next steps:
 
-1. **UITextInput** on iOS instead of `UIKeyInput`: marked text (CJK input methods), autocorrection, the caret
-   magnifier, selection handles and automatic capitalization (UIKit doesn't shift for a plain `UIKeyInput`) need the
-   text-position protocol; until then autocorrection is turned off.
+1. **Text input after UITextInput**: the system's own selection UI (`UITextInteraction`: native selection handles and
+   the loupe) isn't attached; the drawn field keeps its own caret, selection, double tap and edit menu. Dictation and
+   the space bar's caret trackpad go through the protocol but weren't exercised (no microphone in the simulator, and
+   XCUITest can't drive the trackpad gesture). Impeller's iOS host is still on `UIKeyInput` (same port to make).
 2. **iOS input still unverified**: the HybridWebView bridge, Apple Pencil, hardware Delete/Return (see above), iPad
    pointer and keyboard; the drawn menu bar shows on iPhone too (MAUI's iOS backend ignores `MenuBarItems`; iPadOS 26
    has a system menu bar the host could fill instead).
