@@ -10,7 +10,7 @@ namespace Microsoft.Maui.Platform.Skia.Controls;
 /// editing, word and line navigation, clipboard, undo, input method composition, password masking, and scrolling
 /// to keep the caret in view. Typed characters arrive from the host as text input; this class handles the keys.
 /// </summary>
-public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
+public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText, ISkiaTextEditingClient
 {
 	// Its look follows the pointer (a hover state layer, a darker outline) and the press.
 	protected internal override bool DrawsPointerState => true;
@@ -38,6 +38,8 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 	int _anchor;
 	string _composition = "";
 	int _compositionCursor;
+	// The part of the composition an input method marks as selected (Japanese conversion segments); only reported back.
+	int _compositionSelectionLength;
 	double _scrollX;
 	double _scrollY;
 	bool _caretVisible = true;
@@ -159,6 +161,12 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 		}
 	}
 	public Keyboard? Keyboard { get; set; }
+
+	/// <summary>Whether the on-screen keyboard may suggest and autocorrect words (MAUI's IsTextPredictionEnabled).</summary>
+	public bool IsTextPredictionEnabled { get; set; } = true;
+
+	/// <summary>Whether the on-screen keyboard may mark misspelled words (MAUI's IsSpellCheckEnabled).</summary>
+	public bool IsSpellCheckEnabled { get; set; } = true;
 
 	/// <summary>
 	/// Draws the field's frame (<see cref="FieldKind"/>'s in <see cref="SkiaControlStyle"/>), its padding, height and a
@@ -447,7 +455,128 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 	}
 
 	public SkiaTextInputState GetTextInputState(Rect caretInWindow)
-		=> new(caretInWindow, Keyboard, _isMultiline, _isPassword, _isPassword ? "" : _text, SelectionStart, SelectionLength);
+		=> new(caretInWindow, Keyboard, _isMultiline, _isPassword, _isPassword ? "" : _text, SelectionStart, SelectionLength)
+		{
+			IsTextPredictionEnabled = IsTextPredictionEnabled,
+			IsSpellCheckEnabled = IsSpellCheckEnabled,
+		};
+
+	// ── Input methods that edit the text around the caret (ISkiaTextEditingClient) ──
+
+	string ISkiaTextEditingClient.EditingText
+	{
+		get
+		{
+			var text = _composition.Length > 0 ? _text[..SelectionStart] + _composition + _text[SelectionEnd..] : _text;
+			return _isPassword ? new string('•', text.Length) : text;
+		}
+	}
+
+	(int Start, int Length) ISkiaTextEditingClient.EditingSelection
+		=> _composition.Length > 0
+			? (SelectionStart + _compositionCursor, Math.Min(_compositionSelectionLength, _composition.Length - _compositionCursor))
+			: (SelectionStart, SelectionLength);
+
+	(int Start, int Length)? ISkiaTextEditingClient.EditingMarkedRange
+		=> _composition.Length > 0 ? (SelectionStart, _composition.Length) : null;
+
+	void ISkiaTextEditingClient.SetEditingSelection(int start, int length)
+	{
+		length = Math.Max(0, length);
+		if (_composition.Length > 0)
+		{
+			var markedStart = SelectionStart;
+			if (start >= markedStart && start + length <= markedStart + _composition.Length)
+			{
+				_compositionCursor = start - markedStart;
+				_compositionSelectionLength = length;
+				ResetBlink();
+				Invalidate();
+				Root?.UpdateTextInputState();
+				return;
+			}
+			// The composition becomes text where it is: the document's offsets stay where they were.
+			CommitComposition();
+		}
+		start = Math.Clamp(start, 0, _text.Length);
+		Select(start, Math.Clamp(start + length, start, _text.Length));
+		_coalesceTyping = false;
+	}
+
+	void ISkiaTextEditingClient.ReplaceEditingText(int start, int length, string text)
+	{
+		if (_isReadOnly)
+			return;
+		CommitComposition();
+		text ??= "";
+		if (!_isMultiline)
+			text = text.Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' ');
+		start = Math.Clamp(start, 0, _text.Length);
+		var end = Math.Clamp(start + Math.Max(0, length), start, _text.Length);
+		var room = _maxLength - (_text.Length - (end - start));
+		if (room < text.Length)
+			text = text[..Math.Max(0, room)];
+		if (text.Length == 0 && end == start)
+			return;
+		Replace(start, end, text, coalesce: false);
+	}
+
+	void ISkiaTextEditingClient.SetEditingMarkedText(string text, int selectionStart, int selectionLength)
+	{
+		if (_isReadOnly)
+			return;
+		text ??= "";
+		if (!_isMultiline)
+			text = text.Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' ');
+		_composition = text;
+		_compositionCursor = Math.Clamp(selectionStart, 0, text.Length);
+		_compositionSelectionLength = Math.Clamp(selectionLength, 0, text.Length - _compositionCursor);
+		TextChanged();
+		ResetBlink();
+		Root?.UpdateTextInputState();
+	}
+
+	void ISkiaTextEditingClient.UnmarkEditingText() => CommitComposition();
+
+	/// <summary>Types the composition as it stands (focus moving, a tap, the input method committing it).</summary>
+	void CommitComposition()
+	{
+		if (_composition.Length == 0)
+			return;
+		var text = _composition;
+		OnTextInput(text);
+	}
+
+	Rect[] ISkiaTextEditingClient.GetEditingRangeRects(int start, int length)
+	{
+		if (Width <= 0)
+			return [];
+		var content = ContentRect;
+		var layout = CurrentLayout;
+		var documentLength = _composition.Length > 0 ? _text.Length - SelectionLength + _composition.Length : _text.Length;
+		start = Math.Clamp(start, 0, documentLength);
+		var end = Math.Clamp(start + Math.Max(0, length), start, documentLength);
+		var top = TextTop(layout);
+		var boxWidth = (float)content.Width;
+		var rects = end > start ? layout.SelectionRects(start, end, boxWidth).ToList() : [layout.CaretBounds(start, boxWidth)];
+		return rects.Select(r =>
+		{
+			var origin = ToRoot(new Point(content.Left - _scrollX + r.Left, top + r.Top));
+			return new Rect(origin.X, origin.Y, Math.Max(end > start ? 0 : 1, r.Width), r.Height);
+		}).ToArray();
+	}
+
+	int ISkiaTextEditingClient.GetEditingOffsetAt(Point windowPoint)
+	{
+		if (Width <= 0)
+			return -1;
+		var content = ContentRect;
+		var layout = CurrentLayout;
+		var point = FromRoot(windowPoint);
+		var local = new Point(point.X - content.Left + _scrollX, point.Y - TextTop(layout));
+		var documentLength = _composition.Length > 0 ? _text.Length - SelectionLength + _composition.Length : _text.Length;
+		return Math.Clamp(layout.IndexAt(local, (float)content.Width), 0, documentLength);
+	}
 
 	// ── Assistive technology (ISkiaSemanticText) ───────────────────────────
 
@@ -816,6 +945,7 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 			return;
 		_composition = text;
 		_compositionCursor = Math.Clamp(cursor, 0, text.Length);
+		_compositionSelectionLength = 0;
 		TextChanged();
 		Root?.UpdateTextInputState();
 	}
