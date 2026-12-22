@@ -81,7 +81,56 @@ public interface IImpellerFullScreenWindowHost
 }
 
 /// <summary>The focused text field, as the host's input method sees it.</summary>
-public sealed record ImpellerTextInputState(Rect CaretBounds, Keyboard? Keyboard, bool IsMultiline, bool IsPassword, string Text, int SelectionStart, int SelectionLength);
+public sealed record ImpellerTextInputState(Rect CaretBounds, Keyboard? Keyboard, bool IsMultiline, bool IsPassword, string Text, int SelectionStart, int SelectionLength)
+{
+	/// <summary>Whether the input method may suggest and autocorrect words (MAUI's IsTextPredictionEnabled).</summary>
+	public bool IsTextPredictionEnabled { get; init; } = true;
+
+	/// <summary>Whether the input method may mark misspelled words (MAUI's IsSpellCheckEnabled).</summary>
+	public bool IsSpellCheckEnabled { get; init; } = true;
+}
+
+/// <summary>
+/// The focused text field as an input method that reads and rewrites the text around the caret sees it (iOS's
+/// UITextInput: autocorrection, dictation, marked text). Offsets are UTF-16 indexes into the editing document: the
+/// field's text with the input method's composition (marked text) in place of the selection it replaces. While there
+/// is no composition the document is the field's text. A password field's document is bullets of the text's length.
+/// </summary>
+public interface IImpellerTextEditingClient
+{
+	/// <summary>The editing document.</summary>
+	string EditingText { get; }
+
+	/// <summary>The selection in the document (the caret when its length is 0); inside the marked range while composing.</summary>
+	(int Start, int Length) EditingSelection { get; }
+
+	/// <summary>Where the composition is in the document; null when there is none.</summary>
+	(int Start, int Length)? EditingMarkedRange { get; }
+
+	/// <summary>Selects a range of the document. A selection outside the marked range commits the composition first.</summary>
+	void SetEditingSelection(int start, int length);
+
+	/// <summary>Replaces a range of the document with committed text (a correction, dictation), committing any composition first.</summary>
+	void ReplaceEditingText(int start, int length, string text);
+
+	/// <summary>
+	/// Sets the composition: it replaces the current composition, or the selection when there is none. The selection
+	/// is placed inside it (offsets relative to its start). Empty text ends the composition without committing.
+	/// </summary>
+	void SetEditingMarkedText(string text, int selectionStart, int selectionLength);
+
+	/// <summary>Commits the composition as typed text.</summary>
+	void UnmarkEditingText();
+
+	/// <summary>
+	/// The rectangles a range of the document covers, one per line piece, in window coordinates; for an empty range,
+	/// the caret's rectangle at that offset. Empty when the field isn't laid out.
+	/// </summary>
+	Rect[] GetEditingRangeRects(int start, int length);
+
+	/// <summary>The document offset nearest a point in window coordinates; -1 when the field isn't laid out.</summary>
+	int GetEditingOffsetAt(Point windowPoint);
+}
 
 public interface IImpellerClipboard
 {

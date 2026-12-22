@@ -249,6 +249,8 @@ public abstract class TextInputHandler<TVirtualView> : ImpellerViewHandler<TVirt
 			[nameof(ITextInput.IsReadOnly)] = (h, v) => h.PlatformView.IsReadOnly = v.IsReadOnly,
 			[nameof(ITextInput.MaxLength)] = (h, v) => h.PlatformView.MaxLength = v.MaxLength,
 			[nameof(ITextInput.Keyboard)] = (h, v) => h.PlatformView.Keyboard = v.Keyboard,
+			[nameof(ITextInput.IsTextPredictionEnabled)] = (h, v) => h.PlatformView.IsTextPredictionEnabled = v.IsTextPredictionEnabled,
+			[nameof(ITextInput.IsSpellCheckEnabled)] = (h, v) => h.PlatformView.IsSpellCheckEnabled = v.IsSpellCheckEnabled,
 			[nameof(ITextInput.CursorPosition)] = (h, v) => h.PlatformView.CursorPosition = v.CursorPosition,
 			[nameof(ITextInput.SelectionLength)] = (h, v) => h.PlatformView.SelectionLength = v.SelectionLength,
 			[nameof(ITextAlignment.HorizontalTextAlignment)] = MapAlignment,
