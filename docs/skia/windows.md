@@ -224,7 +224,8 @@ check:
 
 `Accessibility/WindowsAccessibility.cs` answers `WM_GETOBJECT` for `UiaRootObjectId` with a fragment root
 (`UiaRoot`, its host provider from the HWND) whose fragments are one `UiaElement` per item of the scene's semantics
-tree, nested as the tree is (`SkiaAccessibility.Nest`): lists hold their items, dialogs their controls. Providers are
+tree, nested as the tree is (`ParentId`): lists hold their items, dialogs their controls, and scroll views and
+unlabeled groups stay in as Pane / Group fragments that aren't content (UIA's content view skips them). Providers are
 source-generated COM classes (see above); the mapping from nodes to control types, properties, patterns and runtime ids
 is platform-neutral (`Accessibility/Portable`) and unit-tested on any OS (`UiaMappingTests`, `UiaTextNavigationTests`).
 
