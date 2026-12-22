@@ -1045,22 +1045,22 @@ docs/
 |---------|-------------|-----------|
 | Label | UILabel | `<div>` with spans (FormattedText, HTML) |
 | Button | UIButton | `<button>` |
-| ImageButton | — | `<button>` + `<img>` |
+| ImageButton | Focusable button with the image filling it (an SF Symbol name works) | `<button>` + `<img>` |
 | Entry | UITextField | `<input>` |
-| Editor | — | `<textarea>` (auto-size) |
+| Editor | Focusable text platter; Select opens the TV keyboard (one line at a time) | `<textarea>` (auto-size) |
 | Picker | UIButton + UIAlertController | `<select>` |
 | Slider | Custom TvOSSliderView | `<input type="range">` |
-| Stepper | — | Button pair |
+| Stepper | Minus and plus buttons, each a focus stop | Button pair |
 | Switch | UIButton (toggle) | Styled checkbox, `role="switch"` |
-| CheckBox | — | `<input type="checkbox">` |
-| RadioButton | — | `<input type="radio">`, or its ControlTemplate |
+| CheckBox | Square toggle button with a check mark | `<input type="checkbox">` |
+| RadioButton | Focusable platter with a ring, or its ControlTemplate | `<input type="radio">`, or its ControlTemplate |
 | SearchBar | Custom TvOSSearchBarView | `<input type="search">` |
 | ActivityIndicator | UIActivityIndicatorView | CSS spinner |
 | ProgressBar | UIProgressView | `<progress>` |
 | Image | UIImageView | `<img>` (file, URI, stream, font glyph; SVG served as SVG) |
-| DatePicker | — | `<input type="date">` |
-| TimePicker | — | `<input type="time">` |
-| WebView | — | `<iframe>` |
+| DatePicker | Field + focus-driven sheet (month, day, year in the culture's order) | `<input type="date">` |
+| TimePicker | Field + focus-driven sheet (hour, minute, AM/PM) | `<input type="time">` |
+| WebView | Placeholder (tvOS has no web view; HybridWebView too) | `<iframe>` |
 | MapView | MKMapView (display-only) | — |
 
 ### Pages & Navigation
@@ -1078,13 +1078,13 @@ docs/
 
 | Control | tvOS | Web |
 |---------|------|-----|
-| CollectionView | ✅ Virtualized UICollectionView: focusable items, selection, list/grid/horizontal layouts, EmptyView | ✅ Virtualized with view recycling: templates, grouping, selection, EmptyView, Header/Footer, list/grid layouts |
+| CollectionView | ✅ Virtualized UICollectionView: focusable items, selection, list/grid/horizontal layouts, grouping (group headers and footers), Header/Footer, EmptyView | ✅ Virtualized with view recycling: templates, grouping, selection, EmptyView, Header/Footer, list/grid layouts |
 | CarouselView | ✅ Horizontal paging | ✅ Virtualized, CSS scroll snapping, `Loop` |
-| ListView | — | — (placeholder; use CollectionView) |
-| TableView | — | — (placeholder) |
-| IndicatorView | — | ✅ |
-| RefreshView | — | ✅ Spinner (no pull gesture) |
-| SwipeView | — | ✅ Pointer/touch drag reveals Left/Right/Top/Bottom items (Reveal and Execute modes), `Open`/`Close` from code |
+| ListView | Placeholder (use CollectionView) | — (placeholder; use CollectionView) |
+| TableView | Placeholder | — (placeholder) |
+| IndicatorView | ✅ Dots, or its IndicatorTemplate | ✅ |
+| RefreshView | Content only (a remote can't pull to refresh) | ✅ Spinner (no pull gesture) |
+| SwipeView | Content only (its swipe items never open) | ✅ Pointer/touch drag reveals Left/Right/Top/Bottom items (Reveal and Execute modes), `Open`/`Close` from code |
 
 ### Layouts
 
@@ -1521,11 +1521,21 @@ More detail is in the [web guide](docs/web/readme.md#known-limitations).
 
 ### tvOS
 
-* **Missing controls:** Editor, Stepper, CheckBox, RadioButton, ImageButton, DatePicker, TimePicker,
-  WebView, ListView, TableView, IndicatorView, RefreshView and SwipeView.
+* **Not on Apple TV (by design):** WebView and HybridWebView (tvOS has no web view), ListView and TableView (use
+  CollectionView) show a placeholder; SwipeView and RefreshView show their content without the gesture. Each logs
+  once. `SAMPLETV_CHECK_HANDLERS=1` makes SampleTv list any control type left without a handler.
+* **Editor:** the TV keyboard edits one line, so editing turns line breaks into spaces.
+* **The Debug-only freeze** (seen once in the simulator and never reproduced: the main thread waited on the
+  Objective-C runtime lock while running in the interpreter) is a simulator Debug issue. A Debug simulator build runs
+  the app's code in the CoreCLR interpreter (Hot Reload's modifiable assemblies) and registers the app's own
+  Objective-C classes, such as each handler's UIView subclass, with the runtime when they are first used (.NET 11's
+  `partial-static` registrar). That registration takes the runtime lock. A Release build runs ReadyToRun code, and a
+  device build, Debug or Release, registers every class at build time (`trimmable-static`). To rule the registrar out
+  in the simulator, build with `-p:Registrar=trimmable-static` (SampleTv runs with it).
+  Clean `bin` and `obj` when switching registrars: an incremental build that switches back leaves a
+  type map behind that crashes at launch.
 * **Missing pages and navigation:** FlyoutPage, Shell and modal pages.
 * **Gestures:** only tap (Select on the remote).
-* **CollectionView:** grouping, headers and footers.
 * **Platform integration:** remote swipes and Play/Pause reach the app through `TvRemote` and `RemoteCatcher` in
   Shiny.Maui.Controls.TvOS, and Top Shelf through its TopShelf library; the backend alone has neither.
 
