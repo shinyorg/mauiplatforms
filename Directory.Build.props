@@ -80,7 +80,7 @@
             released version (the release job sets SkiaReleaseVersion, ImpellerReleaseVersion and MgReleaseVersion from the
             newest skia-v, impeller-v and mg-v tags), so release the backends first.
         -->
-        <ThemesNextVersion>0.1.2</ThemesNextVersion>
+        <ThemesNextVersion>0.1.3</ThemesNextVersion>
         <ThemesPackageVersion Condition="'$(ThemesReleaseVersion)' != ''">$(ThemesReleaseVersion)</ThemesPackageVersion>
         <ThemesPackageVersion Condition="'$(ThemesReleaseVersion)' == ''">$(ThemesNextVersion)-$(PreviewLabel)</ThemesPackageVersion>
         <!--
