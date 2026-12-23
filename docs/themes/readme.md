@@ -109,6 +109,12 @@ Sans is based on it). Both are embedded (SIL OFL 1.1, subset to Latin, Greek and
 `UseMauiThemes()` (or a drawn backend's bridge) under `ThemeFonts.Inter`, `ThemeFonts.InterSemiBold`,
 `ThemeFonts.Roboto` and `ThemeFonts.RobotoMedium`.
 
+The OFL asks every copy of the fonts to carry their copyright notice and license, so the package ships the texts with
+your app: `licenses/Inter-OFL.txt` and `licenses/Roboto-OFL.txt` land in the build and publish output, and a browser
+app (Platform.Maui.Web, or a drawn backend's web head) serves them from its site, next to `index.html`. They are also
+embedded next to the fonts in `Platform.Maui.Themes.dll`. Set `MauiThemesFontLicenses` to `false` in the project if you
+ship the texts some other way.
+
 ## Your own theme
 
 Pick a built-in theme to start from and say what changes; light, dark and increased-contrast colors follow.

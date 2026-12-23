@@ -34,7 +34,11 @@
 
     <ItemGroup>
         <EmbeddedResource Include="Fonts/*.ttf" LogicalName="%(Filename)%(Extension)" />
+        <!-- The OFL travels with the fonts: embedded next to them, and packed in licenses/, which the build targets
+             below copy into every app that references the package (and into a browser app's site). -->
+        <EmbeddedResource Include="Fonts/*-OFL.txt" LogicalName="%(Filename)%(Extension)" />
         <None Include="Fonts/*-OFL.txt" Pack="true" PackagePath="licenses/" />
+        <None Include="buildTransitive/Platform.Maui.Themes.targets" Pack="true" PackagePath="build;buildTransitive" />
     </ItemGroup>
 
     <!-- ZERO reflection, as the drawn backends it themes. -->

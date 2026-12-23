@@ -1,0 +1,44 @@
+<Project>
+
+  <!--
+    Inter and Roboto, which Platform.Maui.Themes embeds, are SIL OFL 1.1 fonts: every copy that ships must carry the
+    copyright notice and the license (OFL section 2). The texts are embedded next to the fonts in
+    Platform.Maui.Themes.dll; these targets also ship them with the app, as licenses/Inter-OFL.txt and
+    licenses/Roboto-OFL.txt in the build and publish output and, in a browser app (Platform.Maui.Web or a drawn
+    backend's web head), in the site itself, next to index.html.
+
+    Set MauiThemesFontLicenses to false when the app ships these texts its own way.
+  -->
+  <PropertyGroup>
+    <MauiThemesFontLicenses Condition="'$(MauiThemesFontLicenses)' == ''">true</MauiThemesFontLicenses>
+    <_MauiThemesLicenseDir>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'licenses'))</_MauiThemesLicenseDir>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(MauiThemesFontLicenses)' == 'true'">
+    <_MauiThemesLicense Include="$(_MauiThemesLicenseDir)*-OFL.txt" />
+    <None Include="@(_MauiThemesLicense)" Link="licenses\%(Filename)%(Extension)" Visible="false"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- A browser app publishes its static web assets as the site: the texts go there too, under licenses/. -->
+  <Target Name="_MauiThemesFontLicenseAssets" AfterTargets="ResolveProjectStaticWebAssets"
+          Condition="'$(MauiThemesFontLicenses)' == 'true' and '$(OutputType)' == 'Exe' and '@(_MauiThemesLicense)' != ''">
+    <ItemGroup>
+      <_MauiThemesLicenseFile Include="@(_MauiThemesLicense)">
+        <RelativePath>licenses/%(Filename)%(Extension)</RelativePath>
+        <ContentRoot>$(_MauiThemesLicenseDir)</ContentRoot>
+      </_MauiThemesLicenseFile>
+    </ItemGroup>
+
+    <DefineStaticWebAssets CandidateAssets="@(_MauiThemesLicenseFile)" SourceType="Discovered" SourceId="$(PackageId)"
+                           ContentRoot="$(_MauiThemesLicenseDir)" BasePath="/">
+      <Output TaskParameter="Assets" ItemName="StaticWebAsset" />
+      <Output TaskParameter="Assets" ItemName="_MauiThemesLicenseAsset" />
+    </DefineStaticWebAssets>
+
+    <DefineStaticWebAssetEndpoints CandidateAssets="@(_MauiThemesLicenseAsset)" ContentTypeMappings="@(StaticWebAssetContentTypeMapping)">
+      <Output TaskParameter="Endpoints" ItemName="StaticWebAssetEndpoint" />
+    </DefineStaticWebAssetEndpoints>
+  </Target>
+
+</Project>
