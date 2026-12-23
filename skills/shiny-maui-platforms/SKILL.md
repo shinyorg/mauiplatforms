@@ -170,7 +170,7 @@ Every family has its own version and its own git tag; only tags publish to nuget
 | Impeller | `Platform.Maui.Impeller*` | `impeller-vX.Y.Z` | `impeller-v0.3.11-beta` |
 | Maui.Graphics | `Platform.Maui.Graphics*` | `mg-vX.Y.Z` | `mg-v0.2.8-beta` |
 | Drawn layer | `Platform.Maui.Drawn`, `.Skia`, `.Impeller`, `.Graphics` `.DevFlow` | `drawn-vX.Y.Z` | `drawn-v0.1.0-beta.2` |
-| Themes | `Platform.Maui.Themes`, `.Skia`, `.Impeller`, `.Graphics`, `.Web` | `themes-vX.Y.Z` | `themes-v0.1.1-beta` |
+| Themes | `Platform.Maui.Themes`, `.Skia`, `.Impeller`, `.Graphics`, `.Web` | `themes-vX.Y.Z` | `themes-v0.1.2-beta` |
 | Shiny controls for these backends | the 10 `Shiny.Maui.Controls.*` packages of this repo | `controls-vX.Y.Z` | `controls-v1.0.0-beta.1` |
 
 Rules for generated project files:

@@ -902,7 +902,7 @@ builder.UseMauiApp<App>().UseMauiThemes();   // App: MauiThemes.Apply(MauiThemes
 MauiThemes.Apply(MauiThemes.Material);         // anywhere, at any time
 ```
 
-Packages `Platform.Maui.Themes`, `.Skia`, `.Impeller`, `.Graphics` and `.Web` (0.1.1-beta). See [docs/themes](docs/themes/readme.md); the gallery's Themes page and menu switch between them.
+Packages `Platform.Maui.Themes`, `.Skia`, `.Impeller`, `.Graphics` and `.Web` (0.1.2-beta). See [docs/themes](docs/themes/readme.md); the gallery's Themes page and menu switch between them.
 
 ## Performance
 

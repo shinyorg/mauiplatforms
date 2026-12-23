@@ -81,7 +81,7 @@ every web head uses `Platform.Maui.Web.Essentials` and `UseWebEssentials()`. Nev
 | `Platform.Maui.Drawn.Graphics` | `net11.0` | `UseDrawnGraphics()` (`Microsoft.Maui.Platform.Drawn.Graphics`) |
 | `Platform.Maui.Drawn.DevFlow` | `net11.0` | `AddMauiDevFlowAgent()` (`Microsoft.Maui.Platform.Drawn.DevFlow`) |
 
-## Themes (`themes-vX.Y.Z`, latest 0.1.1-beta)
+## Themes (`themes-vX.Y.Z`, latest 0.1.2-beta)
 
 | Package | TFM | Registration (namespace) |
 |---|---|---|
