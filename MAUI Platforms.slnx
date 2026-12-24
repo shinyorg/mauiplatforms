@@ -1,130 +1,188 @@
 <Solution>
-    <Folder Name="/samples/">
-        <Project Path="samples/SampleTv/SampleTv.csproj" />
-        <Project Path="samples/SampleTv.TopShelf/SampleTv.TopShelf.csproj" />
-        <Project Path="samples/SampleWeb/SampleWeb.csproj" />
-        <Project Path="samples/SampleSingle/SampleSingle.csproj" />
-        <Project Path="samples/SampleLibrary/SampleLibrary.csproj" />
-    </Folder>
-    <Folder Name="/samples/SampleImpeller/">
-        <Project Path="samples/SampleImpeller/SampleImpeller.Shared/SampleImpeller.Shared.csproj"/>
-        <Project Path="samples/SampleImpeller/SampleImpeller.MacOS/SampleImpeller.MacOS.csproj"/>
-        <Project Path="samples/SampleImpeller/SampleImpeller.Android/SampleImpeller.Android.csproj"/>
-        <Project Path="samples/SampleImpeller/SampleImpeller.iOS/SampleImpeller.iOS.csproj"/>
-        <Project Path="samples/SampleImpeller/SampleImpeller.Linux/SampleImpeller.Linux.csproj"/>
-        <Project Path="samples/SampleImpeller/SampleImpeller.Windows/SampleImpeller.Windows.csproj"/>
-        <Project Path="samples/SampleImpeller/SampleImpeller.Web/SampleImpeller.Web.csproj"/>
-        <Project Path="samples/SampleImpeller/ImpellerSmoke.MacOS/ImpellerSmoke.MacOS.csproj"/>
-    </Folder>
-    <Folder Name="/src/Themes/">
-        <Project Path="src/Platform.Maui.Themes/Platform.Maui.Themes.csproj"/>
-        <Project Path="src/Platform.Maui.Themes.Skia/Platform.Maui.Themes.Skia.csproj"/>
-        <Project Path="src/Platform.Maui.Themes.Impeller/Platform.Maui.Themes.Impeller.csproj"/>
-        <Project Path="src/Platform.Maui.Themes.Graphics/Platform.Maui.Themes.Graphics.csproj"/>
-        <Project Path="src/Platform.Maui.Themes.Web/Platform.Maui.Themes.Web.csproj"/>
-        <Project Path="tests/Platform.Maui.Themes.Tests/Platform.Maui.Themes.Tests.csproj"/>
-    </Folder>
-    <Folder Name="/src/Drawn/">
-        <Project Path="src/Platform.Maui.Drawn/Platform.Maui.Drawn.csproj"/>
-        <Project Path="src/Platform.Maui.Drawn.Skia/Platform.Maui.Drawn.Skia.csproj"/>
-        <Project Path="src/Platform.Maui.Drawn.Impeller/Platform.Maui.Drawn.Impeller.csproj"/>
-        <Project Path="src/Platform.Maui.Drawn.Graphics/Platform.Maui.Drawn.Graphics.csproj"/>
-        <Project Path="src/Platform.Maui.Drawn.DevFlow/Platform.Maui.Drawn.DevFlow.csproj"/>
-        <Project Path="src/Shiny.Maui.Controls.Drawn/Shiny.Maui.Controls.Drawn.csproj"/>
-    </Folder>
-    <Folder Name="/src/Impeller/">
-        <Project Path="src/Platform.Maui.Impeller/Platform.Maui.Impeller.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.Interop/Platform.Maui.Impeller.Interop.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.Maps/Platform.Maui.Impeller.Maps.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.Native.macOS/Platform.Maui.Impeller.Native.macOS.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.Native.iOS/Platform.Maui.Impeller.Native.iOS.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.MacOS/Platform.Maui.Impeller.MacOS.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.Android/Platform.Maui.Impeller.Android.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.Native.Android/Platform.Maui.Impeller.Native.Android.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.iOS/Platform.Maui.Impeller.iOS.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.Linux/Platform.Maui.Impeller.Linux.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.Linux.Essentials/Platform.Maui.Impeller.Linux.Essentials.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.Native.Linux/Platform.Maui.Impeller.Native.Linux.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.Windows/Platform.Maui.Impeller.Windows.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.Windows.Essentials/Platform.Maui.Impeller.Windows.Essentials.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.Native.Windows/Platform.Maui.Impeller.Native.Windows.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.Native.Web/Platform.Maui.Impeller.Native.Web.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.Web/Platform.Maui.Impeller.Web.csproj"/>
-        <Project Path="src/Platform.Maui.Impeller.MacOS.Essentials/Platform.Maui.Impeller.MacOS.Essentials.csproj"/>
-    </Folder>
-    <Folder Name="/samples/SampleGraphics/">
-        <Project Path="samples/SampleGraphics/SampleGraphics.Android/SampleGraphics.Android.csproj"/>
-        <Project Path="samples/SampleGraphics/SampleGraphics.Linux/SampleGraphics.Linux.csproj"/>
-        <Project Path="samples/SampleGraphics/SampleGraphics.MacOS/SampleGraphics.MacOS.csproj"/>
-        <Project Path="samples/SampleGraphics/SampleGraphics.Shared/SampleGraphics.Shared.csproj"/>
-        <Project Path="samples/SampleGraphics/SampleGraphics.Web/SampleGraphics.Web.csproj"/>
-        <Project Path="samples/SampleGraphics/SampleGraphics.Windows/SampleGraphics.Windows.csproj"/>
-        <Project Path="samples/SampleGraphics/SampleGraphics.iOS/SampleGraphics.iOS.csproj"/>
-    </Folder>
-    <Folder Name="/src/Graphics/">
-        <Project Path="src/Platform.Maui.Graphics.Android/Platform.Maui.Graphics.Android.csproj"/>
-        <Project Path="src/Platform.Maui.Graphics.Linux.Essentials/Platform.Maui.Graphics.Linux.Essentials.csproj"/>
-        <Project Path="src/Platform.Maui.Graphics.Linux/Platform.Maui.Graphics.Linux.csproj"/>
-        <Project Path="src/Platform.Maui.Graphics.MacOS.Essentials/Platform.Maui.Graphics.MacOS.Essentials.csproj"/>
-        <Project Path="src/Platform.Maui.Graphics.MacOS/Platform.Maui.Graphics.MacOS.csproj"/>
-        <Project Path="src/Platform.Maui.Graphics.Maps/Platform.Maui.Graphics.Maps.csproj"/>
-        <Project Path="src/Platform.Maui.Graphics.Web/Platform.Maui.Graphics.Web.csproj"/>
-        <Project Path="src/Platform.Maui.Graphics.Windows.Essentials/Platform.Maui.Graphics.Windows.Essentials.csproj"/>
-        <Project Path="src/Platform.Maui.Graphics.Windows/Platform.Maui.Graphics.Windows.csproj"/>
-        <Project Path="src/Platform.Maui.Graphics.iOS/Platform.Maui.Graphics.iOS.csproj"/>
-        <Project Path="src/Platform.Maui.Graphics/Platform.Maui.Graphics.csproj"/>
-    </Folder>
-    <Folder Name="/samples/SampleSkia/">
-        <Project Path="samples/SampleSkia/SampleSkia.Shared/SampleSkia.Shared.csproj" />
-    </Folder>
-    <Folder Name="/Solution/">
-        <File Path=".github\workflows\build.yml" />
-        <File Path="Directory.Build.props" />
-        <File Path="LICENSE" />
-        <File Path="maui_appletv.mp4" />
-        <File Path="nuget.png" />
-        <File Path="readme.md" />
-    </Folder>
-    <Project Path="tests\Platform.Maui.Web.Tests\Platform.Maui.Web.Tests.csproj" />
-    <Project Path="tests\Platform.Maui.Skia.Tests\Platform.Maui.Skia.Tests.csproj" />
-    <Project Path="tests\Platform.Maui.Impeller.Tests\Platform.Maui.Impeller.Tests.csproj" />
-    <Project Path="tests\Platform.Maui.Graphics.Tests\Platform.Maui.Graphics.Tests.csproj" />
-    <Folder Name="/src/">
-        <Project Path="src/Platform.Maui.Skia/Platform.Maui.Skia.csproj" />
-    </Folder>
-    <Project Path="src\Platform.Maui.Essentials.TvOS\Platform.Maui.Essentials.TvOS.csproj" />
-    <Project Path="src\Platform.Maui.Essentials.Web\Platform.Maui.Essentials.Web.csproj" />
-    <Project Path="src\Platform.Maui.TvOS\Platform.Maui.TvOS.csproj" />
-    <Project Path="src\Shiny.Maui.Controls.TvOS\Shiny.Maui.Controls.TvOS.csproj" />
-    <Project Path="src\Shiny.Maui.Controls.TvOS.TopShelf\Shiny.Maui.Controls.TvOS.TopShelf.csproj" />
-    <Project Path="src\Platform.Maui.Web\Platform.Maui.Web.csproj" />
-    <Project Path="src\Platform.Maui.Web.SkiaSharp\Platform.Maui.Web.SkiaSharp.csproj" />
-    <Project Path="src\Platform.Maui.Web.Maps\Platform.Maui.Web.Maps.csproj" />
-    <Project Path="src\Platform.Maui.Web.Sdk\Platform.Maui.Web.Sdk.csproj" />
-    <Project Path="templates\Platform.Maui.Web.Templates\Platform.Maui.Web.Templates.csproj" />
-    <Project Path="src/Shiny.Maui.Controls.Camera.Drawn/Shiny.Maui.Controls.Camera.Drawn.csproj"/>
-    <Project Path="src/Shiny.Maui.Controls.MediaElement.Drawn/Shiny.Maui.Controls.MediaElement.Drawn.csproj"/>
-    <Project Path="src\Shiny.Maui.Controls.Camera.Web\Shiny.Maui.Controls.Camera.Web.csproj" />
-    <Project Path="src\Shiny.Maui.Controls.MediaElement.Web\Shiny.Maui.Controls.MediaElement.Web.csproj" />
-    <Project Path="src\Shiny.Maui.Controls.Office.Web\Shiny.Maui.Controls.Office.Web.csproj" />
-    <Project Path="src\Shiny.Maui.Controls.Web\Shiny.Maui.Controls.Web.csproj" />
-    <Project Path="src/Platform.Maui.Skia.MacOS/Platform.Maui.Skia.MacOS.csproj"/>
-    <Project Path="src/Platform.Maui.Skia.Web/Platform.Maui.Skia.Web.csproj"/>
-    <Project Path="samples/SampleSkia/SampleSkia.MacOS/SampleSkia.MacOS.csproj"/>
-    <Project Path="samples/SampleSkia/SampleSkia.Web/SampleSkia.Web.csproj"/>
-    <Project Path="src/Platform.Maui.Skia.SkiaSharp/Platform.Maui.Skia.SkiaSharp.csproj"/>
-    <Project Path="src/Platform.Maui.Skia.Maps/Platform.Maui.Skia.Maps.csproj"/>
-    <Project Path="src/Shiny.Maui.Controls.Office.Skia/Shiny.Maui.Controls.Office.Skia.csproj"/>
-    <Project Path="src/Platform.Maui.Skia.MacOS.Essentials/Platform.Maui.Skia.MacOS.Essentials.csproj"/>
-    <Project Path="src/Platform.Maui.Skia.iOS/Platform.Maui.Skia.iOS.csproj"/>
-    <Project Path="src/Platform.Maui.Skia.Android/Platform.Maui.Skia.Android.csproj"/>
-    <Project Path="samples/SampleSkia/SampleSkia.iOS/SampleSkia.iOS.csproj"/>
-    <Project Path="samples/SampleSkia/SampleSkia.Android/SampleSkia.Android.csproj"/>
-    <Project Path="src/Platform.Maui.Skia.Linux/Platform.Maui.Skia.Linux.csproj"/>
-    <Project Path="src/Platform.Maui.Skia.Linux.Essentials/Platform.Maui.Skia.Linux.Essentials.csproj"/>
-    <Project Path="samples/SampleSkia/SampleSkia.Linux/SampleSkia.Linux.csproj"/>
-    <Project Path="src/Platform.Maui.Skia.Windows/Platform.Maui.Skia.Windows.csproj"/>
-    <Project Path="src/Platform.Maui.Skia.Windows.Essentials/Platform.Maui.Skia.Windows.Essentials.csproj"/>
-    <Project Path="samples/SampleSkia/SampleSkia.Windows/SampleSkia.Windows.csproj"/>
-    <Project Path="tests/Platform.Maui.Skia.Windows.Tests/Platform.Maui.Skia.Windows.Tests.csproj"/>
+  <Folder Name="/.Solution/">
+    <File Path=".github/workflows/build.yml" />
+    <File Path=".github/workflows/sync-skills.yml" />
+    <File Path=".github/workflows/web-samples.yml" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Build.targets" />
+    <File Path="LICENSE" />
+    <File Path="maui_appletv.mp4" />
+    <File Path="nuget.png" />
+    <File Path="readme.md" />
+  </Folder>
+  <Folder Name="/Benchmarks/">
+    <Project Path="tests/Benchmarks/Heads/Bench.Dom.Web/Bench.Dom.Web.csproj" />
+    <Project Path="tests/Benchmarks/Heads/Bench.Graphics.Android/Bench.Graphics.Android.csproj" />
+    <Project Path="tests/Benchmarks/Heads/Bench.Graphics.iOS/Bench.Graphics.iOS.csproj" />
+    <Project Path="tests/Benchmarks/Heads/Bench.Graphics.MacOS/Bench.Graphics.MacOS.csproj" />
+    <Project Path="tests/Benchmarks/Heads/Bench.Graphics.Web/Bench.Graphics.Web.csproj" />
+    <Project Path="tests/Benchmarks/Heads/Bench.Impeller.Android/Bench.Impeller.Android.csproj" />
+    <Project Path="tests/Benchmarks/Heads/Bench.Impeller.iOS/Bench.Impeller.iOS.csproj" />
+    <Project Path="tests/Benchmarks/Heads/Bench.Impeller.MacOS/Bench.Impeller.MacOS.csproj" />
+    <Project Path="tests/Benchmarks/Heads/Bench.Impeller.Web/Bench.Impeller.Web.csproj" />
+    <Project Path="tests/Benchmarks/Heads/Bench.Native/Bench.Native.csproj" />
+    <Project Path="tests/Benchmarks/Heads/Bench.Skia.Android/Bench.Skia.Android.csproj" />
+    <Project Path="tests/Benchmarks/Heads/Bench.Skia.iOS/Bench.Skia.iOS.csproj" />
+    <Project Path="tests/Benchmarks/Heads/Bench.Skia.MacOS/Bench.Skia.MacOS.csproj" />
+    <Project Path="tests/Benchmarks/Heads/Bench.Skia.Web/Bench.Skia.Web.csproj" />
+  </Folder>
+  <Folder Name="/Drawn/">
+    <Project Path="src/Platform.Maui.Drawn.DevFlow/Platform.Maui.Drawn.DevFlow.csproj" />
+    <Project Path="src/Platform.Maui.Drawn.Graphics/Platform.Maui.Drawn.Graphics.csproj" />
+    <Project Path="src/Platform.Maui.Drawn.Impeller/Platform.Maui.Drawn.Impeller.csproj" />
+    <Project Path="src/Platform.Maui.Drawn.Skia/Platform.Maui.Drawn.Skia.csproj" />
+    <Project Path="src/Platform.Maui.Drawn/Platform.Maui.Drawn.csproj" />
+  </Folder>
+  <Folder Name="/Impeller/">
+    <Project Path="src/Platform.Maui.Impeller.Android/Platform.Maui.Impeller.Android.csproj" />
+    <Project Path="src/Platform.Maui.Impeller.Interop/Platform.Maui.Impeller.Interop.csproj" />
+    <Project Path="src/Platform.Maui.Impeller.iOS/Platform.Maui.Impeller.iOS.csproj" />
+    <Project Path="src/Platform.Maui.Impeller.Linux.Essentials/Platform.Maui.Impeller.Linux.Essentials.csproj" />
+    <Project Path="src/Platform.Maui.Impeller.Linux/Platform.Maui.Impeller.Linux.csproj" />
+    <Project Path="src/Platform.Maui.Impeller.MacOS.Essentials/Platform.Maui.Impeller.MacOS.Essentials.csproj" />
+    <Project Path="src/Platform.Maui.Impeller.MacOS/Platform.Maui.Impeller.MacOS.csproj" />
+    <Project Path="src/Platform.Maui.Impeller.Maps/Platform.Maui.Impeller.Maps.csproj" />
+    <Project Path="src/Platform.Maui.Impeller.Native.Android/Platform.Maui.Impeller.Native.Android.csproj" />
+    <Project Path="src/Platform.Maui.Impeller.Native.iOS/Platform.Maui.Impeller.Native.iOS.csproj" />
+    <Project Path="src/Platform.Maui.Impeller.Native.Linux/Platform.Maui.Impeller.Native.Linux.csproj" />
+    <Project Path="src/Platform.Maui.Impeller.Native.macOS/Platform.Maui.Impeller.Native.macOS.csproj" />
+    <Project Path="src/Platform.Maui.Impeller.Native.Web/Platform.Maui.Impeller.Native.Web.csproj" />
+    <Project Path="src/Platform.Maui.Impeller.Native.Windows/Platform.Maui.Impeller.Native.Windows.csproj" />
+    <Project Path="src/Platform.Maui.Impeller.Web/Platform.Maui.Impeller.Web.csproj" />
+    <Project Path="src/Platform.Maui.Impeller.Windows.Essentials/Platform.Maui.Impeller.Windows.Essentials.csproj" />
+    <Project Path="src/Platform.Maui.Impeller.Windows/Platform.Maui.Impeller.Windows.csproj" />
+    <Project Path="src/Platform.Maui.Impeller/Platform.Maui.Impeller.csproj" />
+    <Project Path="tests/Platform.Maui.Impeller.Tests/Platform.Maui.Impeller.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Impeller/PackageSmoke/">
+    <Project Path="tests/Impeller.PackageSmoke/Smoke.Android/Smoke.Android.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="tests/Impeller.PackageSmoke/Smoke.iOS/Smoke.iOS.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="tests/Impeller.PackageSmoke/Smoke.MacOS/Smoke.MacOS.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="tests/Impeller.PackageSmoke/Smoke.Web/Smoke.Web.csproj">
+      <Build Project="false" />
+    </Project>
+  </Folder>
+  <Folder Name="/Impeller/Samples/">
+    <Project Path="samples/SampleImpeller/ImpellerSmoke.MacOS/ImpellerSmoke.MacOS.csproj" />
+    <Project Path="samples/SampleImpeller/SampleImpeller.Android/SampleImpeller.Android.csproj" />
+    <Project Path="samples/SampleImpeller/SampleImpeller.iOS/SampleImpeller.iOS.csproj" />
+    <Project Path="samples/SampleImpeller/SampleImpeller.Linux/SampleImpeller.Linux.csproj" />
+    <Project Path="samples/SampleImpeller/SampleImpeller.MacOS/SampleImpeller.MacOS.csproj" />
+    <Project Path="samples/SampleImpeller/SampleImpeller.Shared/SampleImpeller.Shared.csproj" />
+    <Project Path="samples/SampleImpeller/SampleImpeller.Web/SampleImpeller.Web.csproj" />
+    <Project Path="samples/SampleImpeller/SampleImpeller.Windows/SampleImpeller.Windows.csproj" />
+  </Folder>
+  <Folder Name="/MauiGraphics/">
+    <Project Path="src/Platform.Maui.Graphics.Android/Platform.Maui.Graphics.Android.csproj" />
+    <Project Path="src/Platform.Maui.Graphics.iOS/Platform.Maui.Graphics.iOS.csproj" />
+    <Project Path="src/Platform.Maui.Graphics.Linux.Essentials/Platform.Maui.Graphics.Linux.Essentials.csproj" />
+    <Project Path="src/Platform.Maui.Graphics.Linux/Platform.Maui.Graphics.Linux.csproj" />
+    <Project Path="src/Platform.Maui.Graphics.MacOS.Essentials/Platform.Maui.Graphics.MacOS.Essentials.csproj" />
+    <Project Path="src/Platform.Maui.Graphics.MacOS/Platform.Maui.Graphics.MacOS.csproj" />
+    <Project Path="src/Platform.Maui.Graphics.Maps/Platform.Maui.Graphics.Maps.csproj" />
+    <Project Path="src/Platform.Maui.Graphics.Web/Platform.Maui.Graphics.Web.csproj" />
+    <Project Path="src/Platform.Maui.Graphics.Windows.Essentials/Platform.Maui.Graphics.Windows.Essentials.csproj" />
+    <Project Path="src/Platform.Maui.Graphics.Windows/Platform.Maui.Graphics.Windows.csproj" />
+    <Project Path="src/Platform.Maui.Graphics/Platform.Maui.Graphics.csproj" />
+    <Project Path="tests/Platform.Maui.Graphics.Tests/Platform.Maui.Graphics.Tests.csproj" />
+  </Folder>
+  <Folder Name="/MauiGraphics/Samples/">
+    <Project Path="samples/SampleGraphics/SampleGraphics.Android/SampleGraphics.Android.csproj" />
+    <Project Path="samples/SampleGraphics/SampleGraphics.iOS/SampleGraphics.iOS.csproj" />
+    <Project Path="samples/SampleGraphics/SampleGraphics.Linux/SampleGraphics.Linux.csproj" />
+    <Project Path="samples/SampleGraphics/SampleGraphics.MacOS/SampleGraphics.MacOS.csproj" />
+    <Project Path="samples/SampleGraphics/SampleGraphics.Shared/SampleGraphics.Shared.csproj" />
+    <Project Path="samples/SampleGraphics/SampleGraphics.Web/SampleGraphics.Web.csproj" />
+    <Project Path="samples/SampleGraphics/SampleGraphics.Windows/SampleGraphics.Windows.csproj" />
+  </Folder>
+  <Folder Name="/ShinyControls/">
+    <Project Path="src/Shiny.Maui.Controls.Camera.Drawn/Shiny.Maui.Controls.Camera.Drawn.csproj" />
+    <Project Path="src/Shiny.Maui.Controls.Camera.Web/Shiny.Maui.Controls.Camera.Web.csproj" />
+    <Project Path="src/Shiny.Maui.Controls.Drawn/Shiny.Maui.Controls.Drawn.csproj" />
+    <Project Path="src/Shiny.Maui.Controls.MediaElement.Drawn/Shiny.Maui.Controls.MediaElement.Drawn.csproj" />
+    <Project Path="src/Shiny.Maui.Controls.MediaElement.Web/Shiny.Maui.Controls.MediaElement.Web.csproj" />
+    <Project Path="src/Shiny.Maui.Controls.Office.Skia/Shiny.Maui.Controls.Office.Skia.csproj" />
+    <Project Path="src/Shiny.Maui.Controls.Office.Web/Shiny.Maui.Controls.Office.Web.csproj" />
+    <Project Path="src/Shiny.Maui.Controls.TvOS.TopShelf/Shiny.Maui.Controls.TvOS.TopShelf.csproj" />
+    <Project Path="src/Shiny.Maui.Controls.TvOS/Shiny.Maui.Controls.TvOS.csproj" />
+    <Project Path="src/Shiny.Maui.Controls.Web/Shiny.Maui.Controls.Web.csproj" />
+  </Folder>
+  <Folder Name="/Skia/">
+    <Project Path="src/Platform.Maui.Skia.Android/Platform.Maui.Skia.Android.csproj" />
+    <Project Path="src/Platform.Maui.Skia.iOS/Platform.Maui.Skia.iOS.csproj" />
+    <Project Path="src/Platform.Maui.Skia.Linux.Essentials/Platform.Maui.Skia.Linux.Essentials.csproj" />
+    <Project Path="src/Platform.Maui.Skia.Linux/Platform.Maui.Skia.Linux.csproj" />
+    <Project Path="src/Platform.Maui.Skia.MacOS.Essentials/Platform.Maui.Skia.MacOS.Essentials.csproj" />
+    <Project Path="src/Platform.Maui.Skia.MacOS/Platform.Maui.Skia.MacOS.csproj" />
+    <Project Path="src/Platform.Maui.Skia.Maps/Platform.Maui.Skia.Maps.csproj" />
+    <Project Path="src/Platform.Maui.Skia.SkiaSharp/Platform.Maui.Skia.SkiaSharp.csproj" />
+    <Project Path="src/Platform.Maui.Skia.Web/Platform.Maui.Skia.Web.csproj" />
+    <Project Path="src/Platform.Maui.Skia.Windows.Essentials/Platform.Maui.Skia.Windows.Essentials.csproj" />
+    <Project Path="src/Platform.Maui.Skia.Windows/Platform.Maui.Skia.Windows.csproj" />
+    <Project Path="src/Platform.Maui.Skia/Platform.Maui.Skia.csproj" />
+    <Project Path="tests/Platform.Maui.Skia.Tests/Platform.Maui.Skia.Tests.csproj" />
+    <Project Path="tests/Platform.Maui.Skia.Windows.Tests/Platform.Maui.Skia.Windows.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Skia/Samples/">
+    <Project Path="samples/SampleSkia/SampleSkia.Android/SampleSkia.Android.csproj" />
+    <Project Path="samples/SampleSkia/SampleSkia.iOS/SampleSkia.iOS.csproj" />
+    <Project Path="samples/SampleSkia/SampleSkia.Linux/SampleSkia.Linux.csproj" />
+    <Project Path="samples/SampleSkia/SampleSkia.MacOS/SampleSkia.MacOS.csproj" />
+    <Project Path="samples/SampleSkia/SampleSkia.Shared/SampleSkia.Shared.csproj" />
+    <Project Path="samples/SampleSkia/SampleSkia.Web/SampleSkia.Web.csproj" />
+    <Project Path="samples/SampleSkia/SampleSkia.Windows/SampleSkia.Windows.csproj" />
+  </Folder>
+  <Folder Name="/Themes/">
+    <Project Path="src/Platform.Maui.Themes.Graphics/Platform.Maui.Themes.Graphics.csproj" />
+    <Project Path="src/Platform.Maui.Themes.Impeller/Platform.Maui.Themes.Impeller.csproj" />
+    <Project Path="src/Platform.Maui.Themes.Skia/Platform.Maui.Themes.Skia.csproj" />
+    <Project Path="src/Platform.Maui.Themes.Web/Platform.Maui.Themes.Web.csproj" />
+    <Project Path="src/Platform.Maui.Themes/Platform.Maui.Themes.csproj" />
+    <Project Path="tests/Platform.Maui.Themes.Tests/Platform.Maui.Themes.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tools/MauiWebRunner/">
+    <Project Path="tools/MauiWebRunner/Cli/Cli.csproj" />
+    <Project Path="tools/MauiWebRunner/Runner.Core/Runner.Core.csproj" />
+    <Project Path="tools/MauiWebRunner/Runner.Graphics/Runner.Graphics.csproj" />
+    <Project Path="tools/MauiWebRunner/Runner.Impeller/Runner.Impeller.csproj" />
+    <Project Path="tools/MauiWebRunner/Runner.Skia/Runner.Skia.csproj" />
+    <Project Path="tools/MauiWebRunner/Runner.Web/Runner.Web.csproj" />
+    <Project Path="tools/MauiWebRunner/TestApp/TestApp.csproj" />
+  </Folder>
+  <Folder Name="/tvOS/">
+    <Project Path="src/Platform.Maui.Essentials.TvOS/Platform.Maui.Essentials.TvOS.csproj" />
+    <Project Path="src/Platform.Maui.TvOS/Platform.Maui.TvOS.csproj" />
+  </Folder>
+  <Folder Name="/tvOS/Samples/">
+    <Project Path="samples/SampleTv.TopShelf/SampleTv.TopShelf.csproj" />
+    <Project Path="samples/SampleTv/SampleTv.csproj" />
+  </Folder>
+  <Folder Name="/Web/">
+    <Project Path="src/Platform.Maui.Essentials.Web/Platform.Maui.Essentials.Web.csproj" />
+    <Project Path="src/Platform.Maui.Web.Maps/Platform.Maui.Web.Maps.csproj" />
+    <Project Path="src/Platform.Maui.Web.Sdk/Platform.Maui.Web.Sdk.csproj" />
+    <Project Path="src/Platform.Maui.Web.SkiaSharp/Platform.Maui.Web.SkiaSharp.csproj" />
+    <Project Path="src/Platform.Maui.Web/Platform.Maui.Web.csproj" />
+    <Project Path="templates/Platform.Maui.Web.Templates/Platform.Maui.Web.Templates.csproj" />
+    <Project Path="tests/Platform.Maui.Web.Tests/Platform.Maui.Web.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Web/Samples/">
+    <Project Path="samples/SampleLibrary/SampleLibrary.csproj" />
+    <Project Path="samples/SampleSingle/SampleSingle.csproj" />
+    <Project Path="samples/SampleWeb/SampleWeb.csproj" />
+  </Folder>
+  <Folder Name="/Web/Templates/">
+    <Project Path="templates/Platform.Maui.Web.Templates/content/maui-browser/MauiBrowserApp.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="templates/Platform.Maui.Web.Templates/content/mauiweb/MauiWebApp.csproj">
+      <Build Project="false" />
+    </Project>
+  </Folder>
 </Solution>
