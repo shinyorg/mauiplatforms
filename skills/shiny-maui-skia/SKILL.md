@@ -71,7 +71,7 @@ GPU surface, so an app gets the same pixels on every host from MAUI's own layout
 Add-ons: `Platform.Maui.Skia.Maps` (MAUI `Map`, OpenStreetMap/Esri tiles), `Platform.Maui.Skia.SkiaSharp` (SkiaSharp's
 `SKCanvasView` drawing straight into the scene). Each host package brings the core `Platform.Maui.Skia`.
 
-Version: own release family, `skia-vX.Y.Z` tags (`skia-v0.3.11-beta` at the time of writing). Beta: expect gaps and
+Version: own release family, `skia-vX.Y.Z` tags (`skia-v0.3.12-beta` at the time of writing). Beta: expect gaps and
 changes. Apps get the `SKIA` and `DRAWN` compilation symbols; `OperatingSystem.IsSkia()` is true once a host's
 `UseMauiAppSkia...` has run.
 

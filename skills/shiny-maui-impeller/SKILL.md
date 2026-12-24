@@ -70,7 +70,7 @@ Add-on: `Platform.Maui.Impeller.Maps`. Each host package depends on the core (`P
 (`Platform.Maui.Impeller.Interop`) and its native package (`Platform.Maui.Impeller.Native.*`), so apps reference only
 the host (+ Essentials).
 
-Version: own release family, `impeller-vX.Y.Z` tags (`impeller-v0.3.11-beta` at the time of writing). Beta. Symbols:
+Version: own release family, `impeller-vX.Y.Z` tags (`impeller-v0.3.12-beta` at the time of writing). Beta. Symbols:
 `IMPELLER`, `DRAWN`; runtime check `OperatingSystem.IsImpeller()`.
 
 Requirements: .NET 11 SDK; workloads `macos`, `ios`, `android`, `wasm-tools` (the web host turns on `WasmBuildNative`

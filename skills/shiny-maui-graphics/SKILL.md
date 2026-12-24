@@ -68,7 +68,7 @@ native dependency. Same design as the Skia and Impeller backends; type names use
 | Linux (GTK 4) | `Platform.Maui.Graphics.Linux` | Cairo in a `DrawingArea` | `Platform.Maui.Graphics.Linux.Essentials` |
 | Windows (Win32) | `Platform.Maui.Graphics.Windows` | GDI+ in a plain HWND | `Platform.Maui.Graphics.Windows.Essentials` |
 
-Add-on: `Platform.Maui.Graphics.Maps`. Version: own family, `mg-vX.Y.Z` tags (`mg-v0.2.8-beta` at the time of
+Add-on: `Platform.Maui.Graphics.Maps`. Version: own family, `mg-vX.Y.Z` tags (`mg-v0.2.9-beta` at the time of
 writing). Beta. Symbols `MAUIGRAPHICS`, `DRAWN`; runtime check `OperatingSystem.IsMg()`.
 
 Requirements: .NET 11 SDK; workloads `macos`, `ios`, `android`, `wasm-tools` (web: HarfBuzz links into
