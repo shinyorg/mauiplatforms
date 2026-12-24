@@ -410,6 +410,11 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 	readonly AppleMetalFrame _gpuFrame;
 	// The last frame, kept for partial repaints.
 	readonly SkiaRetainedSurface _retained = new() { ColorType = SKColorType.Bgra8888 };
+	// The offscreen texture holds a frame the screen hasn't shown (no drawable came in time): it goes out at the next
+	// refresh even if nothing changes in between, or the last step of an animation would stay off screen until
+	// something else repaints there.
+	bool _unpresented;
+	int _presentRetries;
 	readonly Dictionary<IntPtr, long> _touchIds = new();
 	readonly SkiaKeyInputView _keyInput;
 	long _nextTouchId = 1;
@@ -603,7 +608,8 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 			damage = DrawScene(root, offscreen.Canvas, size, preserved);
 		offscreen?.Flush();
 
-		var drawable = offscreen is null || !damage.IsEmpty ? CurrentDrawable : null;
+		var present = offscreen is null || !damage.IsEmpty || _unpresented;
+		var drawable = present ? CurrentDrawable : null;
 		if (drawable is not null)
 		{
 			using var target = new GRBackendRenderTarget(width, height, new GRMtlTextureInfo(drawable.Texture));
@@ -625,7 +631,24 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 				commands.PresentDrawable(drawable);
 			commands.Commit();
 		}
+		PresentedOrRetry(present && offscreen is not null && (drawable is null || commands is null));
 		SkiaFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+	}
+
+	/// <summary>Refreshes a frame the screen missed is offered again for, before waiting for the scene's next change.</summary>
+	const int MaxPresentRetries = 30;
+
+	/// <summary>
+	/// After a frame: when the offscreen texture got damage the screen didn't (<paramref name="missed"/>), present it at
+	/// the next refresh. The scene's damage is spent once drawn, so without this its last change would show only when
+	/// something else repaints.
+	/// </summary>
+	void PresentedOrRetry(bool missed)
+	{
+		_unpresented = missed && _presentRetries < MaxPresentRetries;
+		_presentRetries = _unpresented ? _presentRetries + 1 : 0;
+		if (_unpresented)
+			ScheduleFrame();
 	}
 
 	SkiaFrameDamage DrawScene(SkiaRoot root, SKCanvas canvas, CGSize size, bool preserved)

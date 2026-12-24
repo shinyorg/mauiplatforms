@@ -25,7 +25,8 @@ sealed class TestWindowHost(double width = 400, double height = 800) : ISkiaWind
 	/// <summary>A phone's status bar, notch and home indicator, when a test sets them.</summary>
 	public Thickness SafeAreaInsets { get; set; }
 
-	public double Scale => 1;
+	/// <summary>Device pixels per unit: 1 unless a test draws as a phone does (3 on most iPhones).</summary>
+	public double Scale { get; set; } = 1;
 
 	public int FrameRequests { get; private set; }
 
@@ -100,6 +101,37 @@ sealed class TestDispatcherProvider : IDispatcherProvider
 sealed class TestTicker : SkiaTicker
 {
 	public bool IsSystemEnabled => SystemEnabled;
+
+	/// <summary>
+	/// Set by a test that steps animations itself (<see cref="Step"/>) on the test's thread, instead of the base
+	/// ticker's timer firing on the thread pool.
+	/// </summary>
+	public static bool Manual { get; set; }
+
+	bool _running;
+
+	public override bool IsRunning => Manual ? _running : base.IsRunning;
+
+	public override void Start()
+	{
+		if (Manual)
+			_running = true;
+		else
+			base.Start();
+	}
+
+	public override void Stop()
+	{
+		_running = false;
+		base.Stop();
+	}
+
+	/// <summary>One animation tick, when <see cref="Manual"/> and an animation is running.</summary>
+	public void Step()
+	{
+		if (_running)
+			Fire?.Invoke();
+	}
 }
 
 /// <summary>The test app: each window shows the page the test asks for.</summary>
@@ -149,6 +181,8 @@ sealed class TestSkiaApplication : SkiaMauiApplication
 		var builder = MauiApp.CreateBuilder();
 		builder.UseMauiApp(static _ => new TestApp());
 		builder.ConfigureSkiaBackend();
+		// A row that swipes on a node of its own, as apps write them (SwipeRowDamageTests).
+		builder.ConfigureMauiHandlers(static h => h.AddHandler<Controls.SwipeRowDamageTests.SwipeRow>(_ => new Controls.SwipeRowDamageTests.SwipeRowHandler()));
 		builder.Services.AddSingleton<IDispatcherProvider>(static _ => new TestDispatcherProvider());
 		builder.Services.AddScoped(static svc =>
 		{
@@ -163,13 +197,14 @@ sealed class TestSkiaApplication : SkiaMauiApplication
 	protected override ISkiaWindowHost CreateWindowHost(IWindow window) => _lastHost = new TestWindowHost();
 
 	/// <summary>Opens a window showing <paramref name="page"/>, laid out, and returns its scene.</summary>
-	public SkiaRoot Open(Func<Page> page, double width = 400, double height = 800, Thickness safeArea = default)
+	public SkiaRoot Open(Func<Page> page, double width = 400, double height = 800, Thickness safeArea = default, double scale = 1)
 	{
 		TestApp.NextPage = page;
 		OpenWindow(null);
 		var host = _lastHost!;
 		host.Size = new Size(width, height);
 		host.SafeAreaInsets = safeArea;
+		host.Scale = scale;
 		var root = host.Root!;
 		root.OnHostResized();
 		Settle(root);

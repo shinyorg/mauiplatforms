@@ -264,12 +264,15 @@ internal sealed class SkiaDamage
 		}
 	}
 
-	/// <summary>Window units to whole device pixels, a pixel wider on each side for antialiasing.</summary>
+	/// <summary>
+	/// Window units to whole device pixels, a pixel wider on each side for antialiasing. Rounded outwards: a plain
+	/// ceiling would round the left and top edges in, losing that pixel there.
+	/// </summary>
 	static SKRectI ToDevice(SKRect rect, double scale, SKRectI window)
 	{
 		var s = (float)scale;
 		var device = new SKRect(rect.Left * s - 1, rect.Top * s - 1, rect.Right * s + 1, rect.Bottom * s + 1);
-		var r = SKRectI.Ceiling(device);
+		var r = SKRectI.Ceiling(device, outwards: true);
 		return SKRectI.Intersect(r, window);
 	}
 
