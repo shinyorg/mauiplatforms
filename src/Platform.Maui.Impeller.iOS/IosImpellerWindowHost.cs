@@ -413,6 +413,11 @@ sealed class ImpellerMetalUIView : MTKView, IMTKViewDelegate
 	readonly AppleMetalFrame _gpuFrame;
 	// The last frame, kept for partial repaints (a drawable's contents are undefined).
 	readonly ImpellerRetainedSurface _retained = new();
+	// The retained surface holds a frame the screen hasn't shown (no drawable came in time): it goes out at the next
+	// refresh even if nothing changes in between, or the last step of an animation would stay off screen until
+	// something else repaints there.
+	bool _unpresented;
+	int _presentRetries;
 	readonly Dictionary<IntPtr, long> _touchIds = new();
 	readonly ImpellerKeyInputView _keyInput;
 	long _nextTouchId = 1;
@@ -590,7 +595,7 @@ sealed class ImpellerMetalUIView : MTKView, IMTKViewDelegate
 				damage = DrawScene(root, canvas, size, preserved);
 				_retained.Draw(canvas);
 			}
-			if (damage.IsEmpty)
+			if (damage.IsEmpty && !_unpresented)
 			{
 				ImpellerFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
 				return;
@@ -599,10 +604,16 @@ sealed class ImpellerMetalUIView : MTKView, IMTKViewDelegate
 
 		var drawable = CurrentDrawable;
 		if (drawable is null)
+		{
+			PresentedOrRetry(retained);
 			return;
+		}
 		var surface = ImpellerSurfaceCreateWrappedMetalDrawableNew(_context, drawable.Handle);
 		if (surface.IsNull)
+		{
+			PresentedOrRetry(retained);
 			return;
+		}
 		var displayList = default(ImpellerDisplayList);
 		try
 		{
@@ -626,7 +637,24 @@ sealed class ImpellerMetalUIView : MTKView, IMTKViewDelegate
 				ImpellerDisplayListRelease(displayList);
 			ImpellerSurfaceRelease(surface);
 		}
+		PresentedOrRetry(false);
 		ImpellerFrameStats.RecordHostFrame(root, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+	}
+
+	/// <summary>Refreshes a frame the screen missed is offered again for, before waiting for the scene's next change.</summary>
+	const int MaxPresentRetries = 30;
+
+	/// <summary>
+	/// After a frame: when the retained surface got damage the screen didn't (<paramref name="missed"/>), present it at
+	/// the next refresh. The scene's damage is spent once drawn, so without this its last change would show only when
+	/// something else repaints.
+	/// </summary>
+	void PresentedOrRetry(bool missed)
+	{
+		_unpresented = missed && _presentRetries < MaxPresentRetries;
+		_presentRetries = _unpresented ? _presentRetries + 1 : 0;
+		if (_unpresented)
+			ScheduleFrame();
 	}
 
 	ImpellerFrameDamage DrawScene(ImpellerRoot root, ImpellerCanvas canvas, CGSize size, bool preserved)

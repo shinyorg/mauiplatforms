@@ -270,12 +270,15 @@ internal sealed class MgDamage
 		}
 	}
 
-	/// <summary>Window units to whole device pixels, a pixel wider on each side for antialiasing.</summary>
+	/// <summary>
+	/// Window units to whole device pixels, a pixel wider on each side for antialiasing. Rounded outwards: a plain
+	/// ceiling would round the left and top edges in, losing that pixel there.
+	/// </summary>
 	static RenderRectI ToDevice(RenderRect rect, double scale, RenderRectI window)
 	{
 		var s = (float)scale;
 		var device = new RenderRect(rect.Left * s - 1, rect.Top * s - 1, rect.Right * s + 1, rect.Bottom * s + 1);
-		var r = RenderRectI.Ceiling(device);
+		var r = RenderRectI.Ceiling(device, outwards: true);
 		return RenderRectI.Intersect(r, window);
 	}
 

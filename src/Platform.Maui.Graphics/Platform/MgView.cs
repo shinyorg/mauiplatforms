@@ -167,7 +167,29 @@ public class MgView
 		}
 	}
 
-	public FlowDirection FlowDirection { get; set; } = FlowDirection.MatchParent;
+	FlowDirection _flowDirection = FlowDirection.MatchParent;
+
+	public FlowDirection FlowDirection
+	{
+		get => _flowDirection;
+		set
+		{
+			if (_flowDirection == value)
+				return;
+			_flowDirection = value;
+			// The node and the descendants that match it may draw mirrored now (text alignment, toggles, chevrons):
+			// repaint them all, and drop the pictures they recorded the other way round.
+			InvalidateSubtree();
+		}
+	}
+
+	/// <summary>Invalidates this node and every descendant (a change they all resolve through, such as the flow direction).</summary>
+	void InvalidateSubtree()
+	{
+		Invalidate();
+		foreach (var child in _children)
+			child.InvalidateSubtree();
+	}
 
 	/// <summary>Right-to-left after resolving MatchParent up the tree.</summary>
 	public bool IsRightToLeft => FlowDirection switch
