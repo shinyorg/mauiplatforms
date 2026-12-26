@@ -461,11 +461,16 @@ public class ImpellerView
 		return false;
 	}
 
+	int _themeGeneration = ImpellerTheme.Generation;
+
 	internal void Attach(ImpellerRoot root)
 	{
 		_root = root;
 		foreach (var child in _children)
 			child.Attach(root);
+		// The theme changed while this view wasn't in a window (a tab in the background, a covered page).
+		if (_themeGeneration != ImpellerTheme.Generation)
+			RaiseOwnThemeChanged();
 		OnAttached();
 	}
 
@@ -501,10 +506,16 @@ public class ImpellerView
 
 	internal void RaiseThemeChanged()
 	{
-		OnThemeChanged();
-		ThemeChanged?.Invoke(this, EventArgs.Empty);
+		RaiseOwnThemeChanged();
 		foreach (var child in _children.ToArray())
 			child.RaiseThemeChanged();
+	}
+
+	void RaiseOwnThemeChanged()
+	{
+		_themeGeneration = ImpellerTheme.Generation;
+		OnThemeChanged();
+		ThemeChanged?.Invoke(this, EventArgs.Empty);
 	}
 
 	/// <summary>The theme changed. Controls that cache theme colors (in text styles, layouts) drop those caches here.</summary>
