@@ -434,6 +434,7 @@ public class ShapeViewHandler : MgViewHandler<IShapeView, MgDrawableView>
 			[nameof(IStroke.StrokeMiterLimit)] = MapShape,
 			[nameof(MauiControls.BoxView.Color)] = MapShape,
 			[nameof(MauiControls.BoxView.CornerRadius)] = MapShape,
+			[nameof(MauiControls.Shapes.Polygon.FillRule)] = MapShape,
 		};
 
 	public ShapeViewHandler() : base(Mapper)
@@ -445,15 +446,31 @@ public class ShapeViewHandler : MgViewHandler<IShapeView, MgDrawableView>
 	protected override void ConnectHandler(MgDrawableView platformView)
 	{
 		base.ConnectHandler(platformView);
-		platformView.Drawable = new ShapeDrawable(VirtualView);
+		platformView.Drawable = CreateDrawable(VirtualView);
 	}
 
 	// A shape's size comes from its request or its layout, not its content.
 	protected override Size MeasureNative(double widthConstraint, double heightConstraint) => Size.Zero;
 
+	static ShapeDrawable CreateDrawable(IShapeView shape)
+	{
+		var drawable = new ShapeDrawable(shape);
+		drawable.UpdateWindingMode(FillRuleOf(shape) == MauiControls.Shapes.FillRule.EvenOdd ? WindingMode.EvenOdd : WindingMode.NonZero);
+		return drawable;
+	}
+
+	static MauiControls.Shapes.FillRule FillRuleOf(IShapeView shape) => shape switch
+	{
+		MauiControls.Shapes.Path { Data: MauiControls.Shapes.PathGeometry geometry } => geometry.FillRule,
+		MauiControls.Shapes.Path { Data: MauiControls.Shapes.GeometryGroup group } => group.FillRule,
+		MauiControls.Shapes.Polygon polygon => polygon.FillRule,
+		MauiControls.Shapes.Polyline polyline => polyline.FillRule,
+		_ => MauiControls.Shapes.FillRule.Nonzero,
+	};
+
 	public static void MapShape(ShapeViewHandler handler, IShapeView shape)
 	{
-		handler.PlatformView.Drawable = new ShapeDrawable(shape);
+		handler.PlatformView.Drawable = CreateDrawable(shape);
 		handler.PlatformView.Invalidate();
 	}
 }
