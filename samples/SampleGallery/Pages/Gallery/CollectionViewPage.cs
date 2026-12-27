@@ -35,6 +35,7 @@ public class CollectionViewPage : ContentPage
 			("10K Virtual", BuildVirtualizedDemo),
 			("Sized to Content", BuildSizedToContentDemo),
 			("Load More", BuildLoadMoreDemo),
+			("Measure First Item", BuildMeasureFirstItemDemo),
 		};
 
 		var picker = new Picker
@@ -618,6 +619,19 @@ public class CollectionViewPage : ContentPage
 			}
 		};
 	}
+
+	static View BuildMeasureFirstItemDemo() => new CollectionView
+	{
+		AutomationId = "measureFirstList",
+		ItemSizingStrategy = ItemSizingStrategy.MeasureFirstItem,
+		ItemsSource = Enumerable.Range(1, 200).Select(i => $"Row {i}").ToList(),
+		ItemTemplate = new DataTemplate(() =>
+		{
+			var label = new Label { HeightRequest = 42, VerticalTextAlignment = TextAlignment.Center };
+			label.SetBinding(Label.TextProperty, static (string s) => s);
+			return label;
+		}),
+	};
 
 	// --- Tab 8: Incremental loading (RemainingItemsThreshold), like the .NET MAUI Gallery's sample ---
 

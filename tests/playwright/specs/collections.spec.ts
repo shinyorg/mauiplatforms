@@ -76,6 +76,20 @@ test.describe('CollectionView', () => {
     })).toBeLessThanOrEqual(24);
   });
 
+  test('MeasureFirstItem gives every row the first row\'s height', async ({ page }) => {
+    await page.locator('select.maui-picker').first().selectOption('Measure First Item');
+    const list = page.locator('[data-automation-id="measureFirstList"]');
+    const heights = () => list.locator('.maui-collection-item:not(.maui-recycled)').evaluateAll(rows =>
+      [...new Set(rows.map(r => Math.round(r.getBoundingClientRect().height)))]);
+    await expect(list.getByText('Row 2', { exact: true })).toBeVisible();
+    expect(await heights()).toEqual([42]);
+
+    // Recycled rows too.
+    await list.evaluate(el => { el.scrollTop = 42 * 100; });
+    await expect(list.getByText('Row 102', { exact: true })).toBeVisible();
+    expect(await heights()).toEqual([42]);
+  });
+
   // A list with a HeightRequest inside a page ScrollView (the .NET MAUI Gallery's "Load more as people
   // scroll"). It is offered infinite height, and used to measure as unbounded: every item was realized,
   // the arrange at 320px released all but the visible ones, and the churn re-measured the page in a

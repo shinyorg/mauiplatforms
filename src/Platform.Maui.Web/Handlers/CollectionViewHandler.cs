@@ -1181,6 +1181,8 @@ public class CollectionViewHandler : WebElementHandler<ItemsView, WebElement>
 			}
 			else if (isItem && g.MeasureFirst && _firstItemExtent is { } first)
 			{
+				// Arranging a view with an explicit size, or one that doesn't fill its slot, uses its DesiredSize.
+				view.Measure(g.Vertical ? slotCross : first, g.Vertical ? first : slotCross);
 				main = first;
 				cross = slotCross;
 			}
