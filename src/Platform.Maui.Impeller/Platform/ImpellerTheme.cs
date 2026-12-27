@@ -175,5 +175,12 @@ public sealed record ImpellerTheme
 	/// <summary>Raised when the effective theme changes; every window redraws.</summary>
 	public static event EventHandler? Changed;
 
-	internal static void RaiseChanged() => Changed?.Invoke(null, EventArgs.Empty);
+	/// <summary>Counts the changes, so a view that wasn't on screen for one can tell when it is attached again.</summary>
+	internal static int Generation { get; private set; }
+
+	internal static void RaiseChanged()
+	{
+		Generation++;
+		Changed?.Invoke(null, EventArgs.Empty);
+	}
 }

@@ -455,11 +455,16 @@ public class MgView
 		return false;
 	}
 
+	int _themeGeneration = MgTheme.Generation;
+
 	internal void Attach(MgRoot root)
 	{
 		_root = root;
 		foreach (var child in _children)
 			child.Attach(root);
+		// The theme changed while this view wasn't in a window (a tab in the background, a covered page).
+		if (_themeGeneration != MgTheme.Generation)
+			RaiseOwnThemeChanged();
 		OnAttached();
 	}
 
@@ -495,10 +500,16 @@ public class MgView
 
 	internal void RaiseThemeChanged()
 	{
-		OnThemeChanged();
-		ThemeChanged?.Invoke(this, EventArgs.Empty);
+		RaiseOwnThemeChanged();
 		foreach (var child in _children.ToArray())
 			child.RaiseThemeChanged();
+	}
+
+	void RaiseOwnThemeChanged()
+	{
+		_themeGeneration = MgTheme.Generation;
+		OnThemeChanged();
+		ThemeChanged?.Invoke(this, EventArgs.Empty);
 	}
 
 	/// <summary>The theme changed. Controls that cache theme colors (in text styles, layouts) drop those caches here.</summary>
