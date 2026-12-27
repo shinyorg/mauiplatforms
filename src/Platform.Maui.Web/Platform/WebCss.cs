@@ -126,6 +126,22 @@ public static class WebCss
 		_ => "butt",
 	};
 
+	/// <summary>
+	/// The SVG fill-rule of a shape: a Path's geometry (PathGeometry or GeometryGroup), a Polygon or a Polyline sets
+	/// it; the other shapes are single figures, where the rule makes no difference.
+	/// </summary>
+	internal static string FillRule(IShapeView view) => view switch
+	{
+		Microsoft.Maui.Controls.Shapes.Path { Data: Microsoft.Maui.Controls.Shapes.PathGeometry geometry } => FillRule(geometry.FillRule),
+		Microsoft.Maui.Controls.Shapes.Path { Data: Microsoft.Maui.Controls.Shapes.GeometryGroup group } => FillRule(group.FillRule),
+		Microsoft.Maui.Controls.Shapes.Polygon polygon => FillRule(polygon.FillRule),
+		Microsoft.Maui.Controls.Shapes.Polyline polyline => FillRule(polyline.FillRule),
+		_ => "evenodd",
+	};
+
+	static string FillRule(Microsoft.Maui.Controls.Shapes.FillRule rule) =>
+		rule == Microsoft.Maui.Controls.Shapes.FillRule.Nonzero ? "nonzero" : "evenodd";
+
 	public static string? LineJoin(LineJoin join) => join switch
 	{
 		Microsoft.Maui.Graphics.LineJoin.Round => "round",

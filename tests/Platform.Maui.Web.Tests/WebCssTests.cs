@@ -107,4 +107,20 @@ public class WebCssTests
 	[InlineData(16, false, "16px")]
 	public void FontSizeScalesWithBrowserTextSizeUnlessDisabled(double size, bool autoScale, string expected)
 		=> Assert.Equal(expected, WebCss.FontSize(size, autoScale));
+
+	public static TheoryData<IShapeView, string> FillRules() => new()
+	{
+		{ new Microsoft.Maui.Controls.Shapes.Path { Data = new PathGeometry { FillRule = FillRule.EvenOdd } }, "evenodd" },
+		{ new Microsoft.Maui.Controls.Shapes.Path { Data = new PathGeometry { FillRule = FillRule.Nonzero } }, "nonzero" },
+		{ new Microsoft.Maui.Controls.Shapes.Path { Data = new GeometryGroup { FillRule = FillRule.Nonzero } }, "nonzero" },
+		{ new Polygon { FillRule = FillRule.Nonzero }, "nonzero" },
+		{ new Polygon(), "evenodd" },
+		{ new Polyline { FillRule = FillRule.Nonzero }, "nonzero" },
+		{ new Rectangle(), "evenodd" },
+	};
+
+	[Theory]
+	[MemberData(nameof(FillRules))]
+	public void FillRuleComesFromThePathGeometryPolygonOrPolyline(IShapeView view, string expected) =>
+		Assert.Equal(expected, WebCss.FillRule(view));
 }

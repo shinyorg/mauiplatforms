@@ -99,7 +99,7 @@ public class ShapeViewHandler : WebElementHandler<IShapeView, WebElement>
 		PlatformView.SetStyle("border-radius", view is Microsoft.Maui.Controls.BoxView box && view.Background is not null
 			? WebCss.CornerRadius(box.CornerRadius) : null);
 		_path.SetAttribute("fill", PaintAttribute(view.Fill));
-		_path.SetAttribute("fill-rule", view is Microsoft.Maui.Controls.Shapes.Path { Data: Microsoft.Maui.Controls.Shapes.PathGeometry { FillRule: Microsoft.Maui.Controls.Shapes.FillRule.Nonzero } } ? "nonzero" : "evenodd");
+		_path.SetAttribute("fill-rule", WebCss.FillRule(view));
 		_path.SetAttribute("stroke", thickness > 0 ? WebCss.PaintColor(view.Stroke) : "none");
 		_path.SetAttribute("stroke-width", thickness > 0 ? WebCss.Num(thickness) : null);
 		_path.SetAttribute("stroke-linecap", WebCss.LineCap(view.StrokeLineCap));
