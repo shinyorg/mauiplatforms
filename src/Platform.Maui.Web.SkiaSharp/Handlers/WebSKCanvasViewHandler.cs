@@ -178,6 +178,9 @@ public class WebSKCanvasViewHandler : WebElementHandler<ISKCanvasView, WebElemen
 	/// </summary>
 	void RequestDraw()
 	{
+		// AttachAsync asks for the first draw once the script has loaded.
+		if (!SkiaJs.IsLoaded)
+			return;
 		if (!_visible)
 		{
 			_staleWhileHidden = true;
