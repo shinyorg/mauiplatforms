@@ -5,7 +5,7 @@
 //   node server.mjs <wwwroot> <port>
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize, resolve } from 'node:path';
+import { extname, join, posix, resolve } from 'node:path';
 
 const root = resolve(process.argv[2] ?? '../../artifacts/SampleWeb/wwwroot');
 const port = Number(process.argv[3] ?? 5199);
@@ -21,7 +21,7 @@ createServer(async (req, res) => {
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   const underSubpath = path.startsWith(subpath);
   if (underSubpath) path = '/' + path.slice(subpath.length);
-  path = normalize(path).replace(/^(\.\.[/\\])+/, '');
+  path = posix.normalize(path).replace(/^(\.\.[/\\])+/, '');
   const file = join(root, path.endsWith('/') ? path + 'index.html' : path);
   if (!file.startsWith(root)) return res.writeHead(403).end();
   try {
