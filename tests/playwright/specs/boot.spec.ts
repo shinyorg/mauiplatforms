@@ -22,6 +22,25 @@ test.describe('startup', () => {
       [...document.fonts].some(f => f.family === 'Bricolage' && f.status === 'loaded' && f.weight === '1 1000'))).toBe(true);
   });
 
+  // dotnet.js runs every library initializer in a worker too, where there is no document.
+  test('the .NET runtime also starts in a web worker', async ({ page }) => {
+    await page.goto('/about.txt');
+    const result = await page.evaluate(() => new Promise<string>(resolve => {
+      const script = `
+        try {
+          const { dotnet } = await import('${location.origin}/_framework/dotnet.js');
+          await dotnet.create();
+          postMessage('started');
+        } catch (e) {
+          postMessage(String(e?.message ?? e));
+        }`;
+      const worker = new Worker(URL.createObjectURL(new Blob([script], { type: 'text/javascript' })), { type: 'module' });
+      worker.onmessage = e => resolve(e.data);
+      worker.onerror = e => resolve(`worker error: ${e.message}`);
+    }));
+    expect(result).toBe('started');
+  });
+
   test('runs when hosted below the site root', async ({ app, page }) => {
     await app.open('/sub/');
     await expect(page).toHaveURL(/\/sub\/$/);

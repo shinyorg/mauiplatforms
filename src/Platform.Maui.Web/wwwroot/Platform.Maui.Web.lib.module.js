@@ -5,6 +5,9 @@
 
 // Runs once the boot config is loaded, before .NET downloads its assemblies.
 export function onRuntimeConfigLoaded(config) {
+    // A .NET runtime started in a web worker runs this too, and has no page to prepare.
+    if (typeof document === 'undefined')
+        return;
     addStylesheet();
     showSplashScreen(config?.runtimeConfig?.runtimeOptions?.configProperties ?? {});
 }
