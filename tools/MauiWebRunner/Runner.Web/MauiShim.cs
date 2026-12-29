@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Essentials.Web;
 using Microsoft.Maui.Platform.Web.Handlers;
@@ -31,18 +32,14 @@ public static class MauiShim
 	public static MauiAppBuilder UseMauiApp<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TApp>(
 		MauiAppBuilder builder)
 		where TApp : class, IApplication =>
-		builder.UseMauiAppWeb<TApp>().UseWebEssentials();
+		// The runner hosts apps it didn't compile, so it activates the app type itself (the backend takes a factory).
+		UseMauiApp(builder, sp => ActivatorUtilities.CreateInstance<TApp>(sp));
 
 	public static MauiAppBuilder UseMauiApp<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TApp>(
 		MauiAppBuilder builder,
 		Func<IServiceProvider, TApp> implementationFactory)
-		where TApp : class, IApplication
-	{
-		builder.UseMauiAppWeb<TApp>().UseWebEssentials();
-		// The app's own factory wins over the plain constructor UseMauiAppWeb registered.
-		builder.Services.AddSingleton<IApplication>(implementationFactory);
-		return builder;
-	}
+		where TApp : class, IApplication =>
+		builder.UseMauiAppWeb(implementationFactory).UseWebEssentials();
 
 	public static MauiApp Build(MauiAppBuilder builder)
 	{

@@ -15,7 +15,7 @@ namespace Microsoft.Maui.Essentials.Web.Authentication;
 /// <see cref="WebAuthenticatorOptions.PrefersEphemeralWebBrowserSession"/> has no browser equivalent and is ignored.
 /// One sign-in at a time: a second call cancels the first, as on iOS.
 /// </remarks>
-public sealed class WebWebAuthenticator : IWebAuthenticator
+internal sealed class WebWebAuthenticator : IWebAuthenticator
 {
 	// WebAssembly runs .NET on the browser's one thread, so no locking.
 	TaskCompletionSource<WebAuthenticatorResult>? _pending;

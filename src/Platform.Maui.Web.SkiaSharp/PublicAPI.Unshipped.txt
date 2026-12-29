@@ -1,0 +1,14 @@
+#nullable enable
+Microsoft.Maui.Platform.Web.Hosting.SkiaSharpWebAppHostBuilderExtensions
+Microsoft.Maui.Platform.Web.Skia.Handlers.WebSKCanvasViewHandler
+Microsoft.Maui.Platform.Web.Skia.Handlers.WebSKCanvasViewHandler.WebSKCanvasViewHandler() -> void
+override Microsoft.Maui.Platform.Web.Skia.Handlers.WebSKCanvasViewHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Skia.Handlers.WebSKCanvasViewHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Skia.Handlers.WebSKCanvasViewHandler.DisconnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Skia.Handlers.WebSKCanvasViewHandler.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Skia.Handlers.WebSKCanvasViewHandler.PlatformArrange(Microsoft.Maui.Graphics.Rect frame) -> void
+static Microsoft.Maui.Platform.Web.Hosting.SkiaSharpWebAppHostBuilderExtensions.UseSkiaSharpWeb(this Microsoft.Maui.Hosting.MauiAppBuilder! builder) -> Microsoft.Maui.Hosting.MauiAppBuilder!
+static Microsoft.Maui.Platform.Web.Skia.Handlers.WebSKCanvasViewHandler.CommandMapper -> Microsoft.Maui.CommandMapper<SkiaSharp.Views.Maui.ISKCanvasView!, Microsoft.Maui.Platform.Web.Skia.Handlers.WebSKCanvasViewHandler!>!
+static Microsoft.Maui.Platform.Web.Skia.Handlers.WebSKCanvasViewHandler.MapEnableTouchEvents(Microsoft.Maui.Platform.Web.Skia.Handlers.WebSKCanvasViewHandler! handler, SkiaSharp.Views.Maui.ISKCanvasView! view) -> void
+static Microsoft.Maui.Platform.Web.Skia.Handlers.WebSKCanvasViewHandler.MapIgnorePixelScaling(Microsoft.Maui.Platform.Web.Skia.Handlers.WebSKCanvasViewHandler! handler, SkiaSharp.Views.Maui.ISKCanvasView! view) -> void
+static Microsoft.Maui.Platform.Web.Skia.Handlers.WebSKCanvasViewHandler.Mapper -> Microsoft.Maui.IPropertyMapper<SkiaSharp.Views.Maui.ISKCanvasView!, Microsoft.Maui.Platform.Web.Skia.Handlers.WebSKCanvasViewHandler!>!

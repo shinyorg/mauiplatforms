@@ -14,6 +14,7 @@
             <_PackageInfoCommit Condition="'$(_PackageInfoCommit)' != '' and $(_PackageInfoCommit.Length) &gt; 7">$(_PackageInfoCommit.Substring(0, 7))</_PackageInfoCommit>
             <_PackageInfoFile>$(IntermediateOutputPath)PackageInfo.g.cs</_PackageInfoFile>
             <_PackageInfoSource>// Generated from the project's PackageId and PackageVersion (Directory.Build.targets).
+#nullable enable
 namespace $(RootNamespace)
 {
     /// &lt;summary&gt;The NuGet package this assembly ships in.&lt;/summary&gt;

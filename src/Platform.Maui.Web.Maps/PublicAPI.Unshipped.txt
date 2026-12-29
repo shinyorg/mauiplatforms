@@ -1,0 +1,57 @@
+#nullable enable
+Microsoft.Maui.Platform.Web.Hosting.MapsWebAppHostBuilderExtensions
+Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler
+Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.UpdateMapElement(Microsoft.Maui.Maps.IMapElement! element) -> void
+Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.UpdatePin(Microsoft.Maui.Maps.IMapPin! pin) -> void
+Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.WebMapHandler() -> void
+Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapPinHandler
+Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapPinHandler.WebMapPinHandler() -> void
+Microsoft.Maui.Platform.Web.Maps.WebMapOptions
+Microsoft.Maui.Platform.Web.Maps.WebMapOptions.HybridLabelTiles.get -> Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer?
+Microsoft.Maui.Platform.Web.Maps.WebMapOptions.HybridLabelTiles.set -> void
+Microsoft.Maui.Platform.Web.Maps.WebMapOptions.SatelliteTiles.get -> Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer?
+Microsoft.Maui.Platform.Web.Maps.WebMapOptions.SatelliteTiles.set -> void
+Microsoft.Maui.Platform.Web.Maps.WebMapOptions.StreetTiles.get -> Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer!
+Microsoft.Maui.Platform.Web.Maps.WebMapOptions.StreetTiles.set -> void
+Microsoft.Maui.Platform.Web.Maps.WebMapOptions.WebMapOptions() -> void
+Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer
+Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.<Clone>$() -> Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer!
+Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.Attribution.get -> string!
+Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.Attribution.init -> void
+Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.Deconstruct(out string! UrlTemplate, out string! Attribution) -> void
+Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.Equals(Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer? other) -> bool
+Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.MaxZoom.get -> int
+Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.MaxZoom.init -> void
+Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.Subdomains.get -> string!
+Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.Subdomains.init -> void
+Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.UrlTemplate.get -> string!
+Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.UrlTemplate.init -> void
+Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.WebMapTileLayer(string! UrlTemplate, string! Attribution) -> void
+override Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.DisconnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapPinHandler.CreatePlatformElement() -> object!
+override Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.Equals(object? obj) -> bool
+override Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.GetHashCode() -> int
+override Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.ToString() -> string!
+static Microsoft.Maui.Platform.Web.Hosting.MapsWebAppHostBuilderExtensions.UseMauiMapsWeb(this Microsoft.Maui.Hosting.MauiAppBuilder! builder, System.Action<Microsoft.Maui.Platform.Web.Maps.WebMapOptions!>? configure = null) -> Microsoft.Maui.Hosting.MauiAppBuilder!
+static Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.CommandMapper -> Microsoft.Maui.CommandMapper<Microsoft.Maui.Maps.IMap!, Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler!>!
+static Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.MapElements(Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler! handler, Microsoft.Maui.Maps.IMap! map) -> void
+static Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.MapHideInfoWindow(Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler! handler, Microsoft.Maui.Maps.IMap! map, object? arg) -> void
+static Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.MapInteraction(Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler! handler, Microsoft.Maui.Maps.IMap! map) -> void
+static Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.MapIsClusteringEnabled(Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler! handler, Microsoft.Maui.Maps.IMap! map) -> void
+static Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.MapIsShowingUser(Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler! handler, Microsoft.Maui.Maps.IMap! map) -> void
+static Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.MapMapType(Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler! handler, Microsoft.Maui.Maps.IMap! map) -> void
+static Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.MapMoveToRegion(Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler! handler, Microsoft.Maui.Maps.IMap! map, object? arg) -> void
+static Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.Maps.IMap!, Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler!>!
+static Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.MapPins(Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler! handler, Microsoft.Maui.Maps.IMap! map) -> void
+static Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.MapShowInfoWindow(Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler! handler, Microsoft.Maui.Maps.IMap! map, object? arg) -> void
+static Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler.MapUpdateMapElement(Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapHandler! handler, Microsoft.Maui.Maps.IMap! map, object? arg) -> void
+static Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapPinHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.Maps.IMapPin!, Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapPinHandler!>!
+static Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapPinHandler.MapPin(Microsoft.Maui.Platform.Web.Maps.Handlers.WebMapPinHandler! handler, Microsoft.Maui.Maps.IMapPin! pin) -> void
+static Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.EsriLabels.get -> Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer!
+static Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.EsriWorldImagery.get -> Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer!
+static Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.OpenStreetMap.get -> Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer!
+static Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.operator !=(Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer? left, Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer? right) -> bool
+static Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer.operator ==(Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer? left, Microsoft.Maui.Platform.Web.Maps.WebMapTileLayer? right) -> bool

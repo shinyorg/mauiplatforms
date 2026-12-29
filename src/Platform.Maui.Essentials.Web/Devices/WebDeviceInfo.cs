@@ -14,7 +14,7 @@ public static class WebDevicePlatform
 /// Device information from the user agent. Browsers do not expose hardware identity, so
 /// Model is the browser, Name is the operating system and Version is the OS version.
 /// </summary>
-public partial class WebDeviceInfo : IDeviceInfo
+internal partial class WebDeviceInfo : IDeviceInfo
 {
 	readonly Lazy<(string Os, string OsVersion, string Browser)> _agent = new(ParseUserAgent);
 

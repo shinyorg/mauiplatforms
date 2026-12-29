@@ -1,0 +1,739 @@
+#nullable enable
+Microsoft.Maui.Platform.Web.Handlers.ActivityIndicatorHandler
+Microsoft.Maui.Platform.Web.Handlers.ActivityIndicatorHandler.ActivityIndicatorHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.ApplicationHandler
+Microsoft.Maui.Platform.Web.Handlers.ApplicationHandler.ApplicationHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.BorderHandler
+Microsoft.Maui.Platform.Web.Handlers.BorderHandler.BorderHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.ButtonHandler
+Microsoft.Maui.Platform.Web.Handlers.ButtonHandler.ButtonHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.ButtonHandler.ButtonHandler(Microsoft.Maui.IPropertyMapper? mapper) -> void
+Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler
+Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler.CarouselViewHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.CheckBoxHandler
+Microsoft.Maui.Platform.Web.Handlers.CheckBoxHandler.CheckBoxHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler
+Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.CollectionViewHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.CollectionViewHandler(Microsoft.Maui.IPropertyMapper! mapper) -> void
+Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.ContentExtent.get -> double
+Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.EntryCount.get -> int
+Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.IndexOfItem(object? item) -> int
+Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.InvalidateItems() -> void
+Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.IsVertical.get -> bool
+Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.ItemAt(int index) -> object?
+Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.ItemCount.get -> int
+Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.ItemIndexOfEntry(int entry) -> int
+Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.RefreshViewport() -> void
+Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.ScrollOffset.get -> double
+Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.ScrollToOffset(double offset, bool animated) -> void
+Microsoft.Maui.Platform.Web.Handlers.ContentViewHandler
+Microsoft.Maui.Platform.Web.Handlers.ContentViewHandler.ContentViewHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.ContentViewHandler.ContentViewHandler(Microsoft.Maui.IPropertyMapper! mapper, Microsoft.Maui.CommandMapper? commandMapper = null) -> void
+Microsoft.Maui.Platform.Web.Handlers.ContentViewHandler.MeasureContent(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+Microsoft.Maui.Platform.Web.Handlers.DatePickerHandler
+Microsoft.Maui.Platform.Web.Handlers.DatePickerHandler.DatePickerHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.EditorHandler
+Microsoft.Maui.Platform.Web.Handlers.EditorHandler.EditorHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.EmptyPageHandler
+Microsoft.Maui.Platform.Web.Handlers.EmptyPageHandler.EmptyPageHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.EntryHandler
+Microsoft.Maui.Platform.Web.Handlers.EntryHandler.EntryHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler
+Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler.FlyoutPageHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.FormControlHandler<TVirtualView>
+Microsoft.Maui.Platform.Web.Handlers.FormControlHandler<TVirtualView>.FormControlHandler(Microsoft.Maui.IPropertyMapper! mapper) -> void
+Microsoft.Maui.Platform.Web.Handlers.FrameHandler
+Microsoft.Maui.Platform.Web.Handlers.FrameHandler.FrameHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.GraphicsViewHandler
+Microsoft.Maui.Platform.Web.Handlers.GraphicsViewHandler.GraphicsViewHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler
+Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler.HybridWebViewHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.IWebElementHandler
+Microsoft.Maui.Platform.Web.Handlers.IWebElementHandler.Element.get -> Microsoft.Maui.Platform.Web.WebElement?
+Microsoft.Maui.Platform.Web.Handlers.IWebElementHandler.InvalidateNativeMeasure() -> void
+Microsoft.Maui.Platform.Web.Handlers.ImageButtonHandler
+Microsoft.Maui.Platform.Web.Handlers.ImageButtonHandler.ImageButtonHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.ImageHandler
+Microsoft.Maui.Platform.Web.Handlers.ImageHandler.ImageHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.IndicatorViewHandler
+Microsoft.Maui.Platform.Web.Handlers.IndicatorViewHandler.IndicatorViewHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.LabelHandler
+Microsoft.Maui.Platform.Web.Handlers.LabelHandler.LabelHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.LabelHandler.LabelHandler(Microsoft.Maui.IPropertyMapper? mapper) -> void
+Microsoft.Maui.Platform.Web.Handlers.LabelHandler.TextElement.get -> Microsoft.Maui.Platform.Web.WebElement!
+Microsoft.Maui.Platform.Web.Handlers.LayoutHandler
+Microsoft.Maui.Platform.Web.Handlers.LayoutHandler.Add(Microsoft.Maui.IView! child) -> void
+Microsoft.Maui.Platform.Web.Handlers.LayoutHandler.Clear() -> void
+Microsoft.Maui.Platform.Web.Handlers.LayoutHandler.Insert(int index, Microsoft.Maui.IView! child) -> void
+Microsoft.Maui.Platform.Web.Handlers.LayoutHandler.LayoutHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.LayoutHandler.LayoutHandler(Microsoft.Maui.IPropertyMapper? mapper, Microsoft.Maui.CommandMapper? commandMapper = null) -> void
+Microsoft.Maui.Platform.Web.Handlers.LayoutHandler.Remove(Microsoft.Maui.IView! child) -> void
+Microsoft.Maui.Platform.Web.Handlers.LayoutHandler.Update(int index, Microsoft.Maui.IView! child) -> void
+Microsoft.Maui.Platform.Web.Handlers.LayoutHandler.UpdateZIndex(Microsoft.Maui.IView! child) -> void
+Microsoft.Maui.Platform.Web.Handlers.NavigationPageHandler
+Microsoft.Maui.Platform.Web.Handlers.NavigationPageHandler.NavigationPageHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.NullElementHandler
+Microsoft.Maui.Platform.Web.Handlers.NullElementHandler.NullElementHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.PageHandler
+Microsoft.Maui.Platform.Web.Handlers.PageHandler.PageHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.PickerHandler
+Microsoft.Maui.Platform.Web.Handlers.PickerHandler.PickerHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.ProgressBarHandler
+Microsoft.Maui.Platform.Web.Handlers.ProgressBarHandler.ProgressBarHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler
+Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler.RadioButtonHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.RefreshViewHandler
+Microsoft.Maui.Platform.Web.Handlers.RefreshViewHandler.RefreshViewHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.ScrollViewHandler
+Microsoft.Maui.Platform.Web.Handlers.ScrollViewHandler.ScrollViewHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.SearchBarHandler
+Microsoft.Maui.Platform.Web.Handlers.SearchBarHandler.SearchBarHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.ShapeViewHandler
+Microsoft.Maui.Platform.Web.Handlers.ShapeViewHandler.ShapeViewHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.ShellHandler
+Microsoft.Maui.Platform.Web.Handlers.ShellHandler.ShellHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.SliderHandler
+Microsoft.Maui.Platform.Web.Handlers.SliderHandler.SliderHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.StepperHandler
+Microsoft.Maui.Platform.Web.Handlers.StepperHandler.StepperHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler
+Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.SwipeViewHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.SwipeViewHandler(Microsoft.Maui.IPropertyMapper? mapper, Microsoft.Maui.CommandMapper? commandMapper = null) -> void
+Microsoft.Maui.Platform.Web.Handlers.SwitchHandler
+Microsoft.Maui.Platform.Web.Handlers.SwitchHandler.SwitchHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.TabbedPageHandler
+Microsoft.Maui.Platform.Web.Handlers.TabbedPageHandler.TabbedPageHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>
+Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>.TextInputHandler(Microsoft.Maui.IPropertyMapper! mapper) -> void
+Microsoft.Maui.Platform.Web.Handlers.TimePickerHandler
+Microsoft.Maui.Platform.Web.Handlers.TimePickerHandler.TimePickerHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.UnsupportedViewHandler
+Microsoft.Maui.Platform.Web.Handlers.UnsupportedViewHandler.UnsupportedViewHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.WebElementHandler
+Microsoft.Maui.Platform.Web.Handlers.WebElementHandler<TVirtualView, TPlatformView>
+Microsoft.Maui.Platform.Web.Handlers.WebElementHandler<TVirtualView, TPlatformView>.ArrangedFrame.get -> Microsoft.Maui.Graphics.Rect
+Microsoft.Maui.Platform.Web.Handlers.WebElementHandler<TVirtualView, TPlatformView>.CurrentView.get -> TVirtualView?
+Microsoft.Maui.Platform.Web.Handlers.WebElementHandler<TVirtualView, TPlatformView>.Element.get -> Microsoft.Maui.Platform.Web.WebElement?
+Microsoft.Maui.Platform.Web.Handlers.WebElementHandler<TVirtualView, TPlatformView>.InvalidateNativeMeasure() -> void
+Microsoft.Maui.Platform.Web.Handlers.WebElementHandler<TVirtualView, TPlatformView>.PlatformWindow.get -> Microsoft.Maui.Platform.Web.WebWindow?
+Microsoft.Maui.Platform.Web.Handlers.WebElementHandler<TVirtualView, TPlatformView>.ToPlatform(Microsoft.Maui.IElement! view) -> Microsoft.Maui.Platform.Web.WebElement!
+Microsoft.Maui.Platform.Web.Handlers.WebElementHandler<TVirtualView, TPlatformView>.Track<T>(T subscription) -> T
+Microsoft.Maui.Platform.Web.Handlers.WebElementHandler<TVirtualView, TPlatformView>.WebElementHandler(Microsoft.Maui.IPropertyMapper! mapper, Microsoft.Maui.CommandMapper? commandMapper = null) -> void
+Microsoft.Maui.Platform.Web.Handlers.WebViewHandler
+Microsoft.Maui.Platform.Web.Handlers.WebViewHandler.WebViewHandler() -> void
+Microsoft.Maui.Platform.Web.Handlers.WindowHandler
+Microsoft.Maui.Platform.Web.Handlers.WindowHandler.WindowHandler() -> void
+Microsoft.Maui.Platform.Web.Hosting.AppHostBuilderExtensions
+Microsoft.Maui.Platform.Web.IWebLifecycleBuilder
+Microsoft.Maui.Platform.Web.PackageInfo
+Microsoft.Maui.Platform.Web.WebAlertManager
+Microsoft.Maui.Platform.Web.WebAppInfo
+Microsoft.Maui.Platform.Web.WebAppInfo.BuildString.get -> string!
+Microsoft.Maui.Platform.Web.WebAppInfo.Name.get -> string!
+Microsoft.Maui.Platform.Web.WebAppInfo.PackageName.get -> string!
+Microsoft.Maui.Platform.Web.WebAppInfo.PackagingModel.get -> Microsoft.Maui.ApplicationModel.AppPackagingModel
+Microsoft.Maui.Platform.Web.WebAppInfo.RequestedLayoutDirection.get -> Microsoft.Maui.ApplicationModel.LayoutDirection
+Microsoft.Maui.Platform.Web.WebAppInfo.RequestedTheme.get -> Microsoft.Maui.ApplicationModel.AppTheme
+Microsoft.Maui.Platform.Web.WebAppInfo.ShowSettingsUI() -> void
+Microsoft.Maui.Platform.Web.WebAppInfo.Version.get -> System.Version!
+Microsoft.Maui.Platform.Web.WebAppInfo.VersionString.get -> string!
+Microsoft.Maui.Platform.Web.WebAppInfo.WebAppInfo() -> void
+Microsoft.Maui.Platform.Web.WebAssets
+Microsoft.Maui.Platform.Web.WebCanvas
+Microsoft.Maui.Platform.Web.WebCanvas.Alpha.set -> void
+Microsoft.Maui.Platform.Web.WebCanvas.Antialias.set -> void
+Microsoft.Maui.Platform.Web.WebCanvas.BlendMode.set -> void
+Microsoft.Maui.Platform.Web.WebCanvas.ClipPath(Microsoft.Maui.Graphics.PathF! path, Microsoft.Maui.Graphics.WindingMode windingMode = Microsoft.Maui.Graphics.WindingMode.NonZero) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.ClipRectangle(float x, float y, float width, float height) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.ConcatenateTransform(System.Numerics.Matrix3x2 transform) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.DisplayScale.get -> float
+Microsoft.Maui.Platform.Web.WebCanvas.DisplayScale.set -> void
+Microsoft.Maui.Platform.Web.WebCanvas.DrawArc(float x, float y, float width, float height, float startAngle, float endAngle, bool clockwise, bool closed) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.DrawEllipse(float x, float y, float width, float height) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.DrawImage(Microsoft.Maui.Graphics.IImage! image, float x, float y, float width, float height) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.DrawLine(float x1, float y1, float x2, float y2) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.DrawPath(Microsoft.Maui.Graphics.PathF! path) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.DrawRectangle(float x, float y, float width, float height) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.DrawRoundedRectangle(float x, float y, float width, float height, float cornerRadius) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.DrawString(string! value, float x, float y, Microsoft.Maui.Graphics.HorizontalAlignment horizontalAlignment) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.DrawString(string! value, float x, float y, float width, float height, Microsoft.Maui.Graphics.HorizontalAlignment horizontalAlignment, Microsoft.Maui.Graphics.VerticalAlignment verticalAlignment, Microsoft.Maui.Graphics.TextFlow textFlow = Microsoft.Maui.Graphics.TextFlow.ClipBounds, float lineSpacingAdjustment = 0) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.DrawText(Microsoft.Maui.Graphics.Text.IAttributedText! value, float x, float y, float width, float height) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.FillArc(float x, float y, float width, float height, float startAngle, float endAngle, bool clockwise) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.FillColor.set -> void
+Microsoft.Maui.Platform.Web.WebCanvas.FillEllipse(float x, float y, float width, float height) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.FillPath(Microsoft.Maui.Graphics.PathF! path, Microsoft.Maui.Graphics.WindingMode windingMode) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.FillRectangle(float x, float y, float width, float height) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.FillRoundedRectangle(float x, float y, float width, float height, float cornerRadius) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.Flush() -> string!
+Microsoft.Maui.Platform.Web.WebCanvas.Font.set -> void
+Microsoft.Maui.Platform.Web.WebCanvas.FontColor.set -> void
+Microsoft.Maui.Platform.Web.WebCanvas.FontSize.set -> void
+Microsoft.Maui.Platform.Web.WebCanvas.GetStringSize(string! value, Microsoft.Maui.Graphics.IFont! font, float fontSize) -> Microsoft.Maui.Graphics.SizeF
+Microsoft.Maui.Platform.Web.WebCanvas.GetStringSize(string! value, Microsoft.Maui.Graphics.IFont! font, float fontSize, Microsoft.Maui.Graphics.HorizontalAlignment horizontalAlignment, Microsoft.Maui.Graphics.VerticalAlignment verticalAlignment) -> Microsoft.Maui.Graphics.SizeF
+Microsoft.Maui.Platform.Web.WebCanvas.MiterLimit.set -> void
+Microsoft.Maui.Platform.Web.WebCanvas.ResetState() -> void
+Microsoft.Maui.Platform.Web.WebCanvas.RestoreState() -> bool
+Microsoft.Maui.Platform.Web.WebCanvas.Rotate(float degrees) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.Rotate(float degrees, float x, float y) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.SaveState() -> void
+Microsoft.Maui.Platform.Web.WebCanvas.Scale(float sx, float sy) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.SetFillPaint(Microsoft.Maui.Graphics.Paint! paint, Microsoft.Maui.Graphics.RectF rectangle) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.SetShadow(Microsoft.Maui.Graphics.SizeF offset, float blur, Microsoft.Maui.Graphics.Color! color) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.StrokeColor.set -> void
+Microsoft.Maui.Platform.Web.WebCanvas.StrokeDashOffset.set -> void
+Microsoft.Maui.Platform.Web.WebCanvas.StrokeDashPattern.set -> void
+Microsoft.Maui.Platform.Web.WebCanvas.StrokeLineCap.set -> void
+Microsoft.Maui.Platform.Web.WebCanvas.StrokeLineJoin.set -> void
+Microsoft.Maui.Platform.Web.WebCanvas.StrokeSize.set -> void
+Microsoft.Maui.Platform.Web.WebCanvas.SubtractFromClip(float x, float y, float width, float height) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.Translate(float tx, float ty) -> void
+Microsoft.Maui.Platform.Web.WebCanvas.WebCanvas() -> void
+Microsoft.Maui.Platform.Web.WebDroppedFile
+Microsoft.Maui.Platform.Web.WebDroppedFile.ContentType.get -> string?
+Microsoft.Maui.Platform.Web.WebDroppedFile.FileName.get -> string!
+Microsoft.Maui.Platform.Web.WebDroppedFile.OpenReadAsync() -> System.Threading.Tasks.Task<System.IO.Stream!>!
+Microsoft.Maui.Platform.Web.WebDroppedFile.Release() -> void
+Microsoft.Maui.Platform.Web.WebDroppedFile.Size.get -> long
+Microsoft.Maui.Platform.Web.WebElement
+Microsoft.Maui.Platform.Web.WebElement.AddClass(string! name) -> void
+Microsoft.Maui.Platform.Web.WebElement.Append(Microsoft.Maui.Platform.Web.WebElement! child) -> void
+Microsoft.Maui.Platform.Web.WebElement.Blur() -> void
+Microsoft.Maui.Platform.Web.WebElement.Clear() -> void
+Microsoft.Maui.Platform.Web.WebElement.Detach() -> void
+Microsoft.Maui.Platform.Web.WebElement.Focus() -> bool
+Microsoft.Maui.Platform.Web.WebElement.GetAttribute(string! name) -> string?
+Microsoft.Maui.Platform.Web.WebElement.GetBool(string! name) -> bool
+Microsoft.Maui.Platform.Web.WebElement.GetNumber(string! name) -> double
+Microsoft.Maui.Platform.Web.WebElement.GetString(string! name) -> string?
+Microsoft.Maui.Platform.Web.WebElement.HasFocus.get -> bool
+Microsoft.Maui.Platform.Web.WebElement.Insert(int index, Microsoft.Maui.Platform.Web.WebElement! child) -> void
+Microsoft.Maui.Platform.Web.WebElement.Js.get -> System.Runtime.InteropServices.JavaScript.JSObject!
+Microsoft.Maui.Platform.Web.WebElement.Measure(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+Microsoft.Maui.Platform.Web.WebElement.On(string! type, System.Action! callback, bool preventDefault = false) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnContextMenu(System.Action<double, double>! callback) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnDrag(double slop, System.Func<int, double, double, bool>! callback) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnExternalDrop(System.Func<int, double, double, bool>! callback) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnKey(string! type, System.Action<string!>! callback) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnKeyDown(System.Func<Microsoft.Maui.Platform.Web.WebKeyEvent, bool>! callback) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnPan(double slop, System.Action<int, double, double>! callback) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnPinch(System.Action<int, double, double, double>! callback) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnPointer(string! type, System.Action<double, double, int>! callback, bool capture = false) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnPull(System.Func<int, double, bool>! callback) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnResize(System.Action<double, double>! callback) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnScroll(System.Action<double, double>! callback) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnStopped(string! type, System.Action! callback) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnSwipe(System.Action<double, double>! callback) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnSwipeView(Microsoft.Maui.Platform.Web.WebElement! surface, System.Func<int, double, double, bool>! callback) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnTap(System.Func<double, double, int, bool>! callback) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnValue(string! type, System.Action<string!>! callback) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.OnVisibility(System.Action<bool>! callback) -> System.IDisposable!
+Microsoft.Maui.Platform.Web.WebElement.Remove(Microsoft.Maui.Platform.Web.WebElement! child) -> void
+Microsoft.Maui.Platform.Web.WebElement.RemoveClass(string! name) -> void
+Microsoft.Maui.Platform.Web.WebElement.Replace(int index, Microsoft.Maui.Platform.Web.WebElement! child) -> void
+Microsoft.Maui.Platform.Web.WebElement.SetAttribute(string! name, string? value) -> void
+Microsoft.Maui.Platform.Web.WebElement.SetFrame(Microsoft.Maui.Graphics.Rect frame) -> void
+Microsoft.Maui.Platform.Web.WebElement.SetFrame(double x, double y, double width, double height) -> void
+Microsoft.Maui.Platform.Web.WebElement.SetHtml(string? html) -> void
+Microsoft.Maui.Platform.Web.WebElement.SetProperty(string! name, bool value) -> void
+Microsoft.Maui.Platform.Web.WebElement.SetProperty(string! name, double value) -> void
+Microsoft.Maui.Platform.Web.WebElement.SetProperty(string! name, string? value) -> void
+Microsoft.Maui.Platform.Web.WebElement.SetStyle(string! name, string? value) -> void
+Microsoft.Maui.Platform.Web.WebElement.SetText(string? text) -> void
+Microsoft.Maui.Platform.Web.WebElement.ToggleClass(string! name, bool on) -> void
+Microsoft.Maui.Platform.Web.WebElement.WebElement(System.Runtime.InteropServices.JavaScript.JSObject! element) -> void
+Microsoft.Maui.Platform.Web.WebElement.WebElement(string! tag, string? className = null) -> void
+Microsoft.Maui.Platform.Web.WebHotReload
+Microsoft.Maui.Platform.Web.WebImageSource
+Microsoft.Maui.Platform.Web.WebKeyEvent
+Microsoft.Maui.Platform.Web.WebKeyEvent.Alt.get -> bool
+Microsoft.Maui.Platform.Web.WebKeyEvent.Code.get -> string!
+Microsoft.Maui.Platform.Web.WebKeyEvent.Code.init -> void
+Microsoft.Maui.Platform.Web.WebKeyEvent.Command.get -> bool
+Microsoft.Maui.Platform.Web.WebKeyEvent.Control.get -> bool
+Microsoft.Maui.Platform.Web.WebKeyEvent.Deconstruct(out string! Key, out string! Code, out Microsoft.Maui.Platform.Web.WebKeyModifiers Modifiers, out bool IsRepeat, out bool IsEmpty) -> void
+Microsoft.Maui.Platform.Web.WebKeyEvent.Equals(Microsoft.Maui.Platform.Web.WebKeyEvent other) -> bool
+Microsoft.Maui.Platform.Web.WebKeyEvent.IsEmpty.get -> bool
+Microsoft.Maui.Platform.Web.WebKeyEvent.IsEmpty.init -> void
+Microsoft.Maui.Platform.Web.WebKeyEvent.IsRepeat.get -> bool
+Microsoft.Maui.Platform.Web.WebKeyEvent.IsRepeat.init -> void
+Microsoft.Maui.Platform.Web.WebKeyEvent.Key.get -> string!
+Microsoft.Maui.Platform.Web.WebKeyEvent.Key.init -> void
+Microsoft.Maui.Platform.Web.WebKeyEvent.Meta.get -> bool
+Microsoft.Maui.Platform.Web.WebKeyEvent.Modifiers.get -> Microsoft.Maui.Platform.Web.WebKeyModifiers
+Microsoft.Maui.Platform.Web.WebKeyEvent.Modifiers.init -> void
+Microsoft.Maui.Platform.Web.WebKeyEvent.Shift.get -> bool
+Microsoft.Maui.Platform.Web.WebKeyEvent.WebKeyEvent() -> void
+Microsoft.Maui.Platform.Web.WebKeyEvent.WebKeyEvent(string! Key, string! Code, Microsoft.Maui.Platform.Web.WebKeyModifiers Modifiers, bool IsRepeat, bool IsEmpty) -> void
+Microsoft.Maui.Platform.Web.WebKeyModifiers
+Microsoft.Maui.Platform.Web.WebKeyModifiers.Alt = 4 -> Microsoft.Maui.Platform.Web.WebKeyModifiers
+Microsoft.Maui.Platform.Web.WebKeyModifiers.Control = 1 -> Microsoft.Maui.Platform.Web.WebKeyModifiers
+Microsoft.Maui.Platform.Web.WebKeyModifiers.Meta = 8 -> Microsoft.Maui.Platform.Web.WebKeyModifiers
+Microsoft.Maui.Platform.Web.WebKeyModifiers.None = 0 -> Microsoft.Maui.Platform.Web.WebKeyModifiers
+Microsoft.Maui.Platform.Web.WebKeyModifiers.Shift = 2 -> Microsoft.Maui.Platform.Web.WebKeyModifiers
+Microsoft.Maui.Platform.Web.WebLifecycle
+Microsoft.Maui.Platform.Web.WebLifecycle.OnMauiApplicationCreated
+Microsoft.Maui.Platform.Web.WebLifecycle.OnVisibilityChanged
+Microsoft.Maui.Platform.Web.WebLifecycle.OnWindowCreated
+Microsoft.Maui.Platform.Web.WebLifecycleExtensions
+Microsoft.Maui.Platform.Web.WebMauiApplication
+Microsoft.Maui.Platform.Web.WebMauiApplication.Application.get -> Microsoft.Maui.IApplication!
+Microsoft.Maui.Platform.Web.WebMauiApplication.RunAsync() -> System.Threading.Tasks.Task!
+Microsoft.Maui.Platform.Web.WebMauiApplication.Services.get -> System.IServiceProvider!
+Microsoft.Maui.Platform.Web.WebMauiApplication.Services.set -> void
+Microsoft.Maui.Platform.Web.WebMauiApplication.WebMauiApplication() -> void
+Microsoft.Maui.Platform.Web.WebMauiContext
+Microsoft.Maui.Platform.Web.WebMauiContext.Handlers.get -> Microsoft.Maui.IMauiHandlersFactory!
+Microsoft.Maui.Platform.Web.WebMauiContext.MakeApplicationScope(Microsoft.Maui.IPlatformApplication! platformApp) -> Microsoft.Maui.Platform.Web.WebMauiContext!
+Microsoft.Maui.Platform.Web.WebMauiContext.MakeWindowScope(Microsoft.Maui.Platform.Web.WebWindow! platformWindow) -> Microsoft.Maui.Platform.Web.WebMauiContext!
+Microsoft.Maui.Platform.Web.WebMauiContext.Services.get -> System.IServiceProvider!
+Microsoft.Maui.Platform.Web.WebMauiContext.WebMauiContext(System.IServiceProvider! services) -> void
+Microsoft.Maui.Platform.Web.WebModalPresentationStyle
+Microsoft.Maui.Platform.Web.WebModalPresentationStyle.Dialog = 1 -> Microsoft.Maui.Platform.Web.WebModalPresentationStyle
+Microsoft.Maui.Platform.Web.WebModalPresentationStyle.FullWindow = 0 -> Microsoft.Maui.Platform.Web.WebModalPresentationStyle
+Microsoft.Maui.Platform.Web.WebPage
+Microsoft.Maui.Platform.Web.WebSplashScreen
+Microsoft.Maui.Platform.Web.WebTheme
+Microsoft.Maui.Platform.Web.WebWindow
+Microsoft.Maui.Platform.Web.WebWindow.AddOverlay(Microsoft.Maui.IView! view, Microsoft.Maui.Platform.Web.WebElement! platformView) -> Microsoft.Maui.Platform.Web.WebElement!
+Microsoft.Maui.Platform.Web.WebWindow.AddUnderlay(Microsoft.Maui.IView! view, Microsoft.Maui.Platform.Web.WebElement! platformView) -> Microsoft.Maui.Platform.Web.WebElement!
+Microsoft.Maui.Platform.Web.WebWindow.Close() -> void
+Microsoft.Maui.Platform.Web.WebWindow.PopModal(Microsoft.Maui.IView! page) -> void
+Microsoft.Maui.Platform.Web.WebWindow.PopModalAsync(Microsoft.Maui.IView! page, bool animated) -> System.Threading.Tasks.Task!
+Microsoft.Maui.Platform.Web.WebWindow.PushModal(Microsoft.Maui.IView! page, Microsoft.Maui.Platform.Web.WebElement! platformPage) -> void
+Microsoft.Maui.Platform.Web.WebWindow.PushModalAsync(Microsoft.Maui.IView! page, Microsoft.Maui.Platform.Web.WebElement! platformPage, bool animated) -> System.Threading.Tasks.Task!
+Microsoft.Maui.Platform.Web.WebWindow.RemoveOverlay(Microsoft.Maui.IView! view) -> void
+Microsoft.Maui.Platform.Web.WebWindow.Root.get -> Microsoft.Maui.Platform.Web.WebElement!
+Microsoft.Maui.Platform.Web.WebWindow.SetContent(Microsoft.Maui.Platform.Web.WebElement? content) -> void
+Microsoft.Maui.Platform.Web.WebWindow.Size.get -> Microsoft.Maui.Graphics.Size
+Microsoft.Maui.Platform.Web.WebWindow.VirtualWindow.get -> Microsoft.Maui.IWindow?
+Microsoft.Maui.Platform.Web.WebWindow.WebWindow(Microsoft.Maui.Platform.Web.WebElement! host) -> void
+abstract Microsoft.Maui.Platform.Web.WebMauiApplication.CreateMauiApp() -> Microsoft.Maui.Hosting.MauiApp!
+const Microsoft.Maui.Platform.Web.Handlers.RefreshViewHandler.Threshold = 72 -> double
+const Microsoft.Maui.Platform.Web.WebAlertManager.ActionSheetKey = "Microsoft.Maui.Controls.DisplayActionSheet" -> string!
+const Microsoft.Maui.Platform.Web.WebAlertManager.AlertKey = "Microsoft.Maui.Controls.DisplayAlert" -> string!
+const Microsoft.Maui.Platform.Web.WebAlertManager.PromptKey = "Microsoft.Maui.Controls.DisplayPrompt" -> string!
+const Microsoft.Maui.Platform.Web.WebDroppedFile.PropertyKey = "Files" -> string!
+override Microsoft.Maui.Platform.Web.Handlers.ActivityIndicatorHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.ActivityIndicatorHandler.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.ApplicationHandler.CreatePlatformElement() -> Microsoft.Maui.Platform.Web.WebMauiApplication!
+override Microsoft.Maui.Platform.Web.Handlers.BorderHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.BorderHandler.PlatformArrange(Microsoft.Maui.Graphics.Rect frame) -> void
+override Microsoft.Maui.Platform.Web.Handlers.ButtonHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.ButtonHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.ButtonHandler.DisconnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler.FixedItemExtent(double viewportMain) -> double?
+override Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler.ItemCopies.get -> int
+override Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler.ItemsLayout.get -> Microsoft.Maui.Controls.IItemsLayout?
+override Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler.OnScrollSettled() -> void
+override Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler.OverscanFactor.get -> double
+override Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler.PlatformArrange(Microsoft.Maui.Graphics.Rect frame) -> void
+override Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler.PrepareItemElement(Microsoft.Maui.Platform.Web.WebElement! element) -> void
+override Microsoft.Maui.Platform.Web.Handlers.CheckBoxHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.CheckBoxHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.CheckBoxHandler.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.DisconnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.GetDesiredSize(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.PlatformArrange(Microsoft.Maui.Graphics.Rect frame) -> void
+override Microsoft.Maui.Platform.Web.Handlers.ContentViewHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.ContentViewHandler.GetDesiredSize(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.ContentViewHandler.PlatformArrange(Microsoft.Maui.Graphics.Rect frame) -> void
+override Microsoft.Maui.Platform.Web.Handlers.DatePickerHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.DatePickerHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.EditorHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.EditorHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.EditorHandler.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.EditorHandler.OnInput(string! value) -> void
+override Microsoft.Maui.Platform.Web.Handlers.EmptyPageHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.EmptyPageHandler.GetDesiredSize(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.EntryHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.EntryHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler.GetDesiredSize(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler.PlatformArrange(Microsoft.Maui.Graphics.Rect frame) -> void
+override Microsoft.Maui.Platform.Web.Handlers.FrameHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.GraphicsViewHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.GraphicsViewHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.GraphicsViewHandler.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.GraphicsViewHandler.PlatformArrange(Microsoft.Maui.Graphics.Rect frame) -> void
+override Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.ImageButtonHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.ImageButtonHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.ImageButtonHandler.DisconnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.ImageButtonHandler.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.ImageHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.ImageHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.ImageHandler.DisconnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.ImageHandler.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.IndicatorViewHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.IndicatorViewHandler.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.LabelHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.LayoutHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.LayoutHandler.GetDesiredSize(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.LayoutHandler.PlatformArrange(Microsoft.Maui.Graphics.Rect frame) -> void
+override Microsoft.Maui.Platform.Web.Handlers.LayoutHandler.SetVirtualView(Microsoft.Maui.IView! view) -> void
+override Microsoft.Maui.Platform.Web.Handlers.NavigationPageHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.NavigationPageHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.NavigationPageHandler.DisconnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.NavigationPageHandler.GetDesiredSize(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.NavigationPageHandler.PlatformArrange(Microsoft.Maui.Graphics.Rect frame) -> void
+override Microsoft.Maui.Platform.Web.Handlers.NullElementHandler.CreatePlatformElement() -> object!
+override Microsoft.Maui.Platform.Web.Handlers.PageHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.PageHandler.GetDesiredSize(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.PickerHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.PickerHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.ProgressBarHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.ProgressBarHandler.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler.GetDesiredSize(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler.PlatformArrange(Microsoft.Maui.Graphics.Rect frame) -> void
+override Microsoft.Maui.Platform.Web.Handlers.RefreshViewHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.RefreshViewHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.RefreshViewHandler.DisconnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.ScrollViewHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.ScrollViewHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.ScrollViewHandler.GetDesiredSize(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.ScrollViewHandler.PlatformArrange(Microsoft.Maui.Graphics.Rect frame) -> void
+override Microsoft.Maui.Platform.Web.Handlers.SearchBarHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.SearchBarHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.ShapeViewHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.ShapeViewHandler.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.ShapeViewHandler.PlatformArrange(Microsoft.Maui.Graphics.Rect frame) -> void
+override Microsoft.Maui.Platform.Web.Handlers.ShellHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.ShellHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.ShellHandler.DisconnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.ShellHandler.GetDesiredSize(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.ShellHandler.PlatformArrange(Microsoft.Maui.Graphics.Rect frame) -> void
+override Microsoft.Maui.Platform.Web.Handlers.SliderHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.SliderHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.SliderHandler.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.StepperHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.StepperHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.StepperHandler.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.DisconnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.GetDesiredSize(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.PlatformArrange(Microsoft.Maui.Graphics.Rect frame) -> void
+override Microsoft.Maui.Platform.Web.Handlers.SwitchHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.SwitchHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.SwitchHandler.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.TabbedPageHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.TabbedPageHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.TabbedPageHandler.DisconnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.TabbedPageHandler.GetDesiredSize(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.TabbedPageHandler.PlatformArrange(Microsoft.Maui.Graphics.Rect frame) -> void
+override Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.TimePickerHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.TimePickerHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.UnsupportedViewHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.UnsupportedViewHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.WebElementHandler<TVirtualView, TPlatformView>.ConnectHandler(TPlatformView! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.WebElementHandler<TVirtualView, TPlatformView>.DisconnectHandler(TPlatformView! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.WebElementHandler<TVirtualView, TPlatformView>.GetDesiredSize(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.WebElementHandler<TVirtualView, TPlatformView>.PlatformArrange(Microsoft.Maui.Graphics.Rect frame) -> void
+override Microsoft.Maui.Platform.Web.Handlers.WebElementHandler<TVirtualView, TPlatformView>.SetVirtualView(Microsoft.Maui.IView! view) -> void
+override Microsoft.Maui.Platform.Web.Handlers.WebElementHandler<TVirtualView, TPlatformView>.UpdateValue(string! property) -> void
+override Microsoft.Maui.Platform.Web.Handlers.WebViewHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebElement! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.WebViewHandler.CreatePlatformView() -> Microsoft.Maui.Platform.Web.WebElement!
+override Microsoft.Maui.Platform.Web.Handlers.WebViewHandler.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+override Microsoft.Maui.Platform.Web.Handlers.WindowHandler.ConnectHandler(Microsoft.Maui.Platform.Web.WebWindow! platformView) -> void
+override Microsoft.Maui.Platform.Web.Handlers.WindowHandler.CreatePlatformElement() -> Microsoft.Maui.Platform.Web.WebWindow!
+override Microsoft.Maui.Platform.Web.Handlers.WindowHandler.DisconnectHandler(Microsoft.Maui.Platform.Web.WebWindow! platformView) -> void
+override Microsoft.Maui.Platform.Web.WebDroppedFile.ToString() -> string!
+override Microsoft.Maui.Platform.Web.WebKeyEvent.GetHashCode() -> int
+static Microsoft.Maui.Platform.Web.Handlers.ActivityIndicatorHandler.MapColor(Microsoft.Maui.Platform.Web.Handlers.ActivityIndicatorHandler! handler, Microsoft.Maui.IActivityIndicator! indicator) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ActivityIndicatorHandler.MapIsRunning(Microsoft.Maui.Platform.Web.Handlers.ActivityIndicatorHandler! handler, Microsoft.Maui.IActivityIndicator! indicator) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ActivityIndicatorHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IActivityIndicator!, Microsoft.Maui.Platform.Web.Handlers.ActivityIndicatorHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.ApplicationHandler.CommandMapper -> Microsoft.Maui.CommandMapper<Microsoft.Maui.IApplication!, Microsoft.Maui.Platform.Web.Handlers.ApplicationHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.ApplicationHandler.MapActivateWindow(Microsoft.Maui.Platform.Web.Handlers.ApplicationHandler! handler, Microsoft.Maui.IApplication! application, object? args) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ApplicationHandler.MapAppTheme(Microsoft.Maui.Platform.Web.Handlers.ApplicationHandler! handler, Microsoft.Maui.IApplication! application) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ApplicationHandler.MapCloseWindow(Microsoft.Maui.Platform.Web.Handlers.ApplicationHandler! handler, Microsoft.Maui.IApplication! application, object? args) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ApplicationHandler.MapOpenWindow(Microsoft.Maui.Platform.Web.Handlers.ApplicationHandler! handler, Microsoft.Maui.IApplication! application, object? args) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ApplicationHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IApplication!, Microsoft.Maui.Platform.Web.Handlers.ApplicationHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.BorderHandler.MapStroke(Microsoft.Maui.Platform.Web.Handlers.BorderHandler! handler, Microsoft.Maui.IBorderView! border) -> void
+static Microsoft.Maui.Platform.Web.Handlers.BorderHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IBorderView!, Microsoft.Maui.Platform.Web.Handlers.BorderHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.ButtonHandler.MapCharacterSpacing(Microsoft.Maui.Platform.Web.Handlers.ButtonHandler! handler, Microsoft.Maui.IButton! button) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ButtonHandler.MapContentLayout(Microsoft.Maui.Platform.Web.Handlers.ButtonHandler! handler, Microsoft.Maui.IButton! button) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ButtonHandler.MapFont(Microsoft.Maui.Platform.Web.Handlers.ButtonHandler! handler, Microsoft.Maui.IButton! button) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ButtonHandler.MapImageSource(Microsoft.Maui.Platform.Web.Handlers.ButtonHandler! handler, Microsoft.Maui.IButton! button) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ButtonHandler.MapLineBreakMode(Microsoft.Maui.Platform.Web.Handlers.ButtonHandler! handler, Microsoft.Maui.IButton! button) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ButtonHandler.MapPadding(Microsoft.Maui.Platform.Web.Handlers.ButtonHandler! handler, Microsoft.Maui.IButton! button) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ButtonHandler.MapStroke(Microsoft.Maui.Platform.Web.Handlers.ButtonHandler! handler, Microsoft.Maui.IButton! button) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ButtonHandler.MapText(Microsoft.Maui.Platform.Web.Handlers.ButtonHandler! handler, Microsoft.Maui.IButton! button) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ButtonHandler.MapTextColor(Microsoft.Maui.Platform.Web.Handlers.ButtonHandler! handler, Microsoft.Maui.IButton! button) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ButtonHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IButton!, Microsoft.Maui.Platform.Web.Handlers.ButtonHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler.MapCarouselItemsLayout(Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler! handler, Microsoft.Maui.Controls.ItemsView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler.MapCurrentItem(Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler! handler, Microsoft.Maui.Controls.ItemsView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler.MapIsSwipeEnabled(Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler! handler, Microsoft.Maui.Controls.ItemsView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler.MapLoop(Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler! handler, Microsoft.Maui.Controls.ItemsView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler.MapPosition(Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler! handler, Microsoft.Maui.Controls.ItemsView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.Controls.ItemsView!, Microsoft.Maui.Platform.Web.Handlers.CarouselViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.CheckBoxHandler.MapForeground(Microsoft.Maui.Platform.Web.Handlers.CheckBoxHandler! handler, Microsoft.Maui.ICheckBox! checkBox) -> void
+static Microsoft.Maui.Platform.Web.Handlers.CheckBoxHandler.MapIsChecked(Microsoft.Maui.Platform.Web.Handlers.CheckBoxHandler! handler, Microsoft.Maui.ICheckBox! checkBox) -> void
+static Microsoft.Maui.Platform.Web.Handlers.CheckBoxHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.ICheckBox!, Microsoft.Maui.Platform.Web.Handlers.CheckBoxHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.MapItemsLayout(Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler! handler, Microsoft.Maui.Controls.ItemsView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.MapItemsSource(Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler! handler, Microsoft.Maui.Controls.ItemsView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.MapRebuild(Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler! handler, Microsoft.Maui.Controls.ItemsView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.MapRelayout(Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler! handler, Microsoft.Maui.Controls.ItemsView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.MapScrollBars(Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler! handler, Microsoft.Maui.Controls.ItemsView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.MapSelection(Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler! handler, Microsoft.Maui.Controls.ItemsView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.Controls.ItemsView!, Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.ContentViewHandler.MapClipsToBounds(Microsoft.Maui.Platform.Web.Handlers.ContentViewHandler! handler, Microsoft.Maui.IContentView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ContentViewHandler.MapContent(Microsoft.Maui.Platform.Web.Handlers.ContentViewHandler! handler, Microsoft.Maui.IContentView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ContentViewHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IContentView!, Microsoft.Maui.Platform.Web.Handlers.ContentViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.DatePickerHandler.MapDate(Microsoft.Maui.Platform.Web.Handlers.DatePickerHandler! handler, Microsoft.Maui.IDatePicker! picker) -> void
+static Microsoft.Maui.Platform.Web.Handlers.DatePickerHandler.MapRange(Microsoft.Maui.Platform.Web.Handlers.DatePickerHandler! handler, Microsoft.Maui.IDatePicker! picker) -> void
+static Microsoft.Maui.Platform.Web.Handlers.DatePickerHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IDatePicker!, Microsoft.Maui.Platform.Web.Handlers.DatePickerHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.EditorHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IEditor!, Microsoft.Maui.Platform.Web.Handlers.EditorHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.EntryHandler.MapIsPassword(Microsoft.Maui.Platform.Web.Handlers.EntryHandler! handler, Microsoft.Maui.IEntry! entry) -> void
+static Microsoft.Maui.Platform.Web.Handlers.EntryHandler.MapReturnType(Microsoft.Maui.Platform.Web.Handlers.EntryHandler! handler, Microsoft.Maui.IEntry! entry) -> void
+static Microsoft.Maui.Platform.Web.Handlers.EntryHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IEntry!, Microsoft.Maui.Platform.Web.Handlers.EntryHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler.IsSplit(Microsoft.Maui.Controls.FlyoutPage! page) -> bool
+static Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler.MapDetail(Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler! handler, Microsoft.Maui.IFlyoutView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler.MapFlyout(Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler! handler, Microsoft.Maui.IFlyoutView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler.MapIsPresented(Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler! handler, Microsoft.Maui.IFlyoutView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IFlyoutView!, Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler.SplitThreshold.get -> double
+static Microsoft.Maui.Platform.Web.Handlers.FlyoutPageHandler.SplitThreshold.set -> void
+static Microsoft.Maui.Platform.Web.Handlers.FormControlHandler<TVirtualView>.MapCharacterSpacing(Microsoft.Maui.Platform.Web.Handlers.FormControlHandler<TVirtualView!>! handler, TVirtualView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.FormControlHandler<TVirtualView>.MapFont(Microsoft.Maui.Platform.Web.Handlers.FormControlHandler<TVirtualView!>! handler, TVirtualView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.FormControlHandler<TVirtualView>.MapTextColor(Microsoft.Maui.Platform.Web.Handlers.FormControlHandler<TVirtualView!>! handler, TVirtualView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.FormControlHandler<TVirtualView>.TextStyleMapper -> Microsoft.Maui.IPropertyMapper<TVirtualView!, Microsoft.Maui.Platform.Web.Handlers.FormControlHandler<TVirtualView!>!>!
+static Microsoft.Maui.Platform.Web.Handlers.FrameHandler.MapFrame(Microsoft.Maui.Platform.Web.Handlers.FrameHandler! handler, Microsoft.Maui.IContentView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.FrameHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IContentView!, Microsoft.Maui.Platform.Web.Handlers.FrameHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.GraphicsViewHandler.CommandMapper -> Microsoft.Maui.CommandMapper<Microsoft.Maui.IGraphicsView!, Microsoft.Maui.Platform.Web.Handlers.GraphicsViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.GraphicsViewHandler.MapInvalidate(Microsoft.Maui.Platform.Web.Handlers.GraphicsViewHandler! handler, Microsoft.Maui.IGraphicsView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.GraphicsViewHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IGraphicsView!, Microsoft.Maui.Platform.Web.Handlers.GraphicsViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler.CommandMapper -> Microsoft.Maui.CommandMapper<Microsoft.Maui.IHybridWebView!, Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler.MapEvaluateJavaScriptAsync(Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler! handler, Microsoft.Maui.IHybridWebView! webView, object? args) -> void
+static Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler.MapInvokeJavaScriptAsync(Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler! handler, Microsoft.Maui.IHybridWebView! webView, object? args) -> void
+static Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler.MapSendRawMessage(Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler! handler, Microsoft.Maui.IHybridWebView! webView, object? args) -> void
+static Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler.MapSource(Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler! handler, Microsoft.Maui.IHybridWebView! webView) -> void
+static Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IHybridWebView!, Microsoft.Maui.Platform.Web.Handlers.HybridWebViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.ImageButtonHandler.MapAspect(Microsoft.Maui.Platform.Web.Handlers.ImageButtonHandler! handler, Microsoft.Maui.IImageButton! button) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ImageButtonHandler.MapPadding(Microsoft.Maui.Platform.Web.Handlers.ImageButtonHandler! handler, Microsoft.Maui.IImageButton! button) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ImageButtonHandler.MapSource(Microsoft.Maui.Platform.Web.Handlers.ImageButtonHandler! handler, Microsoft.Maui.IImageButton! button) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ImageButtonHandler.MapStroke(Microsoft.Maui.Platform.Web.Handlers.ImageButtonHandler! handler, Microsoft.Maui.IImageButton! button) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ImageButtonHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IImageButton!, Microsoft.Maui.Platform.Web.Handlers.ImageButtonHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.ImageHandler.MapAspect(Microsoft.Maui.Platform.Web.Handlers.ImageHandler! handler, Microsoft.Maui.IImage! image) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ImageHandler.MapSource(Microsoft.Maui.Platform.Web.Handlers.ImageHandler! handler, Microsoft.Maui.IImage! image) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ImageHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IImage!, Microsoft.Maui.Platform.Web.Handlers.ImageHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.IndicatorViewHandler.MapIndicators(Microsoft.Maui.Platform.Web.Handlers.IndicatorViewHandler! handler, Microsoft.Maui.IIndicatorView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.IndicatorViewHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IIndicatorView!, Microsoft.Maui.Platform.Web.Handlers.IndicatorViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.LabelHandler.MapCharacterSpacing(Microsoft.Maui.Platform.Web.Handlers.LabelHandler! handler, Microsoft.Maui.ILabel! label) -> void
+static Microsoft.Maui.Platform.Web.Handlers.LabelHandler.MapFont(Microsoft.Maui.Platform.Web.Handlers.LabelHandler! handler, Microsoft.Maui.ILabel! label) -> void
+static Microsoft.Maui.Platform.Web.Handlers.LabelHandler.MapHorizontalTextAlignment(Microsoft.Maui.Platform.Web.Handlers.LabelHandler! handler, Microsoft.Maui.ILabel! label) -> void
+static Microsoft.Maui.Platform.Web.Handlers.LabelHandler.MapLineBreakMode(Microsoft.Maui.Platform.Web.Handlers.LabelHandler! handler, Microsoft.Maui.ILabel! label) -> void
+static Microsoft.Maui.Platform.Web.Handlers.LabelHandler.MapLineHeight(Microsoft.Maui.Platform.Web.Handlers.LabelHandler! handler, Microsoft.Maui.ILabel! label) -> void
+static Microsoft.Maui.Platform.Web.Handlers.LabelHandler.MapPadding(Microsoft.Maui.Platform.Web.Handlers.LabelHandler! handler, Microsoft.Maui.ILabel! label) -> void
+static Microsoft.Maui.Platform.Web.Handlers.LabelHandler.MapSemantics(Microsoft.Maui.Platform.Web.Handlers.LabelHandler! handler, Microsoft.Maui.ILabel! label) -> void
+static Microsoft.Maui.Platform.Web.Handlers.LabelHandler.MapText(Microsoft.Maui.Platform.Web.Handlers.LabelHandler! handler, Microsoft.Maui.ILabel! label) -> void
+static Microsoft.Maui.Platform.Web.Handlers.LabelHandler.MapTextColor(Microsoft.Maui.Platform.Web.Handlers.LabelHandler! handler, Microsoft.Maui.ILabel! label) -> void
+static Microsoft.Maui.Platform.Web.Handlers.LabelHandler.MapTextDecorations(Microsoft.Maui.Platform.Web.Handlers.LabelHandler! handler, Microsoft.Maui.ILabel! label) -> void
+static Microsoft.Maui.Platform.Web.Handlers.LabelHandler.MapTextTransform(Microsoft.Maui.Platform.Web.Handlers.LabelHandler! handler, Microsoft.Maui.ILabel! label) -> void
+static Microsoft.Maui.Platform.Web.Handlers.LabelHandler.MapVerticalTextAlignment(Microsoft.Maui.Platform.Web.Handlers.LabelHandler! handler, Microsoft.Maui.ILabel! label) -> void
+static Microsoft.Maui.Platform.Web.Handlers.LabelHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.ILabel!, Microsoft.Maui.Platform.Web.Handlers.LabelHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.LabelHandler.SpanCreated.get -> System.Action<Microsoft.Maui.Platform.Web.Handlers.LabelHandler!, Microsoft.Maui.Controls.Span!, Microsoft.Maui.Platform.Web.WebElement!>?
+static Microsoft.Maui.Platform.Web.Handlers.LabelHandler.SpanCreated.set -> void
+static Microsoft.Maui.Platform.Web.Handlers.LayoutHandler.CommandMapper -> Microsoft.Maui.CommandMapper<Microsoft.Maui.ILayout!, Microsoft.Maui.Platform.Web.Handlers.LayoutHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.LayoutHandler.MapClipsToBounds(Microsoft.Maui.Platform.Web.Handlers.LayoutHandler! handler, Microsoft.Maui.ILayout! layout) -> void
+static Microsoft.Maui.Platform.Web.Handlers.LayoutHandler.MapInputTransparent(Microsoft.Maui.Platform.Web.Handlers.LayoutHandler! handler, Microsoft.Maui.ILayout! layout) -> void
+static Microsoft.Maui.Platform.Web.Handlers.LayoutHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.ILayout!, Microsoft.Maui.Platform.Web.Handlers.LayoutHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.NavigationPageHandler.CommandMapper -> Microsoft.Maui.CommandMapper<Microsoft.Maui.IStackNavigationView!, Microsoft.Maui.Platform.Web.Handlers.NavigationPageHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.NavigationPageHandler.MapBarAppearance(Microsoft.Maui.Platform.Web.Handlers.NavigationPageHandler! handler, Microsoft.Maui.IStackNavigationView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.NavigationPageHandler.MapRequestNavigation(Microsoft.Maui.Platform.Web.Handlers.NavigationPageHandler! handler, Microsoft.Maui.IStackNavigationView! view, object? args) -> void
+static Microsoft.Maui.Platform.Web.Handlers.NavigationPageHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IStackNavigationView!, Microsoft.Maui.Platform.Web.Handlers.NavigationPageHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.PageHandler.MapTitle(Microsoft.Maui.Platform.Web.Handlers.PageHandler! handler, Microsoft.Maui.IContentView! page) -> void
+static Microsoft.Maui.Platform.Web.Handlers.PageHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IContentView!, Microsoft.Maui.Platform.Web.Handlers.PageHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.PickerHandler.MapHorizontalTextAlignment(Microsoft.Maui.Platform.Web.Handlers.PickerHandler! handler, Microsoft.Maui.IPicker! picker) -> void
+static Microsoft.Maui.Platform.Web.Handlers.PickerHandler.MapItems(Microsoft.Maui.Platform.Web.Handlers.PickerHandler! handler, Microsoft.Maui.IPicker! picker) -> void
+static Microsoft.Maui.Platform.Web.Handlers.PickerHandler.MapSelectedIndex(Microsoft.Maui.Platform.Web.Handlers.PickerHandler! handler, Microsoft.Maui.IPicker! picker) -> void
+static Microsoft.Maui.Platform.Web.Handlers.PickerHandler.MapTitle(Microsoft.Maui.Platform.Web.Handlers.PickerHandler! handler, Microsoft.Maui.IPicker! picker) -> void
+static Microsoft.Maui.Platform.Web.Handlers.PickerHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IPicker!, Microsoft.Maui.Platform.Web.Handlers.PickerHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.ProgressBarHandler.MapProgress(Microsoft.Maui.Platform.Web.Handlers.ProgressBarHandler! handler, Microsoft.Maui.IProgress! progress) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ProgressBarHandler.MapProgressColor(Microsoft.Maui.Platform.Web.Handlers.ProgressBarHandler! handler, Microsoft.Maui.IProgress! progress) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ProgressBarHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IProgress!, Microsoft.Maui.Platform.Web.Handlers.ProgressBarHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler.MapContent(Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler! handler, Microsoft.Maui.IRadioButton! radio) -> void
+static Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler.MapFont(Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler! handler, Microsoft.Maui.IRadioButton! radio) -> void
+static Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler.MapGroupName(Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler! handler, Microsoft.Maui.IRadioButton! radio) -> void
+static Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler.MapIsChecked(Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler! handler, Microsoft.Maui.IRadioButton! radio) -> void
+static Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler.MapIsEnabled(Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler! handler, Microsoft.Maui.IRadioButton! radio) -> void
+static Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler.MapTextColor(Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler! handler, Microsoft.Maui.IRadioButton! radio) -> void
+static Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IRadioButton!, Microsoft.Maui.Platform.Web.Handlers.RadioButtonHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.RefreshViewHandler.MapIsRefreshing(Microsoft.Maui.Platform.Web.Handlers.RefreshViewHandler! handler, Microsoft.Maui.IContentView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.RefreshViewHandler.MapRefreshColor(Microsoft.Maui.Platform.Web.Handlers.RefreshViewHandler! handler, Microsoft.Maui.IContentView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.RefreshViewHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IContentView!, Microsoft.Maui.Platform.Web.Handlers.RefreshViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.ScrollViewHandler.CommandMapper -> Microsoft.Maui.CommandMapper<Microsoft.Maui.IScrollView!, Microsoft.Maui.Platform.Web.Handlers.ScrollViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.ScrollViewHandler.MapContent(Microsoft.Maui.Platform.Web.Handlers.ScrollViewHandler! handler, Microsoft.Maui.IScrollView! scrollView) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ScrollViewHandler.MapOverflow(Microsoft.Maui.Platform.Web.Handlers.ScrollViewHandler! handler, Microsoft.Maui.IScrollView! scrollView) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ScrollViewHandler.MapRequestScrollTo(Microsoft.Maui.Platform.Web.Handlers.ScrollViewHandler! handler, Microsoft.Maui.IScrollView! scrollView, object? args) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ScrollViewHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IScrollView!, Microsoft.Maui.Platform.Web.Handlers.ScrollViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.SearchBarHandler.MapReturnType(Microsoft.Maui.Platform.Web.Handlers.SearchBarHandler! handler, Microsoft.Maui.ISearchBar! searchBar) -> void
+static Microsoft.Maui.Platform.Web.Handlers.SearchBarHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.ISearchBar!, Microsoft.Maui.Platform.Web.Handlers.SearchBarHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.ShapeViewHandler.MapBackground(Microsoft.Maui.Platform.Web.Handlers.ShapeViewHandler! handler, Microsoft.Maui.IShapeView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ShapeViewHandler.MapShape(Microsoft.Maui.Platform.Web.Handlers.ShapeViewHandler! handler, Microsoft.Maui.IShapeView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ShapeViewHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IShapeView!, Microsoft.Maui.Platform.Web.Handlers.ShapeViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.ShellHandler.MapFlyoutBackground(Microsoft.Maui.Platform.Web.Handlers.ShellHandler! handler, Microsoft.Maui.Controls.Shell! shell) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ShellHandler.MapFlyoutChrome(Microsoft.Maui.Platform.Web.Handlers.ShellHandler! handler, Microsoft.Maui.Controls.Shell! shell) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ShellHandler.MapFlyoutPresentation(Microsoft.Maui.Platform.Web.Handlers.ShellHandler! handler, Microsoft.Maui.Controls.Shell! shell) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ShellHandler.MapRefresh(Microsoft.Maui.Platform.Web.Handlers.ShellHandler! handler, Microsoft.Maui.Controls.Shell! shell) -> void
+static Microsoft.Maui.Platform.Web.Handlers.ShellHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.Controls.Shell!, Microsoft.Maui.Platform.Web.Handlers.ShellHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.SliderHandler.MapMinimumTrackColor(Microsoft.Maui.Platform.Web.Handlers.SliderHandler! handler, Microsoft.Maui.ISlider! slider) -> void
+static Microsoft.Maui.Platform.Web.Handlers.SliderHandler.MapRange(Microsoft.Maui.Platform.Web.Handlers.SliderHandler! handler, Microsoft.Maui.ISlider! slider) -> void
+static Microsoft.Maui.Platform.Web.Handlers.SliderHandler.MapThumbColor(Microsoft.Maui.Platform.Web.Handlers.SliderHandler! handler, Microsoft.Maui.ISlider! slider) -> void
+static Microsoft.Maui.Platform.Web.Handlers.SliderHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.ISlider!, Microsoft.Maui.Platform.Web.Handlers.SliderHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.StepperHandler.MapState(Microsoft.Maui.Platform.Web.Handlers.StepperHandler! handler, Microsoft.Maui.IStepper! stepper) -> void
+static Microsoft.Maui.Platform.Web.Handlers.StepperHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IStepper!, Microsoft.Maui.Platform.Web.Handlers.StepperHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.CommandMapper -> Microsoft.Maui.CommandMapper<Microsoft.Maui.ISwipeView!, Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.MapBackground(Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler! handler, Microsoft.Maui.ISwipeView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.MapContent(Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler! handler, Microsoft.Maui.ISwipeView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.MapIsEnabled(Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler! handler, Microsoft.Maui.ISwipeView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.MapIsOpen(Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler! handler, Microsoft.Maui.ISwipeView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.MapRequestClose(Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler! handler, Microsoft.Maui.ISwipeView! view, object? args) -> void
+static Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.MapRequestOpen(Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler! handler, Microsoft.Maui.ISwipeView! view, object? args) -> void
+static Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.MapSwipeItems(Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler! handler, Microsoft.Maui.ISwipeView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.MapSwipeTransitionMode(Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler! handler, Microsoft.Maui.ISwipeView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.ISwipeView!, Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.SwipeViewHandler.TransitionMode(Microsoft.Maui.ISwipeView! view) -> Microsoft.Maui.SwipeTransitionMode
+static Microsoft.Maui.Platform.Web.Handlers.SwitchHandler.MapIsEnabled(Microsoft.Maui.Platform.Web.Handlers.SwitchHandler! handler, Microsoft.Maui.ISwitch! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.SwitchHandler.MapIsOn(Microsoft.Maui.Platform.Web.Handlers.SwitchHandler! handler, Microsoft.Maui.ISwitch! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.SwitchHandler.MapThumbColor(Microsoft.Maui.Platform.Web.Handlers.SwitchHandler! handler, Microsoft.Maui.ISwitch! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.SwitchHandler.MapTrackColor(Microsoft.Maui.Platform.Web.Handlers.SwitchHandler! handler, Microsoft.Maui.ISwitch! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.SwitchHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.ISwitch!, Microsoft.Maui.Platform.Web.Handlers.SwitchHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.TabbedPageHandler.BottomTabsThreshold.get -> double
+static Microsoft.Maui.Platform.Web.Handlers.TabbedPageHandler.BottomTabsThreshold.set -> void
+static Microsoft.Maui.Platform.Web.Handlers.TabbedPageHandler.MapBarAppearance(Microsoft.Maui.Platform.Web.Handlers.TabbedPageHandler! handler, Microsoft.Maui.ITabbedView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.TabbedPageHandler.MapCurrentPage(Microsoft.Maui.Platform.Web.Handlers.TabbedPageHandler! handler, Microsoft.Maui.ITabbedView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.TabbedPageHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.ITabbedView!, Microsoft.Maui.Platform.Web.Handlers.TabbedPageHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>.MapCharacterSpacing(Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView!>! handler, TVirtualView! input) -> void
+static Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>.MapFont(Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView!>! handler, TVirtualView! input) -> void
+static Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>.MapHorizontalTextAlignment(Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView!>! handler, TVirtualView! input) -> void
+static Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>.MapIsReadOnly(Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView!>! handler, TVirtualView! input) -> void
+static Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>.MapKeyboard(Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView!>! handler, TVirtualView! input) -> void
+static Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>.MapMaxLength(Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView!>! handler, TVirtualView! input) -> void
+static Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>.MapPlaceholder(Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView!>! handler, TVirtualView! input) -> void
+static Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>.MapPlaceholderColor(Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView!>! handler, TVirtualView! input) -> void
+static Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>.MapSelection(Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView!>! handler, TVirtualView! input) -> void
+static Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>.MapText(Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView!>! handler, TVirtualView! input) -> void
+static Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>.MapTextColor(Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView!>! handler, TVirtualView! input) -> void
+static Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>.MapTextPrediction(Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView!>! handler, TVirtualView! input) -> void
+static Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>.TextInputMapper -> Microsoft.Maui.IPropertyMapper<TVirtualView!, Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView!>!>!
+static Microsoft.Maui.Platform.Web.Handlers.TimePickerHandler.MapTime(Microsoft.Maui.Platform.Web.Handlers.TimePickerHandler! handler, Microsoft.Maui.ITimePicker! picker) -> void
+static Microsoft.Maui.Platform.Web.Handlers.TimePickerHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.ITimePicker!, Microsoft.Maui.Platform.Web.Handlers.TimePickerHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.ConstrainToView(Microsoft.Maui.IView! view, double widthConstraint, double heightConstraint) -> (double Width, double Height)
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.InvalidateAllMeasurements() -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapAnchor(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapAutomationId(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapBackground(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapClip(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapContextFlyout(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapFlowDirection(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapFocus(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view, object? args) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapInputTransparent(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapInvalidateMeasure(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view, object? args) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapIsEnabled(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapOpacity(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapSemantics(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapShadow(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapToolTip(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapTransform(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapUnfocus(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view, object? args) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapVisibility(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MapZIndex(Microsoft.Maui.IViewHandler! handler, Microsoft.Maui.IView! view) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.MeasureGeneration.get -> int
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.ViewCommandMapper -> Microsoft.Maui.CommandMapper<Microsoft.Maui.IView!, Microsoft.Maui.IViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.WebElementHandler.ViewMapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IView!, Microsoft.Maui.IViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.WebViewHandler.CommandMapper -> Microsoft.Maui.CommandMapper<Microsoft.Maui.IWebView!, Microsoft.Maui.Platform.Web.Handlers.WebViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.WebViewHandler.MapEval(Microsoft.Maui.Platform.Web.Handlers.WebViewHandler! handler, Microsoft.Maui.IWebView! webView, object? args) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebViewHandler.MapEvaluateJavaScriptAsync(Microsoft.Maui.Platform.Web.Handlers.WebViewHandler! handler, Microsoft.Maui.IWebView! webView, object? args) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebViewHandler.MapSource(Microsoft.Maui.Platform.Web.Handlers.WebViewHandler! handler, Microsoft.Maui.IWebView! webView) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WebViewHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IWebView!, Microsoft.Maui.Platform.Web.Handlers.WebViewHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.WindowHandler.CommandMapper -> Microsoft.Maui.CommandMapper<Microsoft.Maui.IWindow!, Microsoft.Maui.Platform.Web.Handlers.WindowHandler!>!
+static Microsoft.Maui.Platform.Web.Handlers.WindowHandler.MapContent(Microsoft.Maui.Platform.Web.Handlers.WindowHandler! handler, Microsoft.Maui.IWindow! window) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WindowHandler.MapFlowDirection(Microsoft.Maui.Platform.Web.Handlers.WindowHandler! handler, Microsoft.Maui.IWindow! window) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WindowHandler.MapFrame(Microsoft.Maui.Platform.Web.Handlers.WindowHandler! handler, Microsoft.Maui.IWindow! window) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WindowHandler.MapMenuBar(Microsoft.Maui.Platform.Web.Handlers.WindowHandler! handler, Microsoft.Maui.IWindow! window) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WindowHandler.MapTitle(Microsoft.Maui.Platform.Web.Handlers.WindowHandler! handler, Microsoft.Maui.IWindow! window) -> void
+static Microsoft.Maui.Platform.Web.Handlers.WindowHandler.Mapper -> Microsoft.Maui.IPropertyMapper<Microsoft.Maui.IWindow!, Microsoft.Maui.Platform.Web.Handlers.WindowHandler!>!
+static Microsoft.Maui.Platform.Web.Hosting.AppHostBuilderExtensions.AddWebHandlers(this Microsoft.Maui.Hosting.IMauiHandlersCollection! handlers) -> Microsoft.Maui.Hosting.IMauiHandlersCollection!
+static Microsoft.Maui.Platform.Web.Hosting.AppHostBuilderExtensions.UseMauiAppWeb<TApp>(this Microsoft.Maui.Hosting.MauiAppBuilder! builder, System.Func<System.IServiceProvider!, TApp!>! createApp) -> Microsoft.Maui.Hosting.MauiAppBuilder!
+static Microsoft.Maui.Platform.Web.PackageInfo.Commit.get -> string!
+static Microsoft.Maui.Platform.Web.PackageInfo.Id.get -> string!
+static Microsoft.Maui.Platform.Web.PackageInfo.Version.get -> string!
+static Microsoft.Maui.Platform.Web.WebAlertManager.Register(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> void
+static Microsoft.Maui.Platform.Web.WebAssets.ImportModuleAsync(string! moduleName, string! path) -> System.Threading.Tasks.Task<System.Runtime.InteropServices.JavaScript.JSObject!>!
+static Microsoft.Maui.Platform.Web.WebAssets.IsModuleLoaded(string! moduleName) -> bool
+static Microsoft.Maui.Platform.Web.WebAssets.Resolve(string! path) -> string!
+static Microsoft.Maui.Platform.Web.WebElement.CreateSvg(string! tag) -> Microsoft.Maui.Platform.Web.WebElement!
+static Microsoft.Maui.Platform.Web.WebElement.TextInputHasFocus.get -> bool
+static Microsoft.Maui.Platform.Web.WebHotReload.Applied -> System.Action<System.Type![]?>?
+static Microsoft.Maui.Platform.Web.WebHotReload.RestartOnUpdate.get -> bool
+static Microsoft.Maui.Platform.Web.WebHotReload.RestartOnUpdate.set -> void
+static Microsoft.Maui.Platform.Web.WebImageSource.RegisterVectorImages(params string![]! names) -> void
+static Microsoft.Maui.Platform.Web.WebImageSource.Release(string? url) -> void
+static Microsoft.Maui.Platform.Web.WebImageSource.ResolveAsync(Microsoft.Maui.IImageSource? source, Microsoft.Maui.IFontManager? fontManager, System.Threading.CancellationToken token = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
+static Microsoft.Maui.Platform.Web.WebImageSource.ResolveFile(string? file) -> string?
+static Microsoft.Maui.Platform.Web.WebKeyEvent.FromFlags(string! key, string! code, int flags) -> Microsoft.Maui.Platform.Web.WebKeyEvent
+static Microsoft.Maui.Platform.Web.WebKeyEvent.operator !=(Microsoft.Maui.Platform.Web.WebKeyEvent left, Microsoft.Maui.Platform.Web.WebKeyEvent right) -> bool
+static Microsoft.Maui.Platform.Web.WebKeyEvent.operator ==(Microsoft.Maui.Platform.Web.WebKeyEvent left, Microsoft.Maui.Platform.Web.WebKeyEvent right) -> bool
+static Microsoft.Maui.Platform.Web.WebLifecycleExtensions.AddWeb(this Microsoft.Maui.LifecycleEvents.ILifecycleBuilder! builder, System.Action<Microsoft.Maui.Platform.Web.IWebLifecycleBuilder!>! configure) -> Microsoft.Maui.LifecycleEvents.ILifecycleBuilder!
+static Microsoft.Maui.Platform.Web.WebLifecycleExtensions.OnMauiApplicationCreated(this Microsoft.Maui.Platform.Web.IWebLifecycleBuilder! builder, Microsoft.Maui.Platform.Web.WebLifecycle.OnMauiApplicationCreated! del) -> Microsoft.Maui.Platform.Web.IWebLifecycleBuilder!
+static Microsoft.Maui.Platform.Web.WebLifecycleExtensions.OnVisibilityChanged(this Microsoft.Maui.Platform.Web.IWebLifecycleBuilder! builder, Microsoft.Maui.Platform.Web.WebLifecycle.OnVisibilityChanged! del) -> Microsoft.Maui.Platform.Web.IWebLifecycleBuilder!
+static Microsoft.Maui.Platform.Web.WebLifecycleExtensions.OnWindowCreated(this Microsoft.Maui.Platform.Web.IWebLifecycleBuilder! builder, Microsoft.Maui.Platform.Web.WebLifecycle.OnWindowCreated! del) -> Microsoft.Maui.Platform.Web.IWebLifecycleBuilder!
+static Microsoft.Maui.Platform.Web.WebMauiApplication.BaseUri.get -> string!
+static Microsoft.Maui.Platform.Web.WebMauiApplication.ContentPath.get -> string!
+static Microsoft.Maui.Platform.Web.WebMauiApplication.Current.get -> Microsoft.Maui.Platform.Web.WebMauiApplication!
+static Microsoft.Maui.Platform.Web.WebMauiApplication.UnhandledException -> System.EventHandler<System.UnhandledExceptionEventArgs!>?
+static Microsoft.Maui.Platform.Web.WebPage.GetModalDismissOnBackdrop(Microsoft.Maui.Controls.BindableObject! obj) -> bool
+static Microsoft.Maui.Platform.Web.WebPage.GetModalHeight(Microsoft.Maui.Controls.BindableObject! obj) -> double
+static Microsoft.Maui.Platform.Web.WebPage.GetModalMinHeight(Microsoft.Maui.Controls.BindableObject! obj) -> double
+static Microsoft.Maui.Platform.Web.WebPage.GetModalMinWidth(Microsoft.Maui.Controls.BindableObject! obj) -> double
+static Microsoft.Maui.Platform.Web.WebPage.GetModalPresentationStyle(Microsoft.Maui.Controls.BindableObject! obj) -> Microsoft.Maui.Platform.Web.WebModalPresentationStyle
+static Microsoft.Maui.Platform.Web.WebPage.GetModalSizesToContent(Microsoft.Maui.Controls.BindableObject! obj) -> bool
+static Microsoft.Maui.Platform.Web.WebPage.GetModalWidth(Microsoft.Maui.Controls.BindableObject! obj) -> double
+static Microsoft.Maui.Platform.Web.WebPage.SetModalDismissOnBackdrop(Microsoft.Maui.Controls.BindableObject! obj, bool value) -> void
+static Microsoft.Maui.Platform.Web.WebPage.SetModalHeight(Microsoft.Maui.Controls.BindableObject! obj, double value) -> void
+static Microsoft.Maui.Platform.Web.WebPage.SetModalMinHeight(Microsoft.Maui.Controls.BindableObject! obj, double value) -> void
+static Microsoft.Maui.Platform.Web.WebPage.SetModalMinWidth(Microsoft.Maui.Controls.BindableObject! obj, double value) -> void
+static Microsoft.Maui.Platform.Web.WebPage.SetModalPresentationStyle(Microsoft.Maui.Controls.BindableObject! obj, Microsoft.Maui.Platform.Web.WebModalPresentationStyle value) -> void
+static Microsoft.Maui.Platform.Web.WebPage.SetModalSizesToContent(Microsoft.Maui.Controls.BindableObject! obj, bool value) -> void
+static Microsoft.Maui.Platform.Web.WebPage.SetModalWidth(Microsoft.Maui.Controls.BindableObject! obj, double value) -> void
+static Microsoft.Maui.Platform.Web.WebSplashScreen.AutoHide.get -> bool
+static Microsoft.Maui.Platform.Web.WebSplashScreen.AutoHide.set -> void
+static Microsoft.Maui.Platform.Web.WebSplashScreen.Hide() -> void
+static Microsoft.Maui.Platform.Web.WebSplashScreen.IsHidden.get -> bool
+static Microsoft.Maui.Platform.Web.WebSplashScreen.KeepVisibleUntil(System.Threading.Tasks.Task! task) -> void
+static Microsoft.Maui.Platform.Web.WebTheme.SetUserTheme(Microsoft.Maui.ApplicationModel.AppTheme theme) -> void
+static Microsoft.Maui.Platform.Web.WebTheme.SystemTheme.get -> Microsoft.Maui.ApplicationModel.AppTheme
+static readonly Microsoft.Maui.Platform.Web.WebPage.ModalDismissOnBackdropProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Platform.Web.WebPage.ModalHeightProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Platform.Web.WebPage.ModalMinHeightProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Platform.Web.WebPage.ModalMinWidthProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Platform.Web.WebPage.ModalPresentationStyleProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Platform.Web.WebPage.ModalSizesToContentProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Platform.Web.WebPage.ModalWidthProperty -> Microsoft.Maui.Controls.BindableProperty!
+virtual Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.FixedItemExtent(double viewportMain) -> double?
+virtual Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.ItemCopies.get -> int
+virtual Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.ItemsLayout.get -> Microsoft.Maui.Controls.IItemsLayout?
+virtual Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.OnScrollSettled() -> void
+virtual Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.OnScrollToRequested(object? sender, Microsoft.Maui.Controls.ScrollToRequestEventArgs! e) -> void
+virtual Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.OverscanFactor.get -> double
+virtual Microsoft.Maui.Platform.Web.Handlers.CollectionViewHandler.PrepareItemElement(Microsoft.Maui.Platform.Web.WebElement! element) -> void
+virtual Microsoft.Maui.Platform.Web.Handlers.LabelHandler.CreateSpan(Microsoft.Maui.Controls.Span! span) -> Microsoft.Maui.Platform.Web.WebElement!
+virtual Microsoft.Maui.Platform.Web.Handlers.TextInputHandler<TVirtualView>.OnInput(string! value) -> void
+virtual Microsoft.Maui.Platform.Web.Handlers.WebElementHandler<TVirtualView, TPlatformView>.MeasureNative(double widthConstraint, double heightConstraint) -> Microsoft.Maui.Graphics.Size
+virtual Microsoft.Maui.Platform.Web.WebLifecycle.OnMauiApplicationCreated.Invoke(Microsoft.Maui.IApplication! application) -> void
+virtual Microsoft.Maui.Platform.Web.WebLifecycle.OnVisibilityChanged.Invoke(bool visible) -> void
+virtual Microsoft.Maui.Platform.Web.WebLifecycle.OnWindowCreated.Invoke(Microsoft.Maui.Platform.Web.WebWindow! window) -> void
+virtual Microsoft.Maui.Platform.Web.WebMauiApplication.HostElementSelector.get -> string?
+virtual Microsoft.Maui.Platform.Web.WebMauiApplication.OnStarted() -> void
+~override Microsoft.Maui.Platform.Web.WebKeyEvent.Equals(object obj) -> bool
+~override Microsoft.Maui.Platform.Web.WebKeyEvent.ToString() -> string

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Maui.Animations;
@@ -19,7 +20,8 @@ public static class AppHostBuilderExtensions
 	/// <param name="builder">The app builder.</param>
 	/// <param name="createApp">Creates the app (<c>_ =&gt; new App()</c>, or with services from the provider): MAUI's
 	/// parameterless <c>UseMauiApp&lt;App&gt;()</c> activates it by reflection, which no backend here uses.</param>
-	public static MauiAppBuilder UseMauiAppWeb<TApp>(this MauiAppBuilder builder, Func<IServiceProvider, TApp> createApp)
+	public static MauiAppBuilder UseMauiAppWeb<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TApp>(
+		this MauiAppBuilder builder, Func<IServiceProvider, TApp> createApp)
 		where TApp : class, IApplication
 	{
 		builder.UseMauiApp(createApp);

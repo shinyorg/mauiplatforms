@@ -8,7 +8,7 @@ namespace Microsoft.Maui.Essentials.Web.Devices;
 /// Screen metrics in physical pixels (CSS pixels × devicePixelRatio). KeepScreenOn uses the
 /// Screen Wake Lock API and is re-acquired when the tab becomes visible again.
 /// </summary>
-public class WebDeviceDisplay : IDeviceDisplay
+internal class WebDeviceDisplay : IDeviceDisplay
 {
 	EventHandler<DisplayInfoChangedEventArgs>? _changed;
 	bool _observing;

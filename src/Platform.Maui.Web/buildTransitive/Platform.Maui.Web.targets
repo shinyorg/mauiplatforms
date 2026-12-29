@@ -128,7 +128,7 @@
       <_MauiWebVectorImagesLine Include="internal static class MauiWebVectorImageRegistration" />
       <_MauiWebVectorImagesLine Include="{" />
       <_MauiWebVectorImagesLine Include="%09[global::System.Runtime.CompilerServices.ModuleInitializer]" />
-      <_MauiWebVectorImagesLine Include="%09internal static void Register() =&gt; global::Microsoft.Maui.Platform.Web.WebImageSource.RegisterVectorImages($(_MauiWebVectorImageList));" />
+      <_MauiWebVectorImagesLine Include="%09internal static void Register() =&gt; global::Microsoft.Maui.Platform.Web.WebImageSource.RegisterVectorImages($(_MauiWebVectorImageList))%3B" />
       <_MauiWebVectorImagesLine Include="}" />
     </ItemGroup>
     <WriteLinesToFile File="$(_MauiWebVectorImagesFile)" Lines="@(_MauiWebVectorImagesLine)" Overwrite="true" WriteOnlyWhenDifferent="true" Condition="'@(_MauiWebVectorImage)' != ''" />

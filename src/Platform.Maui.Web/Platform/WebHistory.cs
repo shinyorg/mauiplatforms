@@ -30,7 +30,7 @@ namespace Microsoft.Maui.Platform.Web;
 /// that pushes pages on its own, without a tap, may find Back skipping those entries.
 /// </para>
 /// </remarks>
-public static class WebHistory
+internal static class WebHistory
 {
 	/// <summary>
 	/// Whether browser Back and Forward drive MAUI navigation. On by default; set to false before the

@@ -9,7 +9,7 @@ namespace Microsoft.Maui.Essentials.Web.Storage;
 /// System.IO but are discarded when the page reloads. App package files (MauiAsset) are deployed
 /// next to index.html and fetched over HTTP.
 /// </summary>
-public class WebFileSystem : IFileSystem
+internal class WebFileSystem : IFileSystem
 {
 	static readonly HttpClient Http = new();
 
@@ -75,7 +75,7 @@ public static class WebFilePickerFileTypes
 /// Clicked handler) or the browser blocks the dialog. Picked files are copied into the in-memory
 /// file system because MAUI's FileResult can only open files by path.
 /// </summary>
-public class WebFilePicker : IFilePicker
+internal class WebFilePicker : IFilePicker
 {
 	public async Task<FileResult?> PickAsync(PickOptions? options = null)
 		=> (await PickFilesAsync(Accept(options), multiple: false, capture: null)).FirstOrDefault();

@@ -10,7 +10,7 @@ namespace Microsoft.Maui.Essentials.Web.AppModel;
 /// Version history kept in Preferences. Nothing is read or written until first use, so
 /// resolving the service (e.g. at MauiApp.Build) does not consume first-launch state.
 /// </summary>
-public class WebVersionTracking(IPreferences preferences, IAppInfo appInfo) : IVersionTracking
+internal class WebVersionTracking(IPreferences preferences, IAppInfo appInfo) : IVersionTracking
 {
 	const string SharedName = "Microsoft.Maui.Essentials.VersionTracking";
 	const string VersionsKey = "VersionTracking.Versions";
@@ -75,7 +75,7 @@ public class WebVersionTracking(IPreferences preferences, IAppInfo appInfo) : IV
 }
 
 /// <summary>Opens URLs in a new tab. There is no in-app browser, so every launch mode opens a tab.</summary>
-public class WebBrowser : IBrowser
+internal class WebBrowser : IBrowser
 {
 	public async Task<bool> OpenAsync(Uri uri, BrowserLaunchOptions options)
 	{
@@ -86,7 +86,7 @@ public class WebBrowser : IBrowser
 	}
 }
 
-public class WebLauncher : ILauncher
+internal class WebLauncher : ILauncher
 {
 	static readonly HashSet<string> TabSchemes = new(StringComparer.OrdinalIgnoreCase) { "http", "https", "ftp", "blob", "data" };
 	static readonly HashSet<string> HandlerSchemes = new(StringComparer.OrdinalIgnoreCase) { "mailto", "tel", "sms", "geo" };
@@ -120,7 +120,7 @@ public class WebLauncher : ILauncher
 }
 
 /// <summary>Maps open in OpenStreetMap, or Google Maps when directions are requested.</summary>
-public class WebMap(IBrowser browser) : IMap
+internal class WebMap(IBrowser browser) : IMap
 {
 	public Task OpenAsync(double latitude, double longitude, MapLaunchOptions options)
 		=> browser.OpenAsync(BuildUri(latitude, longitude, options), BrowserLaunchMode.External);
@@ -172,7 +172,7 @@ public class WebMap(IBrowser browser) : IMap
 }
 
 /// <summary>Browsers have no app shortcut menu.</summary>
-public class WebAppActions : IAppActions
+internal class WebAppActions : IAppActions
 {
 	public bool IsSupported => false;
 

@@ -9,7 +9,7 @@ namespace Microsoft.Maui.Essentials.Web.Storage;
 /// and values are stored with invariant formatting; DateTime round-trips through ToBinary like
 /// the native implementations so Kind is preserved.
 /// </summary>
-public class WebPreferences : IPreferences
+internal class WebPreferences : IPreferences
 {
 	const string DefaultSharedName = "default";
 
@@ -103,7 +103,7 @@ public class WebPreferences : IPreferences
 /// Browsers have no OS-backed secret store; anything in localStorage or IndexedDB is readable by
 /// any script on the origin. Rather than pretend, SecureStorage reports it is unsupported.
 /// </summary>
-public class WebSecureStorage : ISecureStorage
+internal class WebSecureStorage : ISecureStorage
 {
 	const string Message = "SecureStorage is not available in the browser: there is no OS-protected secret store. " +
 		"Keep secrets on a server, or use Preferences for non-sensitive data.";

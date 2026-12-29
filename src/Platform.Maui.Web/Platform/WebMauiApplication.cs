@@ -14,7 +14,7 @@ namespace Microsoft.Maui.Platform.Web;
 public abstract class WebMauiApplication : IPlatformApplication
 {
 	/// <summary>Where the backend's static web assets are served from.</summary>
-	public const string ContentPath = MauiWebAssets.ContentPath;
+	public static string ContentPath => MauiWebAssets.ContentPath;
 
 	readonly Dictionary<IWindow, WebWindow> _windows = new();
 	WebMauiContext _applicationContext = null!;

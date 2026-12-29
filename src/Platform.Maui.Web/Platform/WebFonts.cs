@@ -7,7 +7,7 @@ namespace Microsoft.Maui.Platform.Web;
 /// Registers MAUI fonts with the browser through the CSS Font Loading API. Fonts (MauiFont
 /// items, the app's and its libraries', deployed next to index.html by the build targets) load by URL. Every registered font is addressable by alias and by file name.
 /// </summary>
-public class WebFontRegistrar : IFontRegistrar
+internal class WebFontRegistrar : IFontRegistrar
 {
 	readonly Dictionary<string, string> _families = new(StringComparer.OrdinalIgnoreCase);
 
@@ -51,7 +51,7 @@ public class WebFontRegistrar : IFontRegistrar
 	}
 }
 
-public class WebFontManager(IFontRegistrar registrar) : IFontManager
+internal class WebFontManager(IFontRegistrar registrar) : IFontManager
 {
 	public const double DefaultSize = 14;
 

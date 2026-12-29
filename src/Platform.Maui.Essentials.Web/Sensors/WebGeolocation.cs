@@ -9,7 +9,7 @@ namespace Microsoft.Maui.Essentials.Web.Sensors;
 /// Geolocation API. Requires a secure context (https or localhost); the browser prompts for
 /// permission on first use and a denial surfaces as <see cref="PermissionException"/>.
 /// </summary>
-public class WebGeolocation : IGeolocation
+internal class WebGeolocation : IGeolocation
 {
 	// GeolocationPositionError codes.
 	const int PermissionDenied = 1;
@@ -114,7 +114,7 @@ public class WebGeolocation : IGeolocation
 }
 
 /// <summary>Browsers have no geocoder; use a web geocoding service instead.</summary>
-public class WebGeocoding : IGeocoding
+internal class WebGeocoding : IGeocoding
 {
 	public Task<IEnumerable<Placemark>> GetPlacemarksAsync(double latitude, double longitude)
 		=> throw new FeatureNotSupportedException("Geocoding is not available in the browser.");

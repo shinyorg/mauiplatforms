@@ -8,7 +8,7 @@ namespace Microsoft.Maui.Essentials.Web.Devices;
 /// Battery Status API (Chromium only). Until the async API answers, and where it is missing,
 /// the battery reads as full with an unknown state rather than guessing.
 /// </summary>
-public class WebBattery : IBattery
+internal class WebBattery : IBattery
 {
 	EventHandler<BatteryInfoChangedEventArgs>? _changed;
 	bool _started;
@@ -55,7 +55,7 @@ public class WebBattery : IBattery
 	}
 }
 
-public class WebVibration : IVibration
+internal class WebVibration : IVibration
 {
 	public bool IsSupported => BrowserJs.Has(BrowserJs.Global("navigator"), "vibrate");
 
@@ -76,7 +76,7 @@ public class WebVibration : IVibration
 	}
 }
 
-public class WebHapticFeedback : IHapticFeedback
+internal class WebHapticFeedback : IHapticFeedback
 {
 	public bool IsSupported => BrowserJs.Has(BrowserJs.Global("navigator"), "vibrate");
 
@@ -90,7 +90,7 @@ public class WebHapticFeedback : IHapticFeedback
 }
 
 /// <summary>Browsers cannot drive the camera torch outside a live MediaStream.</summary>
-public class WebFlashlight : IFlashlight
+internal class WebFlashlight : IFlashlight
 {
 	public Task<bool> IsSupportedAsync() => Task.FromResult(false);
 

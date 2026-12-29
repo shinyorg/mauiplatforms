@@ -6,7 +6,7 @@ namespace Microsoft.Maui.Platform.Web;
 /// <summary>
 /// Drives MAUI animations from requestAnimationFrame so they stay in step with paint.
 /// </summary>
-public class WebTicker : Ticker
+internal class WebTicker : Ticker
 {
 	bool _running;
 

@@ -149,6 +149,14 @@ color schemes.
 
 ## How it works
 
+- **Zero reflection, AOT and trim safe.** Like every backend in this repo ([AGENTS.md](../../AGENTS.md)), the web
+  packages use no reflection at all, and the build enforces it ([`eng/NoReflection.props`](../../eng/NoReflection.props):
+  banned reflection APIs and the trim/AOT warnings are errors). Handlers and services are registered with
+  factories, the app with one too (`UseMauiAppWeb(_ => new App())`), dialogs go through MAUI's keyed delegates, taps
+  and pointers through MAUI 11's public `Send*` methods, the app's identity through `runtimeconfig.json`, and an
+  assembly's SVG images are registered by a module initializer the build generates. `IsAotCompatible` is set.
+- **A locked public API.** `PublicAPI.Shipped.txt` / `PublicAPI.Unshipped.txt` in each package's project
+  ([`eng/PublicApi.props`](../../eng/PublicApi.props)): adding or removing public API without listing it fails the build.
 - **One DOM element per handler.** Every platform view is a `WebElement` wrapping a `JSObject`.
   All DOM access goes through one JS module (`wwwroot/maui-web.js`) bound with `[JSImport]`
   ([`Interop/Dom.cs`](../../src/Platform.Maui.Web/Interop/Dom.cs)).
@@ -180,8 +188,8 @@ color schemes.
 |---|---|
 | Essentials static `Default` facades need the internal `SetDefault` ([#34100](https://github.com/dotnet/maui/issues/34100), labs #573) | Fixed in .NET MAUI ([#35068](https://github.com/dotnet/maui/pull/35068)): services registered in DI are bridged to the facades at `Build()`. The backend only registers them, as maui-labs' GTK and AppKit backends do on net11; a registration that captured the platform-neutral implementation before `Build()` is pointed at the web one |
 | `AppInfo` is read by Controls even without Essentials | Core registers `WebAppInfo` in `UseMauiAppWeb`; .NET MAUI bridges it to `AppInfo.Current` |
-| `IAlertManagerSubscription` is internal and moved in MAUI 10.0.70 ([#34104](https://github.com/dotnet/maui/issues/34104), labs #575) | `DispatchProxy` registered in DI; both interface locations supported; survives trimming |
-| AlertManager only subscribes when the platform asks | `WindowHandler.MapContent` triggers the subscription |
+| `IAlertManagerSubscription` is internal and moved in MAUI 10.0.70 ([#34104](https://github.com/dotnet/maui/issues/34104), labs #575) | Not used: the dialogs are the keyed `Microsoft.Maui.Controls.DisplayAlert` / `DisplayActionSheet` / `DisplayPrompt` delegates MAUI's AlertManager looks up (its public backend convention, as on the drawn backends). Nothing internal, no reflection, nothing that can fail at startup; a unit test fails if MAUI changes the keys |
+| AlertManager subscribes when the window's page gets a handler | `WindowHandler.MapContent` converts the page after the window has its context, so the subscription finds the keyed dialogs (the context's service provider passes keyed lookups through) |
 | Controls registers concrete Shape types | Each shape type is registered, not the `Shape` base |
 | Don't fake security (labs #717) | `SecureStorage` throws `PlatformNotSupportedException`; unsupported features throw `FeatureNotSupportedException` |
 | Version tracking must not consume first-launch state at startup (labs #573) | Deferred until first use |
@@ -193,7 +201,7 @@ color schemes.
 | Controls registers stub handlers for many types, interfaces included | A unit test resolves every registered type after `UseMauiAppWeb` and fails if any still maps to a MAUI stub (it caught `IContentView`/`ContentPresenter`, plain `Page`, `HybridWebView` and menu items) |
 | FlyoutPage decides split mode and rejects `IsPresented` changes that disagree | The handler follows `ShouldShowSplitMode`; apps choose `Split`/`Popover` for responsiveness |
 | Async navigation failures vanish inside MAUI tasks | NavigationPage navigation errors are written to the console before rethrowing |
-| Gesture events are raised through internal `Send*` methods | Reflection with `DynamicDependency` for Tap/Pointer; public controller interfaces for Pan |
+| Gesture events are raised through `Send*` methods | MAUI 11's public `TapGestureRecognizer.SendTapped` and `PointerGestureRecognizer.SendPointer*`; public controller interfaces for Pan |
 
 ## What's supported
 
@@ -543,6 +551,18 @@ on the other platforms. A library's SVG images also answer to their `.png` name.
 path (the app's and a library's, or two libraries') stop the build with a static web assets conflict
 error. Rename one of them.
 
+## Migrating to 1.0
+
+- **`UseMauiAppWeb` takes the app's factory:** `UseMauiAppWeb(_ => new App())` (or `sp => new App(sp.GetRequiredService<...>())`).
+  The parameterless `UseMauiAppWeb<App>()` activated the app by reflection and is gone.
+- **Essentials implementation classes are internal** (`WebGeolocation`, `WebPreferences`...): use MAUI's interfaces
+  (`Geolocation.Default`, or `IGeolocation` from DI). Still public: `UseWebEssentials`, `WebClipboard`,
+  `WebDevicePlatform`, `WebFilePickerExtensions` and the WebAuthenticator types. Internal in the backend too:
+  the dispatcher, ticker, font manager and registrar, `WebCss`, `WebHistory`, `WebSemantics` and `WebNavigationBar`.
+- **`WebMauiApplication.ContentPath`** is a static property (it was a constant).
+- **Fonts a library embeds** (`ExportFont` with an `EmbeddedResource`) aren't read from the assembly (that took
+  reflection): list the font as a `MauiFont` in the library, which the build serves next to `index.html`.
+
 ## Migrating to 0.8.0
 
 The packages target `net11.0-browser` instead of `net11.0`, so a project on plain `net11.0` can no
@@ -685,6 +705,7 @@ FlyoutPage / Shell / modals, CollectionView, graphics, theming, narrow screens, 
 geolocation, offline and the clipboard faked by Playwright) and accessibility roles.
 
 ```
+Project (package id = project name)    Namespace
 src/Platform.Maui.Web/                 Microsoft.Maui.Platform.Web
   Handlers/              one handler (or family) per file; WebElementHandler is the base
   Platform/              application, window, dispatcher, ticker, fonts, dialogs, theme, canvas
@@ -692,13 +713,17 @@ src/Platform.Maui.Web/                 Microsoft.Maui.Platform.Web
   Interop/               [JSImport] bindings
   wwwroot/               maui-web.js / maui-web.css (static web assets)
   buildTransitive/       Platform.Maui.Web.targets: MAUI resources, app metadata, Platforms/Browser, MauiWebAssets
-src/Platform.Maui.Essentials.Web/      Microsoft.Maui.Essentials.Web
+src/Platform.Maui.Essentials.Web/      Microsoft.Maui.Essentials.Web (package Platform.Maui.Web.Essentials)
+src/Platform.Maui.Web.Maps/            Microsoft.Maui.Platform.Web.Maps
+src/Platform.Maui.Web.SkiaSharp/       Microsoft.Maui.Platform.Web.Skia
+templates/Platform.Maui.Web.Templates/ dotnet new mauiweb, maui-browser
 src/Platform.Maui.Web.Sdk/             MSBuild SDK for single projects (Sdk/Sdk.props, Sdk/Sdk.targets)
 samples/SampleWeb/      Shell gallery app
 samples/SampleSingle/   Mac Catalyst + browser single project
 samples/SampleLibrary/  multi-targeted library with web assets (TypeScript, CSS, initializer, image)
 tests/Platform.Maui.Web.Tests/         xUnit
 tests/browser/           CDP smoke test (no dependencies)
+tests/templates/         dotnet new + build of each template against a local feed (CI runs it)
 tests/playwright/        Playwright end-to-end suite
 ```
 

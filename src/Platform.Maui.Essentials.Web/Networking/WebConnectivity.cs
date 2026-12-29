@@ -7,7 +7,7 @@ namespace Microsoft.Maui.Essentials.Web.Networking;
 /// navigator.onLine plus the Network Information API where available. onLine only says a
 /// network is attached, not that the internet is reachable, so "online" maps to Internet.
 /// </summary>
-public class WebConnectivity : IConnectivity
+internal class WebConnectivity : IConnectivity
 {
 	EventHandler<ConnectivityChangedEventArgs>? _changed;
 	bool _observing;

@@ -305,7 +305,7 @@ public class WebWindow
 /// <summary>
 /// Coalesces measure invalidations into one layout pass per animation frame.
 /// </summary>
-public static class WebLayoutScheduler
+internal static class WebLayoutScheduler
 {
 	static readonly List<WebWindow> Windows = new();
 	static bool _pending;

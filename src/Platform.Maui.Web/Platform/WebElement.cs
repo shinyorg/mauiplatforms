@@ -269,7 +269,7 @@ public class WebElement
 }
 
 /// <summary>Decodes the flags passed to <see cref="WebElement.OnPointer"/>.</summary>
-public static class PointerFlags
+internal static class PointerFlags
 {
 	public static int Button(int flags) => flags & 0xF;
 
