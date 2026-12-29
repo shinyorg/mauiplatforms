@@ -11,14 +11,16 @@ the whole UI into it, so you get the same pixels on every platform from MAUI's o
 | `Platform.Maui.Impeller.iOS` | iOS (UIKit) host, Metal |
 | `Platform.Maui.Impeller.Android` | Android host, OpenGL ES |
 | `Platform.Maui.Impeller.Linux` | Linux host (GTK 4, Wayland and X11), OpenGL ES |
+| `Platform.Maui.Impeller.Windows` | Windows host (Win32), OpenGL ES on ANGLE (Direct3D 11) |
 | `Platform.Maui.Impeller.Web` | Browser (WebAssembly) host, WebGL2 |
-| `Platform.Maui.Impeller.*.Essentials` | MAUI Essentials for the macOS, Linux and web hosts |
+| `Platform.Maui.Impeller.*.Essentials` | MAUI Essentials for the macOS, Linux, Windows and web hosts |
 | `Platform.Maui.Impeller.Native.*` | Impeller itself for each platform (a dependency of the host packages) |
 
 On Linux the host needs GTK 4. WebView and HybridWebView also need WebKitGTK 6 (`libwebkitgtk-6.0-4`), and
 MediaElement, VideoText and CameraView need GStreamer 1.0 with the base and good plugins (`gstreamer1.0-libav` for
 H.264/AAC). Both are optional: they're loaded on first use, and without them a web view shows a placeholder and a
-player reports a failure.
+player reports a failure. On Windows, WebView and HybridWebView use the WebView2 runtime (part of Windows 11; the
+loader ships in the package), and media uses Media Foundation.
 
 ## Getting started
 
@@ -27,7 +29,7 @@ for your `App`:
 
 ```csharp
 var builder = MauiApp.CreateBuilder();
-builder.UseMauiAppImpellerMacOS(_ => new App());   // or UseMauiAppImpellerIos / ...Android / ...Web
+builder.UseMauiAppImpellerMacOS(_ => new App());   // or UseMauiAppImpellerIos / ...Android / ...Linux / ...Windows / ...Web
 return builder.Build();
 ```
 
