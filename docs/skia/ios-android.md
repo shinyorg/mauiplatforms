@@ -104,6 +104,51 @@ permission for Battery, iOS `LSApplicationQueriesSchemes` for `CanOpen`).
 | Other | `Choreographer` ticker, main-`Handler` dispatcher and timers, `ClipboardManager`, light/dark from the configuration, back (also Android 13+'s `OnBackInvokedCallback`, the only path with predictive back) to the scene (Escape: dialogs, popups) then `Window.BackButtonClicked` (navigation, closing the flyout), else the task goes to the background. |
 | Web views | Android `WebView`s over the canvas, placed and clipped like the Apple hosts' WKWebViews. HybridWebView serves the page from the app's Android assets at `https://0.0.0.1/` (MAUI's own Android origin) through `WebViewClient.ShouldInterceptRequest`, which puts .NET MAUI's `window.HybridWebView` bridge at the top of every HTML page's head and answers `_framework/hybridwebview.js`; the page's messages come back as `fetch` requests to `https://0.0.0.1/__mauihybrid?...` that the client takes itself (no `addJavascriptInterface`, whose `[Export]` binding the no-reflection rule rules out), and .NET calls into the page with `evaluateJavascript` (an awaited `InvokeJavaScriptAsync` reports back through the same channel). |
 
+## Release builds (iOS: trimmed, ReadyToRun, NativeAOT)
+
+Tried on 2026-12-29 with `SampleSkia.iOS` (the whole gallery, 163 pages) on .NET 11.0.100, iOS SDK 27.2.11039.
+.NET 11 builds iOS apps on CoreCLR only: `UseMonoRuntime=true` is refused (`NETSDK1242`), so Mono's full AOT is gone.
+An App Store build is either the default CoreCLR Release build (trimmed, composite ReadyToRun, with the interpreter
+for code that wasn't precompiled, so nothing is JIT compiled on the device) or NativeAOT (`PublishAot=true`).
+
+| Build | Result |
+|---|---|
+| Default Release (`TrimMode=partial`, ReadyToRun), `ios-arm64` | Builds with 0 warnings; 125 MB `.app`. Tour 163/163 on an iPhone 15 Pro (iOS 27.2.1) and the simulator, no backend errors. |
+| Full trimming (`TrimMode=full`, `SuppressTrimAnalysisWarnings=false`) | No trim or AOT warning from the backend's assemblies. The only errors are in `UXDivers.Popups` (the sample's dialogs, through `Shiny.Maui.Shell.UxDiversDialogs`): IL2026 for `OnIdiomExtension` in its XAML and IL2072 for an `Activator.CreateInstance`. The sample's `NoReflection.props` makes them errors; built past them, the tour passes 163/163 on the simulator. |
+| NativeAOT (`PublishAot=true`), `ios-arm64` publish | Builds; an 88 MB `.app` with no managed assemblies left (`.ipa` 125 MB). Tour 163/163 on the iPhone 15 Pro and the simulator, no backend errors. |
+
+ILC reports two methods that "will always throw", both expected:
+
+- `EssentialsInitializer.TrackAndSetAppInfoSecureStorage` in MAUI: the host uses MAUI's portable `Microsoft.Maui` with
+  MAUI's own iOS `Microsoft.Maui.Essentials`, and the portable Core calls an `AppInfoSecureStorage(string,
+  ISecureStorage)` constructor that the iOS Essentials build has with one more parameter. MAUI only takes that path when
+  an app puts its own `IAppInfo` in the container without an `ISecureStorage`. `IosEssentials` always registers
+  `ISecureStorage`, so the path never runs. The CoreCLR builds have the same mismatch; it's never reached there either.
+- `UXDivers.Popups.Maui.NativePopupManager.ShowPlatformNativeViewAsync`: it calls MAUI's UIKit `ToPlatform`, which
+  the portable Core doesn't have. That's the popups' native UIKit presenter; the drawn host doesn't use it.
+
+Recipe:
+
+```bash
+# Default CoreCLR Release, device
+dotnet build samples/SampleSkia/SampleSkia.iOS -c Release -r ios-arm64 -p:CodesignKey="Apple Development: ..." -p:CodesignProvision="..."
+xcrun devicectl device install app --device <udid> samples/SampleSkia/SampleSkia.iOS/bin/Release/net11.0-ios/ios-arm64/SampleSkia.iOS.app
+xcrun devicectl device process launch --device <udid> --console --environment-variables '{"SKIA_TOUR":"tour"}' org.shiny.skia.sample
+xcrun devicectl device copy from --device <udid> --domain-type appDataContainer --domain-identifier org.shiny.skia.sample \
+  --source Documents/tour/000-Home.png --destination /tmp/000-Home.png
+
+# Release on the simulator (same SKIA_TOUR hook through SIMCTL_CHILD_)
+dotnet build samples/SampleSkia/SampleSkia.iOS -c Release -r iossimulator-arm64
+SIMCTL_CHILD_SKIA_TOUR=tour xcrun simctl launch --console-pty <udid> org.shiny.skia.sample
+```
+
+NativeAOT: put `<PublishAot>true</PublishAot>` in the **app's** project. Passing `-p:PublishAot=true` on the command
+line reaches the backend's portable `net11.0` libraries as well, and the build fails (`NETSDK1203`). `dotnet publish`
+needs a device RID; to run NativeAOT on the simulator, build with `-p:_IsPublishing=true -r iossimulator-arm64`.
+Delete the RID's `obj` and `bin` folders when switching between trim modes or runtimes. Stale trimmed assemblies
+made crossgen2 fail (`TypeLoadException` for `IExternalScopeProvider`), and the app bundle keeps files left over
+from the earlier mode.
+
 ## Startup (Android, CoreCLR Release)
 
 A device benchmark (telepathy app: Skia ctor-to-first-frame 476–559 ms on Android against 119 ms on iOS, and "MauiApp
@@ -348,7 +393,8 @@ Open problems and next steps:
 3. **Multiple windows**: iPad scenes beyond the first and Android multi-window / `Application.OpenWindow` aren't wired
    up (each platform shows one MAUI window).
 4. **Accessibility**: UIAccessibility and AccessibilityNodeProvider bridges are in ([accessibility.md](accessibility.md), [accessibility-android.md](accessibility-android.md)); see those pages for what's left.
-5. **Rendering**: Vulkan or Graphite on Android, Graphite Metal on iOS; Release (trimmed / AOT) builds aren't tried yet.
+5. **Rendering**: Vulkan or Graphite on Android, Graphite Metal on iOS. iOS Release builds (trimmed, ReadyToRun and
+   NativeAOT) pass the tour on the simulator and a device: [Release builds (iOS)](#release-builds-ios-trimmed-readytorun-nativeaot).
 6. **Text**: emoji with a variation selector (U+FE0F, e.g. the gallery's 🖥️ headers) draw a missing-glyph box on
    Android; the iOS monospaced fallback isn't monospaced. Both are the core's font fallback.
 7. **Shared swap targets**: the three hosts' `SkiaPortablePackage` targets differ only in the platform name and the
