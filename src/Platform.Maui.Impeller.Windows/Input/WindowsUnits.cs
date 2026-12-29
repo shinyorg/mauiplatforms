@@ -48,4 +48,10 @@ public static class WindowsUnits
 		var distance = linesPerNotch < 0 ? notches * pageSize : notches * Math.Max(1, linesPerNotch) * WheelLine;
 		return horizontal ? new Vector2(distance, 0) : new Vector2(0, -distance);
 	}
+
+	/// <summary>
+	/// Settings › Accessibility › Text size as a text scale: the TextScaleFactor percentage (100–225) over 100, 1 when
+	/// it's unset or out of range.
+	/// </summary>
+	public static double TextScale(int? textScaleFactor) => textScaleFactor is >= 100 and <= 225 ? textScaleFactor.Value / 100.0 : 1;
 }
