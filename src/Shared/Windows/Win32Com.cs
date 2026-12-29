@@ -178,10 +178,10 @@ static unsafe partial class Win32Com
 		nint global = 0;
 		if (GetHGlobalFromStream(stream, &global) < 0 || global == 0)
 			return null;
-		// The stream's length is where its writer left it (IStream::Seek, slot 5, by 0 from STREAM_SEEK_CUR); the HGLOBAL
+		// The stream's length is where its writer left it (IStream::Seek by 0 from STREAM_SEEK_CUR); the HGLOBAL
 		// itself may be rounded up.
 		ulong position = 0;
-		var size = ((delegate* unmanaged[Stdcall]<nint, long, int, ulong*, int>)Slot(stream, 5))(stream, 0, 1, &position) >= 0 && position > 0
+		var size = ((delegate* unmanaged[Stdcall]<nint, long, int, ulong*, int>)Slot(stream, MediaFoundationAbi.Stream.Seek))(stream, 0, 1, &position) >= 0 && position > 0
 			? (int)Math.Min(position, (ulong)GlobalSize(global))
 			: (int)GlobalSize(global);
 		var data = GlobalLock(global);

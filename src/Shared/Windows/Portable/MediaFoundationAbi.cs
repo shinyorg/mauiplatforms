@@ -4,7 +4,8 @@ namespace Microsoft.Maui.Platform.Win32;
 /// <summary>
 /// The Media Foundation and Direct3D 11 COM ABI the hosts' players and cameras call through raw vtable slots,
 /// counted from the Windows SDK headers (mfmediaengine.h, mfobjects.h, mfidl.h, mfreadwrite.h, d3d11.h): 0-2 are
-/// IUnknown's, and each interface's methods follow its base's in declaration order.
+/// IUnknown's, and each interface's methods follow its base's in declaration order (a [call_as] Remote* method
+/// has no slot of its own). The Skia Windows tests count every value here again from the mingw-w64 IDL.
 /// </summary>
 static class MediaFoundationAbi
 {
@@ -111,7 +112,7 @@ static class MediaFoundationAbi
 		public const int ReadSample = 9;
 	}
 
-	/// <summary>IMFMediaSource (IMFMediaEventGenerator: 4 methods, then 3-4 more before Shutdown).</summary>
+	/// <summary>IMFMediaSource : IMFMediaEventGenerator (4 methods), then 5 before Shutdown.</summary>
 	public static class MediaSource
 	{
 		public const int Shutdown = 12;
@@ -199,6 +200,61 @@ static class MediaFoundationAbi
 	{
 		public const int SetMultithreadProtected = 5;
 	}
+
+	/// <summary>IStream : ISequentialStream (Read, Write).</summary>
+	public static class Stream
+	{
+		public const int Seek = 5;
+	}
+
+	/// <summary>The D3D11CreateDevice arguments and the frame textures' D3D11_TEXTURE2D_DESC and Map values.</summary>
+	public static class D3D11
+	{
+		/// <summary>D3D_DRIVER_TYPE_HARDWARE.</summary>
+		public const int DriverTypeHardware = 1;
+		/// <summary>D3D_DRIVER_TYPE_WARP.</summary>
+		public const int DriverTypeWarp = 5;
+		/// <summary>D3D11_CREATE_DEVICE_BGRA_SUPPORT.</summary>
+		public const uint CreateBgraSupport = 0x20;
+		/// <summary>D3D11_CREATE_DEVICE_VIDEO_SUPPORT.</summary>
+		public const uint CreateVideoSupport = 0x800;
+		/// <summary>D3D11_SDK_VERSION.</summary>
+		public const uint SdkVersion = 7;
+		/// <summary>D3D11_BIND_RENDER_TARGET.</summary>
+		public const uint BindRenderTarget = 0x20;
+		/// <summary>D3D11_USAGE_STAGING.</summary>
+		public const uint UsageStaging = 3;
+		/// <summary>D3D11_CPU_ACCESS_READ.</summary>
+		public const uint CpuAccessRead = 0x20000;
+		/// <summary>D3D11_MAP_READ.</summary>
+		public const int MapRead = 1;
+	}
+}
+
+/// <summary>D3D11_TEXTURE2D_DESC (DXGI_SAMPLE_DESC's Count and Quality inline).</summary>
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+struct D3D11Texture2DDesc
+{
+	public uint Width;
+	public uint Height;
+	public uint MipLevels;
+	public uint ArraySize;
+	public uint Format;
+	public uint SampleCount;
+	public uint SampleQuality;
+	public uint Usage;
+	public uint BindFlags;
+	public uint CpuAccessFlags;
+	public uint MiscFlags;
+}
+
+/// <summary>D3D11_MAPPED_SUBRESOURCE.</summary>
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+struct D3D11MappedSubresource
+{
+	public nint Data;
+	public uint RowPitch;
+	public uint DepthPitch;
 }
 
 /// <summary>What a player reports, in the neutral terms both backends map onto their media events.</summary>

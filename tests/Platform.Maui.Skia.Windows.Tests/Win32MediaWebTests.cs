@@ -124,43 +124,9 @@ public partial class WebView2AbiTests
 	}
 }
 
-/// <summary>The Media Foundation ABI's internal consistency and the players' and cameras' helpers.</summary>
+/// <summary>The players' and cameras' helpers (the ABI itself is checked against the headers in MediaFoundationAbiHeaderTests).</summary>
 public class MediaFoundationAbiTests
 {
-	[Fact]
-	public void DerivedInterfacesFollowIMFAttributes()
-	{
-		// IMFAttributes has 30 methods after IUnknown's 3: its derived interfaces start at slot 33.
-		Assert.Equal(33, MediaFoundationAbi.Attributes.Count);
-		Assert.Equal(33, MediaFoundationAbi.Activate.ActivateObject);
-		Assert.Equal(35, MediaFoundationAbi.Sample.GetSampleTime);
-		Assert.Equal(36, MediaFoundationAbi.Sample.SetSampleTime);
-		Assert.Equal(38, MediaFoundationAbi.Sample.SetSampleDuration);
-		Assert.Equal(41, MediaFoundationAbi.Sample.ConvertToContiguousBuffer);
-		Assert.Equal(42, MediaFoundationAbi.Sample.AddBuffer);
-	}
-
-	[Fact]
-	public void MediaEngineSlotsAreInHeaderOrder()
-	{
-		// mfmediaengine.h: GetError first after IUnknown, OnVideoStreamTick last (42 methods).
-		Assert.Equal(3, MediaFoundationAbi.Engine.GetError);
-		Assert.Equal(MediaFoundationAbi.Engine.GetCurrentTime + 1, MediaFoundationAbi.Engine.SetCurrentTime);
-		Assert.Equal(MediaFoundationAbi.Engine.Play + 1, MediaFoundationAbi.Engine.Pause);
-		Assert.Equal(MediaFoundationAbi.Engine.Shutdown + 1, MediaFoundationAbi.Engine.TransferVideoFrame);
-		Assert.Equal(44, MediaFoundationAbi.Engine.OnVideoStreamTick);
-	}
-
-	[Fact]
-	public void VideoSubtypesAreFourCcGuids()
-	{
-		// MFVideoFormat_*: the format code in the first 32 bits of the MFMediaType base GUID.
-		Assert.EndsWith("-0000-0010-8000-00aa00389b71", MediaFoundationAbi.MFVideoFormat_RGB32.ToString());
-		Assert.StartsWith("00000016", MediaFoundationAbi.MFVideoFormat_RGB32.ToString());
-		Assert.StartsWith("34363248", MediaFoundationAbi.MFVideoFormat_H264.ToString()); // 'H264' little-endian
-		Assert.StartsWith("73646976", MediaFoundationAbi.MFMediaType_Video.ToString()); // 'vids'
-	}
-
 	[Theory]
 	[InlineData(10u, nameof(WindowsMediaEventKind.Opened))]
 	[InlineData(13u, nameof(WindowsMediaEventKind.Playing))]
