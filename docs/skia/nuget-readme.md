@@ -9,8 +9,10 @@ so you get the same pixels on every platform from MAUI's own layout and your exi
 | `Platform.Maui.Skia.MacOS` | macOS (AppKit) host, Metal |
 | `Platform.Maui.Skia.iOS` | iOS (UIKit) host, Metal |
 | `Platform.Maui.Skia.Android` | Android host, OpenGL ES |
+| `Platform.Maui.Skia.Linux` | Linux host: GTK 4, OpenGL |
+| `Platform.Maui.Skia.Windows` | Windows host: Win32, Direct3D 12 |
 | `Platform.Maui.Skia.Web` | Browser (WebAssembly) host: WebGPU, falling back to WebGL2 and then the CPU |
-| `Platform.Maui.Skia.MacOS.Essentials`, `Platform.Maui.Web.Essentials` | MAUI Essentials for those hosts (`Platform.Maui.Web.Essentials` is shared by every web backend) |
+| `Platform.Maui.Skia.MacOS.Essentials`, `.Linux.Essentials`, `.Windows.Essentials`, `Platform.Maui.Web.Essentials` | MAUI Essentials for those hosts (iOS and Android use MAUI's own) (`Platform.Maui.Web.Essentials` is shared by every web backend) |
 | `Platform.Maui.Skia.Maps` | MAUI's Map control drawn by Skia (OpenStreetMap and Esri tiles) |
 | `Platform.Maui.Skia.SkiaSharp` | SkiaSharp's `SKCanvasView` drawing straight into the scene |
 
@@ -21,7 +23,7 @@ for your `App`:
 
 ```csharp
 var builder = MauiApp.CreateBuilder();
-builder.UseMauiAppSkiaMacOS(_ => new App());   // or UseMauiAppSkiaIos / UseMauiAppSkiaAndroid / UseMauiAppSkiaWeb
+builder.UseMauiAppSkiaMacOS(_ => new App());   // or UseMauiAppSkiaIos / UseMauiAppSkiaAndroid / UseMauiAppSkiaWeb / UseMauiAppSkiaLinux / UseMauiAppSkiaWindows
 return builder.Build();
 ```
 
