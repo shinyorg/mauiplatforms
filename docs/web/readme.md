@@ -560,8 +560,10 @@ error. Rename one of them.
   `WebDevicePlatform`, `WebFilePickerExtensions` and the WebAuthenticator types. Internal in the backend too:
   the dispatcher, ticker, font manager and registrar, `WebCss`, `WebHistory`, `WebSemantics` and `WebNavigationBar`.
 - **`WebMauiApplication.ContentPath`** is a static property (it was a constant).
-- **Fonts a library embeds** (`ExportFont` with an `EmbeddedResource`) aren't read from the assembly (that took
-  reflection): list the font as a `MauiFont` in the library, which the build serves next to `index.html`.
+- **Fonts a library embeds** (`ExportFont`, `AddEmbeddedResourceFont`) aren't read from the assembly (that took
+  reflection). The library hands the backend its stream, `WebFonts.AddEmbeddedFont("MyFont.ttf", () => MyLib.OpenFont())`
+  in its builder extension (Platform.Maui.Themes.Web does), or ships the font as a `MauiFont`, which the build serves
+  next to `index.html`.
 
 ## Migrating to 0.8.0
 

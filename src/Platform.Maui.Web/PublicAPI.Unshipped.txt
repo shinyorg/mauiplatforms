@@ -242,6 +242,7 @@ Microsoft.Maui.Platform.Web.WebElement.SetText(string? text) -> void
 Microsoft.Maui.Platform.Web.WebElement.ToggleClass(string! name, bool on) -> void
 Microsoft.Maui.Platform.Web.WebElement.WebElement(System.Runtime.InteropServices.JavaScript.JSObject! element) -> void
 Microsoft.Maui.Platform.Web.WebElement.WebElement(string! tag, string? className = null) -> void
+Microsoft.Maui.Platform.Web.WebFonts
 Microsoft.Maui.Platform.Web.WebHotReload
 Microsoft.Maui.Platform.Web.WebImageSource
 Microsoft.Maui.Platform.Web.WebKeyEvent
@@ -674,6 +675,7 @@ static Microsoft.Maui.Platform.Web.WebAssets.IsModuleLoaded(string! moduleName) 
 static Microsoft.Maui.Platform.Web.WebAssets.Resolve(string! path) -> string!
 static Microsoft.Maui.Platform.Web.WebElement.CreateSvg(string! tag) -> Microsoft.Maui.Platform.Web.WebElement!
 static Microsoft.Maui.Platform.Web.WebElement.TextInputHasFocus.get -> bool
+static Microsoft.Maui.Platform.Web.WebFonts.AddEmbeddedFont(string! filename, System.Func<System.IO.Stream?>! open) -> void
 static Microsoft.Maui.Platform.Web.WebHotReload.Applied -> System.Action<System.Type![]?>?
 static Microsoft.Maui.Platform.Web.WebHotReload.RestartOnUpdate.get -> bool
 static Microsoft.Maui.Platform.Web.WebHotReload.RestartOnUpdate.set -> void
