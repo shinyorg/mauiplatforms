@@ -82,7 +82,7 @@ public static class ImpellerAppHostBuilderExtensions
 		handlers.AddHandler<Microsoft.Maui.Controls.Shapes.Polyline>(static _ => new ShapeViewHandler());
 		handlers.AddHandler<NavigationPage>(static _ => new NavigationPageHandler());
 
-		// Not drawn yet: a placeholder instead of Controls' throwing stubs. Each is a later milestone.
+		// Controls whose portable (net11.0) MAUI handlers are throwing stubs: drawn by the backend.
 		handlers.AddHandler<ImageButton>(static _ => new ImageButtonHandler());
 		handlers.AddHandler<RadioButton>(static _ => new RadioButtonHandler());
 		handlers.AddHandler<Stepper>(static _ => new StepperHandler());
@@ -101,6 +101,7 @@ public static class ImpellerAppHostBuilderExtensions
 		handlers.AddHandler<FlyoutPage>(static _ => new FlyoutPageHandler());
 		handlers.AddHandler<Shell>(static _ => new ShellHandler());
 #pragma warning disable CS0618 // ListView and TableView are obsolete
+		// Not drawn: a placeholder that names the control (both are obsolete in MAUI; use CollectionView).
 		handlers.AddHandler<ListView>(static _ => new UnsupportedViewHandler());
 		handlers.AddHandler<TableView>(static _ => new UnsupportedViewHandler());
 #pragma warning restore CS0618

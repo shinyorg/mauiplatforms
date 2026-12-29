@@ -116,9 +116,12 @@ Environment variables on the macOS executable:
   (transparent page), `translucent` (50% black page), `dialog`, `full` or `stacked` (SKIA_MODAL and MG_MODAL on the
   other drawn samples, `?maui-gallery-modal=` on the web heads).
 - `IMPELLER_WINDOW_SHOT=/tmp/w.png`: capture the window after 4 seconds (add `IMPELLER_QUIT=1` to quit afterwards).
-- `IMPELLER_TOUR=/tmp/tour`: open every page, capture each window to a PNG and log backend errors after `[tour] <page>`.
+- `IMPELLER_SNAPSHOT=/tmp/s.png`: write the first window to a PNG, rendered off screen (`ImpellerRoot.Snapshot()`).
+- `IMPELLER_TOUR=/tmp/tour`: open every page, write each one to a PNG with `Snapshot()` and log backend errors after
+  `[tour] <page>`.
 
-Captures are of the window, not offscreen snapshots: the interop API can't read pixels back yet.
+`Snapshot()` renders the scene into an offscreen surface and reads its pixels back (`ReadPixels`, from our patch to the
+interop API); `IMPELLER_WINDOW_SHOT` captures the window itself, as the system draws it.
 
 ## How drawing works
 
@@ -155,8 +158,10 @@ Where Impeller lacks a Skia feature, the canvas builds it from parts:
 ## Accessibility
 
 The accessibility core and the host bridges are the Skia backend's, ported one to one (`Skia` reads as `Impeller`
-throughout [../skia/accessibility.md](../skia/accessibility.md)): VoiceOver on macOS and iOS, TalkBack on Android, and
-an ARIA mirror (`#maui-impeller-semantics`) on the web. The audit against Skia, what was added and what is left are in
+throughout [../skia/accessibility.md](../skia/accessibility.md)): VoiceOver on macOS and iOS, TalkBack on Android,
+AT-SPI (Orca) on Linux, UI Automation (Narrator, NVDA) on Windows, and an ARIA mirror (`#maui-impeller-semantics`) on
+the web; every host also feeds the system's accessibility settings (reduce motion, contrast, text size) to
+`ImpellerAccessibilitySettings`. The audit against Skia, what was added and what is left are in
 [plans/accessibility.md](plans/accessibility.md).
 
 - `IMPELLER_START_PAGE=conformance` opens the conformance page (`samples/SampleGallery/Pages/AccessibilityConformancePage.cs`,
@@ -318,9 +323,13 @@ Other third-party libraries: see the plan in [../plans/third-party-libraries.md]
 
 ## Next
 
-1. **Linux and Windows verification:** input, IME and desktop behaviour on real Wayland desktops and Windows machines
-   (see the two plans). Their natives come from shinyorg/impeller-natives' CI, added to the pinned release.
+1. **Linux and Windows verification:** Linux pointer, typing, clipboard, wheel, the AT-SPI tree and the system
+   accessibility settings are checked on X11 and headless Wayland (`tests/impeller-linux-input`); left are IME
+   (IBus/Fcitx over text-input-v3), touch and touchpad gestures, Orca by ear and real desktops (GNOME, KDE). Windows
+   input, IME, the UI Automation bridge (Narrator, NVDA, Inspect) and DPI changes need a Windows machine (see the two
+   plans).
 2. **Media on Android:** the OES copy is written; the Shiny Controls tab's MediaElement, VideoText and CameraView pages
    play video there now, untested on a device so far.
 3. **Third-party libraries without their handlers:** parked; see [../plans/third-party-libraries.md](../plans/third-party-libraries.md).
-4. **Tests:** `tests/Platform.Maui.Impeller.Tests` has the accessibility tests; the rest of `tests/Platform.Maui.Skia.Tests` that needs no GPU (layout, text, paths) is still to copy.
+4. **Tests:** `tests/Platform.Maui.Impeller.Tests` (accessibility, controls, layout, text, shell; run in CI) has
+   Skia's GPU-free tests; Skia's pixel tests draw with SkiaSharp and would need an Impeller rasterizer without a GPU.

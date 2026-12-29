@@ -128,6 +128,7 @@
     <Project Path="src/Platform.Maui.Skia/Platform.Maui.Skia.csproj" />
     <Project Path="tests/Platform.Maui.Skia.Tests/Platform.Maui.Skia.Tests.csproj" />
     <Project Path="tests/Platform.Maui.Skia.Windows.Tests/Platform.Maui.Skia.Windows.Tests.csproj" />
+    <Project Path="tests/Platform.Maui.Impeller.Windows.Tests/Platform.Maui.Impeller.Windows.Tests.csproj" />
   </Folder>
   <Folder Name="/Skia/Samples/">
     <Project Path="samples/SampleSkia/SampleSkia.Android/SampleSkia.Android.csproj" />

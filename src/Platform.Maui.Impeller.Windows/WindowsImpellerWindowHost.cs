@@ -28,6 +28,8 @@ public sealed unsafe class WindowsImpellerWindowHost : IImpellerWindowHost, IImp
 	nint _hwnd;
 	ImpellerRoot? _root;
 	WindowsImpellerRenderer? _renderer;
+	Accessibility.WindowsAccessibility? _accessibility;
+	bool _accessibilityOff;
 	int _rendererFailures;
 	double _scale = 1;
 	int _pixelWidth;
@@ -354,6 +356,8 @@ public sealed unsafe class WindowsImpellerWindowHost : IImpellerWindowHost, IImp
 			case WinApi.WM_DESTROY:
 				OnDestroy();
 				return 0;
+			case WinApi.WM_GETOBJECT when Accessibility() is { } accessibility && accessibility.TryGetObject(wParam, lParam, out var provider):
+				return provider;
 
 			case WinApi.WM_POINTERDOWN or WinApi.WM_POINTERUP or WinApi.WM_POINTERUPDATE or WinApi.WM_POINTERLEAVE or WinApi.WM_POINTERCAPTURECHANGED:
 				if (OnPointer(msg, wParam))
@@ -478,10 +482,23 @@ public sealed unsafe class WindowsImpellerWindowHost : IImpellerWindowHost, IImp
 		ImpellerTheme.Changed -= OnThemeChanged;
 		s_windows.Remove(_hwnd);
 		_menu.Detach();
+		_accessibility?.Dispose();
+		_accessibility = null;
 		_renderer?.Dispose();
 		_renderer = null;
 		if (_root is { } root)
 			_application.OnWindowClosed(root);
+	}
+
+	/// <summary>The UI Automation bridge, made when a client first asks the window for its provider (WM_GETOBJECT).</summary>
+	Accessibility.WindowsAccessibility? Accessibility()
+	{
+		if (_accessibility is null && !_accessibilityOff && !_destroyed && _root is { } root)
+		{
+			_accessibility = Platform.Impeller.Windows.Accessibility.WindowsAccessibility.TryCreate(_hwnd, root, () => _scale);
+			_accessibilityOff = _accessibility is null;
+		}
+		return _accessibility;
 	}
 
 	// ── Pointer input: mouse, touch and pen as WM_POINTER (EnableMouseInPointer) ──

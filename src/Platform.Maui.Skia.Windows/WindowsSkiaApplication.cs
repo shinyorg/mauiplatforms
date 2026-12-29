@@ -41,9 +41,7 @@ public abstract class WindowsSkiaApplication : SkiaMauiApplication
 		SkiaImages.SyncAssetLoader = OpenAppFile;
 		SkiaFonts.AssetLoader = name => Task.FromResult(OpenAppFile(name));
 		WindowsPlatform.SettingChanged += OnSettingChanged;
-		// TODO(accessibility, Windows wave): feed SkiaAccessibilitySettings.Update(...) from SystemParametersInfo
-		// (SPI_GETCLIENTAREAANIMATION for reduce motion, SPI_GETHIGHCONTRAST) and HKCU\Software\Microsoft\Accessibility
-		// TextScaleFactor, and again on WM_SETTINGCHANGE (OnSettingChanged).
+		WindowsAccessibilitySettings.Read();
 		StartMaui();
 	}
 
@@ -76,6 +74,9 @@ public abstract class WindowsSkiaApplication : SkiaMauiApplication
 		// "ImmersiveColorSet": the light/dark app mode changed.
 		if (area == "ImmersiveColorSet")
 			SetSystemTheme(WindowsTheme.Current);
+		// Animation effects, contrast themes, transparency, text size and screen readers all broadcast WM_SETTINGCHANGE
+		// (with an SPI or no area); reading them again is cheap and Update only raises Changed when one moved.
+		WindowsAccessibilitySettings.Read();
 	}
 }
 

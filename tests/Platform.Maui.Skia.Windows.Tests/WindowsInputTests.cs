@@ -145,6 +145,15 @@ public class WindowsUnitsTests
 	public void DpiToScale(uint dpi, double expected) => Assert.Equal(expected, WindowsUnits.Scale(dpi));
 
 	[Theory]
+	[InlineData(null, 1.0)]
+	[InlineData(100, 1.0)]
+	[InlineData(150, 1.5)]
+	[InlineData(225, 2.25)]
+	[InlineData(0, 1.0)]
+	[InlineData(400, 1.0)]
+	public void TextScaleFactorToScale(int? factor, double expected) => Assert.Equal(expected, WindowsUnits.TextScale(factor));
+
+	[Theory]
 	[InlineData(100, 1.5, 150)]
 	[InlineData(1024, 1.25, 1280)]
 	[InlineData(0.5, 1.0, 1)]

@@ -307,7 +307,13 @@ is platform-neutral (`Accessibility/Portable`) and unit-tested on any OS (`UiaMa
 COM calls that arrive on another thread are run on the UI thread (3 s timeout). `MAUI_SKIA_A11Y=0` turns the bridge
 off. **Not yet run on Windows**: check with Inspect (tree, patterns), Narrator (reading, lists "1 of 200", toggles,
 announcements) and FlaUI. Not done: Grid / GridItem / Table patterns, text attributes (fonts), the Text pattern on
-labels, high-contrast and text-scale settings (`SkiaAccessibilitySettings` hooks).
+labels.
+
+The system's accessibility settings reach `SkiaAccessibilitySettings` (`WindowsAccessibilitySettings.cs`, at start and on
+every WM_SETTINGCHANGE): Animation effects off is reduce motion (`SPI_GETCLIENTAREAANIMATION`), a contrast theme is
+increased contrast (`SPI_GETHIGHCONTRAST`), Transparency effects off is reduced transparency (the Personalize
+`EnableTransparency` value), Text size is the text scale (`HKCU\Software\Microsoft\Accessibility` `TextScaleFactor`,
+100-225 %), and `SPI_GETSCREENREADER` tells whether a screen reader runs.
 
 ## What's left
 

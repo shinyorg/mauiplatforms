@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Plain Win32 (net11.0-windows, no OS version, no Windows App SDK), cross-built on any OS. -->
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationId>org.shiny.impeller.smoke</ApplicationId>
+    <ApplicationTitle>Impeller Smoke</ApplicationTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/*.cs" />
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="Platform.Maui.Impeller.Windows" Version="$(ImpellerSmokeVersion)" />
+    <PackageReference Include="Platform.Maui.Impeller.Windows.Essentials" Version="$(ImpellerSmokeVersion)" />
+  </ItemGroup>
+</Project>

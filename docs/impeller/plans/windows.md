@@ -17,9 +17,9 @@ options: Impeller has no Direct3D backend, and Vulkan isn't there in VMs and on 
 | `src/Platform.Maui.Impeller.Native.Windows` | Packs `impeller.dll`, `libEGL.dll` and `libGLESv2.dll` for win-x64 and win-arm64 from `artifacts/impeller`. |
 | `samples/SampleImpeller/SampleImpeller.Windows` | Gallery head with `IMPELLER_TOUR`, `IMPELLER_SNAPSHOT`, `IMPELLER_PAGE`, `IMPELLER_QUIT_AFTER`. |
 | Web views and media | WebView2 (WebView, HybridWebView) and Media Foundation (MediaElement, VideoText, CameraView), the same Win32 code as the Skia Windows host (`src/Shared/Windows`, compiled into both): see [Web views and media](../../skia/windows.md#web-views-and-media). Frames reach Impeller as RGBA images (a CPU copy). `CreatePlatformView` takes an app's own HWND (boxed `nint`) and shows it over the canvas in a clipping child window. |
-| Accessibility | No UI Automation bridge yet: the Skia Windows host has one (`src/Platform.Maui.Skia.Windows/Accessibility`), and porting it is the next accessibility step here. The accessibility settings (reduce motion, high contrast, text scale) aren't read yet either (`WindowsImpellerApplication.cs`, `TODO(accessibility, Windows wave)`). |
-| Natives | `shinyorg/impeller-natives`: `build.py win-x64` / `win-arm64` builds `impeller.dll` and ANGLE's `libEGL.dll` / `libGLESv2.dll` from the same tree on Windows (Visual Studio 2022 C++ tools, Windows SDK 10.0.22621 with Debugging Tools); CI builds both, and both are in the pinned natives release (`eng/impeller/impeller.lock.json`). |
-| Release | In `impeller-release.slnf`: `Platform.Maui.Impeller.Windows`, `.Windows.Essentials` and `.Native.Windows` ship with every `impeller-v*` tag (the release job fetches the `win-x64` and `win-arm64` natives). |
+| Natives | `shinyorg/impeller-natives`: `build.py win-x64` / `win-arm64` builds `impeller.dll` and ANGLE's `libEGL.dll` / `libGLESv2.dll` from the same tree on Windows (Visual Studio 2022 C++ tools, Windows SDK 10.0.22621 with Debugging Tools); CI builds both, and both are in the pinned release (`eng/impeller/impeller.lock.json`). |
+| Accessibility | `Accessibility/Uia*.cs`: the Skia host's UI Automation bridge, ported (a fragment tree from `ImpellerSemanticsMonitor` behind WM_GETOBJECT; Invoke, Toggle, Value, RangeValue, Selection, ExpandCollapse, Scroll and Text patterns; focus, property, structure, text and live-region events; announcements as notification events), on source-generated COM. `WindowsAccessibilitySettings.cs`: animation effects, contrast themes, transparency effects, text size and a running screen reader, at start and on WM_SETTINGCHANGE. The mapping is unit-tested (`tests/Platform.Maui.Impeller.Windows.Tests`). |
+| Release | In `impeller-release.slnf`; the release job fetches the `win-x64` and `win-arm64` natives, and the package smoke test publishes a `win-x64` app from the packages and checks the natives land next to it. |
 
 Zero reflection as everywhere in the backend: `[LibraryImport]` P/Invoke, COM through vtable slots counted from the
 SDK headers (`Interop/Com.cs`), the window procedure as an `[UnmanagedCallersOnly]` function pointer, factory
@@ -42,18 +42,15 @@ clang), the gallery published from the Mac (`dotnet publish -r win-arm64 --self-
 
 Not verified (the VM ran headless, without input injection): mouse, touch, pen, wheel, keyboard, IME, clipboard, the
 HMENU menu bar, resizing, DPI changes between monitors, fullscreen, multiple windows, theme switching, WARP
-(`MAUI_IMPELLER_ANGLE=warp`), `win-x64` natives (CI builds them) and real hardware. The smoke test in
-`docs/skia/windows.md` lists what to try.
+(`MAUI_IMPELLER_ANGLE=warp`), the `win-x64` natives, the UI Automation bridge (Narrator, NVDA, Inspect, FlaUI) and the
+accessibility settings, and real hardware. The smoke test in `docs/skia/windows.md` lists what to try.
 
 ## Next
 
-1. Natives from CI (the `windows-2025` matrix entries), then run the smoke test of `docs/skia/windows.md` on real
-   hardware (x64 with a GPU, an ARM64 PC) as well as in a VM.
-2. UI Automation (`WM_GETOBJECT` → `IRawElementProviderSimple`) over `ImpellerAccessibility`, ported from the Skia
-   Windows host's bridge (source-generated COM providers over a platform-neutral mapping). Accessibility settings
-   (reduce motion, high contrast, text scale) from `SystemParametersInfo`.
-3. Run the web view and media checks (`docs/skia/windows.md`, "Smoke test: web views and media", step 10 is this
+1. Run the smoke test of `docs/skia/windows.md` on real hardware (x64 with a GPU, an ARM64 PC) as well as in a VM,
+   with Narrator / NVDA / Inspect against the UI Automation bridge.
+2. Run the web view and media checks (`docs/skia/windows.md`, "Smoke test: web views and media", step 10 is this
    head). Then zero-copy video: the media engine's D3D11 frames shared with ANGLE
    (`EGL_ANGLE_d3d_texture_client_buffer`) instead of the CPU readback.
-4. TSF instead of IMM32.
-5. Partial presents (`eglSwapBuffersWithDamageKHR` / `EGL_ANGLE_surface_d3d_texture_2d_share_handle`) once measured.
+3. TSF instead of IMM32.
+4. Partial presents (`eglSwapBuffersWithDamageKHR` / `EGL_ANGLE_surface_d3d_texture_2d_share_handle`) once measured.

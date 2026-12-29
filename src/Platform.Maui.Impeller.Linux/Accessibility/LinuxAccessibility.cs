@@ -204,6 +204,7 @@ sealed unsafe class LinuxAccessibleNode
 	readonly LinuxAccessibility _bridge;
 	readonly Dictionary<int, object?> _properties = new();
 	readonly Dictionary<int, object?> _states = new();
+	readonly Dictionary<int, object?> _relations = new();
 	readonly Dictionary<string, bool> _actions = new();
 	byte* _textUtf8;
 	ImpellerTextSelection? _selection;
@@ -348,6 +349,23 @@ sealed unsafe class LinuxAccessibleNode
 		if (node.Role == ImpellerSemanticRole.Stepper)
 			SetProperty(Gtk.AccessibleProperty.ReadOnly, true);
 		SetProperty(Gtk.AccessibleProperty.HasPopup, node.Capabilities.HasFlag(ImpellerSemanticCapabilities.ShowMenu) ? true : null);
+		// "Boolean or undefined" states are collected as ints, like Selected.
+		SetState(Gtk.AccessibleState.Expanded, node.Expanded is { } expanded ? (expanded ? 1 : 0) : null);
+		SetState(Gtk.AccessibleState.Busy, node.IsBusy ? true : null);
+		SetProperty(Gtk.AccessibleProperty.Required, node.IsRequired ? true : null);
+		SetProperty(Gtk.AccessibleProperty.Modal, node.IsModal ? true : null);
+
+		// Lists and grids: their size from the data (virtualized items included), each item's place in it. GTK's AT-SPI
+		// backend exports these as the posinset / setsize / rowcount ... object attributes Orca reads ("3 of 200").
+		var collection = node.Collection;
+		SetRelation(Gtk.AccessibleRelation.RowCount, collection is { } rows && node.Role is ImpellerSemanticRole.Grid ? rows.RowCount : null);
+		SetRelation(Gtk.AccessibleRelation.ColCount, collection is { } columns && node.Role is ImpellerSemanticRole.Grid ? columns.ColumnCount : null);
+		var item = node.CollectionItem;
+		var inGrid = item is { Row: >= 0 } && node.Role == ImpellerSemanticRole.Cell;
+		SetRelation(Gtk.AccessibleRelation.PosInSet, item is { } p && !inGrid ? p.PositionInSet : null);
+		SetRelation(Gtk.AccessibleRelation.SetSize, item is { } s && !inGrid ? s.SetSize : null);
+		SetRelation(Gtk.AccessibleRelation.RowIndex, inGrid ? item!.Value.Row + 1 : null);
+		SetRelation(Gtk.AccessibleRelation.ColIndex, inGrid && item!.Value.Column >= 0 ? item.Value.Column + 1 : null);
 
 		SetState(Gtk.AccessibleState.Disabled, !node.Enabled);
 		var toggles = node.Role is ImpellerSemanticRole.CheckBox or ImpellerSemanticRole.Switch or ImpellerSemanticRole.RadioButton;
@@ -415,6 +433,27 @@ sealed unsafe class LinuxAccessibleNode
 		GValue v = default;
 		Fill(&v, value);
 		AccessibleUpdatePropertyValue(Handle, 1, &key, &v);
+		ValueUnset(&v);
+	}
+
+	/// <summary>Integer relations (positions and counts); null resets one.</summary>
+	void SetRelation(Gtk.AccessibleRelation relation, int? value)
+	{
+		var key = (int)relation;
+		var had = _relations.TryGetValue(key, out var old);
+		if (had && Equals(old, value))
+			return;
+		if (!had && value is null)
+			return;
+		_relations[key] = value;
+		if (value is not { } number)
+		{
+			AccessibleResetRelation(Handle, key);
+			return;
+		}
+		GValue v = default;
+		Fill(&v, number);
+		AccessibleUpdateRelationValue(Handle, 1, &key, &v);
 		ValueUnset(&v);
 	}
 
@@ -558,10 +597,31 @@ static class LinuxA11yRoles
 		ImpellerSemanticRole.List => Gtk.AccessibleRole.List,
 		ImpellerSemanticRole.Tab => Gtk.AccessibleRole.Tab,
 		ImpellerSemanticRole.RadioButton => Gtk.AccessibleRole.Radio,
-		ImpellerSemanticRole.Group => Gtk.AccessibleRole.Group,
+		ImpellerSemanticRole.Group or ImpellerSemanticRole.ScrollView => Landmark(node.Landmark) ?? Gtk.AccessibleRole.Group,
 		ImpellerSemanticRole.Stepper => Gtk.AccessibleRole.SpinButton,
 		ImpellerSemanticRole.MenuBar => Gtk.AccessibleRole.MenuBar,
 		ImpellerSemanticRole.MenuItem => Gtk.AccessibleRole.MenuItem,
+		ImpellerSemanticRole.ListItem => Gtk.AccessibleRole.ListItem,
+		ImpellerSemanticRole.Grid => Gtk.AccessibleRole.Grid,
+		ImpellerSemanticRole.Cell => Gtk.AccessibleRole.GridCell,
+		ImpellerSemanticRole.Dialog => Gtk.AccessibleRole.Dialog,
+		ImpellerSemanticRole.Alert => Gtk.AccessibleRole.AlertDialog,
+		ImpellerSemanticRole.ComboBox => Gtk.AccessibleRole.ComboBox,
+		ImpellerSemanticRole.Menu => Gtk.AccessibleRole.Menu,
+		ImpellerSemanticRole.TabList => Gtk.AccessibleRole.TabList,
+		ImpellerSemanticRole.Toolbar => Gtk.AccessibleRole.Toolbar,
+		ImpellerSemanticRole.RadioGroup => Gtk.AccessibleRole.RadioGroup,
 		_ => Gtk.AccessibleRole.Generic,
+	};
+
+	/// <summary>A group that marks a landmark reads as it (GTK exports these as AT-SPI landmark roles).</summary>
+	static Gtk.AccessibleRole? Landmark(ImpellerLandmark landmark) => landmark switch
+	{
+		ImpellerLandmark.Navigation => Gtk.AccessibleRole.Navigation,
+		ImpellerLandmark.Main => Gtk.AccessibleRole.Main,
+		ImpellerLandmark.Search => Gtk.AccessibleRole.Search,
+		ImpellerLandmark.Banner => Gtk.AccessibleRole.Banner,
+		ImpellerLandmark.Region => Gtk.AccessibleRole.Region,
+		_ => null,
 	};
 }
