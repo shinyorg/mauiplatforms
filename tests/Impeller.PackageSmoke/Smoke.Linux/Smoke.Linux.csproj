@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Plain net11.0, published for linux-x64 (there is no Linux target framework). -->
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ApplicationId>org.shiny.impeller.smoke</ApplicationId>
+    <ApplicationTitle>Impeller Smoke</ApplicationTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/*.cs" />
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="Platform.Maui.Impeller.Linux" Version="$(ImpellerSmokeVersion)" />
+    <PackageReference Include="Platform.Maui.Impeller.Linux.Essentials" Version="$(ImpellerSmokeVersion)" />
+  </ItemGroup>
+</Project>
