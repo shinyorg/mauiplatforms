@@ -35,7 +35,7 @@ public class ApplicationHandler : ElementHandler<IApplication, SkiaMauiApplicati
 	}
 
 	public static void MapOpenWindow(ApplicationHandler handler, IApplication application, object? args)
-		=> handler.PlatformView.OpenWindow(args as OpenWindowRequest);
+		=> handler.PlatformView.RequestOpenWindow(args as OpenWindowRequest);
 
 	public static void MapCloseWindow(ApplicationHandler handler, IApplication application, object? args)
 	{

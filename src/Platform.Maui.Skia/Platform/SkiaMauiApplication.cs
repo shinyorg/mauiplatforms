@@ -40,8 +40,12 @@ public abstract class SkiaMauiApplication : IPlatformApplication
 	/// <summary>The theme the platform reports at startup.</summary>
 	protected virtual AppTheme InitialSystemTheme => AppTheme.Light;
 
-	/// <summary>Builds MAUI and opens the first window. Call on the UI thread once the platform is ready.</summary>
-	protected void StartMaui()
+	/// <summary>
+	/// Builds MAUI and opens the first window. Call on the UI thread once the platform is ready.
+	/// <paramref name="firstWindow"/> carries the state the platform restored for the first window, if any (an iPad
+	/// scene's restoration activity, an Android activity's intent).
+	/// </summary>
+	protected void StartMaui(Microsoft.Maui.Handlers.OpenWindowRequest? firstWindow = null)
 	{
 		IPlatformApplication.Current = this;
 		SkiaTheme.SystemTheme = InitialSystemTheme;
@@ -61,7 +65,7 @@ public abstract class SkiaMauiApplication : IPlatformApplication
 		appHandler.SetMauiContext(_applicationContext);
 		appHandler.SetVirtualView(_application);
 
-		OpenWindow(null);
+		OpenWindow(firstWindow);
 		OnStarted();
 	}
 
@@ -96,6 +100,16 @@ public abstract class SkiaMauiApplication : IPlatformApplication
 		OnWindowActivated(root);
 	}
 
+	/// <summary>
+	/// Application.OpenWindow. By default the window opens at once (a desktop window, a framed one on the web). A host
+	/// whose platform makes the windows itself (an iPad scene, an Android activity) asks the platform for one here and
+	/// calls <see cref="OpenWindow"/> when it arrives, with the request's state.
+	/// </summary>
+	public virtual void RequestOpenWindow(Microsoft.Maui.Handlers.OpenWindowRequest? request) => OpenWindow(request);
+
+	/// <summary>The host showing <paramref name="window"/>, while it's open.</summary>
+	protected ISkiaWindowHost? HostOf(IWindow window) => _windows.TryGetValue(window, out var entry) ? entry.Host : null;
+
 	/// <summary>Application.CloseWindow: closes the platform window, which then reports <see cref="OnWindowClosed"/>.</summary>
 	public void CloseWindow(IWindow window)
 	{
@@ -106,7 +120,11 @@ public abstract class SkiaMauiApplication : IPlatformApplication
 		}
 	}
 
-	public void ActivateWindow(IWindow window)
+	/// <summary>
+	/// Application.ActivateWindow: the window becomes the active one. A host that can bring its platform window to the
+	/// front (an iPad scene) overrides this and reports the activation when the platform does.
+	/// </summary>
+	public virtual void ActivateWindow(IWindow window)
 	{
 		if (_windows.TryGetValue(window, out var entry))
 			OnWindowActivated(entry.Root);
@@ -159,6 +177,20 @@ public abstract class SkiaMauiApplication : IPlatformApplication
 	{
 		foreach (var window in _windows.Keys)
 			window.Stopped();
+	}
+
+	/// <summary>One window went to the background (an iPad scene, an Android activity): MAUI's Stopped for it.</summary>
+	public void OnWindowStopped(SkiaRoot root)
+	{
+		if (root.VirtualWindow is { } window && _windows.ContainsKey(window))
+			window.Stopped();
+	}
+
+	/// <summary>One window came back to the foreground: MAUI's Resumed for it.</summary>
+	public void OnWindowResumed(SkiaRoot root)
+	{
+		if (root.VirtualWindow is { } window && _windows.ContainsKey(window))
+			window.Resumed();
 	}
 
 	/// <summary>The app came back to the foreground: MAUI's Resumed.</summary>

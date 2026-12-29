@@ -45,9 +45,10 @@ public sealed class IosSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews, ISkia
 		SkiaTheme.Changed += OnSkiaThemeChanged;
 		_window.MakeKeyAndVisible();
 		_controller.BecomeFirstResponder();
-		// Essentials (MAUI's own iOS build) presents its pickers and sheets from the current view controller.
-		Microsoft.Maui.ApplicationModel.WindowStateManager.Default.Init(() => _window.RootViewController);
 	}
+
+	/// <summary>The scene's session, while the scene is connected (Application.ActivateWindow asks UIKit for it).</summary>
+	internal UISceneSession? Session => _closed ? null : _window.WindowScene?.Session;
 
 	internal SkiaRoot? Root => _root;
 
@@ -216,9 +217,21 @@ public sealed class IosSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews, ISkia
 			_window.OverrideUserInterfaceStyle = style;
 	}
 
-	internal void OnSceneEnteredBackground() => _view.StopDrawing();
+	/// <summary>The scene went to the background: it stops drawing, and its window gets MAUI's Stopped.</summary>
+	internal void OnSceneEnteredBackground()
+	{
+		_view.StopDrawing();
+		if (_root is { } root)
+			_application.OnWindowStopped(root);
+	}
 
-	internal void OnSceneEnteringForeground() => _view.ResumeDrawing();
+	/// <summary>The scene comes back: it draws again, and its window gets MAUI's Resumed.</summary>
+	internal void OnSceneEnteringForeground()
+	{
+		_view.ResumeDrawing();
+		if (_root is { } root)
+			_application.OnWindowResumed(root);
+	}
 
 	internal void OnSceneActivated()
 	{

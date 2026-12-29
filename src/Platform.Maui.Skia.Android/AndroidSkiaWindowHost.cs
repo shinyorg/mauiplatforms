@@ -79,10 +79,17 @@ public sealed class AndroidSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews
 		_container.Post(UpdateSystemBarAppearance);
 	}
 
+	/// <summary>Names the window, so its activity can find it again when Android recreates the activity.</summary>
+	internal string WindowId { get; } = Guid.NewGuid().ToString("N");
+
+	/// <summary>Android destroyed the window's activity without finishing it: the next activity takes the window.</summary>
+	internal bool IsDetached { get; private set; }
+
 	/// <summary>Android recreated the activity: the window's views move into it.</summary>
 	internal void MoveTo(SkiaActivity activity)
 	{
 		_activity = activity;
+		IsDetached = false;
 		BuildViews(activity);
 		_root?.OnHostResized();
 	}
@@ -147,7 +154,13 @@ public sealed class AndroidSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews
 		}
 	}
 
-	public void SetTitle(string? title) => _activity.Title = title;
+	/// <summary>The activity's title, and its task's label in recents (each window is a task of its own).</summary>
+	public void SetTitle(string? title)
+	{
+		_activity.Title = title;
+		if (OperatingSystem.IsAndroidVersionAtLeast(33) && !string.IsNullOrEmpty(title))
+			_activity.SetTaskDescription(new global::Android.App.ActivityManager.TaskDescription.Builder().SetLabel(title).Build());
+	}
 
 	public void UpdateTextInput(SkiaTextInputState? state) => _view.SetTextInput(state);
 
@@ -300,11 +313,24 @@ public sealed class AndroidSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews
 			_application.OnWindowDeactivated(root);
 	}
 
+	internal void OnActivityStarted()
+	{
+		if (_root is { } root)
+			_application.OnWindowResumed(root);
+	}
+
+	internal void OnActivityStopped()
+	{
+		if (_root is { } root)
+			_application.OnWindowStopped(root);
+	}
+
 	internal void OnActivityDestroyed(SkiaActivity activity, bool finishing)
 	{
 		if (activity != _activity)
 			return;
 		_view.ReleaseGl();
+		IsDetached = !finishing;
 		if (finishing && _root is { } root)
 		{
 			SkiaTheme.Changed -= OnSkiaThemeChanged;

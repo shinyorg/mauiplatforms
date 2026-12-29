@@ -29,6 +29,12 @@ public abstract class SkiaActivity : Activity
 		| ConfigChanges.SmallestScreenSize | ConfigChanges.UiMode | ConfigChanges.Density | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden
 		| ConfigChanges.Navigation | ConfigChanges.Locale | ConfigChanges.LayoutDirection;
 
+	/// <summary>The intent extra (a Bundle of strings) carrying a window's state: Application.OpenWindow's request.</summary>
+	public const string WindowStateExtra = "org.shiny.maui.skia.window.state";
+
+	/// <summary>The saved-instance key naming the window an activity showed, so a recreated activity shows it again.</summary>
+	const string SavedWindowIdKey = "org.shiny.maui.skia.window.id";
+
 	static AndroidSkiaApplication? s_application;
 
 	/// <summary>The running app, once the first activity has started it.</summary>
@@ -53,15 +59,17 @@ public abstract class SkiaActivity : Activity
 			OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(0, new BackCallback(this));
 		try
 		{
+			// The window's state: what the activity saved (it's being restored), else Application.OpenWindow's request.
+			var request = WindowRequest(savedInstanceState?.GetBundle(WindowStateExtra)) ?? WindowRequest(Intent?.GetBundleExtra(WindowStateExtra));
 			if (s_application is null)
 			{
 				s_application = new AndroidSkiaApplication(this, CreateMauiApp);
-				s_application.Start(this);
+				s_application.Start(this, request);
 				OnMauiStarted();
 			}
 			else
 			{
-				s_application.AdoptActivity(this);
+				s_application.AttachActivity(this, savedInstanceState?.GetString(SavedWindowIdKey), savedInstanceState is null ? request : null);
 			}
 			if (Host is { } host && UsesSplashTheme())
 				SplashScreenHold.Start(this, host);
@@ -96,13 +104,50 @@ public abstract class SkiaActivity : Activity
 	protected override void OnStart()
 	{
 		base.OnStart();
-		s_application?.OnResumed();
+		Host?.OnActivityStarted();
 	}
 
 	protected override void OnStop()
 	{
-		s_application?.OnStopped();
+		Host?.OnActivityStopped();
 		base.OnStop();
+	}
+
+	/// <summary>
+	/// Keeps which window the activity shows (a recreated activity shows it again) and the state MAUI's
+	/// Window.Backgrounding fills, which comes back as the window's activation state if the process was ended meanwhile.
+	/// </summary>
+	protected override void OnSaveInstanceState(Bundle outState)
+	{
+		base.OnSaveInstanceState(outState);
+		if (Host is not { } host)
+			return;
+		outState.PutString(SavedWindowIdKey, host.WindowId);
+		if (host.Root?.VirtualWindow is { } window)
+		{
+			var state = new PersistedState();
+			window.Backgrounding(state);
+			outState.PutBundle(WindowStateExtra, ToBundle(state));
+		}
+	}
+
+	/// <summary>A window's state as a Bundle of strings (as MAUI's Android backend passes it).</summary>
+	internal static Bundle ToBundle(IPersistedState? state)
+	{
+		var bundle = new Bundle();
+		foreach (var entry in state ?? new PersistedState())
+			bundle.PutString(entry.Key, entry.Value);
+		return bundle;
+	}
+
+	static Microsoft.Maui.Handlers.OpenWindowRequest? WindowRequest(Bundle? bundle)
+	{
+		if (bundle?.KeySet() is not { } keys)
+			return null;
+		var state = new PersistedState();
+		foreach (var key in keys)
+			state[key] = bundle.GetString(key);
+		return new Microsoft.Maui.Handlers.OpenWindowRequest(state);
 	}
 
 	protected override void OnDestroy()
@@ -160,6 +205,7 @@ public sealed class AndroidSkiaApplication : SkiaMauiApplication
 {
 	readonly Func<MauiApp> _createMauiApp;
 	SkiaActivity _activity;
+	SkiaActivity? _pendingActivity;
 
 	internal AndroidSkiaApplication(SkiaActivity activity, Func<MauiApp> createMauiApp)
 	{
@@ -169,7 +215,7 @@ public sealed class AndroidSkiaApplication : SkiaMauiApplication
 
 	internal SkiaActivity Activity => _activity;
 
-	internal void Start(SkiaActivity activity)
+	internal void Start(SkiaActivity activity, Microsoft.Maui.Handlers.OpenWindowRequest? request)
 	{
 		Microsoft.Maui.ApplicationModel.Platform.Init(activity.Application!);
 		ConfigureFonts();
@@ -178,33 +224,72 @@ public sealed class AndroidSkiaApplication : SkiaMauiApplication
 		// Android's TextView balances word-wrapped paragraphs (BREAK_STRATEGY_HIGH_QUALITY).
 		Text.TextLayoutOptions.DefaultBreakStrategy = Text.TextBreakStrategy.HighQuality;
 		AndroidAccessibilitySettings.Start(activity);
-		StartMaui();
+		_pendingActivity = activity;
+		try
+		{
+			StartMaui(request);
+		}
+		finally
+		{
+			_pendingActivity = null;
+		}
 	}
 
-	/// <summary>Android recreated the activity (the app kept running): the window moves into the new one.</summary>
-	internal void AdoptActivity(SkiaActivity activity)
+	/// <summary>
+	/// Another activity started while the app runs. A recreated activity (<paramref name="savedWindowId"/>, or the one
+	/// whose activity Android destroyed) takes its window back; an activity started by Application.OpenWindow
+	/// (<paramref name="request"/>), or one started after the previous finished, opens a new window, as MAUI does.
+	/// </summary>
+	internal void AttachActivity(SkiaActivity activity, string? savedWindowId, Microsoft.Maui.Handlers.OpenWindowRequest? request)
 	{
 		_activity = activity;
 		SetSystemTheme(AndroidTheme.Current(activity.Resources?.Configuration));
-		// The previous activity finished (and closed the window with it): the app shows a new one, as MAUI does.
-		if (!Windows.Any())
+		var hosts = Windows.Select(w => (w.Handler?.PlatformView as SkiaRoot)?.Host).OfType<AndroidSkiaWindowHost>().ToList();
+		var host = hosts.FirstOrDefault(h => savedWindowId is not null && h.WindowId == savedWindowId)
+			?? (request is null ? hosts.FirstOrDefault(h => h.IsDetached) : null);
+		if (host is not null)
 		{
-			OpenWindow(null);
+			host.MoveTo(activity);
 			return;
 		}
-		foreach (var window in Windows)
+		_pendingActivity = activity;
+		try
 		{
-			if (window.Handler?.PlatformView is SkiaRoot { Host: AndroidSkiaWindowHost host })
-				host.MoveTo(activity);
+			OpenWindow(request);
 		}
+		finally
+		{
+			_pendingActivity = null;
+		}
+	}
+
+	/// <summary>
+	/// Application.OpenWindow: each window is an activity of its own, in a task of its own (a separate entry in recents,
+	/// beside the current window in split screen or desktop windowing), as on MAUI's Android backend. The window opens
+	/// when the activity starts (<see cref="AttachActivity"/>).
+	/// </summary>
+	public override void RequestOpenWindow(Microsoft.Maui.Handlers.OpenWindowRequest? request)
+	{
+		if (_pendingActivity is not null)
+		{
+			base.RequestOpenWindow(request);
+			return;
+		}
+		var intent = new Intent();
+		intent.SetComponent(_activity.ComponentName);
+		intent.AddFlags(ActivityFlags.NewTask | ActivityFlags.NewDocument | ActivityFlags.MultipleTask);
+		if (OperatingSystem.IsAndroidVersionAtLeast(24))
+			intent.AddFlags(ActivityFlags.LaunchAdjacent);
+		intent.PutExtra(SkiaActivity.WindowStateExtra, SkiaActivity.ToBundle(request?.State));
+		_activity.StartActivity(intent);
 	}
 
 	protected override MauiApp CreateMauiApp() => _createMauiApp();
 
 	protected override AppTheme InitialSystemTheme => AndroidTheme.Current(_activity.Resources?.Configuration);
 
-	/// <summary>Android has one window per activity: the first MAUI window takes the activity, others aren't supported yet.</summary>
-	protected override ISkiaWindowHost CreateWindowHost(IWindow window) => new AndroidSkiaWindowHost(this, _activity);
+	/// <summary>Android has one window per activity: the window takes the activity that is starting.</summary>
+	protected override ISkiaWindowHost CreateWindowHost(IWindow window) => new AndroidSkiaWindowHost(this, _pendingActivity ?? _activity);
 
 	/// <summary>Application.CloseWindow closed the last window: the activity goes too (unless it's what closed it).</summary>
 	protected override void OnLastWindowClosed()

@@ -14,6 +14,9 @@ namespace SampleGallery;
 /// <item>SKIA_OVERSCROLL=pixels: once the page is up, drags the page's largest vertical scroll view down by that much with
 /// a simulated touch and holds it for 4 s (time for <c>xcrun simctl io booted screenshot</c>), then releases and logs
 /// the spring back; then flings it into its top and logs the bounce. Lines start with "[overscroll]".</item>
+/// <item>SKIA_WINDOWS=/path/to/folder: Application.OpenWindow opens a second window, both windows are written to PNGs
+/// there, the first is activated again and the second closed (Application.CloseWindow), then the app quits. Lines start
+/// with "[windows]" and log each window's lifecycle events.</item>
 /// </list>
 /// A relative path is taken from the app's own data folder.
 /// </summary>
@@ -27,6 +30,11 @@ public static class SkiaVerification
 		if (Environment.GetEnvironmentVariable("SKIA_TOUR") is { Length: > 0 } tour)
 		{
 			Tour(app, Resolve(tour), dispatcher, quit);
+			return;
+		}
+		if (Environment.GetEnvironmentVariable("SKIA_WINDOWS") is { Length: > 0 } windows)
+		{
+			Windows(app, Resolve(windows), dispatcher, quit);
 			return;
 		}
 		if (Environment.GetEnvironmentVariable("SKIA_PAGE") is { Length: > 0 } page)
@@ -130,6 +138,69 @@ public static class SkiaVerification
 			Touch(0, top);
 			dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(16), Move);
 		}
+	}
+
+	/// <summary>The SKIA_WINDOWS check: Application.OpenWindow, ActivateWindow and CloseWindow on the platform's own windows.</summary>
+	static void Windows(SkiaMauiApplication app, string folder, IDispatcher dispatcher, Action quit)
+	{
+		Directory.CreateDirectory(folder);
+		void Log(string line) => Console.Error.WriteLine($"[windows] {line}");
+		void Watch(Microsoft.Maui.Controls.Window window)
+		{
+			window.Activated += (_, _) => Log($"{window.Title}: Activated");
+			window.Deactivated += (_, _) => Log($"{window.Title}: Deactivated");
+			window.Stopped += (_, _) => Log($"{window.Title}: Stopped");
+			window.Resumed += (_, _) => Log($"{window.Title}: Resumed");
+			window.Destroying += (_, _) => Log($"{window.Title}: Destroying");
+		}
+		var first = app.Application as Microsoft.Maui.Controls.Application;
+		if (first?.Windows.FirstOrDefault() is { } main)
+		{
+			main.Title = "Gallery";
+			Watch(main);
+		}
+		var second = new Microsoft.Maui.Controls.Window(new Microsoft.Maui.Controls.ContentPage
+		{
+			BackgroundColor = Microsoft.Maui.Graphics.Colors.Teal,
+			Content = new Microsoft.Maui.Controls.Label
+			{
+				Text = "Second window",
+				FontSize = 32,
+				TextColor = Microsoft.Maui.Graphics.Colors.White,
+				HorizontalOptions = Microsoft.Maui.Controls.LayoutOptions.Center,
+				VerticalOptions = Microsoft.Maui.Controls.LayoutOptions.Center,
+			},
+		}) { Title = "Second" };
+		Watch(second);
+		dispatcher.DispatchDelayed(TimeSpan.FromSeconds(2), () =>
+		{
+			Log("opening a second window");
+			first?.OpenWindow(second);
+		});
+		dispatcher.DispatchDelayed(TimeSpan.FromSeconds(6), () =>
+		{
+			Log($"open windows: {app.Windows.Count()}");
+			var index = 0;
+			foreach (var root in app.Windows.Select(w => w.Handler?.PlatformView).OfType<SkiaRoot>())
+			{
+				var file = Path.Combine(folder, $"window-{index++}.png");
+				Save(root, file);
+				Log($"'{(root.VirtualWindow as Microsoft.Maui.Controls.Window)?.Title}' {root.Width:0}x{root.Height:0} written to {file}");
+			}
+			if (first?.Windows.FirstOrDefault() is { } main)
+				first.ActivateWindow(main);
+		});
+		dispatcher.DispatchDelayed(TimeSpan.FromSeconds(9), () =>
+		{
+			Log("closing the second window");
+			first?.CloseWindow(second);
+		});
+		dispatcher.DispatchDelayed(TimeSpan.FromSeconds(12), () =>
+		{
+			Log($"open windows: {app.Windows.Count()}");
+			Log("done");
+			quit();
+		});
 	}
 
 	static IEnumerable<SkiaScrollView> ScrollViews(SkiaView view)
