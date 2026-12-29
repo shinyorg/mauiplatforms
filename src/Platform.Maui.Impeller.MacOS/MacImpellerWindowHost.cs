@@ -438,9 +438,31 @@ sealed class ImpellerMetalView : MTKView, IMTKViewDelegate, INSTextInputClient
 	static ImpellerPointerButtons PressedButton(NSEvent e, ImpellerPointerButtons button)
 		=> button == ImpellerPointerButtons.Primary && e.ModifierFlags.HasFlag(NSEventModifierMask.ControlKeyMask) ? ImpellerPointerButtons.Secondary : button;
 
-	public override void MouseDown(NSEvent theEvent) => _host.Root?.OnPointerPressed(1, Location(theEvent), PointerDevice(theEvent), PressedButton(theEvent, ImpellerPointerButtons.Primary), Modifiers(theEvent));
-	public override void RightMouseDown(NSEvent theEvent) => _host.Root?.OnPointerPressed(1, Location(theEvent), PointerDevice(theEvent), ImpellerPointerButtons.Secondary, Modifiers(theEvent));
-	public override void OtherMouseDown(NSEvent theEvent) => _host.Root?.OnPointerPressed(1, Location(theEvent), PointerDevice(theEvent), ImpellerPointerButtons.Middle, Modifiers(theEvent));
+	/// <summary>
+	/// A press on the canvas gives it the keyboard back: after a native view over it (a web view) had the keys, a
+	/// drawn field clicked into would otherwise never hear what's typed, the window still sending it to the native view.
+	/// </summary>
+	void TakeKeyboard()
+	{
+		if (Window is { } window && !ReferenceEquals(window.FirstResponder, this))
+			window.MakeFirstResponder(this);
+	}
+
+	public override void MouseDown(NSEvent theEvent)
+	{
+		TakeKeyboard();
+		_host.Root?.OnPointerPressed(1, Location(theEvent), PointerDevice(theEvent), PressedButton(theEvent, ImpellerPointerButtons.Primary), Modifiers(theEvent));
+	}
+	public override void RightMouseDown(NSEvent theEvent)
+	{
+		TakeKeyboard();
+		_host.Root?.OnPointerPressed(1, Location(theEvent), PointerDevice(theEvent), ImpellerPointerButtons.Secondary, Modifiers(theEvent));
+	}
+	public override void OtherMouseDown(NSEvent theEvent)
+	{
+		TakeKeyboard();
+		_host.Root?.OnPointerPressed(1, Location(theEvent), PointerDevice(theEvent), ImpellerPointerButtons.Middle, Modifiers(theEvent));
+	}
 	public override void MouseUp(NSEvent theEvent) => _host.Root?.OnPointerReleased(1, Location(theEvent), PointerDevice(theEvent), PressedButton(theEvent, ImpellerPointerButtons.Primary), Modifiers(theEvent));
 	public override void RightMouseUp(NSEvent theEvent) => _host.Root?.OnPointerReleased(1, Location(theEvent), PointerDevice(theEvent), ImpellerPointerButtons.Secondary, Modifiers(theEvent));
 	public override void OtherMouseUp(NSEvent theEvent) => _host.Root?.OnPointerReleased(1, Location(theEvent), PointerDevice(theEvent), ImpellerPointerButtons.Middle, Modifiers(theEvent));
