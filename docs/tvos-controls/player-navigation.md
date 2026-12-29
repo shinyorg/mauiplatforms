@@ -1,6 +1,6 @@
 # Player, multiview and navigation
 
-Part of `Shiny.Maui.Controls.TvOS`. Register everything with `UseShinyTvControls()` after `UseTvOSMauiApp()`.
+Part of `Shiny.Maui.Controls.TvOS`. Register everything with `UseShinyTvControls()` after `UseTvOSMauiApp(_ => new App())`.
 The demos are in the SampleTv gallery: `transport-bar`, `player-overlay`, `multiview`, `sidebar`, `sidebar-header`
 (a sidebar under a top bar of the page's own), `tab-strip` (`SAMPLETV_PAGE=<key>` opens one directly).
 

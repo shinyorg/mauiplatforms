@@ -189,7 +189,7 @@ public static class MauiProgram
     {
         var builder = MauiApp.CreateBuilder();
         builder
-            .UseMauiAppWeb<App>()       // instead of UseMauiApp<App>()
+            .UseMauiAppWeb(_ => new App())       // instead of UseMauiApp<App>()
             .UseWebEssentials()         // optional: AppInfo, Preferences, Geolocation, ...
             .ConfigureFonts(fonts => fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular")); // file in Resources/Fonts
         return builder.Build();
@@ -425,7 +425,7 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
-        builder.UseTvOSMauiApp<App>();   // instead of UseMauiApp<App>()
+        builder.UseTvOSMauiApp(_ => new App());   // instead of UseMauiApp<App>()
         // Optional: AppInfo, DeviceInfo, Preferences, Connectivity, ... (see Essentials below)
         builder.UseTvOSEssentials();
         return builder.Build();
@@ -1156,7 +1156,7 @@ provides `SKCanvasView` for the web. Reference it next to `Platform.Maui.Web` an
 
 ```csharp
 builder
-    .UseMauiAppWeb<App>()
+    .UseMauiAppWeb(_ => new App())
     .UseSkiaSharpWeb();   // Platform.Maui.Web.SkiaSharp (namespace Microsoft.Maui.Platform.Web.Hosting)
 ```
 
@@ -1198,7 +1198,7 @@ against `Map`, `Pin`, `Polygon`, `Polyline` and `Circle` runs unchanged. Referen
 
 ```csharp
 builder
-    .UseMauiAppWeb<App>()
+    .UseMauiAppWeb(_ => new App())
     .UseMauiMapsWeb();   // Platform.Maui.Web.Maps (namespace Microsoft.Maui.Platform.Web.Hosting)
 ```
 
@@ -1238,7 +1238,7 @@ repo provides their web backends as separate packages (`Shiny.Maui.Controls.Came
 
 ```csharp
 builder
-    .UseMauiAppWeb<App>()
+    .UseMauiAppWeb(_ => new App())
     .UseShinyControls()
     .UseShinyCameraWeb()          // Shiny.Maui.Controls.Camera.Web
     .UseShinyMediaElementWeb();   // Shiny.Maui.Controls.MediaElement.Web (MediaElement + VideoText)
