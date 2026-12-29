@@ -36,8 +36,17 @@ public abstract class IosSkiaApplication : SkiaMauiApplication
 
 	internal static IosSkiaApplication Instance => s_current ??= (s_factory ?? throw new InvalidOperationException("Start the app with IosSkiaApplication.Run<TApp>()."))();
 
-	/// <summary>A scene connected: the first starts MAUI (which opens its first window there), later ones open another window.</summary>
-	internal void OnSceneConnected(UIWindowScene scene)
+	/// <summary>
+	/// The NSUserActivity type that carries a window's state: Application.OpenWindow's request (the new scene's
+	/// connection options) and a scene's restoration activity.
+	/// </summary>
+	public const string WindowActivityType = "org.shiny.maui.skia.window";
+
+	/// <summary>
+	/// A scene connected: the first starts MAUI (which opens its first window there), later ones open another window.
+	/// <paramref name="request"/> is Application.OpenWindow's request, or the state the scene restores.
+	/// </summary>
+	internal void OnSceneConnected(UIWindowScene scene, Microsoft.Maui.Handlers.OpenWindowRequest? request)
 	{
 		_pendingScene = scene;
 		try
@@ -49,17 +58,105 @@ public abstract class IosSkiaApplication : SkiaMauiApplication
 				SkiaImages.SyncAssetLoader = OpenBundleResource;
 				SkiaFonts.AssetLoader = name => Task.FromResult(OpenBundleResource(name));
 				IosAccessibilitySettings.Start();
-				StartMaui();
+				// Essentials (MAUI's own iOS build) presents its pickers and sheets from the active window's view controller.
+				Microsoft.Maui.ApplicationModel.WindowStateManager.Default.Init(static () => Instance.CurrentViewController);
+				StartMaui(request);
 			}
 			else
 			{
-				OpenWindow(null);
+				OpenWindow(request);
 			}
 		}
 		finally
 		{
 			_pendingScene = null;
 		}
+	}
+
+	/// <summary>The active window's view controller (else the first window's), for Essentials' sheets and pickers.</summary>
+	internal UIViewController? CurrentViewController
+	{
+		get
+		{
+			var hosts = Windows.Select(w => (w.Handler?.PlatformView as SkiaRoot)?.Host).OfType<IosSkiaWindowHost>().ToList();
+			var active = ActiveWindow is { } window ? HostOf(window) as IosSkiaWindowHost : null;
+			return (active ?? hosts.FirstOrDefault())?.ViewController;
+		}
+	}
+
+	/// <summary>
+	/// Application.OpenWindow: each window is a scene of its own, so the new window opens when UIKit connects the scene
+	/// this asks for (on an iPad, or a Mac running the iPad app). As in MAUI's iOS backend, nothing opens where the app
+	/// can't have more than one scene: an iPhone, or an Info.plist without <c>UIApplicationSupportsMultipleScenes</c>.
+	/// </summary>
+	public override void RequestOpenWindow(Microsoft.Maui.Handlers.OpenWindowRequest? request)
+	{
+		if (!_started || _pendingScene is not null)
+		{
+			base.RequestOpenWindow(request);
+			return;
+		}
+		var application = UIApplication.SharedApplication;
+		if (!application.SupportsMultipleScenes)
+		{
+			Console.Error.WriteLine("[skia] Application.OpenWindow: this app can't show more than one scene (an iPhone, or UIApplicationSupportsMultipleScenes is off in Info.plist).");
+			return;
+		}
+		var activity = CreateWindowActivity(request?.State);
+		if (OperatingSystem.IsIOSVersionAtLeast(17))
+		{
+			var activation = UISceneSessionActivationRequest.Create();
+			activation.UserActivity = activity;
+			application.ActivateSceneSession(activation, static error => Console.Error.WriteLine($"[skia] Application.OpenWindow: {error.LocalizedDescription}"));
+			return;
+		}
+#pragma warning disable CA1422 // Deprecated from iOS 17, where ActivateSceneSession replaces it.
+		application.RequestSceneSessionActivation(null, activity, null, static error => Console.Error.WriteLine($"[skia] Application.OpenWindow: {error.LocalizedDescription}"));
+#pragma warning restore CA1422
+	}
+
+	/// <summary>Application.ActivateWindow: brings the window's scene to the front; the scene reports the activation.</summary>
+	public override void ActivateWindow(IWindow window)
+	{
+		if (HostOf(window) is not IosSkiaWindowHost { Session: { } session })
+		{
+			base.ActivateWindow(window);
+			return;
+		}
+		var application = UIApplication.SharedApplication;
+		if (OperatingSystem.IsIOSVersionAtLeast(17))
+		{
+			var activation = UISceneSessionActivationRequest.Create(session);
+			application.ActivateSceneSession(activation, static _ => { });
+			return;
+		}
+#pragma warning disable CA1422
+		application.RequestSceneSessionActivation(session, null, null, static _ => { });
+#pragma warning restore CA1422
+	}
+
+	/// <summary>An NSUserActivity carrying a window's state as its user info (strings to strings, as MAUI's iOS backend keeps it).</summary>
+	internal static NSUserActivity CreateWindowActivity(IPersistedState? state)
+	{
+		var activity = new NSUserActivity(WindowActivityType);
+		var info = new NSMutableDictionary();
+		foreach (var entry in state ?? new PersistedState())
+			info[new NSString(entry.Key)] = new NSString(entry.Value ?? string.Empty);
+		activity.AddUserInfoEntries(info);
+		return activity;
+	}
+
+	/// <summary>The window request a scene connects with: Application.OpenWindow's activity, else the state it restores.</summary>
+	internal static Microsoft.Maui.Handlers.OpenWindowRequest? WindowRequest(UISceneSession session, UISceneConnectionOptions options)
+	{
+		var activity = options.UserActivities?.ToArray().FirstOrDefault(a => a.ActivityType == WindowActivityType)
+			?? (session.StateRestorationActivity is { ActivityType: WindowActivityType } restored ? restored : null);
+		if (activity?.UserInfo is not { } info)
+			return null;
+		var state = new PersistedState();
+		foreach (var key in info.Keys.OfType<NSString>())
+			state[key.ToString()] = info[key]?.ToString();
+		return new Microsoft.Maui.Handlers.OpenWindowRequest(state);
 	}
 
 	protected override AppTheme InitialSystemTheme => IosTheme.Current(UIScreen.MainScreen.TraitCollection);
@@ -124,7 +221,7 @@ public sealed class SkiaSceneDelegate : UIResponder, IUIWindowSceneDelegate
 			return;
 		try
 		{
-			IosSkiaApplication.Instance.OnSceneConnected(windowScene);
+			IosSkiaApplication.Instance.OnSceneConnected(windowScene, IosSkiaApplication.WindowRequest(session, connectionOptions));
 		}
 		catch (Exception ex)
 		{
@@ -142,6 +239,20 @@ public sealed class SkiaSceneDelegate : UIResponder, IUIWindowSceneDelegate
 			Host?.OnThemeChanged();
 	}
 
+	/// <summary>
+	/// The state UIKit keeps for the scene, to restore it with: MAUI's Window.Backgrounding fills it (as on MAUI's iOS
+	/// backend), and it comes back as the window's activation state when the scene reconnects.
+	/// </summary>
+	[Export("stateRestorationActivityForScene:")]
+	public NSUserActivity? GetStateRestorationActivity(UIScene scene)
+	{
+		if (Host?.Root?.VirtualWindow is not { } window)
+			return null;
+		var state = new PersistedState();
+		window.Backgrounding(state);
+		return IosSkiaApplication.CreateWindowActivity(state);
+	}
+
 	[Export("sceneDidDisconnect:")]
 	public void DidDisconnect(UIScene scene) => Host?.OnSceneDisconnected();
 
@@ -152,18 +263,10 @@ public sealed class SkiaSceneDelegate : UIResponder, IUIWindowSceneDelegate
 	public void WillResignActive(UIScene scene) => Host?.OnSceneDeactivated();
 
 	[Export("sceneDidEnterBackground:")]
-	public void DidEnterBackground(UIScene scene)
-	{
-		Host?.OnSceneEnteredBackground();
-		IosSkiaApplication.Instance.OnStopped();
-	}
+	public void DidEnterBackground(UIScene scene) => Host?.OnSceneEnteredBackground();
 
 	[Export("sceneWillEnterForeground:")]
-	public void WillEnterForeground(UIScene scene)
-	{
-		Host?.OnSceneEnteringForeground();
-		IosSkiaApplication.Instance.OnResumed();
-	}
+	public void WillEnterForeground(UIScene scene) => Host?.OnSceneEnteringForeground();
 }
 
 internal static class IosTheme

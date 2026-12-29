@@ -34,11 +34,12 @@
 		<integer>2</integer>
 	</array>
 	<!-- No UILaunchScreen: the MauiSplashScreen (SampleSkia.iOS.csproj) is the launch screen. -->
-	<!-- The Skia iOS host connects each window from its scene delegate (UIKit requires the scene life cycle). -->
+	<!-- The Skia iOS host connects each window from its scene delegate (UIKit requires the scene life cycle). Multiple
+	     scenes: on an iPad, Application.OpenWindow opens another window (each MAUI window is a scene). -->
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
-		<false/>
+		<true/>
 		<key>UISceneConfigurations</key>
 		<dict>
 			<key>UIWindowSceneSessionRoleApplication</key>

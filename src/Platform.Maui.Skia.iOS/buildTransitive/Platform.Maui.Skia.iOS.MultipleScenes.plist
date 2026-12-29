@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Merged into the app's Info.plist (PartialAppManifest) when the app sets SkiaIosMultipleWindows=true: on an iPad,
+  Application.OpenWindow opens another window, each MAUI window a scene of its own. An app can instead set
+  UIApplicationSupportsMultipleScenes in its own Info.plist's UIApplicationSceneManifest.
+-->
+<plist version="1.0">
+<dict>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

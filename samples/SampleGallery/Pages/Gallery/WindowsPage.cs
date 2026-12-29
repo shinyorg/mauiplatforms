@@ -13,7 +13,8 @@ public class WindowsPage : SpecimenPage
 	public WindowsPage() : base("Multiple Windows",
 		"Application.OpenWindow opens another window. In the browser it floats inside the page: drag it by its title "
 		+ "bar, resize it from its corner, and close it. It follows Title, X, Y, Width and Height, reports moves and "
-		+ "resizes back, and raises Activated, Deactivated and Destroying as on a desktop.")
+		+ "resizes back, and raises Activated, Deactivated and Destroying as on a desktop. On an iPad each window is a scene "
+		+ "of its own, and on Android an activity in its own task (split screen, desktop windowing, recents).")
 	{
 		var open = new Button { Text = "Open a window" };
 		open.Clicked += (_, _) => Open();
