@@ -1,7 +1,7 @@
 # Plan: accessibility on the Impeller backend, at the Skia backend's level
 
-Status: **done for the core and the macOS, iOS, Android and web hosts** (2026-12-10, branch `impeller-a11y`); see
-"Progress" at the end. Linux is paused (see [linux-wayland.md](linux-wayland.md)) and was left alone.
+Status: **done for the core and every host**: macOS, iOS, Android and web (2026-12-10, branch `impeller-a11y`), Linux
+and Windows (2026-12-29, branch `impeller-win-linux`); see "Progress" at the end.
 
 The reference is the Skia backend: [../../skia/accessibility.md](../../skia/accessibility.md) (core, bridges, testing
 hooks), [../../skia/accessibility-plan.md](../../skia/accessibility-plan.md) ("Progress" lists what its phases 0 and 1
@@ -102,8 +102,9 @@ the harness around them:
   attributes for UIA / AT-SPI, IndicatorView semantics, and the open Skia waves 2.x (nested web mirror, Android
   collection info, macOS / iOS hierarchy instead of a flat list). Doing them in the shared core shape keeps the two
   backends in step; the golden is shared, so a change to it updates both.
-- **Linux** (paused): `Platform.Maui.Impeller.Linux/Accessibility` is the AT-SPI bridge ported with the host and
-  wasn't looked at.
+- **Nesting on the macOS, iOS, Android and web bridges.** Skia's "nesting and lists on every bridge" wave (lists,
+  grids, tab bars, dialogs as containers of their items) is in the Impeller core (`ImpellerAccessibility.Nest`) and the
+  Linux and Windows bridges; the other four Impeller bridges still expose the flat list they had.
 
 ## Progress
 
@@ -136,8 +137,26 @@ See the commit history of `impeller-a11y` and the "Verified" list below.
   Clicking the tap card's mirror element (after scrolling it into view) set the live status to "Card tapped 1".
 - **Builds:** the macOS, iOS (simulator), Android and web heads of `impeller.slnf` build.
 
+### Linux and Windows (2026-12-29)
+
+- **Linux:** the AT-SPI bridge is the Skia one again (it had fallen behind Skia's nesting wave): lists, grids, tab
+  lists, toolbars, radio groups, dialogs, combo boxes, menus and landmarks with their roles; positions in set, row and
+  column counts, expanded / busy / required / modal. The core gained `ImpellerAccessibility.Nest` (with Skia's
+  nesting test). Checked in `tests/impeller-linux-input` on X11 and headless Wayland: the tree read through pyatspi
+  (the Inbox list holds its list items), Toggle heading changes the heading's role, `scroll-into-view` and the text
+  interfaces work.
+- **Windows:** the UI Automation bridge, ported from Skia (`Accessibility/Uia*.cs`, source-generated COM, made on the
+  first WM_GETOBJECT), with the mapping unit-tested in `tests/Platform.Maui.Impeller.Windows.Tests` (148 tests, CI's
+  `skia-windows` job). Announcements become UIA notification events.
+- **Settings on both:** reduce motion, contrast, transparency (Windows), text size and a running screen reader, read at
+  start and when the desktop changes them (WM_SETTINGCHANGE; GtkSettings notify and GNOME GSettings). On Linux the
+  text-size, animation and high-contrast changes were checked live through GSettings (the label grows 20 to 30 px at
+  1.5).
+
 ### Left to verify
 
 - With a person at the device: VoiceOver on macOS and iOS, TalkBack on Android and NVDA / VoiceOver in a browser by ear (rotor, gestures,
   announcements, live region), Voice Control, Full Keyboard Access, and the focus ring drawn on screen during Tab.
 - Pixel-exact focus-ring damage on a GPU (see 3).
+- On Windows: Narrator, NVDA, Inspect and FlaUI against the UIA bridge (built and unit-tested, not yet run on Windows).
+- On Linux: Orca by ear on GNOME (Wayland and X11).

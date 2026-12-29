@@ -16,8 +16,9 @@ options: Impeller has no Direct3D backend, and Vulkan isn't there in VMs and on 
 | `src/Platform.Maui.Impeller.Windows.Essentials` | The Skia Windows Essentials, renamed: AppInfo, DeviceInfo, DeviceDisplay, Battery, Preferences, DPAPI SecureStorage, FileSystem, Clipboard, Connectivity, Launcher, Browser, Map, Email, PhoneDialer, Sms, VersionTracking. |
 | `src/Platform.Maui.Impeller.Native.Windows` | Packs `impeller.dll`, `libEGL.dll` and `libGLESv2.dll` for win-x64 and win-arm64 from `artifacts/impeller`. |
 | `samples/SampleImpeller/SampleImpeller.Windows` | Gallery head with `IMPELLER_TOUR`, `IMPELLER_SNAPSHOT`, `IMPELLER_PAGE`, `IMPELLER_QUIT_AFTER`. |
-| Natives | `shinyorg/impeller-natives` (branch `linux-windows`): `build.py win-x64` / `win-arm64` builds `impeller.dll` and ANGLE's `libEGL.dll` / `libGLESv2.dll` from the same tree on Windows (Visual Studio 2022 C++ tools, Windows SDK 10.0.22621 with Debugging Tools); CI builds both on `windows-2022`. `win-arm64` built locally (in the VM); `win-x64` not built yet. |
-| Release | Left out of `impeller-release.slnf` and the release job. |
+| Natives | `shinyorg/impeller-natives`: `build.py win-x64` / `win-arm64` builds `impeller.dll` and ANGLE's `libEGL.dll` / `libGLESv2.dll` from the same tree on Windows (Visual Studio 2022 C++ tools, Windows SDK 10.0.22621 with Debugging Tools); CI builds both, and both are in the pinned release (`eng/impeller/impeller.lock.json`). |
+| Accessibility | `Accessibility/Uia*.cs`: the Skia host's UI Automation bridge, ported (a fragment tree from `ImpellerSemanticsMonitor` behind WM_GETOBJECT; Invoke, Toggle, Value, RangeValue, Selection, ExpandCollapse, Scroll and Text patterns; focus, property, structure, text and live-region events; announcements as notification events), on source-generated COM. `WindowsAccessibilitySettings.cs`: animation effects, contrast themes, transparency effects, text size and a running screen reader, at start and on WM_SETTINGCHANGE. The mapping is unit-tested (`tests/Platform.Maui.Impeller.Windows.Tests`). |
+| Release | In `impeller-release.slnf`; the release job fetches the `win-x64` and `win-arm64` natives, and the package smoke test publishes a `win-x64` app from the packages and checks the natives land next to it. |
 
 Zero reflection as everywhere in the backend: `[LibraryImport]` P/Invoke, COM through vtable slots counted from the
 SDK headers (`Interop/Com.cs`), the window procedure as an `[UnmanagedCallersOnly]` function pointer, factory
@@ -40,15 +41,13 @@ clang), the gallery published from the Mac (`dotnet publish -r win-arm64 --self-
 
 Not verified (the VM ran headless, without input injection): mouse, touch, pen, wheel, keyboard, IME, clipboard, the
 HMENU menu bar, resizing, DPI changes between monitors, fullscreen, multiple windows, theme switching, WARP
-(`MAUI_IMPELLER_ANGLE=warp`), `win-x64` natives (CI builds them) and real hardware. The smoke test in
-`docs/skia/windows.md` lists what to try.
+(`MAUI_IMPELLER_ANGLE=warp`), the `win-x64` natives, the UI Automation bridge (Narrator, NVDA, Inspect, FlaUI) and the
+accessibility settings, and real hardware. The smoke test in `docs/skia/windows.md` lists what to try.
 
 ## Next
 
-1. Natives from CI (the `windows-2025` matrix entries), then run the smoke test of `docs/skia/windows.md` on real
-   hardware (x64 with a GPU, an ARM64 PC) as well as in a VM.
-2. UI Automation (`WM_GETOBJECT` → `IRawElementProviderSimple`) over `ImpellerAccessibility`: neither Windows host has
-   it yet. Accessibility settings (reduce motion, high contrast, text scale) from `SystemParametersInfo`.
-3. TSF instead of IMM32; WebView2 through `IImpellerNativeViews`; Media Foundation video and camera frames shared with
+1. Run the smoke test of `docs/skia/windows.md` on real hardware (x64 with a GPU, an ARM64 PC) as well as in a VM,
+   with Narrator / NVDA / Inspect against the UI Automation bridge.
+2. TSF instead of IMM32; WebView2 through `IImpellerNativeViews`; Media Foundation video and camera frames shared with
    ANGLE (`EGL_ANGLE_d3d_texture_client_buffer`) for MediaElement and CameraView.
-4. Partial presents (`eglSwapBuffersWithDamageKHR` / `EGL_ANGLE_surface_d3d_texture_2d_share_handle`) once measured.
+3. Partial presents (`eglSwapBuffersWithDamageKHR` / `EGL_ANGLE_surface_d3d_texture_2d_share_handle`) once measured.

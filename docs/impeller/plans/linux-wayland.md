@@ -1,8 +1,8 @@
 # Plan: Impeller on Linux, with Wayland support
 
-This plan brought Linux back for the Impeller backend, with Wayland as a first-class target, not just X11. Steps 1-3
-are done (below, with what was checked and how); step 4, the release, waits for approval. The projects are in
-`impeller.slnf` but not in `impeller-release.slnf` or the release job.
+This plan brought Linux back for the Impeller backend, with Wayland as a first-class target, not just X11. Steps 1-4
+are done (below, with what was checked and how): the Linux projects are in `impeller-release.slnf`, the release job
+fetches `linux-x64` and `linux-arm64`, and the package smoke test publishes a `linux-x64` app from the packages.
 
 ## Status (2026-12-10)
 
@@ -32,11 +32,15 @@ are done (below, with what was checked and how); step 4, the release, waits for 
   - X11 with xdotool: typing into an Entry, Ctrl+A / Ctrl+X / Ctrl+V through the GDK clipboard, wheel scrolling, and a
     second window from the gallery's Multiple Windows page (both windows drawing with the one shared Impeller context
     on separate EGL contexts, the same mechanism as on Wayland; the new window reports 0,0 as GTK can't place windows).
-- **Not verified** (needs a real desktop or input devices a headless compositor doesn't have): pointer, keyboard and
-  clipboard on Wayland (weston's and sway's headless backends have no seat devices; sway's `seat cursor` and `wtype`
-  didn't reach the client), IME through `text-input-v3` (IBus/Fcitx on GNOME and KDE), touch and touchpad gestures,
-  primary selection, Orca, a real GPU driver, KDE/KWin, and fractional scaling on a GTK that renders GL at fractional
-  scale (4.16+).
+- **Input on X11 and Wayland** (2026-12-29, `tests/impeller-linux-input`): pressing a field and a button, typing,
+  Ctrl+A / Ctrl+C / Ctrl+V against the system clipboard (xclip on X11, wl-clipboard on Wayland), Backspace and wheel
+  scrolling, on Xvfb with xdotool and on headless sway. Sway's headless backend has no input devices, and `wtype`'s
+  virtual keyboard lives only for the one call, gone before GTK binds it; `wayvnc` adds a virtual pointer and keyboard
+  to the seat for each VNC connection, driven with vncdotool, and those reach the client. The AT-SPI tree read through
+  pyatspi on both, and the desktop's text size, animations and high contrast changed live through GSettings.
+- **Not verified** (needs a real desktop or devices): IME through `text-input-v3` (IBus/Fcitx on GNOME and KDE), touch
+  and touchpad gestures, primary selection, Orca by ear, a real GPU driver, KDE/KWin, and fractional scaling on a GTK
+  that renders GL at fractional scale (4.16+).
 
 ## Where things stand
 
@@ -47,7 +51,7 @@ are done (below, with what was checked and how); step 4, the release, waits for 
 | `src/Platform.Maui.Impeller.Native.Linux` | Packs `libimpeller.so` for linux-x64 and linux-arm64 from `artifacts/impeller`. |
 | `samples/SampleImpeller/SampleImpeller.Linux` | Gallery head with `IMPELLER_TOUR` / `IMPELLER_SNAPSHOT` / `IMPELLER_PAGE`. |
 | Verified | The whole tour (149 pages) on headless weston (Wayland) and Xvfb (X11) with the upstream-based natives; see Status. |
-| Natives | Built from upstream as host builds (linux-x64, linux-arm64), linking only the C library; see Status. Not released yet. |
+| Natives | Built from upstream as host builds (linux-x64, linux-arm64), linking only the C library; see Status. In the pinned release (`eng/impeller/impeller.lock.json`). |
 
 GTK 4 runs on Wayland natively (GDK picks the Wayland backend when `WAYLAND_DISPLAY` is set, and the GLArea's context
 is EGL on Wayland), so the host carried over; the steps below were the checklist.
@@ -143,7 +147,8 @@ The original checklist:
 
 ## Done when
 
-(Natives and the tour on headless Wayland and X11: done, locally. Left: CI runs, the desktop checks by hand, the release.)
+(Natives, the release, the tour and input on headless Wayland and X11: done, locally. Left: the tour in CI and the
+desktop checks by hand.)
 
 
 - impeller-natives releases `linux-x64` and `linux-arm64` from upstream Flutter, with no display-server dependency.

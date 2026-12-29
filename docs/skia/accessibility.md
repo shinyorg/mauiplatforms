@@ -147,7 +147,9 @@ unless it draws its own (`SkiaView.DrawsDefaultFocusRing`).
 `SkiaAccessibilitySettings` (`ReduceMotion`, `IncreaseContrast`, `ReduceTransparency`, `BoldText`, `TextScale`,
 `IsScreenReaderRunning`, `Update(...)`, `Changed`), filled by the hosts: macOS NSWorkspace display options, iOS
 UIAccessibility and Dynamic Type, Android animator scale / font scale / font weight adjustment / contrast / TalkBack,
-the web's media queries. **Linux and Windows have TODO hooks** (LinuxSkiaPlatform, WindowsSkiaApplication). The core
+the web's media queries, Linux's GtkSettings and GNOME GSettings (animations, contrast, text-scaling-factor or
+gtk-xft-dpi, Orca's switch) and Windows' system parameters and registry (animation effects, contrast themes,
+transparency, text size, screen reader). The core
 honors them: hosts' tickers derive from `SkiaTicker` (MAUI animations finish at once under reduce motion), page pushes,
 flyouts, SwipeView and animated scrolls jump, `SkiaTheme.Current` returns `HighContrastLight/Dark` (wider focus ring)
 and an opaque scrim, and text with `TextStyle.AutoScale` (MAUI's `FontAutoScalingEnabled`, on by default) is scaled by
