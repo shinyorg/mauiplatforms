@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Shiny.Controls.Office.Shell;
 using Shiny.Maui.Controls.Office.Web.Interop;
 
@@ -81,7 +80,7 @@ public sealed class WebOfficeDocumentStore : IOfficeDocumentStore
 	{
 		await OfficeFilesJs.EnsureLoadedAsync();
 		var json = await OfficeFilesJs.Recent(app.ToString());
-		var entries = JsonSerializer.Deserialize(json, WebOfficeFilesJsonContext.Default.ListWebRecentFile) ?? [];
+		var entries = WebRecentFile.ParseList(json);
 
 		return entries
 			.Select(x => new OfficeRecentFile(x.Name, Location, x.LastOpened)
@@ -97,8 +96,11 @@ public sealed class WebOfficeDocumentStore : IOfficeDocumentStore
 		if (string.IsNullOrEmpty(json))
 			return null;
 
-		var file = JsonSerializer.Deserialize(json, WebOfficeFilesJsonContext.Default.WebPickedFile);
-		return file is null ? null : new OfficeDocumentRef(file.Id, file.Name) { Location = Location };
+		using var document = JsonDocument.Parse(json);
+		if (document.RootElement.ValueKind != JsonValueKind.Object)
+			return null;
+		var file = document.RootElement;
+		return new OfficeDocumentRef(WebRecentFile.String(file, "id"), WebRecentFile.String(file, "name")) { Location = Location };
 	}
 
 	static OfficeApp? AppForName(string name)
@@ -108,21 +110,26 @@ public sealed class WebOfficeDocumentStore : IOfficeDocumentStore
 			.FirstOrDefault();
 }
 
-sealed class WebPickedFile
+// Results cross from JS as JSON strings, read with JsonDocument: System.Text.Json's generated contexts carry
+// reflection metadata, and no backend or integration uses reflection (AGENTS.md).
+sealed record WebRecentFile(string Id, string Name, DateTimeOffset LastOpened)
 {
-	public string Id { get; set; } = string.Empty;
-	public string Name { get; set; } = string.Empty;
-}
+	public static List<WebRecentFile> ParseList(string? json)
+	{
+		if (string.IsNullOrEmpty(json))
+			return [];
+		using var document = JsonDocument.Parse(json);
+		if (document.RootElement.ValueKind != JsonValueKind.Array)
+			return [];
+		return document.RootElement.EnumerateArray()
+			.Where(entry => entry.ValueKind == JsonValueKind.Object)
+			.Select(entry => new WebRecentFile(
+				String(entry, "id"),
+				String(entry, "name"),
+				entry.TryGetProperty("lastOpened", out var opened) && opened.TryGetDateTimeOffset(out var when) ? when : default))
+			.ToList();
+	}
 
-sealed class WebRecentFile
-{
-	public string Id { get; set; } = string.Empty;
-	public string Name { get; set; } = string.Empty;
-	public DateTimeOffset LastOpened { get; set; }
+	public static string String(JsonElement element, string name)
+		=> element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : string.Empty;
 }
-
-// Results cross from JS as JSON strings; a source-generated context keeps the DTOs' members through trimming.
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(WebPickedFile))]
-[JsonSerializable(typeof(List<WebRecentFile>))]
-partial class WebOfficeFilesJsonContext : JsonSerializerContext;

@@ -1,4 +1,3 @@
-using System.Reflection;
 using Microsoft.Maui.Platform.Web.Interop;
 
 namespace Microsoft.Maui.Platform.Web;
@@ -8,9 +7,7 @@ namespace Microsoft.Maui.Platform.Web;
 /// </summary>
 public static class WebImageSource
 {
-	static HashSet<string>? _vectorImages;
-
-	/// <summary>
+		/// <summary>
 	/// Resolves a source to a URL. Stream and font sources produce blob/data URLs; callers
 	/// release blob URLs with <see cref="Release"/> when the image changes.
 	/// </summary>
@@ -56,37 +53,31 @@ public static class WebImageSource
 			return file;
 
 		var name = Path.GetFileNameWithoutExtension(file);
-		if (!file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) && VectorImages.Contains(name))
+		if (!file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) && IsVectorImage(name))
 			return Path.ChangeExtension(file, ".svg");
 		return file;
 	}
 
-	// The app's SVG MauiImages and those of the libraries loaded so far (a library declares its own, and is loaded
-	// by the time one of its controls asks for an image). Re-read when more assemblies have loaded.
-	static HashSet<string> VectorImages
+	// The app's SVG MauiImages and those of the libraries loaded so far: each assembly's generated module initializer
+	// (buildTransitive/Platform.Maui.Web.targets) registers its own when it loads, which is before one of its
+	// controls asks for an image.
+	static readonly HashSet<string> VectorImages = new(StringComparer.OrdinalIgnoreCase);
+
+	/// <summary>
+	/// Registers SVG MauiImage names, so "name.png" resolves to "name.svg". Called by the code the build targets
+	/// generate for every app and library with SVG MauiImages; apps don't call it.
+	/// </summary>
+	[System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+	public static void RegisterVectorImages(params string[] names)
 	{
-		get
-		{
-			var assemblies = AppDomain.CurrentDomain.GetAssemblies();
-			if (_vectorImages is null || assemblies.Length != _vectorImageAssemblyCount)
-			{
-				_vectorImages = LoadVectorImages(assemblies);
-				_vectorImageAssemblyCount = assemblies.Length;
-			}
-			return _vectorImages;
-		}
+		lock (VectorImages)
+			VectorImages.UnionWith(names.Where(name => !string.IsNullOrEmpty(name)));
 	}
 
-	static int _vectorImageAssemblyCount;
-
-	static HashSet<string> LoadVectorImages(Assembly[] assemblies)
+	static bool IsVectorImage(string name)
 	{
-		var values = assemblies
-			.Where(a => !a.IsDynamic)
-			.SelectMany(a => a.GetCustomAttributes<AssemblyMetadataAttribute>())
-			.Where(meta => meta.Key == "MauiWebVectorImage" && meta.Value is { Length: > 0 })
-			.Select(meta => meta.Value!);
-		return new HashSet<string>(values, StringComparer.OrdinalIgnoreCase);
+		lock (VectorImages)
+			return VectorImages.Contains(name);
 	}
 
 	static string? Sniff(byte[] data)

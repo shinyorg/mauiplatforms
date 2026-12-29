@@ -114,7 +114,7 @@ public class PageHandler : ContentViewHandler
 }
 
 /// <summary>Implemented by page containers that render child page titles.</summary>
-public interface IPageHost
+internal interface IPageHost
 {
 	void OnPageTitleChanged(IView page);
 }

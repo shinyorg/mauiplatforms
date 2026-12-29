@@ -27,17 +27,18 @@ public static class WebLifecycleExtensions
 	}
 
 	public static IWebLifecycleBuilder OnMauiApplicationCreated(this IWebLifecycleBuilder builder, WebLifecycle.OnMauiApplicationCreated del)
-		=> builder.OnEvent(del);
+		=> builder.OnEvent(nameof(WebLifecycle.OnMauiApplicationCreated), del);
 
 	public static IWebLifecycleBuilder OnWindowCreated(this IWebLifecycleBuilder builder, WebLifecycle.OnWindowCreated del)
-		=> builder.OnEvent(del);
+		=> builder.OnEvent(nameof(WebLifecycle.OnWindowCreated), del);
 
 	public static IWebLifecycleBuilder OnVisibilityChanged(this IWebLifecycleBuilder builder, WebLifecycle.OnVisibilityChanged del)
-		=> builder.OnEvent(del);
+		=> builder.OnEvent(nameof(WebLifecycle.OnVisibilityChanged), del);
 
-	static IWebLifecycleBuilder OnEvent<TDelegate>(this IWebLifecycleBuilder builder, TDelegate del) where TDelegate : Delegate
+	// The event name is the delegate type's name, as on MAUI's own platforms, spelled with nameof (no reflection).
+	static IWebLifecycleBuilder OnEvent<TDelegate>(this IWebLifecycleBuilder builder, string eventName, TDelegate del) where TDelegate : Delegate
 	{
-		builder.AddEvent(typeof(TDelegate).Name, del);
+		builder.AddEvent(eventName, del);
 		return builder;
 	}
 
@@ -70,7 +71,7 @@ internal static class WebPageVisibility
 					window.Stopped();
 				}
 			}
-			app.InvokeLifecycleEvents<WebLifecycle.OnVisibilityChanged>(del => del(visible));
+			app.InvokeLifecycleEvents<WebLifecycle.OnVisibilityChanged>(nameof(WebLifecycle.OnVisibilityChanged), del => del(visible));
 		}, preventDefault: false);
 	}
 }

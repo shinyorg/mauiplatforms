@@ -6,7 +6,7 @@ static partial class TvControlsRegistration
 {
     static partial void AddShelfHandlers(IMauiHandlersCollection handlers)
     {
-        handlers.AddHandler<ShelfView, ShelfViewHandler>();
-        handlers.AddHandler<ShelfStack, ShelfStackHandler>();
+        handlers.AddHandler<ShelfView>(static _ => new ShelfViewHandler());
+        handlers.AddHandler<ShelfStack>(static _ => new ShelfStackHandler());
     }
 }

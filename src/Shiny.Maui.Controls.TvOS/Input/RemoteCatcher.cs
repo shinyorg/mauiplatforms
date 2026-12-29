@@ -165,5 +165,5 @@ public class RemoteCatcherHandler() : TvOSViewHandler<RemoteCatcher, RemoteCatch
 static partial class TvControlsRegistration
 {
     static partial void AddInputHandlers(IMauiHandlersCollection handlers) =>
-        handlers.AddHandler<RemoteCatcher, RemoteCatcherHandler>();
+        handlers.AddHandler<RemoteCatcher>(static _ => new RemoteCatcherHandler());
 }

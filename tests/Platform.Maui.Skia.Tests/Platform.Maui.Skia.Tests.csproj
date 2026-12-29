@@ -40,6 +40,6 @@
     </ItemGroup>
 
     <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
-    <Import Project="../../src/Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="../../eng/NoReflection.props" />
 
 </Project>

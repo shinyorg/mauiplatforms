@@ -15,8 +15,9 @@ public static class ViewExtensions
         if (handler.PlatformView is UIView uiView)
             return uiView;
 
-        throw new InvalidOperationException(
-            $"Unable to convert handler platform view ({handler.PlatformView?.GetType().Name}) to UIView");
+        throw new InvalidOperationException(handler.PlatformView is null
+            ? "The handler has no platform view."
+            : "The handler's platform view is not a UIView.");
     }
 
     public static IElementHandler ToHandler(this IView view, IMauiContext context)
@@ -26,12 +27,7 @@ public static class ViewExtensions
         if (view.Handler is IElementHandler existing && existing.MauiContext == context && existing.PlatformView != null)
             return existing;
 
-        var handler = context.Handlers.GetHandler(view.GetType());
-        if (handler == null)
-            throw new InvalidOperationException($"No handler found for view type {view.GetType().Name}");
-
-        handler.SetMauiContext(context);
-        handler.SetVirtualView((IElement)view);
-        return handler;
+        // MAUI resolves the view's handler, connects it and binds the view (no reflection here).
+        return Microsoft.Maui.Platform.ElementExtensions.ToHandler(view, context);
     }
 }

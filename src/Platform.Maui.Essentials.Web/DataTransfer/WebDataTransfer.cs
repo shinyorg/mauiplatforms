@@ -54,7 +54,7 @@ public class WebClipboard : IClipboard
 /// Web Share API. Where sharing is unavailable (most desktop browsers for files), text falls back
 /// to the clipboard and files fall back to downloads.
 /// </summary>
-public class WebShare(IClipboard clipboard) : IShare
+internal class WebShare(IClipboard clipboard) : IShare
 {
 	public async Task RequestAsync(ShareTextRequest request)
 	{

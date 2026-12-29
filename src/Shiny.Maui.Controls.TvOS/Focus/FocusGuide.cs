@@ -96,5 +96,5 @@ public class FocusGuideHandler() : TvOSViewHandler<FocusGuide, FocusGuideView>(M
 static partial class TvControlsRegistration
 {
     static partial void AddFocusHandlers(IMauiHandlersCollection handlers) =>
-        handlers.AddHandler<FocusGuide, FocusGuideHandler>();
+        handlers.AddHandler<FocusGuide>(static _ => new FocusGuideHandler());
 }

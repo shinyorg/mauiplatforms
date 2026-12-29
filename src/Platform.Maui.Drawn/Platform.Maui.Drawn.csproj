@@ -22,6 +22,6 @@
     </ItemGroup>
 
     <!-- ZERO reflection, as the backends it runs on. -->
-    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="../../eng/NoReflection.props" />
 
 </Project>

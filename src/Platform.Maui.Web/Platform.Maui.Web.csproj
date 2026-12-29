@@ -47,4 +47,10 @@
         <Compile Include="..\Shared\Swipe\SwipeTransitions.cs" Link="Platform\SwipeTransitions.cs" />
     </ItemGroup>
 
+    <!-- ZERO reflection: an absolute rule for every backend, enforced at build time (AGENTS.md). -->
+    <Import Project="../../eng/NoReflection.props" />
+
+    <!-- The public API is locked for 1.0 (PublicAPI.Shipped.txt / PublicAPI.Unshipped.txt). -->
+    <Import Project="../../eng/PublicApi.props" />
+
 </Project>

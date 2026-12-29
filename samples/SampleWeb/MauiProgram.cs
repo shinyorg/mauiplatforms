@@ -15,7 +15,7 @@ public static class MauiProgram
 	{
 		var builder = MauiApp.CreateBuilder();
 		builder
-			.UseMauiAppWeb<App>()
+			.UseMauiAppWeb(_ => new App())
 			.UseWebEssentials()
 			.UseMauiMapsWeb()
 			// The Shiny Controls tab: the core controls plus the browser backends from this repo.

@@ -7,7 +7,7 @@ namespace Microsoft.Maui.Essentials.Web.Accessibility;
 /// Announces through a visually hidden aria-live region, which the module creates on first use. The drawn backends
 /// draw into one canvas and have no DOM tree of their own, so the region doesn't depend on the backend's DOM.
 /// </summary>
-public class WebSemanticScreenReader : ISemanticScreenReader
+internal class WebSemanticScreenReader : ISemanticScreenReader
 {
 	bool _toggle;
 

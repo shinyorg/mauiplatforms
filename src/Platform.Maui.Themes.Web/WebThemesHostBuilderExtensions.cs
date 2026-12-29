@@ -12,6 +12,9 @@ public static class WebThemesHostBuilderExtensions
 	/// </summary>
 	public static MauiAppBuilder UseWebThemes(this MauiAppBuilder builder)
 	{
+		// The themes' fonts are embedded; the web backend reads no assembly (zero reflection), so it gets their streams.
+		foreach (var (file, _) in ThemeFonts.All)
+			Microsoft.Maui.Platform.Web.WebFonts.AddEmbeddedFont(file, () => ThemeFonts.Open(file));
 		builder.UseMauiThemes();
 		builder.Services.AddSingleton<IMauiInitializeService>(static _ => new WebFieldThemes.Initializer());
 		return builder;

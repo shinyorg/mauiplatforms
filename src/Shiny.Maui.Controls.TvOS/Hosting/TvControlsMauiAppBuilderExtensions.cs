@@ -23,7 +23,7 @@ public static class TvControlsMauiAppBuilderExtensions
         TvTheme.Current = options.Theme;
 
         // Apple TV has no haptics: Shiny's feedback hooks go nowhere (registered first, so UseShinyControls keeps it).
-        builder.Services.TryAddSingleton<IFeedbackService, TvNoFeedbackService>();
+        builder.Services.TryAddSingleton<IFeedbackService>(static _ => new TvNoFeedbackService());
         builder.UseShinyControls(configureShiny);
 
         builder.Services.AddSingleton(options);

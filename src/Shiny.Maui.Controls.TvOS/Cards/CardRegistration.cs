@@ -8,10 +8,10 @@ static partial class TvControlsRegistration
 {
     static partial void AddCardHandlers(IMauiHandlersCollection handlers)
     {
-        handlers.AddHandler<PosterCard, PosterCardHandler>();
-        handlers.AddHandler<LockupCard, LockupCardHandler>();
-        handlers.AddHandler<MonogramView, MonogramViewHandler>();
-        handlers.AddHandler<CaptionButton, CaptionButtonHandler>();
+        handlers.AddHandler<PosterCard>(static _ => new PosterCardHandler());
+        handlers.AddHandler<LockupCard>(static _ => new LockupCardHandler());
+        handlers.AddHandler<MonogramView>(static _ => new MonogramViewHandler());
+        handlers.AddHandler<CaptionButton>(static _ => new CaptionButtonHandler());
     }
 
     static partial void AddCardServices(IServiceCollection services, TvControlsOptions options) =>

@@ -84,11 +84,15 @@ static class TvChrome
     [return: UnsafeAccessorType("Shiny.Maui.Controls.Infrastructure.PageOverlay+ShinyOverlayRoot, Shiny.Maui.Controls")]
     static extern object GetOrCreateRoot([UnsafeAccessorType("Shiny.Maui.Controls.Infrastructure.PageOverlay, Shiny.Maui.Controls")] object? overlay, ContentPage page);
 
+    // The overlay root each page was given, so a page already wrapped isn't asked again (no type-name check: that is
+    // reflection). GetOrCreateRoot returns the page's existing root when Shiny wrapped it first.
+    static readonly ConditionalWeakTable<ContentPage, object> Roots = new();
+
     public static void WrapPage(ContentPage page)
     {
-        if (page.Content is not View content || content.GetType().Name == "ShinyOverlayRoot")
+        if (page.Content is not View content || (Roots.TryGetValue(page, out var root) && ReferenceEquals(root, content)))
             return;
-        GetOrCreateRoot(null, page);
+        Roots.AddOrUpdate(page, GetOrCreateRoot(null, page));
     }
 
     // ── Tooltip ─────────────────────────────────────────────────────────

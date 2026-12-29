@@ -9,7 +9,7 @@ public class BenchWebApp : WebMauiApplication
 	protected override MauiApp CreateMauiApp()
 	{
 		BenchHost.ReadQuery(System.Runtime.InteropServices.JavaScript.JSHost.GlobalThis.GetPropertyAsJSObject("location")?.GetPropertyAsString("search"));
-		return BenchHost.Build(static builder => builder.UseMauiAppWeb<BenchApp>());
+		return BenchHost.Build(static builder => builder.UseMauiAppWeb(_ => new BenchApp()));
 	}
 }
 

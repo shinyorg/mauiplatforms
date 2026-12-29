@@ -3,7 +3,7 @@ using Microsoft.Maui.Platform.Web.Interop;
 
 namespace Microsoft.Maui.Platform.Web;
 
-public class WebDispatcherProvider : IDispatcherProvider
+internal class WebDispatcherProvider : IDispatcherProvider
 {
 	static readonly WebDispatcher Instance = new();
 
@@ -15,7 +15,7 @@ public class WebDispatcherProvider : IDispatcherProvider
 /// Dispatches onto the browser event loop. Dispatch never runs inline, matching the
 /// queued semantics of the native MAUI dispatchers.
 /// </summary>
-public class WebDispatcher : IDispatcher
+internal class WebDispatcher : IDispatcher
 {
 	public bool IsDispatchRequired => false;
 
@@ -36,7 +36,7 @@ public class WebDispatcher : IDispatcher
 	}
 }
 
-public class WebDispatcherTimer : IDispatcherTimer
+internal class WebDispatcherTimer : IDispatcherTimer
 {
 	int _id;
 	bool _repeating;

@@ -6,7 +6,7 @@ for the Top Shelf extension), released with the repo's other `Shiny.Maui.Control
 
 ```csharp
 var builder = MauiApp.CreateBuilder();
-builder.UseTvOSMauiApp<App>();
+builder.UseTvOSMauiApp(_ => new App());
 builder.UseShinyTvControls();   // calls UseShinyControls() too, then adds the tvOS controls and handlers
 ```
 

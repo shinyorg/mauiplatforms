@@ -20,15 +20,15 @@ public static class EssentialsExtensions
     /// </summary>
     public static MauiAppBuilder UseTvOSEssentials(this MauiAppBuilder builder)
     {
-        builder.Services.TryAddSingleton<IAppInfo, AppInfoImplementation>();
-        builder.Services.TryAddSingleton<IDeviceInfo, DeviceInfoImplementation>();
-        builder.Services.TryAddSingleton<IConnectivity, ConnectivityImplementation>();
-        builder.Services.TryAddSingleton<IDeviceDisplay, DeviceDisplayImplementation>();
-        builder.Services.TryAddSingleton<IFileSystem, FileSystemImplementation>();
-        builder.Services.TryAddSingleton<IPreferences, PreferencesImplementation>();
-        builder.Services.TryAddSingleton<ISecureStorage, SecureStorageImplementation>();
-        builder.Services.TryAddSingleton<ITextToSpeech, TextToSpeechImplementation>();
-        builder.Services.TryAddSingleton<IClipboard, ClipboardImplementation>();
+        builder.Services.TryAddSingleton<IAppInfo>(static _ => new AppInfoImplementation());
+        builder.Services.TryAddSingleton<IDeviceInfo>(static _ => new DeviceInfoImplementation());
+        builder.Services.TryAddSingleton<IConnectivity>(static _ => new ConnectivityImplementation());
+        builder.Services.TryAddSingleton<IDeviceDisplay>(static _ => new DeviceDisplayImplementation());
+        builder.Services.TryAddSingleton<IFileSystem>(static _ => new FileSystemImplementation());
+        builder.Services.TryAddSingleton<IPreferences>(static _ => new PreferencesImplementation());
+        builder.Services.TryAddSingleton<ISecureStorage>(static _ => new SecureStorageImplementation());
+        builder.Services.TryAddSingleton<ITextToSpeech>(static _ => new TextToSpeechImplementation());
+        builder.Services.TryAddSingleton<IClipboard>(static _ => new ClipboardImplementation());
         builder.ConfigureEssentials();
         return builder;
     }

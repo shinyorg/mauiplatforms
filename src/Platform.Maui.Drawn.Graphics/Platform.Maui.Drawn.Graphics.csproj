@@ -20,6 +20,6 @@
         <ProjectReference Include="..\Platform.Maui.Graphics\Platform.Maui.Graphics.csproj" />
     </ItemGroup>
 
-    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="../../eng/NoReflection.props" />
 
 </Project>

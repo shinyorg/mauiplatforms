@@ -18,7 +18,16 @@ public class UnsupportedViewHandler : TvOSViewHandler<IView, UIView>
     {
     }
 
-    string Name => VirtualView?.GetType().Name ?? "This control";
+#pragma warning disable CS0618 // ListView and TableView are obsolete
+    string Name => VirtualView switch
+    {
+        Microsoft.Maui.Controls.HybridWebView => nameof(Microsoft.Maui.Controls.HybridWebView),
+        Microsoft.Maui.Controls.WebView => nameof(Microsoft.Maui.Controls.WebView),
+        Microsoft.Maui.Controls.ListView => nameof(Microsoft.Maui.Controls.ListView),
+        Microsoft.Maui.Controls.TableView => nameof(Microsoft.Maui.Controls.TableView),
+        _ => "This control",
+    };
+#pragma warning restore CS0618
 
 #pragma warning disable CS0618 // ListView and TableView are obsolete: that is the point
     string Reason => VirtualView switch
@@ -86,7 +95,12 @@ public class ContentOnlyViewHandler : ContentViewHandler
     protected override void ConnectHandler(TvOSContainerView platformView)
     {
         base.ConnectHandler(platformView);
-        var name = VirtualView?.GetType().Name ?? "View";
+        var name = VirtualView switch
+        {
+            Microsoft.Maui.Controls.SwipeView => nameof(Microsoft.Maui.Controls.SwipeView),
+            Microsoft.Maui.Controls.RefreshView => nameof(Microsoft.Maui.Controls.RefreshView),
+            _ => "View",
+        };
         var what = VirtualView is ISwipeView ? "its swipe items never open" : "it can't be pulled to refresh";
         TvOSNotice.Once(name, $"{name} shows its content on Apple TV, but {what}: the remote has no touch gestures for it.");
     }

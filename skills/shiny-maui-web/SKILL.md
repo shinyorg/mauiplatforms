@@ -175,7 +175,7 @@ public static class MauiProgram
     {
         var builder = MauiApp.CreateBuilder();
         builder
-            .UseMauiAppWeb<App>()       // instead of UseMauiApp<App>()
+            .UseMauiAppWeb(_ => new App())       // instead of UseMauiApp<App>()
             .UseWebEssentials()         // optional
             .ConfigureFonts(fonts => fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular"));
         return builder.Build();
@@ -242,7 +242,7 @@ Modal pages can be dialogs: `WebPage.SetModalPresentationStyle(page, WebModalPre
 
 ```csharp
 builder
-    .UseMauiAppWeb<App>()
+    .UseMauiAppWeb(_ => new App())
     .UseSkiaSharpWeb()   // Platform.Maui.Web.SkiaSharp, INSTEAD of UseSkiaSharp(); needs wasm-tools
     .UseMauiMapsWeb();   // Platform.Maui.Web.Maps, INSTEAD of UseMauiMaps(); no API key (OpenStreetMap / Esri)
 ```
@@ -263,9 +263,9 @@ builder.ConfigureLifecycleEvents(events => events.AddWeb(web => web
 
 ## Code Generation Rules
 
-1. Web-only head: `Microsoft.NET.Sdk.WebAssembly`, `net11.0-browser`, `AllowUnsafeBlocks`, `UseMauiAppWeb<App>()`.
+1. Web-only head: `Microsoft.NET.Sdk.WebAssembly`, `net11.0-browser`, `AllowUnsafeBlocks`, `UseMauiAppWeb(_ => new App())`.
 2. Single project: `Platform.Maui.Web.Sdk`, `<TargetFrameworks>` **plural** (singular stops with `MAUIWEB001`), the
-   browser entry point in `Platforms/Browser/`, and `#if BROWSER` around `UseMauiAppWeb<App>().UseWebEssentials()`.
+   browser entry point in `Platforms/Browser/`, and `#if BROWSER` around `UseMauiAppWeb(_ => new App()).UseWebEssentials()`.
    Details: `reference/single-project-and-libraries.md`.
 3. Use `#if BROWSER` (from the TFM) or `#if WEB` (from the package); `#if ANDROID`/`IOS` are undefined on the web.
 4. Read Essentials facades (`Preferences.Default`, ...) only after `Build()`; while configuring services take them

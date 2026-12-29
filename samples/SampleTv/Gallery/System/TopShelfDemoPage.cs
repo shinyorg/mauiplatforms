@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Foundation;
 using Microsoft.Maui.Controls.Shapes;
 using Shiny.Maui.Controls.TvOS;
@@ -183,7 +182,7 @@ public class TopShelfDemoPage : ContentPage
         if (document == null || fileJson == null)
             return SystemUi.StatusRow("Read back", "no document", StatusKind.Neutral);
 
-        var again = JsonSerializer.Serialize(document, TopShelfJsonContext.Default.TopShelfDocument);
+        var again = TopShelfJson.Serialize(document);
         var count = document.Carousel?.Items.Count ?? document.Sections?.Sum(s => s.Items.Count) ?? 0;
         var same = again == fileJson;
         return SystemUi.StatusRow("Read back", $"{count} items · {fileJson.Length / 1024.0:0.0} KB · {(same ? "JSON round-trips" : "JSON differs")}",

@@ -1,0 +1,17 @@
+<Project>
+    <!--
+        The public API of a package that has gone (or is going) 1.0 is locked: PublicApiAnalyzers fails the build when a
+        public member is added (RS0016) or removed (RS0017) without PublicAPI.Unshipped.txt / PublicAPI.Shipped.txt
+        saying so. Adding API: add its line to PublicAPI.Unshipped.txt (the IDE's code fix writes it). Releasing: move the
+        Unshipped lines to PublicAPI.Shipped.txt. Removing or changing shipped API is a breaking change: mark the
+        Shipped line *REMOVED* in Unshipped only for a major version.
+    -->
+    <PropertyGroup>
+        <WarningsAsErrors>$(WarningsAsErrors);RS0016;RS0017;RS0036;RS0037</WarningsAsErrors>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0" PrivateAssets="all" />
+        <AdditionalFiles Include="$(MSBuildProjectDirectory)/PublicAPI.Shipped.txt" />
+        <AdditionalFiles Include="$(MSBuildProjectDirectory)/PublicAPI.Unshipped.txt" />
+    </ItemGroup>
+</Project>

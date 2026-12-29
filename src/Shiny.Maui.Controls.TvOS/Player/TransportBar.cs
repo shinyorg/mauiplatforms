@@ -688,8 +688,8 @@ static partial class TvControlsRegistration
 {
     static partial void AddPlayerHandlers(IMauiHandlersCollection handlers)
     {
-        handlers.AddHandler<TransportBar, TransportBarHandler>();
-        handlers.AddHandler<TvGlassView, TvGlassViewHandler>();
-        handlers.AddHandler<PlayerInfoOverlay, PlayerInfoOverlayHandler>();
+        handlers.AddHandler<TransportBar>(static _ => new TransportBarHandler());
+        handlers.AddHandler<TvGlassView>(static _ => new TvGlassViewHandler());
+        handlers.AddHandler<PlayerInfoOverlay>(static _ => new PlayerInfoOverlayHandler());
     }
 }

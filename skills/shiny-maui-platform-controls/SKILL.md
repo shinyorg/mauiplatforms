@@ -78,7 +78,7 @@ version**.
 
 ```csharp
 builder
-    .UseMauiAppWeb<App>()
+    .UseMauiAppWeb(_ => new App())
     .UseWebEssentials()
     .UseShinyControls()
     .UseShinyControlsWeb()          // before UseShinyDesktop(cfg => cfg.UseFileDrop()) if used
@@ -108,7 +108,7 @@ their portable `net11.0` builds automatically (they are in the hosts' default `S
 ### Apple TV
 
 ```csharp
-builder.UseTvOSMauiApp<App>();
+builder.UseTvOSMauiApp(_ => new App());
 builder.UseShinyTvControls();
 ```
 

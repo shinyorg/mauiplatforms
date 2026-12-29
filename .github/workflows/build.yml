@@ -144,6 +144,12 @@ jobs:
       # that ships web assets (TypeScript, CSS, a library initializer and an image).
       run: dotnet build samples/SampleSingle/SampleSingle.csproj -c Release -p:GeneratePackageOnBuild=false ${{ steps.version.outputs.args }}
 
+    - name: Test Templates
+      if: steps.version.outputs.release != 'true'
+      # dotnet new mauiweb and maui-browser from the template pack the build just made, each built (browser target)
+      # against the packages in artifacts/nuget: the stamped versions, the SDK and the packages must resolve together.
+      run: tests/templates/test-templates.sh artifacts/nuget
+
     - name: Publish Web Sample
       if: github.event_name == 'pull_request'
       # For the smoke test below. No packing here: the packages were built above, and a rebuild would add -dev copies

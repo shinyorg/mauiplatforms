@@ -9,7 +9,7 @@ public static class MauiProgram
 	{
 		var builder = MauiApp.CreateBuilder();
 		builder
-			.UseMauiAppWeb<App>()
+			.UseMauiAppWeb(_ => new App())
 			.UseWebEssentials()
 			.ConfigureFonts(fonts =>
 			{

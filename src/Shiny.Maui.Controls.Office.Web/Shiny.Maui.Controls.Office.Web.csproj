@@ -39,4 +39,7 @@
          It keeps this library's dev-server manifests out of referencing apps and generates MauiWebAssets. -->
     <Import Project="..\Platform.Maui.Web\buildTransitive\Platform.Maui.Web.targets" />
 
+    <!-- ZERO reflection: an absolute rule for every backend and integration, enforced at build time (AGENTS.md). -->
+    <Import Project="../../eng/NoReflection.props" />
+
 </Project>

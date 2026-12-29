@@ -32,6 +32,6 @@
     </ItemGroup>
 
     <!-- ZERO reflection in this package's own code, as the backends it drives. (DevFlow's agent core is Microsoft's.) -->
-    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="../../eng/NoReflection.props" />
 
 </Project>

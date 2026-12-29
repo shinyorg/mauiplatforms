@@ -1,0 +1,39 @@
+#nullable enable
+const Microsoft.Maui.Essentials.Web.EssentialsHostBuilderExtensions.ScreenReaderFallbackKey = "Platform.Maui.Web.Essentials" -> string!
+const Microsoft.Maui.Essentials.Web.WebAuthenticatorWeb.CallbackPage = "maui-auth-callback.html" -> string!
+Microsoft.Maui.Essentials.Web.DataTransfer.WebClipboard
+Microsoft.Maui.Essentials.Web.DataTransfer.WebClipboard.ClipboardContentChanged -> System.EventHandler<System.EventArgs!>!
+Microsoft.Maui.Essentials.Web.DataTransfer.WebClipboard.GetTextAsync() -> System.Threading.Tasks.Task<string?>!
+Microsoft.Maui.Essentials.Web.DataTransfer.WebClipboard.HasText.get -> bool
+Microsoft.Maui.Essentials.Web.DataTransfer.WebClipboard.SetTextAsync(string? text) -> System.Threading.Tasks.Task!
+Microsoft.Maui.Essentials.Web.DataTransfer.WebClipboard.WebClipboard() -> void
+Microsoft.Maui.Essentials.Web.Devices.WebDevicePlatform
+Microsoft.Maui.Essentials.Web.EssentialsHostBuilderExtensions
+Microsoft.Maui.Essentials.Web.Storage.WebFilePickerExtensions
+Microsoft.Maui.Essentials.Web.Storage.WebFilePickerFileTypes
+Microsoft.Maui.Essentials.Web.WebAuthenticatorMode
+Microsoft.Maui.Essentials.Web.WebAuthenticatorMode.Auto = 0 -> Microsoft.Maui.Essentials.Web.WebAuthenticatorMode
+Microsoft.Maui.Essentials.Web.WebAuthenticatorMode.Popup = 1 -> Microsoft.Maui.Essentials.Web.WebAuthenticatorMode
+Microsoft.Maui.Essentials.Web.WebAuthenticatorMode.Redirect = 2 -> Microsoft.Maui.Essentials.Web.WebAuthenticatorMode
+Microsoft.Maui.Essentials.Web.WebAuthenticatorPopupBlockedException
+Microsoft.Maui.Essentials.Web.WebAuthenticatorPopupBlockedException.WebAuthenticatorPopupBlockedException() -> void
+Microsoft.Maui.Essentials.Web.WebAuthenticatorWeb
+static Microsoft.Maui.Essentials.Web.Devices.WebDevicePlatform.Web.get -> Microsoft.Maui.Devices.DevicePlatform
+static Microsoft.Maui.Essentials.Web.EssentialsHostBuilderExtensions.UseWebEssentials(this Microsoft.Maui.Hosting.MauiAppBuilder! builder) -> Microsoft.Maui.Hosting.MauiAppBuilder!
+static Microsoft.Maui.Essentials.Web.Storage.WebFilePickerExtensions.PickAsync(this Microsoft.Maui.Storage.IFilePicker! picker, string? accept) -> System.Threading.Tasks.Task<Microsoft.Maui.Storage.FileResult?>!
+static Microsoft.Maui.Essentials.Web.Storage.WebFilePickerExtensions.PickMultipleAsync(this Microsoft.Maui.Storage.IFilePicker! picker, string? accept) -> System.Threading.Tasks.Task<System.Collections.Generic.IEnumerable<Microsoft.Maui.Storage.FileResult!>?>!
+static Microsoft.Maui.Essentials.Web.Storage.WebFilePickerFileTypes.Create(params string![]! acceptTypes) -> Microsoft.Maui.Storage.FilePickerFileType!
+static Microsoft.Maui.Essentials.Web.Storage.WebFilePickerFileTypes.Images.get -> Microsoft.Maui.Storage.FilePickerFileType!
+static Microsoft.Maui.Essentials.Web.Storage.WebFilePickerFileTypes.Jpeg.get -> Microsoft.Maui.Storage.FilePickerFileType!
+static Microsoft.Maui.Essentials.Web.Storage.WebFilePickerFileTypes.Pdf.get -> Microsoft.Maui.Storage.FilePickerFileType!
+static Microsoft.Maui.Essentials.Web.Storage.WebFilePickerFileTypes.Png.get -> Microsoft.Maui.Storage.FilePickerFileType!
+static Microsoft.Maui.Essentials.Web.Storage.WebFilePickerFileTypes.Videos.get -> Microsoft.Maui.Storage.FilePickerFileType!
+static Microsoft.Maui.Essentials.Web.WebAuthenticatorWeb.CallbackUrl.get -> System.Uri!
+static Microsoft.Maui.Essentials.Web.WebAuthenticatorWeb.Mode.get -> Microsoft.Maui.Essentials.Web.WebAuthenticatorMode
+static Microsoft.Maui.Essentials.Web.WebAuthenticatorWeb.Mode.set -> void
+static Microsoft.Maui.Essentials.Web.WebAuthenticatorWeb.PopupSize.get -> Microsoft.Maui.Graphics.Size
+static Microsoft.Maui.Essentials.Web.WebAuthenticatorWeb.PopupSize.set -> void
+static Microsoft.Maui.Essentials.Web.WebAuthenticatorWeb.Timeout.get -> System.TimeSpan
+static Microsoft.Maui.Essentials.Web.WebAuthenticatorWeb.Timeout.set -> void
+static Microsoft.Maui.Essentials.Web.WebAuthenticatorWeb.TryGetRedirectResult(Microsoft.Maui.Authentication.IWebAuthenticatorResponseDecoder? responseDecoder, out Microsoft.Maui.Authentication.WebAuthenticatorResult? result) -> bool
+static Microsoft.Maui.Essentials.Web.WebAuthenticatorWeb.TryGetRedirectResult(out Microsoft.Maui.Authentication.WebAuthenticatorResult? result) -> bool

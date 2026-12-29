@@ -10,7 +10,7 @@ namespace Microsoft.Maui.Platform.Web;
 /// inside its label. Names and hints go on this element so assistive technology reads them when it
 /// lands there.
 /// </summary>
-public interface IWebSemanticTarget
+internal interface IWebSemanticTarget
 {
 	WebElement SemanticElement { get; }
 }
@@ -18,7 +18,7 @@ public interface IWebSemanticTarget
 /// <summary>
 /// Translates MAUI's <see cref="SemanticProperties"/> and <see cref="AutomationProperties"/> into ARIA.
 /// </summary>
-public static class WebSemantics
+internal static class WebSemantics
 {
 	sealed class State
 	{

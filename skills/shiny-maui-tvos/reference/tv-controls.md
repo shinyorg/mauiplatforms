@@ -6,7 +6,7 @@ Controls live in `Shiny.Maui.Controls.TvOS`; the registration is in `Shiny`.
 
 ```csharp
 var builder = MauiApp.CreateBuilder();
-builder.UseTvOSMauiApp<App>();
+builder.UseTvOSMauiApp(_ => new App());
 builder.UseShinyTvControls();   // calls UseShinyControls() too, then the tvOS controls and handlers
 ```
 

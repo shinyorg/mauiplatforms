@@ -1,6 +1,4 @@
 using System.Collections.Specialized;
-using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
 
@@ -11,15 +9,6 @@ namespace Microsoft.Maui.Platform.Web;
 /// </summary>
 internal sealed class WebGestureManager : IDisposable
 {
-	// MAUI 11 made the Send* methods public; MAUI 10 has them internal.
-	const BindingFlags Internal = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-
-	// MAUI raises gesture events through Send* methods; there is no backend API for them.
-	[DynamicDependency("SendTapped", typeof(TapGestureRecognizer))]
-	static readonly MethodInfo? SendTapped = typeof(TapGestureRecognizer).GetMethod("SendTapped", Internal);
-
-	static readonly Dictionary<string, MethodInfo?> PointerMethods = new();
-
 	readonly View _view;
 	readonly WebElement _element;
 	// Each recognizer's DOM subscriptions. A change to the collection only touches the recognizers
@@ -139,10 +128,8 @@ internal sealed class WebGestureManager : IDisposable
 	{
 		if (!_view.IsEnabled)
 			return;
-		if (SendTapped is not null)
-			SendTapped.Invoke(tap, [_view, (Func<IElement?, Point?>)(relativeTo => relativeTo is null || relativeTo == _view ? position : null)]);
-		else if (tap.Command?.CanExecute(tap.CommandParameter) == true)
-			tap.Command.Execute(tap.CommandParameter);
+		// MAUI 11's public backend entry point (no reflection).
+		tap.SendTapped(_view, relativeTo => relativeTo is null || relativeTo == _view ? position : null);
 	}
 
 	// The pans in progress, by the gesture id they were started with: a pinch that starts cancels them.
@@ -293,35 +280,43 @@ internal sealed class WebGestureManager : IDisposable
 		public void Dispose() => action();
 	}
 
+	enum PointerKind { Entered, Exited, Moved, Pressed, Released }
+
 	void AttachPointer(PointerGestureRecognizer pointer)
 	{
-		AddPointer(pointer, "pointerenter", "SendPointerEntered");
-		AddPointer(pointer, "pointerleave", "SendPointerExited");
-		AddPointer(pointer, "pointermove", "SendPointerMoved");
-		AddPointer(pointer, "pointerdown", "SendPointerPressed");
-		AddPointer(pointer, "pointerup", "SendPointerReleased");
+		AddPointer(pointer, "pointerenter", PointerKind.Entered);
+		AddPointer(pointer, "pointerleave", PointerKind.Exited);
+		AddPointer(pointer, "pointermove", PointerKind.Moved);
+		AddPointer(pointer, "pointerdown", PointerKind.Pressed);
+		AddPointer(pointer, "pointerup", PointerKind.Released);
 	}
 
-	[UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "PointerGestureRecognizer members are preserved by the DynamicDependency below.")]
-	[DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicMethods, typeof(PointerGestureRecognizer))]
-	void AddPointer(PointerGestureRecognizer pointer, string domEvent, string method)
+	void AddPointer(PointerGestureRecognizer pointer, string domEvent, PointerKind kind)
 	{
-		if (!PointerMethods.TryGetValue(method, out var send))
-			PointerMethods[method] = send = typeof(PointerGestureRecognizer).GetMethod(method, Internal);
-		if (send is null)
-			return;
-
 		_subscriptions.Add(_element.OnPointer(domEvent, (x, y, flags) =>
 		{
 			var position = new Point(x, y);
 			var button = PointerFlags.Button(flags) == 2 ? ButtonsMask.Secondary : ButtonsMask.Primary;
-			var args = send.GetParameters();
-			object?[] values = new object?[args.Length];
-			values[0] = _view;
-			values[1] = (Func<IElement?, Point?>)(relativeTo => relativeTo is null || relativeTo == _view ? position : null);
-			for (var i = 2; i < args.Length; i++)
-				values[i] = args[i].ParameterType == typeof(ButtonsMask) ? button : null;
-			send.Invoke(pointer, values);
+			Func<IElement?, Point?> getPosition = relativeTo => relativeTo is null || relativeTo == _view ? position : null;
+			// MAUI 11's public backend entry points (no reflection).
+			switch (kind)
+			{
+				case PointerKind.Entered:
+					pointer.SendPointerEntered(_view, getPosition, null, button);
+					break;
+				case PointerKind.Exited:
+					pointer.SendPointerExited(_view, getPosition, null, button);
+					break;
+				case PointerKind.Moved:
+					pointer.SendPointerMoved(_view, getPosition, null, button);
+					break;
+				case PointerKind.Pressed:
+					pointer.SendPointerPressed(_view, getPosition, null, button);
+					break;
+				case PointerKind.Released:
+					pointer.SendPointerReleased(_view, getPosition, null, button);
+					break;
+			}
 		}));
 	}
 

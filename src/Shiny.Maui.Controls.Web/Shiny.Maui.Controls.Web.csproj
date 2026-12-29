@@ -26,4 +26,7 @@
 
     <Import Project="..\Platform.Maui.Web\buildTransitive\Platform.Maui.Web.targets" />
 
+    <!-- ZERO reflection: an absolute rule for every backend and integration, enforced at build time (AGENTS.md). -->
+    <Import Project="../../eng/NoReflection.props" />
+
 </Project>

@@ -38,7 +38,7 @@
     </ItemGroup>
 
     <!-- ZERO reflection: an absolute rule for the Mg backend, enforced at build time. -->
-    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="../../eng/NoReflection.props" />
     <Import Project="buildTransitive/Platform.Maui.Graphics.iOS.targets" />
 
 </Project>

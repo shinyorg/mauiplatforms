@@ -641,7 +641,7 @@ static partial class TvControlsRegistration
 {
     static partial void AddNavigationHandlers(IMauiHandlersCollection handlers)
     {
-        handlers.AddHandler<TvSidebar, TvSidebarHandler>();
-        handlers.AddHandler<TvTabStrip, TvTabStripHandler>();
+        handlers.AddHandler<TvSidebar>(static _ => new TvSidebarHandler());
+        handlers.AddHandler<TvTabStrip>(static _ => new TvTabStripHandler());
     }
 }

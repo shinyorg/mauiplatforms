@@ -7,7 +7,7 @@ namespace Microsoft.Maui.Platform.Web;
 /// <summary>
 /// The title bar used by NavigationPage and Shell: flyout toggle, back button, title and toolbar items.
 /// </summary>
-public sealed class WebNavigationBar : IDisposable
+internal sealed class WebNavigationBar : IDisposable
 {
 	public const double Height = 52;
 

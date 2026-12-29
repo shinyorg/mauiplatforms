@@ -35,7 +35,7 @@
     </ItemGroup>
 
     <!-- ZERO reflection, as for the Skia backend. -->
-    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="../../eng/NoReflection.props" />
 
     <!-- The IMPELLER and DRAWN compilation symbols for the apps that use this backend (and its host packages). -->
     <ItemGroup>

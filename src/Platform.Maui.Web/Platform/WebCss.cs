@@ -5,7 +5,7 @@ using Microsoft.Maui.Graphics;
 namespace Microsoft.Maui.Platform.Web;
 
 /// <summary>Converts MAUI values to CSS.</summary>
-public static class WebCss
+internal static class WebCss
 {
 	static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 

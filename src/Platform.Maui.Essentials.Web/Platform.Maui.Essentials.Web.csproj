@@ -61,8 +61,12 @@
     </Target>
 
     <!-- Zero reflection, enforced at build time (the drawn backends' rule, which this library shares). -->
-    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="../../eng/NoReflection.props" />
 
     <!-- WebModuleVersion.Query: a content version on this library's JavaScript module URL (build-time only). -->
     <Import Project="../Platform.Maui.Skia.Web/SkiaWebModuleVersion.targets" />
+
+    <!-- The public API is locked for 1.0 (PublicAPI.Shipped.txt / PublicAPI.Unshipped.txt). -->
+    <Import Project="../../eng/PublicApi.props" />
+
 </Project>

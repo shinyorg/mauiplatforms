@@ -42,6 +42,6 @@
     </ItemGroup>
 
     <!-- ZERO reflection, as the drawn backends it themes. -->
-    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="../../eng/NoReflection.props" />
 
 </Project>

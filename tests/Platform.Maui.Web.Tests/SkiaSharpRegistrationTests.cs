@@ -15,7 +15,7 @@ public class SkiaSharpRegistrationTests
 	static IMauiHandlersFactory BuildFactory(out MauiApp app)
 	{
 		var builder = MauiApp.CreateBuilder();
-		builder.UseMauiAppWeb<TestApp>().UseSkiaSharpWeb();
+		builder.UseMauiAppWeb(_ => new TestApp()).UseSkiaSharpWeb();
 		app = builder.Build();
 		return app.Services.GetRequiredService<IMauiHandlersFactory>();
 	}
@@ -29,7 +29,7 @@ public class SkiaSharpRegistrationTests
 	{
 		var factory = BuildFactory(out var app);
 		using (app)
-			Assert.Equal(typeof(WebSKCanvasViewHandler), factory.GetHandlerType(typeof(SKCanvasView)));
+			Assert.IsType<WebSKCanvasViewHandler>(factory.GetHandler(typeof(SKCanvasView)));
 	}
 
 	/// <summary>Plain net10.0 has no working image loading or bitmap export; Skia provides both.</summary>

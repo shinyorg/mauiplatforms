@@ -31,12 +31,12 @@ public static class WebOfficeMauiAppBuilderExtensions
 	public static MauiAppBuilder UseShinyOfficeWeb(this MauiAppBuilder builder)
 	{
 		builder.UseShinyOffice();
-		builder.Services.TryAddSingleton<IOfficeDocumentStore, WebOfficeDocumentStore>();
+		builder.Services.TryAddSingleton<IOfficeDocumentStore>(static _ => new WebOfficeDocumentStore());
 		builder.UseSkiaSharpWeb();
 		builder.ConfigureMauiHandlers(handlers =>
 		{
-			handlers.AddHandler<OfficeTextInput, WebOfficeTextInputHandler>();
-			handlers.AddHandler<SKCanvasView, WebOfficeCanvasViewHandler>();
+			handlers.AddHandler<OfficeTextInput>(static _ => new WebOfficeTextInputHandler());
+			handlers.AddHandler<SKCanvasView>(static _ => new WebOfficeCanvasViewHandler());
 		});
 		return builder;
 	}

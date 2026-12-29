@@ -614,5 +614,5 @@ public class MultiviewGridHandler : LayoutHandler
 static partial class TvControlsRegistration
 {
     static partial void AddMultiviewHandlers(IMauiHandlersCollection handlers) =>
-        handlers.AddHandler<MultiviewGrid, MultiviewGridHandler>();
+        handlers.AddHandler<MultiviewGrid>(static _ => new MultiviewGridHandler());
 }

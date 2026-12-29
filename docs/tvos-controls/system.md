@@ -32,7 +32,7 @@ to load. The controls package references it, so apps get the same types.
 | `TopShelfCarouselItem` | `Id`, `Title`, `ContextTitle` ("Continue Watching"), `Summary`, `Genre`, `Duration`, `CreationDate`, `ImageUrl` / `ImageUrl2x` (1920 x 1080 / 3840 x 2160), `PreviewVideoUrl` (plays muted behind the item), `PlayUrl`, `DisplayUrl`, `MediaOptions` (4K, HDR, Dolby Vision, Atmos, CC, SDH, AD badges), `Attributes` ("Starring" = [...]). |
 | `TopShelfSection` | A row: `Title`, `Shape` (`Poster` 404 x 608, `Square` 308 x 308, `Landscape` 548 x 308, at 1x) and `Items`. |
 | `TopShelfItem` | `Id`, `Title`, `ImageUrl` / `ImageUrl2x`, `PlayUrl`, `DisplayUrl`, `PlaybackProgress` (0..1, draws a progress bar). |
-| `TopShelfJsonContext` | The source-generated JSON context. |
+| `TopShelfJson` | The document's JSON (`Serialize`, `Deserialize`), written and read without reflection. |
 | `TopShelfStorage` | Reads and writes the document in the App Group container (`GetFilePath`, `Read`, `ReadJson`, `Write`, `Delete`). |
 | `TopShelfContentBuilder` | Turns a document into `TVTopShelfCarouselContent` or `TVTopShelfSectionedContent`. |
 | `ShinyTopShelfProvider` | The extension's content provider: reads the document and builds the content. Override `AppGroup` or `CreateContent` to change either. |

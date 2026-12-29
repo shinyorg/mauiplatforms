@@ -13,7 +13,7 @@ namespace Microsoft.Maui.Essentials.Web.Sensors;
 /// IsSupported is true and readings may never arrive. On iOS, Start must be called from a user
 /// gesture so the motion permission prompt can appear.
 /// </summary>
-public abstract class WebSensor
+internal abstract class WebSensor
 {
 	readonly string _kind;
 	int _id;
@@ -106,7 +106,7 @@ public abstract class WebSensor
 	protected abstract void OnReading(double x, double y, double z, double w);
 }
 
-public class WebAccelerometer() : WebSensor("accelerometer"), IAccelerometer
+internal class WebAccelerometer() : WebSensor("accelerometer"), IAccelerometer
 {
 	// Shake: total acceleration well beyond gravity, debounced.
 	const double ShakeThresholdG = 2.5;
@@ -129,7 +129,7 @@ public class WebAccelerometer() : WebSensor("accelerometer"), IAccelerometer
 	}
 }
 
-public class WebGyroscope() : WebSensor("gyroscope"), IGyroscope
+internal class WebGyroscope() : WebSensor("gyroscope"), IGyroscope
 {
 	protected override string SupportGlobal => "DeviceMotionEvent";
 
@@ -140,7 +140,7 @@ public class WebGyroscope() : WebSensor("gyroscope"), IGyroscope
 }
 
 /// <summary>Generic Sensor API Magnetometer (Chromium, behind a flag on most platforms).</summary>
-public class WebMagnetometer() : WebSensor("magnetometer"), IMagnetometer
+internal class WebMagnetometer() : WebSensor("magnetometer"), IMagnetometer
 {
 	protected override string SupportGlobal => "Magnetometer";
 
@@ -150,7 +150,7 @@ public class WebMagnetometer() : WebSensor("magnetometer"), IMagnetometer
 		=> ReadingChanged?.Invoke(this, new MagnetometerChangedEventArgs(new MagnetometerData(x, y, z)));
 }
 
-public class WebOrientationSensor() : WebSensor("orientation"), IOrientationSensor
+internal class WebOrientationSensor() : WebSensor("orientation"), IOrientationSensor
 {
 	protected override string SupportGlobal => "DeviceOrientationEvent";
 
@@ -160,7 +160,7 @@ public class WebOrientationSensor() : WebSensor("orientation"), IOrientationSens
 		=> ReadingChanged?.Invoke(this, new OrientationSensorChangedEventArgs(new OrientationSensorData(x, y, z, w)));
 }
 
-public class WebCompass() : WebSensor("compass"), ICompass
+internal class WebCompass() : WebSensor("compass"), ICompass
 {
 	const double Alpha = 0.25;
 	bool _lowPass;
@@ -195,7 +195,7 @@ public class WebCompass() : WebSensor("compass"), ICompass
 }
 
 /// <summary>Browsers expose no pressure sensor.</summary>
-public class WebBarometer : IBarometer
+internal class WebBarometer : IBarometer
 {
 	public bool IsSupported => false;
 

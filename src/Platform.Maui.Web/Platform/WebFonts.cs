@@ -1,15 +1,47 @@
-using System.Reflection;
 using Microsoft.Maui.Platform.Web.Handlers;
 using Microsoft.Maui.Platform.Web.Interop;
 
 namespace Microsoft.Maui.Platform.Web;
 
 /// <summary>
-/// Registers MAUI fonts with the browser through the CSS Font Loading API. File fonts (MauiFont
-/// items, deployed next to index.html by the build targets) load by URL; embedded fonts load from
-/// their manifest resource bytes. Every registered font is addressable by alias and by file name.
+/// Registers MAUI fonts with the browser through the CSS Font Loading API. Fonts (MauiFont
+/// items, the app's and its libraries', deployed next to index.html by the build targets) load by URL. Every registered font is addressable by alias and by file name.
 /// </summary>
-public class WebFontRegistrar : IFontRegistrar
+public static class WebFonts
+{
+	static readonly Dictionary<string, Func<Stream?>> s_embedded = new(StringComparer.OrdinalIgnoreCase);
+
+	/// <summary>
+	/// Hands the backend a library's embedded font, for a registration that names it with its assembly (ExportFont,
+	/// AddEmbeddedResourceFont): the backend uses no reflection, so it can't read manifest resources itself. Call it
+	/// before the app is built, from the library's own builder extension; <paramref name="open"/> is called once, when
+	/// MAUI registers the font. A font without one loads from the file deployed next to index.html.
+	/// </summary>
+	/// <param name="filename">The font's file name, as the registration gives it.</param>
+	/// <param name="open">Opens the font's bytes (the library's own <c>GetManifestResourceStream</c>), or null.</param>
+	public static void AddEmbeddedFont(string filename, Func<Stream?> open)
+	{
+		ArgumentException.ThrowIfNullOrEmpty(filename);
+		ArgumentNullException.ThrowIfNull(open);
+		lock (s_embedded)
+			s_embedded[filename] = open;
+	}
+
+	internal static ArraySegment<byte>? ReadEmbeddedFont(string filename)
+	{
+		Func<Stream?>? open;
+		lock (s_embedded)
+			s_embedded.TryGetValue(filename, out open);
+		using var stream = open?.Invoke();
+		if (stream is null)
+			return null;
+		using var memory = new MemoryStream();
+		stream.CopyTo(memory);
+		return new ArraySegment<byte>(memory.ToArray());
+	}
+}
+
+internal class WebFontRegistrar : IFontRegistrar
 {
 	readonly Dictionary<string, string> _families = new(StringComparer.OrdinalIgnoreCase);
 
@@ -19,22 +51,21 @@ public class WebFontRegistrar : IFontRegistrar
 		Track(Dom.LoadFontUrl(family, filename));
 	}
 
-	public void Register(string filename, string? alias, Assembly assembly)
+	/// <summary>
+	/// An embedded font (ExportFont, AddEmbeddedResourceFont): loaded from the stream its library handed to
+	/// <see cref="WebFonts.AddEmbeddedFont"/>, otherwise from the file the build targets deploy next to index.html (a
+	/// library's MauiFont items are served from the app's root). The assembly isn't read: that would take reflection.
+	/// </summary>
+	public void Register(string filename, string? alias, System.Reflection.Assembly assembly)
 	{
-		var family = AddFamily(filename, alias);
-		var resource = assembly.GetManifestResourceNames()
-			.FirstOrDefault(n => n.EndsWith(filename, StringComparison.OrdinalIgnoreCase));
-		if (resource is null)
+		var bytes = WebFonts.ReadEmbeddedFont(filename);
+		if (bytes is null)
 		{
-			// ExportFont without an embedded resource: fall back to a deployed file.
-			Track(Dom.LoadFontUrl(family, filename));
+			Register(filename, alias);
 			return;
 		}
-
-		using var stream = assembly.GetManifestResourceStream(resource)!;
-		using var memory = new MemoryStream();
-		stream.CopyTo(memory);
-		Track(Dom.LoadFontBytes(family, new ArraySegment<byte>(memory.GetBuffer(), 0, (int)memory.Length)));
+		var family = AddFamily(filename, alias);
+		Track(Dom.LoadFontBytes(family, bytes.Value));
 	}
 
 	/// <summary>Returns the CSS family registered for an alias or file name, or null.</summary>
@@ -64,7 +95,7 @@ public class WebFontRegistrar : IFontRegistrar
 	}
 }
 
-public class WebFontManager(IFontRegistrar registrar) : IFontManager
+internal class WebFontManager(IFontRegistrar registrar) : IFontManager
 {
 	public const double DefaultSize = 14;
 

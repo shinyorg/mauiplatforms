@@ -76,7 +76,7 @@
     <PropertyGroup>
         <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
     </PropertyGroup>
-    <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="../../../eng/NoReflection.props" />
 
     <!-- The gallery's pages, view models and resources, shared with every backend's sample (samples/SampleGallery). -->
     <PropertyGroup>

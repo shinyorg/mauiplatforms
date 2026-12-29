@@ -6,7 +6,7 @@ using Microsoft.Maui.Essentials.Web.Interop;
 namespace Microsoft.Maui.Essentials.Web.Communication;
 
 /// <summary>Composes through the user's mailto: handler.</summary>
-public class WebEmail : IEmail
+internal class WebEmail : IEmail
 {
 	public bool IsComposeSupported => true;
 
@@ -36,7 +36,7 @@ public class WebEmail : IEmail
 }
 
 /// <summary>Dials through tel:, which desktop browsers hand to a calling app if one is registered.</summary>
-public class WebPhoneDialer : IPhoneDialer
+internal class WebPhoneDialer : IPhoneDialer
 {
 	public bool IsSupported => true;
 
@@ -48,7 +48,7 @@ public class WebPhoneDialer : IPhoneDialer
 	}
 }
 
-public class WebSms : ISms
+internal class WebSms : ISms
 {
 	public bool IsComposeSupported => true;
 
@@ -68,7 +68,7 @@ public class WebSms : ISms
 /// Contact Picker API (Chrome on Android). The browser never exposes the whole address book,
 /// so GetAllAsync is unsupported.
 /// </summary>
-public class WebContacts : IContacts
+internal class WebContacts : IContacts
 {
 	public async Task<Contact?> PickContactAsync()
 	{

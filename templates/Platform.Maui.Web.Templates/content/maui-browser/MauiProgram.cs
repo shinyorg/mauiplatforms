@@ -14,7 +14,7 @@ public static class MauiProgram
 		var builder = MauiApp.CreateBuilder();
 #if BROWSER
 		builder
-			.UseMauiAppWeb<App>()
+			.UseMauiAppWeb(_ => new App())
 			.UseWebEssentials();
 #else
 		builder.UseMauiApp<App>();

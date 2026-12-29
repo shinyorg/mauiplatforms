@@ -7,7 +7,7 @@ using Microsoft.Maui.Storage;
 namespace Microsoft.Maui.Essentials.Web.Media;
 
 /// <summary>Web Speech API synthesis.</summary>
-public class WebTextToSpeech : ITextToSpeech
+internal class WebTextToSpeech : ITextToSpeech
 {
 	public async Task<IEnumerable<Locale>> GetLocalesAsync()
 	{
@@ -47,7 +47,7 @@ public class WebTextToSpeech : ITextToSpeech
 /// which opens the camera on phones and tablets; desktop browsers fall back to a file dialog,
 /// so capture is only reported as supported on touch-first devices.
 /// </summary>
-public class WebMediaPicker : IMediaPicker
+internal class WebMediaPicker : IMediaPicker
 {
 	public bool IsCaptureSupported => BrowserJs.MatchMedia("(pointer: coarse)");
 
@@ -83,7 +83,7 @@ public class WebMediaPicker : IMediaPicker
 }
 
 /// <summary>Pages cannot capture their own pixels without user-mediated screen sharing.</summary>
-public class WebScreenshot : IScreenshot
+internal class WebScreenshot : IScreenshot
 {
 	public bool IsCaptureSupported => false;
 

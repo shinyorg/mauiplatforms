@@ -132,7 +132,7 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
-        builder.UseTvOSMauiApp<App>();   // instead of UseMauiApp<App>()
+        builder.UseTvOSMauiApp(_ => new App());   // instead of UseMauiApp<App>()
         // Optional Essentials (0.9.3+): registers the implementations; MAUI fills AppInfo.Current, Preferences.Default... at Build().
         builder.UseTvOSEssentials();
         return builder.Build();
@@ -187,7 +187,7 @@ Also `OnResignActivation`, `WillEnterForeground`, `WillTerminate`.
 ## Shiny controls for Apple TV
 
 ```csharp
-builder.UseTvOSMauiApp<App>();
+builder.UseTvOSMauiApp(_ => new App());
 builder.UseShinyTvControls();   // namespace Shiny; calls UseShinyControls() too
 // or: builder.UseShinyTvControls(configureShiny: null, configure: o => o.TopShelfAppGroup = "group.com.example.mytvapp");
 ```
@@ -197,7 +197,7 @@ Controls and Top Shelf/Now Playing/game controller setup: `reference/tv-controls
 ## Code Generation Rules
 
 1. `net11.0-tvos`, `OutputType Exe`, `SupportedOSPlatformVersion` 16.0, both packages; never `UseMaui`.
-2. `builder.UseTvOSMauiApp<App>()`, then `builder.UseTvOSEssentials()` (`using Microsoft.Maui.Essentials.TvOS;`;
+2. `builder.UseTvOSMauiApp(_ => new App())`, then `builder.UseTvOSEssentials()` (`using Microsoft.Maui.Essentials.TvOS;`;
    a builder extension since 0.9.3); read the Essentials facades only after `Build()`.
 3. The app delegate is `[Register(nameof(X))]` and derives from `TvOSMauiApplication`; `Main` passes its type to
    `UIApplication.Main`.
