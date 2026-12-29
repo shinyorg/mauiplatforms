@@ -133,30 +133,6 @@ static unsafe partial class MediaFoundation
 	public static partial int D3D11CreateDevice(nint adapter, int driverType, nint software, uint flags, int* featureLevels, uint featureLevelCount, uint sdkVersion, nint* device, int* featureLevel, nint* context);
 }
 
-[StructLayout(LayoutKind.Sequential)]
-struct D3D11Texture2DDesc
-{
-	public uint Width;
-	public uint Height;
-	public uint MipLevels;
-	public uint ArraySize;
-	public uint Format;
-	public uint SampleCount;
-	public uint SampleQuality;
-	public uint Usage;
-	public uint BindFlags;
-	public uint CpuAccessFlags;
-	public uint MiscFlags;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-unsafe struct D3D11MappedSubresource
-{
-	public void* Data;
-	public uint RowPitch;
-	public uint DepthPitch;
-}
-
 /// <summary>
 /// A Direct3D 11 device for the media engine's hardware decoding (shared with it through a DXGI device manager), and
 /// the readback of decoded frames: TransferVideoFrame into a BGRA render target, then a staging copy mapped for the
@@ -164,15 +140,6 @@ unsafe struct D3D11MappedSubresource
 /// </summary>
 sealed unsafe class D3D11FrameReader : IDisposable
 {
-	const int DriverTypeHardware = 1;
-	const int DriverTypeWarp = 5;
-	const uint CreateBgraSupport = 0x20;
-	const uint CreateVideoSupport = 0x800;
-	const uint SdkVersion = 7;
-	const uint BindRenderTarget = 0x20;
-	const uint UsageStaging = 3;
-	const uint CpuAccessRead = 0x20000;
-	const int MapRead = 1;
 
 	nint _target;
 	nint _staging;
@@ -196,9 +163,9 @@ sealed unsafe class D3D11FrameReader : IDisposable
 		nint device = 0;
 		nint context = 0;
 		int level = 0;
-		var hr = MediaFoundation.D3D11CreateDevice(0, DriverTypeHardware, 0, CreateBgraSupport | CreateVideoSupport, null, 0, SdkVersion, &device, &level, &context);
+		var hr = MediaFoundation.D3D11CreateDevice(0, D3D11.DriverTypeHardware, 0, D3D11.CreateBgraSupport | D3D11.CreateVideoSupport, null, 0, D3D11.SdkVersion, &device, &level, &context);
 		if (hr < 0)
-			hr = MediaFoundation.D3D11CreateDevice(0, DriverTypeWarp, 0, CreateBgraSupport | CreateVideoSupport, null, 0, SdkVersion, &device, &level, &context);
+			hr = MediaFoundation.D3D11CreateDevice(0, D3D11.DriverTypeWarp, 0, D3D11.CreateBgraSupport | D3D11.CreateVideoSupport, null, 0, D3D11.SdkVersion, &device, &level, &context);
 		if (hr < 0)
 		{
 			MediaFoundation.Log($"D3D11CreateDevice failed (0x{hr:X8}).");
@@ -229,8 +196,8 @@ sealed unsafe class D3D11FrameReader : IDisposable
 			return _target;
 		Win32Com.Release(_target);
 		Win32Com.Release(_staging);
-		_target = Texture(width, height, 0, BindRenderTarget, 0);
-		_staging = Texture(width, height, UsageStaging, 0, CpuAccessRead);
+		_target = Texture(width, height, 0, D3D11.BindRenderTarget, 0);
+		_staging = Texture(width, height, D3D11.UsageStaging, 0, D3D11.CpuAccessRead);
 		_width = width;
 		_height = height;
 		return _target;
@@ -262,13 +229,13 @@ sealed unsafe class D3D11FrameReader : IDisposable
 			return false;
 		((delegate* unmanaged[Stdcall]<nint, nint, nint, void>)Win32Com.Slot(Context, MediaFoundationAbi.D3D11Context.CopyResource))(Context, _staging, _target);
 		D3D11MappedSubresource mapped;
-		var hr = ((delegate* unmanaged[Stdcall]<nint, nint, uint, int, uint, D3D11MappedSubresource*, int>)Win32Com.Slot(Context, MediaFoundationAbi.D3D11Context.Map))(Context, _staging, 0, MapRead, 0, &mapped);
+		var hr = ((delegate* unmanaged[Stdcall]<nint, nint, uint, int, uint, D3D11MappedSubresource*, int>)Win32Com.Slot(Context, MediaFoundationAbi.D3D11Context.Map))(Context, _staging, 0, D3D11.MapRead, 0, &mapped);
 		if (hr < 0)
 			return false;
 		try
 		{
 			var pitch = (int)mapped.RowPitch;
-			var source = new ReadOnlySpan<byte>(mapped.Data, pitch * (int)_height);
+			var source = new ReadOnlySpan<byte>((void*)mapped.Data, pitch * (int)_height);
 			WindowsVideoPixels.CopyOpaque(source, 0, pitch, destination, (int)_width, (int)_height);
 			return true;
 		}

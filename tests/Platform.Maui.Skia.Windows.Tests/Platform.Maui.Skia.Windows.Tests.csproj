@@ -40,6 +40,12 @@
         <None Include="$(PkgMicrosoft_Web_WebView2)\WebView2.idl" Link="WebView2.idl" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
+    <!-- The mingw-w64 Media Foundation, Direct3D 11 and IStream headers (WindowsSdk/README.md): the tests count every
+         Media Foundation and Direct3D slot, GUID and constant the hosts use from them. -->
+    <ItemGroup>
+        <None Include="WindowsSdk\*.idl;WindowsSdk\*.h" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
     <ItemGroup>
         <Using Include="Xunit" />
     </ItemGroup>
