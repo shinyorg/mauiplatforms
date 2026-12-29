@@ -9,12 +9,17 @@ so you get the same pixels on every platform from MAUI's own layout and your exi
 | `Platform.Maui.Skia.MacOS` | macOS (AppKit) host, Metal |
 | `Platform.Maui.Skia.iOS` | iOS (UIKit) host, Metal |
 | `Platform.Maui.Skia.Android` | Android host, OpenGL ES |
-| `Platform.Maui.Skia.Linux` | Linux host: GTK 4, OpenGL |
+| `Platform.Maui.Skia.Linux` | Linux host (GTK 4, Wayland and X11), OpenGL |
 | `Platform.Maui.Skia.Windows` | Windows host: Win32, Direct3D 12 |
 | `Platform.Maui.Skia.Web` | Browser (WebAssembly) host: WebGPU, falling back to WebGL2 and then the CPU |
 | `Platform.Maui.Skia.MacOS.Essentials`, `.Linux.Essentials`, `.Windows.Essentials`, `Platform.Maui.Web.Essentials` | MAUI Essentials for those hosts (iOS and Android use MAUI's own) (`Platform.Maui.Web.Essentials` is shared by every web backend) |
 | `Platform.Maui.Skia.Maps` | MAUI's Map control drawn by Skia (OpenStreetMap and Esri tiles) |
 | `Platform.Maui.Skia.SkiaSharp` | SkiaSharp's `SKCanvasView` drawing straight into the scene |
+
+On Linux the host needs GTK 4. WebView and HybridWebView also need WebKitGTK 6 (`libwebkitgtk-6.0-4`), and
+MediaElement, VideoText and CameraView need GStreamer 1.0 with the base and good plugins (`gstreamer1.0-libav` for
+H.264/AAC). Both are optional: they're loaded on first use, and without them a web view shows a placeholder and a
+player reports a failure.
 
 ## Getting started
 

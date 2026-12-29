@@ -11,12 +11,15 @@ namespace Microsoft.Maui.Platform.Skia.Linux;
 /// The page's MenuBarItems are drawn by the backend along the top of the window (the web host does the same), with
 /// their keyboard accelerators: GTK 4 has no global menu bar, and a GtkPopoverMenuBar would sit outside the scene.
 /// </remarks>
-public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHost, ISkiaFullScreenWindowHost
+public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHost, ISkiaFullScreenWindowHost, ISkiaNativeViews
 {
 	readonly LinuxSkiaApplication _application;
 	readonly Gtk.ApplicationWindow _window;
 	readonly Gtk.Widget _surface;
 	readonly Gtk.Overlay _overlay;
+	// Web views over the canvas (created with the first one).
+	readonly LinuxHost.LinuxNativeLayer _nativeLayer;
+	readonly LinuxHost.LinuxTouchTracker _touches = new();
 	readonly Gtk.GLArea? _glArea;
 	readonly Gtk.Picture? _picture;
 	readonly Gtk.IMMulticontext _im;
@@ -79,6 +82,7 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 		_overlay = Gtk.Overlay.New();
 		_overlay.SetChild(_surface);
 		_window.SetChild(_overlay);
+		_nativeLayer = new LinuxHost.LinuxNativeLayer(_overlay.Handle.DangerousGetHandle());
 		_clipboard = _surface.GetClipboard();
 		Clipboard = new LinuxClipboard(_clipboard);
 
@@ -258,6 +262,7 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 			return;
 		_closing = true;
 		DisposeAccessibility();
+		_nativeLayer.Dispose();
 		_application.OnHostClosed(this);
 		_window.Destroy();
 	}
@@ -268,6 +273,7 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 			return;
 		_closing = true;
 		DisposeAccessibility();
+		_nativeLayer.Dispose();
 		_application.OnHostClosed(this);
 		if (_root is { } root)
 			_application.OnWindowClosed(root);
@@ -499,6 +505,14 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 
 	void AttachInput()
 	{
+		// Touchscreens: every finger its own pointer (two make a pinch). In the capture phase, so the drag gesture
+		// below only ever sees the mouse and the pen.
+		var touch = Gtk.EventControllerLegacy.New();
+		touch.SetPropagationPhase(Gtk.PropagationPhase.Capture);
+		// The event comes from the controller: GirCore 0.8 can't read the signal's GdkEvent argument.
+		touch.OnEvent += (controller, _) => controller.GetCurrentEvent() is { } e && _touches.Handle(e, _window, _surface, OnTouch, OnTouchpadPinch);
+		_surface.AddController(touch);
+
 		// Presses, drags and releases of any button (and single-finger touch): GtkGestureClick would stop reporting
 		// once the pointer moves, so a drag gesture carries the whole press.
 		var drag = Gtk.GestureDrag.New();
@@ -562,6 +576,8 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 		keys.OnKeyPressed += (controller, args) => OnKeyPressed(controller, args.Keyval, args.State);
 		keys.OnKeyReleased += (controller, args) =>
 		{
+			if (_nativeLayer.HasFocus(_window.Handle.DangerousGetHandle()))
+				return;
 			if (TextInput is not null && controller.GetCurrentEvent() is { } e && _im.FilterKeypress(e))
 				return;
 			_root?.OnKeyUp(KeyName(args.Keyval), Modifiers(args.State));
@@ -614,10 +630,75 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 
 	bool _composing;
 
+	// A touchpad pinch, as the Ctrl+wheel steps the scene's pinch recognizers take for a desktop zoom gesture.
+	void OnTouchpadPinch(double x, double y, double wheelDeltaY, Gdk.ModifierType state)
+		=> _root?.OnPointerWheel(new Point(x, y), new Vector2(0, (float)wheelDeltaY), Modifiers(state) | SkiaKeyModifiers.Control, precise: true);
+
+	void OnTouch(LinuxHost.LinuxTouchTracker.Phase phase, long id, double x, double y, Gdk.ModifierType state)
+	{
+		var point = new Point(x, y);
+		switch (phase)
+		{
+			case LinuxHost.LinuxTouchTracker.Phase.Began:
+				_surface.GrabFocus();
+				_root?.OnPointerPressed(id, point, SkiaPointerDevice.Touch, SkiaPointerButtons.Primary, Modifiers(state));
+				break;
+			case LinuxHost.LinuxTouchTracker.Phase.Moved:
+				_root?.OnPointerMoved(id, point, SkiaPointerDevice.Touch, SkiaPointerButtons.Primary, Modifiers(state));
+				break;
+			case LinuxHost.LinuxTouchTracker.Phase.Ended:
+				_root?.OnPointerReleased(id, point, SkiaPointerDevice.Touch, SkiaPointerButtons.Primary, Modifiers(state));
+				break;
+			default:
+				_root?.OnPointerCanceled(id);
+				break;
+		}
+	}
+
+	// ── Web views ───────────────────────────────────────────────────────────
+
+	public ISkiaWebView? CreateWebView() => CreateNativeView(static layer => new LinuxHost.LinuxWebView(layer));
+
+	public ISkiaHybridWebView? CreateHybridWebView() => CreateNativeView(static layer => LinuxHost.LinuxHybridWebView.Create(layer));
+
+	/// <summary>A WebKitGTK view, or null (the node draws a placeholder) when WebKitGTK 6 isn't installed.</summary>
+	T? CreateNativeView<T>(Func<LinuxHost.LinuxNativeLayer, T> create) where T : class
+	{
+		if (_closing)
+			return null;
+		if (!LinuxHost.WebKitNative.IsAvailable)
+		{
+			WarnNoWebKit();
+			return null;
+		}
+		if (!LinuxHost.LinuxNativeLayer.IsSupported)
+			return null;
+		try
+		{
+			return create(_nativeLayer);
+		}
+		catch (Exception ex)
+		{
+			SkiaDiagnostics.ReportUnhandled("Creating a web view", ex);
+			return null;
+		}
+	}
+
+	static bool _warnedNoWebKit;
+
+	static void WarnNoWebKit()
+	{
+		if (_warnedNoWebKit)
+			return;
+		_warnedNoWebKit = true;
+		Console.Error.WriteLine("[maui-linux] WebView and HybridWebView need WebKitGTK 6 (libwebkitgtk-6.0-4 on Debian/Ubuntu, webkitgtk6.0 on Fedora): showing placeholders.");
+	}
+
 	bool OnKeyPressed(Gtk.EventControllerKey controller, uint keyval, Gdk.ModifierType state)
 	{
 		var root = _root;
-		if (root is null)
+		// A web view has the keyboard: its keys bubble up here, but they're the page's.
+		if (root is null || _nativeLayer.HasFocus(_window.Handle.DangerousGetHandle()))
 			return false;
 		var e = controller.GetCurrentEvent();
 		// While the input method composes it gets the keys first (Enter commits, Escape cancels).

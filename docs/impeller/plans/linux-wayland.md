@@ -1,8 +1,10 @@
 # Plan: Impeller on Linux, with Wayland support
 
 This plan brought Linux back for the Impeller backend, with Wayland as a first-class target, not just X11. Steps 1-4
-are done (below, with what was checked and how): the Linux projects are in `impeller-release.slnf`, the release job
-fetches `linux-x64` and `linux-arm64`, and the package smoke test publishes a `linux-x64` app from the packages.
+are done (below, with what was checked and how). The Linux projects are in `impeller-release.slnf`; the release job
+fetches `linux-x64` and `linux-arm64` from the pinned impeller-natives release (`eng/impeller/impeller.lock.json`),
+`impeller-v*` tags ship them, and the package smoke test publishes a `linux-x64` app from the packages. What's left is
+checking on real desktops.
 
 ## Status (2026-12-10)
 
@@ -51,7 +53,8 @@ fetches `linux-x64` and `linux-arm64`, and the package smoke test publishes a `l
 | `src/Platform.Maui.Impeller.Native.Linux` | Packs `libimpeller.so` for linux-x64 and linux-arm64 from `artifacts/impeller`. |
 | `samples/SampleImpeller/SampleImpeller.Linux` | Gallery head with `IMPELLER_TOUR` / `IMPELLER_SNAPSHOT` / `IMPELLER_PAGE`. |
 | Verified | The whole tour (149 pages) on headless weston (Wayland) and Xvfb (X11) with the upstream-based natives; see Status. |
-| Natives | Built from upstream as host builds (linux-x64, linux-arm64), linking only the C library; see Status. In the pinned release (`eng/impeller/impeller.lock.json`). |
+| Natives | Built from upstream as host builds (linux-x64, linux-arm64), linking only the C library; see Status. Released by shinyorg/impeller-natives with the other platforms (the tag pinned in `eng/impeller/impeller.lock.json`). |
+| Web views, media, touch (2026-12-29) | WebKitGTK 6 WebView/HybridWebView over the canvas, GStreamer MediaElement/VideoText/CameraView, multi-touch and touchpad pinch, from `src/Shared/Linux` (shared with the Skia Linux host, see [../../skia/linux.md](../../skia/linux.md)). Checked on Xvfb: the web pages and the bridge, a network MP4, the test-pattern camera. Not checked: touch, pinch and webcams on real devices. |
 
 GTK 4 runs on Wayland natively (GDK picks the Wayland backend when `WAYLAND_DISPLAY` is set, and the GLArea's context
 is EGL on Wayland), so the host carried over; the steps below were the checklist.

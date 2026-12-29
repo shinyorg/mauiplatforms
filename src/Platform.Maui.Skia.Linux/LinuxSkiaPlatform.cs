@@ -172,6 +172,8 @@ public static class LinuxSkiaAppHostBuilderExtensions
 		builder.UseMauiApp(createApp);
 		builder.ConfigureSkiaBackend();
 		builder.Services.TryAddSingleton<IAppInfo>(static _ => new LinuxAppInfo());
+		// Players and cameras on GStreamer (loaded when the first one starts).
+		builder.Services.TryAddSingleton<Microsoft.Maui.Platform.Skia.Media.ISkiaMediaPlatform>(static _ => new LinuxHost.LinuxMediaPlatform());
 		builder.Services.AddSingleton<IDispatcherProvider>(static _ => new LinuxDispatcherProvider());
 		builder.Services.AddScoped(svc =>
 		{
