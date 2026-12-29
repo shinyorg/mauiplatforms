@@ -21,10 +21,10 @@ static partial class TvControlsRegistration
     static partial void AddAdaptedHandlers(IMauiHandlersCollection handlers)
     {
         // Shiny's native UIKit handlers are compiled out of the net11.0 build tvOS gets; these are their tvOS ports
-        handlers.AddHandler<FrostedGlassView, TvFrostedGlassViewHandler>();
-        handlers.AddHandler<CarouselGalleryView, TvCarouselGalleryHandler>();
-        handlers.AddHandler<StaggeredGridView, TvStaggeredGridHandler>();
-        handlers.AddHandler<VirtualizedGridView, TvVirtualizedGridHandler>();
+        handlers.AddHandler<FrostedGlassView>(static _ => new TvFrostedGlassViewHandler());
+        handlers.AddHandler<CarouselGalleryView>(static _ => new TvCarouselGalleryHandler());
+        handlers.AddHandler<StaggeredGridView>(static _ => new TvStaggeredGridHandler());
+        handlers.AddHandler<VirtualizedGridView>(static _ => new TvVirtualizedGridHandler());
 
         // Shiny's toaster, dialogs, confetti and progress line draw over a modal page too
         Microsoft.Maui.Platform.TvOS.Handlers.WindowHandler.Mapper.AppendToMapping(nameof(IWindow.Content), (_, window) =>

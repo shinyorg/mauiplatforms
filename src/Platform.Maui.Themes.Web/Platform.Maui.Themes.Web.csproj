@@ -27,6 +27,6 @@
     <!-- Package consumers get this from Platform.Maui.Web's build/ folder; a project reference must import it. -->
     <Import Project="..\Platform.Maui.Web\buildTransitive\Platform.Maui.Web.targets" />
 
-    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="../../eng/NoReflection.props" />
 
 </Project>

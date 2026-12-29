@@ -15,7 +15,7 @@ public static class MauiProgram
 		var builder = MauiApp.CreateBuilder();
 #if BROWSER
 		builder
-			.UseMauiAppWeb<App>()
+			.UseMauiAppWeb(_ => new App())
 			.UseWebEssentials();
 		// The splash screen (Resources/Splash/splash.svg, the MauiSplashScreen) shows while .NET loads and hides once
 		// the first window is up. Here it also waits for a pretend startup task.

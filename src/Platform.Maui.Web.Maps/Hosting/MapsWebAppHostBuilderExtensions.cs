@@ -31,8 +31,8 @@ public static class MapsWebAppHostBuilderExtensions
 		builder.UseMauiMaps();
 		builder.ConfigureMauiHandlers(handlers =>
 		{
-			handlers.AddHandler<Map, WebMapHandler>();
-			handlers.AddHandler<Pin, WebMapPinHandler>();
+			handlers.AddHandler<Map>(static _ => new WebMapHandler());
+			handlers.AddHandler<Pin>(static _ => new WebMapPinHandler());
 		});
 
 		// Start fetching the script now (the base URI is known before the app is built).

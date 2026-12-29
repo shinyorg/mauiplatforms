@@ -46,7 +46,7 @@
         <ProjectReference Include="..\Platform.Maui.Drawn\Platform.Maui.Drawn.csproj" />
     </ItemGroup>
 
-    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="../../eng/NoReflection.props" />
 
     <!-- WebModuleVersion.Query: a content version on the browser build's JavaScript module URLs. -->
     <Import Project="../Platform.Maui.Graphics.Web/MgWebModuleVersion.targets" Condition="'$(TargetFramework)' == '$(WebTargetFramework)'" />

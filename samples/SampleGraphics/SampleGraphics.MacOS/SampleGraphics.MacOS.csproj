@@ -31,7 +31,7 @@
     <PropertyGroup>
         <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
     </PropertyGroup>
-    <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="../../../eng/NoReflection.props" />
 
     <Import Project="../../../src/Platform.Maui.Graphics.MacOS/buildTransitive/Platform.Maui.Graphics.MacOS.targets" />
 

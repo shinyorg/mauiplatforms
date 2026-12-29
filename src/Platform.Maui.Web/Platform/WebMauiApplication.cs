@@ -74,7 +74,7 @@ public abstract class WebMauiApplication : IPlatformApplication
 		var mauiApp = CreateMauiApp();
 		if (mauiApp.Services.GetService<IDispatcherProvider>() is not WebDispatcherProvider)
 			throw new InvalidOperationException(
-				"The MauiApp wasn't built for the browser: call builder.UseMauiAppWeb<App>() instead of UseMauiApp<App>() " +
+				"The MauiApp wasn't built for the browser: call builder.UseMauiAppWeb(_ => new App()) instead of UseMauiApp<App>() " +
 				"(in a single project, inside #if BROWSER).");
 		var rootContext = new WebMauiContext(mauiApp.Services);
 		_applicationContext = rootContext.MakeApplicationScope(this);
@@ -82,7 +82,7 @@ public abstract class WebMauiApplication : IPlatformApplication
 
 		WebTheme.Start();
 		_application = Services.GetRequiredService<IApplication>();
-		InvokeLifecycleEvents<WebLifecycle.OnMauiApplicationCreated>(del => del(_application));
+		InvokeLifecycleEvents<WebLifecycle.OnMauiApplicationCreated>(nameof(WebLifecycle.OnMauiApplicationCreated), del => del(_application));
 
 		var appHandler = new ApplicationHandler();
 		appHandler.SetMauiContext(_applicationContext);
@@ -133,7 +133,7 @@ public abstract class WebMauiApplication : IPlatformApplication
 
 		_windows[virtualWindow] = platformWindow;
 		frame?.Report();
-		InvokeLifecycleEvents<WebLifecycle.OnWindowCreated>(del => del(platformWindow));
+		InvokeLifecycleEvents<WebLifecycle.OnWindowCreated>(nameof(WebLifecycle.OnWindowCreated), del => del(platformWindow));
 
 		virtualWindow.Created();
 		Activate(virtualWindow);
@@ -179,9 +179,9 @@ public abstract class WebMauiApplication : IPlatformApplication
 			Activate(next);
 	}
 
-	internal void InvokeLifecycleEvents<TDelegate>(Action<TDelegate> action)
+	internal void InvokeLifecycleEvents<TDelegate>(string eventName, Action<TDelegate> action)
 		where TDelegate : Delegate
 	{
-		Services?.GetService<ILifecycleEventService>()?.InvokeEvents(typeof(TDelegate).Name, action);
+		Services?.GetService<ILifecycleEventService>()?.InvokeEvents(eventName, action);
 	}
 }

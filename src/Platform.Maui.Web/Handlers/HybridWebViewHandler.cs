@@ -188,7 +188,8 @@ public class HybridWebViewHandler : WebElementHandler<IHybridWebView, WebElement
 			{
 				writer.WriteBoolean("IsError", true);
 				writer.WriteString("ErrorMessage", ex.Message);
-				writer.WriteString("ErrorType", ex.GetType().Name);
+				// The exception's kind without reflection (MAUI's native handlers send its type name).
+				writer.WriteString("ErrorType", ErrorType(ex));
 				writer.WriteString("ErrorStackTrace", ex.StackTrace);
 			});
 		}
@@ -208,4 +209,25 @@ public class HybridWebViewHandler : WebElementHandler<IHybridWebView, WebElement
 		}
 		return Encoding.UTF8.GetString(stream.ToArray());
 	}
+
+	static string ErrorType(Exception ex) => ex switch
+	{
+		ArgumentNullException => nameof(ArgumentNullException),
+		ArgumentOutOfRangeException => nameof(ArgumentOutOfRangeException),
+		ArgumentException => nameof(ArgumentException),
+		ObjectDisposedException => nameof(ObjectDisposedException),
+		InvalidOperationException => nameof(InvalidOperationException),
+		NotSupportedException => nameof(NotSupportedException),
+		NotImplementedException => nameof(NotImplementedException),
+		NullReferenceException => nameof(NullReferenceException),
+		FormatException => nameof(FormatException),
+		KeyNotFoundException => nameof(KeyNotFoundException),
+		IndexOutOfRangeException => nameof(IndexOutOfRangeException),
+		TimeoutException => nameof(TimeoutException),
+		OperationCanceledException => nameof(OperationCanceledException),
+		UnauthorizedAccessException => nameof(UnauthorizedAccessException),
+		System.Text.Json.JsonException => nameof(System.Text.Json.JsonException),
+		IOException => nameof(IOException),
+		_ => nameof(Exception),
+	};
 }

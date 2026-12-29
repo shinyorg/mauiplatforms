@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Shiny.Maui.Controls.TvOS.TopShelf;
 
 /// <summary>What the Top Shelf shows.</summary>
@@ -142,12 +140,3 @@ public sealed record TopShelfItem
     /// <summary>0..1: draws a progress bar over the artwork (Continue Watching).</summary>
     public double? PlaybackProgress { get; init; }
 }
-
-/// <summary>Source-generated JSON for the Top Shelf document: no reflection, so it trims and AOT-compiles.</summary>
-[JsonSourceGenerationOptions(
-    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
-    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-    UseStringEnumConverter = true,
-    WriteIndented = true)]
-[JsonSerializable(typeof(TopShelfDocument))]
-public sealed partial class TopShelfJsonContext : JsonSerializerContext;

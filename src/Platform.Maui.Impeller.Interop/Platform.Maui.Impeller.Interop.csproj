@@ -21,6 +21,6 @@
     </PropertyGroup>
 
     <!-- ZERO reflection, as for the Skia backend. -->
-    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="../../eng/NoReflection.props" />
 
 </Project>

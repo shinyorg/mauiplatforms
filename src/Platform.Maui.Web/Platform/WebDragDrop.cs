@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Platform.Web.Interop;
@@ -164,11 +163,11 @@ internal sealed class WebExternalDrop
 		try
 		{
 			var json = Dom.TakeExternalDrop();
-			var dropped = json is null ? null : JsonSerializer.Deserialize(json, WebDropJsonContext.Default.WebDropPayload);
+			var dropped = json is null ? null : WebDropPayload.Parse(json);
 			var data = new DataPackage();
 			if (dropped?.Text is { } text)
 				data.Text = text;
-			var files = dropped?.Files?.Select(f => new WebDroppedFile(f.Id, f.Name ?? "", f.Type, f.Size)).ToList() ?? [];
+			var files = dropped?.Files.Select(f => new WebDroppedFile(f.Id, f.Name ?? "", f.Type, f.Size)).ToList() ?? [];
 			if (files.Count > 0)
 				data.Properties[WebDroppedFile.PropertyKey] = files;
 			foreach (var drop in WebDropTargets.Recognizers(_view).ToList())
@@ -225,32 +224,40 @@ public sealed class WebDroppedFile
 	public override string ToString() => FileName;
 }
 
+/// <summary>What maui-web.js reads from an external drop: <c>{ text, files: [{ id, name, type, size }] }</c>, parsed with
+/// JsonDocument (System.Text.Json's generated contexts carry reflection metadata).</summary>
 internal sealed class WebDropPayload
 {
-	[JsonPropertyName("text")]
-	public string? Text { get; set; }
+	public string? Text { get; init; }
 
-	[JsonPropertyName("files")]
-	public List<WebDropFilePayload>? Files { get; set; }
+	public List<WebDropFilePayload> Files { get; } = [];
+
+	public static WebDropPayload Parse(string json)
+	{
+		using var document = JsonDocument.Parse(json);
+		var root = document.RootElement;
+		var payload = new WebDropPayload
+		{
+			Text = root.TryGetProperty("text", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() : null,
+		};
+		if (root.TryGetProperty("files", out var files) && files.ValueKind == JsonValueKind.Array)
+		{
+			payload.Files.AddRange(files.EnumerateArray()
+				.Where(file => file.ValueKind == JsonValueKind.Object)
+				.Select(file => new WebDropFilePayload(
+					file.TryGetProperty("id", out var id) && id.TryGetInt32(out var number) ? number : 0,
+					String(file, "name"),
+					String(file, "type"),
+					file.TryGetProperty("size", out var size) && size.TryGetInt64(out var bytes) ? bytes : 0)));
+		}
+		return payload;
+	}
+
+	static string? String(JsonElement element, string name)
+		=> element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 }
 
-internal sealed class WebDropFilePayload
-{
-	[JsonPropertyName("id")]
-	public int Id { get; set; }
-
-	[JsonPropertyName("name")]
-	public string? Name { get; set; }
-
-	[JsonPropertyName("type")]
-	public string? Type { get; set; }
-
-	[JsonPropertyName("size")]
-	public long Size { get; set; }
-}
-
-[JsonSerializable(typeof(WebDropPayload))]
-internal sealed partial class WebDropJsonContext : JsonSerializerContext;
+internal sealed record WebDropFilePayload(int Id, string? Name, string? Type, long Size);
 
 /// <summary>GetPosition for MAUI gesture event args: null means the window (the viewport); a view means that view's coordinates.</summary>
 internal static class WebGesturePositions

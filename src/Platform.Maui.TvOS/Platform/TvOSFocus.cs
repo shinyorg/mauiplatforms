@@ -1,6 +1,5 @@
 using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using CoreGraphics;
 using Microsoft.Maui.Controls;
@@ -309,11 +308,6 @@ public static class TvOSFocusEffect
 /// </summary>
 sealed class TvOSTapGestureManager : IDisposable
 {
-    const BindingFlags Internal = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-
-    [DynamicDependency("SendTapped", typeof(TapGestureRecognizer))]
-    static readonly MethodInfo? SendTapped = typeof(TapGestureRecognizer).GetMethod("SendTapped", Internal);
-
     readonly View _view;
     readonly ITvOSFocusableView _platformView;
 
@@ -335,14 +329,8 @@ sealed class TvOSTapGestureManager : IDisposable
     {
         foreach (var tap in view.GestureRecognizers.OfType<TapGestureRecognizer>().ToArray())
         {
-            if (SendTapped != null)
-            {
-                SendTapped.Invoke(tap, [view, (Func<IElement?, Graphics.Point?>)(_ => null)]);
-            }
-            else if (tap.Command?.CanExecute(tap.CommandParameter) == true)
-            {
-                tap.Command.Execute(tap.CommandParameter);
-            }
+            // MAUI 11's public backend entry point (no reflection).
+            tap.SendTapped(view, _ => null);
         }
     }
 

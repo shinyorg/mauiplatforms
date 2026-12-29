@@ -36,6 +36,6 @@
         <None Include="buildTransitive\Platform.Maui.Impeller.MacOS.props;buildTransitive\Platform.Maui.Impeller.MacOS.targets" Pack="true" PackagePath="build;buildTransitive" />
     </ItemGroup>
 
-    <Import Project="../Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="../../eng/NoReflection.props" />
 
 </Project>

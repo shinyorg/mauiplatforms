@@ -23,6 +23,6 @@
         <Using Include="Xunit" />
     </ItemGroup>
 
-    <Import Project="../../src/Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="../../eng/NoReflection.props" />
 
 </Project>

@@ -6,5 +6,5 @@ static partial class TvControlsRegistration
 {
     // HeroBanner is MAUI composition; its artwork is native
     static partial void AddHeroHandlers(IMauiHandlersCollection handlers) =>
-        handlers.AddHandler<ArtworkView, ArtworkViewHandler>();
+        handlers.AddHandler<ArtworkView>(static _ => new ArtworkViewHandler());
 }

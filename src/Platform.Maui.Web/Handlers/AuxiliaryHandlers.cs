@@ -222,7 +222,14 @@ public class UnsupportedViewHandler : WebElementHandler<IView, WebElement>
 	protected override void ConnectHandler(WebElement platformView)
 	{
 		base.ConnectHandler(platformView);
-		var name = VirtualView.GetType().Name;
+#pragma warning disable CS0618 // ListView and TableView are obsolete
+		var name = VirtualView switch
+		{
+			ListView => nameof(ListView),
+			TableView => nameof(TableView),
+			_ => "This control",
+		};
+#pragma warning restore CS0618
 		platformView.SetText($"{name} is not supported by the web backend. Use CollectionView instead.");
 		Dom.Log($"{name} is not supported by the web backend; rendering a placeholder.");
 	}

@@ -18,9 +18,9 @@ public static class WebControlsMauiAppBuilderExtensions
 	{
 		builder.ConfigureMauiHandlers(handlers =>
 		{
-			handlers.AddHandler<Shiny.Maui.Controls.StaggeredGrid.StaggeredGrid, WebStaggeredGridHandler>();
-			handlers.AddHandler<Shiny.Maui.Controls.VirtualizedGrid.VirtualizedGrid, WebVirtualizedGridHandler>();
-			handlers.AddHandler<Shiny.Maui.Controls.CarouselGallery.CarouselGallery, WebCarouselGalleryHandler>();
+			handlers.AddHandler<Shiny.Maui.Controls.StaggeredGrid.StaggeredGrid>(static _ => new WebStaggeredGridHandler());
+			handlers.AddHandler<Shiny.Maui.Controls.VirtualizedGrid.VirtualizedGrid>(static _ => new WebVirtualizedGridHandler());
+			handlers.AddHandler<Shiny.Maui.Controls.CarouselGallery.CarouselGallery>(static _ => new WebCarouselGalleryHandler());
 		});
 
 		WebKeyboardShortcuts.Install();
@@ -28,7 +28,10 @@ public static class WebControlsMauiAppBuilderExtensions
 		var options = new FileDropOptions();
 		configureFileDrop?.Invoke(options);
 		builder.Services.TryAddSingleton(options);
-		builder.Services.AddSingleton<IFileDropService, WebFileDropService>();
+		builder.Services.AddSingleton<IFileDropService>(static services => new WebFileDropService(
+			services.GetRequiredService<FileDropOptions>(),
+			services.GetService<IFileDropDelegate>(),
+			services.GetService<Microsoft.Extensions.Logging.ILogger<WebFileDropService>>()));
 		return builder;
 	}
 }

@@ -62,7 +62,7 @@ public static class Program
 // MauiProgram.cs
 var builder = MauiApp.CreateBuilder();
 builder
-    .UseMauiAppWeb<App>()          // instead of UseMauiApp<App>()
+    .UseMauiAppWeb(_ => new App())          // instead of UseMauiApp<App>()
     .UseWebEssentials()
     .ConfigureFonts(f => f.AddFont("OpenSans-Regular.ttf", "OpenSansRegular"));
 return builder.Build();
@@ -398,7 +398,7 @@ public static class Program
 // MauiProgram.cs: shared, with the browser as one more platform
 var builder = MauiApp.CreateBuilder();
 #if BROWSER
-builder.UseMauiAppWeb<App>().UseWebEssentials();
+builder.UseMauiAppWeb(_ => new App()).UseWebEssentials();
 #else
 builder.UseMauiApp<App>();
 #endif
@@ -616,7 +616,7 @@ maui-labs Linux heads follow the same pattern.
 
 Then add the web project's own `wwwroot/index.html`, `wwwroot/main.js`, `Program.cs` and
 `MauiProgram.cs` (steps 2–5 of the [setup](../../readme.md#setting-up-a-web-app)), with
-`UseMauiAppWeb<App>()` and the same `ConfigureFonts` as the app. If the app code uses
+`UseMauiAppWeb(_ => new App())` and the same `ConfigureFonts` as the app. If the app code uses
 `#if ANDROID`/`#if IOS` blocks, the web head builds with neither defined; `WEB` and `BROWSER` are
 defined instead.
 
@@ -688,7 +688,7 @@ geolocation, offline and the clipboard faked by Playwright) and accessibility ro
 src/Platform.Maui.Web/                 Microsoft.Maui.Platform.Web
   Handlers/              one handler (or family) per file; WebElementHandler is the base
   Platform/              application, window, dispatcher, ticker, fonts, dialogs, theme, canvas
-  Hosting/               UseMauiAppWeb<TApp>()
+  Hosting/               UseMauiAppWeb(createApp)
   Interop/               [JSImport] bindings
   wwwroot/               maui-web.js / maui-web.css (static web assets)
   buildTransitive/       Platform.Maui.Web.targets: MAUI resources, app metadata, Platforms/Browser, MauiWebAssets

@@ -20,8 +20,8 @@ public static class WebMediaMauiAppBuilderExtensions
 	{
 		builder.ConfigureMauiHandlers(handlers =>
 		{
-			handlers.AddHandler<MediaSurface, WebMediaSurfaceHandler>();
-			handlers.AddHandler<VideoText, WebVideoTextHandler>();
+			handlers.AddHandler<MediaSurface>(static _ => new WebMediaSurfaceHandler());
+			handlers.AddHandler<VideoText>(static _ => new WebVideoTextHandler());
 		});
 		MediaPlayerBackends.Factory = () => new WebMediaPlayerBackend();
 

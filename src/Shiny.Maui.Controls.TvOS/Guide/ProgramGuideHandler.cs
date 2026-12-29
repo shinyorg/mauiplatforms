@@ -270,7 +270,7 @@ static partial class TvControlsRegistration
 {
     static partial void AddGuideHandlers(IMauiHandlersCollection handlers)
     {
-        handlers.AddHandler<ProgramGuide, ProgramGuideHandler>();
-        handlers.AddHandler<MiniGuide, MiniGuideHandler>();
+        handlers.AddHandler<ProgramGuide>(static _ => new ProgramGuideHandler());
+        handlers.AddHandler<MiniGuide>(static _ => new MiniGuideHandler());
     }
 }

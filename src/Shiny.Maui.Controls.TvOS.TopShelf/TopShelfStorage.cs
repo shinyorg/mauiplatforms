@@ -52,7 +52,7 @@ public static class TopShelfStorage
         try
         {
             using var stream = File.OpenRead(path);
-            return JsonSerializer.Deserialize(stream, TopShelfJsonContext.Default.TopShelfDocument);
+            return TopShelfJson.Deserialize(stream);
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -80,7 +80,7 @@ public static class TopShelfStorage
 
         var temp = path + ".tmp";
         using (var stream = File.Create(temp))
-            JsonSerializer.Serialize(stream, document, TopShelfJsonContext.Default.TopShelfDocument);
+            TopShelfJson.Serialize(stream, document);
         File.Move(temp, path, overwrite: true);
         return path;
     }

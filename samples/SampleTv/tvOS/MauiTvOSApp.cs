@@ -13,7 +13,7 @@ public class MauiTvOSApp : TvOSMauiApplication
     protected override MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
-        builder.UseTvOSMauiApp<App>();
+        builder.UseTvOSMauiApp(static _ => new App());
         builder.UseTvOSEssentials();
         builder.UseShinyTvControls();
 

@@ -19,19 +19,35 @@ public class HandlerRegistrationTests
 	public void EveryRegisteredControlResolvesToAWebHandler()
 	{
 		var builder = MauiApp.CreateBuilder();
-		builder.UseMauiAppWeb<TestApp>();
+		builder.UseMauiAppWeb(static _ => new TestApp());
 		using var app = builder.Build();
 		var factory = app.Services.GetRequiredService<IMauiHandlersFactory>();
 
+		// The backend registers its handlers with factories, which name no handler type: resolve each one and look at
+		// what it built (a type MAUI's own registration names is a throwing stub in this build).
+		var webAssembly = typeof(Microsoft.Maui.Platform.Web.Handlers.LayoutHandler).Assembly;
 		var stubs = factory.GetCollection()
 			.Select(d => d.ServiceType)
+			.Where(type => typeof(IElement).IsAssignableFrom(type))
 			.Distinct()
-			.Select(type => (Type: type, Handler: factory.GetHandlerType(type)))
-			.Where(r => r.Handler is not null && r.Handler.Assembly != typeof(Microsoft.Maui.Platform.Web.Handlers.LayoutHandler).Assembly)
-			.Select(r => $"{r.Type.FullName} -> {r.Handler!.FullName}")
+			.Select(type => (Type: type, Handler: Resolve(factory, type)))
+			.Where(r => r.Handler is null || r.Handler.Assembly != webAssembly)
+			.Select(r => $"{r.Type.FullName} -> {r.Handler?.FullName ?? "(nothing)"}")
 			.OrderBy(s => s)
 			.ToList();
 
 		Assert.True(stubs.Count == 0, "Not handled by the web backend:\n" + string.Join("\n", stubs));
+	}
+
+	static Type? Resolve(IMauiHandlersFactory factory, Type type)
+	{
+		try
+		{
+			return factory.GetHandler(type)?.GetType();
+		}
+		catch (Exception)
+		{
+			return null;
+		}
 	}
 }

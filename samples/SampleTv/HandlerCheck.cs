@@ -30,7 +30,8 @@ static class HandlerCheck
         var missing = typeof(Button).Assembly.GetExportedTypes()
             .Where(t => t is { IsAbstract: false, IsGenericTypeDefinition: false } && typeof(IView).IsAssignableFrom(t))
             .Where(t => t.GetConstructor(Type.EmptyTypes) is not null && !Expected.Contains(t.FullName!))
-            .Where(t => factory.GetHandlerType(t) is null)
+            // The backend registers its handlers with factories, which name no handler type: resolve one instead.
+            .Where(t => Resolve(factory, t) is null)
             .Select(t => t.FullName!)
             .OrderBy(s => s)
             .ToList();
@@ -38,5 +39,17 @@ static class HandlerCheck
         foreach (var type in missing)
             Console.WriteLine($"[handlers] no handler: {type}");
         Console.WriteLine(missing.Count == 0 ? "[handlers] ok" : $"[handlers] {missing.Count} type(s) without a handler");
+    }
+
+    static IElementHandler? Resolve(IMauiHandlersFactory factory, Type type)
+    {
+        try
+        {
+            return factory.GetHandler(type);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 }

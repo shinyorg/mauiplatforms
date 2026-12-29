@@ -49,7 +49,7 @@ using Microsoft.Maui.Platform.Web.Hosting;
 
 var builder = MauiApp.CreateBuilder();
 #if BROWSER
-builder.UseMauiAppWeb<App>().UseWebEssentials();
+builder.UseMauiAppWeb(_ => new App()).UseWebEssentials();
 #else
 builder.UseMauiApp<App>();
 #endif
@@ -116,7 +116,7 @@ Sample: `samples/SampleSingle` (Mac Catalyst + browser).
 ```
 
 Then add the web project's own `wwwroot/index.html`, `wwwroot/main.js`, `Program.cs` and `MauiProgram.cs` with
-`UseMauiAppWeb<App>()`.
+`UseMauiAppWeb(_ => new App())`.
 
 Alternative: move pages and view models into a `UseMaui` class library that also targets `net11.0-browser`, referenced
 by both the app and the web head.

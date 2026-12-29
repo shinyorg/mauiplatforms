@@ -20,7 +20,7 @@ public static class WebCameraMauiAppBuilderExtensions
 	public static MauiAppBuilder UseShinyCameraWeb(this MauiAppBuilder builder, Action<MediaServiceOptions>? configureMedia = null)
 	{
 		builder.UseShinyCamera(configureMedia);
-		builder.ConfigureMauiHandlers(handlers => handlers.AddHandler<CameraView, WebCameraViewHandler>());
+		builder.ConfigureMauiHandlers(handlers => handlers.AddHandler<CameraView>(static _ => new WebCameraViewHandler()));
 
 		// Start fetching the script now (the base URI is known before the app is built).
 		_ = CameraJs.EnsureLoadedAsync();

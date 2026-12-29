@@ -45,7 +45,7 @@
     <PropertyGroup>
         <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
     </PropertyGroup>
-    <Import Project="../../../src/Platform.Maui.Skia/build/NoReflection.props" />
+    <Import Project="../../../eng/NoReflection.props" />
 
     <!-- Package consumers get these from the package's build folder; a project reference imports them. -->
     <Import Project="../../../src/Platform.Maui.Impeller.Android/buildTransitive/Platform.Maui.Impeller.Android.targets" />

@@ -13,4 +13,7 @@
         <PackageReference Include="Microsoft.Maui.Core" Version="$(MauiVersion)"/>
     </ItemGroup>
 
+    <!-- ZERO reflection: an absolute rule for every backend, enforced at build time (AGENTS.md). -->
+    <Import Project="../../eng/NoReflection.props" />
+
 </Project>

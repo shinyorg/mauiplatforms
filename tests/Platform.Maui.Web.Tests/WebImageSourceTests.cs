@@ -15,4 +15,13 @@ public class WebImageSourceTests
 
 	[Fact]
 	public void EmptySourceResolvesToNull() => Assert.Null(WebImageSource.ResolveFile(" "));
+
+	/// <summary>The build targets generate a module initializer that registers an assembly's SVG MauiImages (no reflection).</summary>
+	[Fact]
+	public void RegisteredVectorImagesResolveToTheirSvg()
+	{
+		WebImageSource.RegisterVectorImages("registered_logo");
+		Assert.Equal("registered_logo.svg", WebImageSource.ResolveFile("registered_logo.png"));
+		Assert.Equal("Images/registered_logo.svg", WebImageSource.ResolveFile("Images/registered_logo.png"));
+	}
 }

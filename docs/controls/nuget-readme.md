@@ -24,7 +24,7 @@ package below, and call its registration after the Shiny one.
 ```csharp
 // The browser
 builder
-    .UseMauiAppWeb<App>()
+    .UseMauiAppWeb(_ => new App())
     .UseShinyControls()
     .UseShinyControlsWeb();
 

@@ -42,7 +42,11 @@ public class WebMauiContext : IMauiContext
 		return windowContext;
 	}
 
-	class WrappedServiceProvider(IServiceProvider inner) : IServiceProvider
+	/// <summary>
+	/// Keyed lookups pass through: MAUI's AlertManager finds the web dialogs (<see cref="WebAlertManager"/>) as keyed
+	/// delegates, so the provider must stay an <see cref="IKeyedServiceProvider"/>.
+	/// </summary>
+	sealed class WrappedServiceProvider(IServiceProvider inner) : IKeyedServiceProvider
 	{
 		readonly ConcurrentDictionary<Type, (object State, Func<object, object?> Getter)> _scopeStatic = new();
 
@@ -53,6 +57,13 @@ public class WebMauiContext : IMauiContext
 
 			return inner.GetService(serviceType);
 		}
+
+		public object? GetKeyedService(Type serviceType, object? serviceKey)
+			=> (inner as IKeyedServiceProvider)?.GetKeyedService(serviceType, serviceKey);
+
+		public object GetRequiredKeyedService(Type serviceType, object? serviceKey)
+			=> (inner as IKeyedServiceProvider)?.GetRequiredKeyedService(serviceType, serviceKey)
+				?? throw new InvalidOperationException($"No keyed service is registered for the key '{serviceKey}'.");
 
 		public void AddSpecific(Type type, Func<object, object?> getter, object state)
 		{

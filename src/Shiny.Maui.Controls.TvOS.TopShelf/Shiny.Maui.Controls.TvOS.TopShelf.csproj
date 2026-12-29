@@ -14,4 +14,7 @@
         <NoWarn>$(NoWarn);CS1591</NoWarn>
     </PropertyGroup>
 
+    <!-- ZERO reflection: an absolute rule for every backend and integration, enforced at build time (AGENTS.md). -->
+    <Import Project="../../eng/NoReflection.props" />
+
 </Project>

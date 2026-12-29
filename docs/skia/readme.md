@@ -15,7 +15,7 @@ token-driven theme (`SkiaTheme`), MAUI's own cross-platform layout.
 ## Zero reflection (an absolute rule)
 
 No project of this backend uses reflection, and the build enforces it: every Skia project (core, hosts, samples)
-imports `src/Platform.Maui.Skia/build/NoReflection.props`, which turns these into errors (BannedApiAnalyzers RS0030,
+imports `eng/NoReflection.props`, which turns these into errors (BannedApiAnalyzers RS0030,
 plus the trim and AOT analyzers):
 
 - `System.Reflection` types (`MethodInfo`, `Assembly`, `DispatchProxy`, `BindingFlags`, ...), `Activator`,

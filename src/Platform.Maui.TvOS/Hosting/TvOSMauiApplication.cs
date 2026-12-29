@@ -49,14 +49,10 @@ public abstract class TvOSMauiApplication : UIApplicationDelegate, IPlatformAppl
 
             _application = _mauiApp.Services.GetRequiredService<IApplication>();
 
-            var appHandler = _mauiContext.Handlers.GetHandler(_application.GetType());
-            if (appHandler != null)
-            {
-                appHandler.SetMauiContext(_mauiContext);
-                appHandler.SetVirtualView(_application);
-            }
+            // MAUI resolves, connects and binds the application's handler (no reflection here).
+            Microsoft.Maui.Platform.ElementExtensions.ToHandler(_application, _mauiContext);
 
-            FireLifecycleEvents<TvOSLifecycle.FinishedLaunching>(del => del(application));
+            FireLifecycleEvents<TvOSLifecycle.FinishedLaunching>(nameof(TvOSLifecycle.FinishedLaunching), del => del(application));
             return true;
         }
         catch (Exception ex)
@@ -86,12 +82,7 @@ public abstract class TvOSMauiApplication : UIApplicationDelegate, IPlatformAppl
         WindowHandler.PendingScene = scene;
         try
         {
-            var windowHandler = _mauiContext.Handlers.GetHandler(window.GetType());
-            if (windowHandler != null)
-            {
-                windowHandler.SetMauiContext(_mauiContext);
-                windowHandler.SetVirtualView(window);
-            }
+            Microsoft.Maui.Platform.ElementExtensions.ToHandler(window, _mauiContext);
         }
         finally
         {
@@ -111,16 +102,17 @@ public abstract class TvOSMauiApplication : UIApplicationDelegate, IPlatformAppl
     public override void WillTerminate(UIApplication application)
     {
         VirtualWindow?.Destroying();
-        FireLifecycleEvents<TvOSLifecycle.WillTerminate>(del => del(application));
+        FireLifecycleEvents<TvOSLifecycle.WillTerminate>(nameof(TvOSLifecycle.WillTerminate), del => del(application));
     }
 
-    internal void FireLifecycleEvents<TDelegate>(Action<TDelegate> action) where TDelegate : Delegate
+    // The event name is the delegate type's name, as on MAUI's own platforms, spelled with nameof (no reflection).
+    internal void FireLifecycleEvents<TDelegate>(string eventName, Action<TDelegate> action) where TDelegate : Delegate
     {
         var lifecycleService = _mauiApp?.Services.GetService<ILifecycleEventService>();
         if (lifecycleService == null)
             return;
 
-        lifecycleService.InvokeEvents(typeof(TDelegate).Name, action);
+        lifecycleService.InvokeEvents(eventName, action);
     }
 }
 
@@ -161,7 +153,7 @@ public class TvOSMauiSceneDelegate : UIResponder, IUIWindowSceneDelegate
     }
 
     static void FireOpenUrl(Foundation.NSUrl url) =>
-        TvOSMauiApplication.Current?.FireLifecycleEvents<TvOSLifecycle.OpenUrl>(del => del(UIApplication.SharedApplication, url));
+        TvOSMauiApplication.Current?.FireLifecycleEvents<TvOSLifecycle.OpenUrl>(nameof(TvOSLifecycle.OpenUrl), del => del(UIApplication.SharedApplication, url));
 
     [Export("sceneDidBecomeActive:")]
     public virtual void DidBecomeActive(UIScene scene)
@@ -170,7 +162,7 @@ public class TvOSMauiSceneDelegate : UIResponder, IUIWindowSceneDelegate
             return;
         _active = true;
         Current?.VirtualWindow?.Activated();
-        Current?.FireLifecycleEvents<TvOSLifecycle.OnActivated>(del => del(UIApplication.SharedApplication));
+        Current?.FireLifecycleEvents<TvOSLifecycle.OnActivated>(nameof(TvOSLifecycle.OnActivated), del => del(UIApplication.SharedApplication));
     }
 
     [Export("sceneWillResignActive:")]
@@ -180,7 +172,7 @@ public class TvOSMauiSceneDelegate : UIResponder, IUIWindowSceneDelegate
             return;
         _active = false;
         Current?.VirtualWindow?.Deactivated();
-        Current?.FireLifecycleEvents<TvOSLifecycle.OnResignActivation>(del => del(UIApplication.SharedApplication));
+        Current?.FireLifecycleEvents<TvOSLifecycle.OnResignActivation>(nameof(TvOSLifecycle.OnResignActivation), del => del(UIApplication.SharedApplication));
     }
 
     [Export("sceneDidEnterBackground:")]
@@ -188,7 +180,7 @@ public class TvOSMauiSceneDelegate : UIResponder, IUIWindowSceneDelegate
     {
         _backgrounded = true;
         Current?.VirtualWindow?.Stopped();
-        Current?.FireLifecycleEvents<TvOSLifecycle.DidEnterBackground>(del => del(UIApplication.SharedApplication));
+        Current?.FireLifecycleEvents<TvOSLifecycle.DidEnterBackground>(nameof(TvOSLifecycle.DidEnterBackground), del => del(UIApplication.SharedApplication));
     }
 
     [Export("sceneWillEnterForeground:")]
@@ -199,7 +191,7 @@ public class TvOSMauiSceneDelegate : UIResponder, IUIWindowSceneDelegate
             return;
         _backgrounded = false;
         Current?.VirtualWindow?.Resumed();
-        Current?.FireLifecycleEvents<TvOSLifecycle.WillEnterForeground>(del => del(UIApplication.SharedApplication));
+        Current?.FireLifecycleEvents<TvOSLifecycle.WillEnterForeground>(nameof(TvOSLifecycle.WillEnterForeground), del => del(UIApplication.SharedApplication));
     }
 
     static TvOSMauiApplication? Current => TvOSMauiApplication.Current;

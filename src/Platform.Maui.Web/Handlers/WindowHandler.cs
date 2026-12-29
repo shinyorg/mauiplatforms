@@ -96,8 +96,6 @@ public class WindowHandler : ElementHandler<IWindow, WebWindow>
 			: (WebElement)Microsoft.Maui.Platform.ElementExtensions.ToPlatform(window.Content, handler.MauiContext);
 		handler.PlatformView.SetContent(content);
 
-		if (window is Window mauiWindow)
-			WebAlertManager.Subscribe(mauiWindow);
 		// A new root page (Window.Page = new Shell()) starts its own history depth.
 		WebHistory.Invalidate();
 	}

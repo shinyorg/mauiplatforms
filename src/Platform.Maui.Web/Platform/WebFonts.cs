@@ -1,13 +1,11 @@
-using System.Reflection;
 using Microsoft.Maui.Platform.Web.Handlers;
 using Microsoft.Maui.Platform.Web.Interop;
 
 namespace Microsoft.Maui.Platform.Web;
 
 /// <summary>
-/// Registers MAUI fonts with the browser through the CSS Font Loading API. File fonts (MauiFont
-/// items, deployed next to index.html by the build targets) load by URL; embedded fonts load from
-/// their manifest resource bytes. Every registered font is addressable by alias and by file name.
+/// Registers MAUI fonts with the browser through the CSS Font Loading API. Fonts (MauiFont
+/// items, the app's and its libraries', deployed next to index.html by the build targets) load by URL. Every registered font is addressable by alias and by file name.
 /// </summary>
 public class WebFontRegistrar : IFontRegistrar
 {
@@ -19,23 +17,12 @@ public class WebFontRegistrar : IFontRegistrar
 		Track(Dom.LoadFontUrl(family, filename));
 	}
 
-	public void Register(string filename, string? alias, Assembly assembly)
-	{
-		var family = AddFamily(filename, alias);
-		var resource = assembly.GetManifestResourceNames()
-			.FirstOrDefault(n => n.EndsWith(filename, StringComparison.OrdinalIgnoreCase));
-		if (resource is null)
-		{
-			// ExportFont without an embedded resource: fall back to a deployed file.
-			Track(Dom.LoadFontUrl(family, filename));
-			return;
-		}
-
-		using var stream = assembly.GetManifestResourceStream(resource)!;
-		using var memory = new MemoryStream();
-		stream.CopyTo(memory);
-		Track(Dom.LoadFontBytes(family, new ArraySegment<byte>(memory.GetBuffer(), 0, (int)memory.Length)));
-	}
+	/// <summary>
+	/// An ExportFont from a library: loaded from the file the build targets deploy next to index.html (the
+	/// library's MauiFont items are served from the app's root), as on the drawn backends. Embedded resources
+	/// aren't read: that would take reflection.
+	/// </summary>
+	public void Register(string filename, string? alias, System.Reflection.Assembly assembly) => Register(filename, alias);
 
 	/// <summary>Returns the CSS family registered for an alias or file name, or null.</summary>
 	public string? GetFont(string font) => _families.TryGetValue(font, out var family) ? family : null;

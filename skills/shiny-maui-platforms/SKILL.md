@@ -102,8 +102,8 @@ Cross-cutting skills: `shiny-maui-drawn` (write a control once for every drawn b
 
 | Backend | macOS | iOS | Android | Web | Linux | Windows |
 |---|---|---|---|---|---|---|
-| Web (DOM) | | | | `UseMauiAppWeb<App>()` | | |
-| tvOS | | `UseTvOSMauiApp<App>()` (tvOS) | | | | |
+| Web (DOM) | | | | `UseMauiAppWeb(_ => new App())` | | |
+| tvOS | | `UseTvOSMauiApp(_ => new App())` (tvOS) | | | | |
 | Skia | `UseMauiAppSkiaMacOS` | `UseMauiAppSkiaIos` | `UseMauiAppSkiaAndroid` | `UseMauiAppSkiaWeb` | `UseMauiAppSkiaLinux` | `UseMauiAppSkiaWindows` |
 | Impeller | `UseMauiAppImpellerMacOS` | `UseMauiAppImpellerIos` | `UseMauiAppImpellerAndroid` | `UseMauiAppImpellerWeb` | `UseMauiAppImpellerLinux` | `UseMauiAppImpellerWindows` |
 | Maui.Graphics | `UseMauiAppMgMacOS` | `UseMauiAppMgIos` | `UseMauiAppMgAndroid` | `UseMauiAppMgWeb` | `UseMauiAppMgLinux` | `UseMauiAppMgWindows` |
