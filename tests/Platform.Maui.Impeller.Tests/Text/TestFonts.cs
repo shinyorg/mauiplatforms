@@ -29,4 +29,12 @@ static class TestFonts
 		_ = OpenSansFace;
 		return new() { FontFamily = OpenSans, FontSize = size, Color = RenderColors.Black };
 	}
+
+	public static TextLayout Layout(string text, bool rtl = false, float maxWidth = float.PositiveInfinity)
+		=> new(text, Style(), new TextLayoutOptions
+		{
+			IsRightToLeft = rtl,
+			MaxWidth = maxWidth,
+			LineBreakMode = float.IsFinite(maxWidth) ? Microsoft.Maui.LineBreakMode.WordWrap : Microsoft.Maui.LineBreakMode.NoWrap,
+		});
 }
