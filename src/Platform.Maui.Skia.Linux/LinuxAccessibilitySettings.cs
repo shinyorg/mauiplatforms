@@ -7,7 +7,8 @@ namespace Microsoft.Maui.Platform.Skia.Linux;
 /// fills from the settings portal, XSETTINGS or GSettings, whatever the desktop uses) and GNOME's GSettings where its
 /// schemas are installed:
 /// <list type="bullet">
-/// <item>reduce motion: <c>gtk-enable-animations</c> off, or <c>gtk-interface-reduced-motion</c> (GTK 4.20) set to reduce;</item>
+/// <item>reduce motion: <c>gtk-enable-animations</c> off, <c>gtk-interface-reduced-motion</c> (GTK 4.20) set to reduce, or
+/// <c>org.gnome.desktop.interface enable-animations</c> off (GTK on X11 only sees it through an XSETTINGS daemon);</item>
 /// <item>increased contrast: <c>gtk-interface-contrast</c> (GTK 4.20) set to more, a HighContrast GTK theme, or
 /// <c>org.gnome.desktop.a11y.interface high-contrast</c>;</item>
 /// <item>text scale: <c>org.gnome.desktop.interface text-scaling-factor</c>, else <c>gtk-xft-dpi</c> over 96;</item>
@@ -52,16 +53,20 @@ static partial class LinuxAccessibilitySettings
 		var moreContrast = gtk is not null && HasProperty(gtk, "gtk-interface-contrast") && gtk.GtkInterfaceContrast == Gtk.InterfaceContrast.More;
 		var contrastTheme = gtk?.GtkThemeName?.Contains("HighContrast", StringComparison.OrdinalIgnoreCase) ?? false;
 		SkiaAccessibilitySettings.Update(
-			reduceMotion: gtk is { GtkEnableAnimations: false } || reducedMotion,
+			reduceMotion: gtk is { GtkEnableAnimations: false } || reducedMotion || BooleanOrNull(GnomeInterface, "enable-animations") is false,
 			increaseContrast: moreContrast || contrastTheme || Boolean(GnomeA11yInterface, "high-contrast"),
 			textScale: Double(GnomeInterface, "text-scaling-factor") ?? XftTextScale(gtk),
 			screenReader: Boolean(GnomeA11yApplications, "screen-reader-enabled"));
+		if (SkiaAccessibilityDebug.Enabled)
+			SkiaAccessibilityDebug.Log($"settings: reduce motion {SkiaAccessibilitySettings.ReduceMotion}, contrast {SkiaAccessibilitySettings.IncreaseContrast}, text scale {SkiaAccessibilitySettings.TextScale}, screen reader {SkiaAccessibilitySettings.IsScreenReaderRunning} (gtk-xft-dpi {gtk?.GtkXftDpi}, gtk-enable-animations {gtk?.GtkEnableAnimations})");
 	}
 
 	/// <summary>gtk-xft-dpi is 1024 × the font DPI (-1: unset); 96 DPI is a scale of 1.</summary>
 	static double XftTextScale(Gtk.Settings? gtk) => gtk?.GtkXftDpi is > 0 and var dpi ? dpi / (96.0 * 1024) : 1;
 
-	static bool Boolean(string schema, string key) => GSettings(schema) is { } settings && HasKey(schema, key) && settings.GetBoolean(key);
+	static bool Boolean(string schema, string key) => BooleanOrNull(schema, key) ?? false;
+
+	static bool? BooleanOrNull(string schema, string key) => GSettings(schema) is { } settings && HasKey(schema, key) ? settings.GetBoolean(key) : null;
 
 	static double? Double(string schema, string key) => GSettings(schema) is { } settings && HasKey(schema, key) ? settings.GetDouble(key) : null;
 
