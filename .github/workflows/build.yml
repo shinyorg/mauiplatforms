@@ -46,7 +46,8 @@ on:
     - 'v*'
 
 # The workload set, pinned to the Apple SDKs the selected Xcode builds with (the Select Xcode steps): 11.0.101.2 brought
-# the 27.3 SDKs, which refuse to build apps with Xcode 27.2. Move both together.
+# the 27.3 SDKs, which refuse to build apps with Xcode 27.2. Move both together. The self-hosted Mac keeps its own Xcode,
+# which must be at least the pinned SDKs' version (an older SDK set builds with a newer Xcode, not the other way round).
 env:
   WORKLOAD_VERSION: 11.0.101.1
 
@@ -64,7 +65,9 @@ jobs:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create GitHub Releases for tags
 
-    runs-on: xcode-27
+    # Pushes, tags and manual runs go to the org's self-hosted Mac runner; pull requests stay on GitHub's xcode-27 image,
+    # so a fork's PR never runs on the self-hosted machine.
+    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || 'self-hosted' }}
 
     steps:
     - name: Checkout
@@ -72,11 +75,17 @@ jobs:
       with:
           fetch-depth: 0
 
+    # hosted images only: the self-hosted Mac builds with its own selected Xcode, and sudo would prompt there
     - name: Select Xcode
+      if: runner.environment == 'github-hosted'
       run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
 
+    # on the self-hosted Mac, install into the runner's tool cache rather than the default ~/.dotnet, so CI's SDK
+    # and workloads don't land in the machine owner's own .NET install
     - name: Setup .NET 11.0
       uses: actions/setup-dotnet@v6
+      env:
+          DOTNET_INSTALL_DIR: ${{ runner.environment == 'self-hosted' && format('{0}/dotnet', runner.tool_cache) || '' }}
       with:
           dotnet-version: '11.0.x'
 
@@ -239,7 +248,9 @@ jobs:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create the GitHub Release
 
-    runs-on: xcode-27
+    # Pushes, tags and manual runs go to the org's self-hosted Mac runner; pull requests stay on GitHub's xcode-27 image,
+    # so a fork's PR never runs on the self-hosted machine.
+    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || 'self-hosted' }}
 
     steps:
     - name: Checkout
@@ -247,11 +258,17 @@ jobs:
       with:
           fetch-depth: 0
 
+    # hosted images only: the self-hosted Mac builds with its own selected Xcode, and sudo would prompt there
     - name: Select Xcode
+      if: runner.environment == 'github-hosted'
       run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
 
+    # on the self-hosted Mac, install into the runner's tool cache rather than the default ~/.dotnet, so CI's SDK
+    # and workloads don't land in the machine owner's own .NET install
     - name: Setup .NET 11.0
       uses: actions/setup-dotnet@v6
+      env:
+          DOTNET_INSTALL_DIR: ${{ runner.environment == 'self-hosted' && format('{0}/dotnet', runner.tool_cache) || '' }}
       with:
           dotnet-version: '11.0.x'
 
@@ -301,7 +318,9 @@ jobs:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create the GitHub Release
 
-    runs-on: xcode-27
+    # Pushes, tags and manual runs go to the org's self-hosted Mac runner; pull requests stay on GitHub's xcode-27 image,
+    # so a fork's PR never runs on the self-hosted machine.
+    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || 'self-hosted' }}
 
     steps:
     - name: Checkout
@@ -309,11 +328,17 @@ jobs:
       with:
           fetch-depth: 0
 
+    # hosted images only: the self-hosted Mac builds with its own selected Xcode, and sudo would prompt there
     - name: Select Xcode
+      if: runner.environment == 'github-hosted'
       run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
 
+    # on the self-hosted Mac, install into the runner's tool cache rather than the default ~/.dotnet, so CI's SDK
+    # and workloads don't land in the machine owner's own .NET install
     - name: Setup .NET 11.0
       uses: actions/setup-dotnet@v6
+      env:
+          DOTNET_INSTALL_DIR: ${{ runner.environment == 'self-hosted' && format('{0}/dotnet', runner.tool_cache) || '' }}
       with:
           dotnet-version: '11.0.x'
 
@@ -372,7 +397,9 @@ jobs:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create the GitHub Release
 
-    runs-on: xcode-27
+    # Pushes, tags and manual runs go to the org's self-hosted Mac runner; pull requests stay on GitHub's xcode-27 image,
+    # so a fork's PR never runs on the self-hosted machine.
+    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || 'self-hosted' }}
 
     steps:
     - name: Checkout
@@ -380,11 +407,17 @@ jobs:
       with:
           fetch-depth: 0
 
+    # hosted images only: the self-hosted Mac builds with its own selected Xcode, and sudo would prompt there
     - name: Select Xcode
+      if: runner.environment == 'github-hosted'
       run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
 
+    # on the self-hosted Mac, install into the runner's tool cache rather than the default ~/.dotnet, so CI's SDK
+    # and workloads don't land in the machine owner's own .NET install
     - name: Setup .NET 11.0
       uses: actions/setup-dotnet@v6
+      env:
+          DOTNET_INSTALL_DIR: ${{ runner.environment == 'self-hosted' && format('{0}/dotnet', runner.tool_cache) || '' }}
       with:
           dotnet-version: '11.0.x'
 
@@ -445,7 +478,9 @@ jobs:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create the GitHub Release
 
-    runs-on: xcode-27
+    # Pushes, tags and manual runs go to the org's self-hosted Mac runner; pull requests stay on GitHub's xcode-27 image,
+    # so a fork's PR never runs on the self-hosted machine.
+    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || 'self-hosted' }}
 
     steps:
     - name: Checkout
@@ -453,11 +488,17 @@ jobs:
       with:
           fetch-depth: 0
 
+    # hosted images only: the self-hosted Mac builds with its own selected Xcode, and sudo would prompt there
     - name: Select Xcode
+      if: runner.environment == 'github-hosted'
       run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
 
+    # on the self-hosted Mac, install into the runner's tool cache rather than the default ~/.dotnet, so CI's SDK
+    # and workloads don't land in the machine owner's own .NET install
     - name: Setup .NET 11.0
       uses: actions/setup-dotnet@v6
+      env:
+          DOTNET_INSTALL_DIR: ${{ runner.environment == 'self-hosted' && format('{0}/dotnet', runner.tool_cache) || '' }}
       with:
           dotnet-version: '11.0.x'
 
@@ -530,7 +571,9 @@ jobs:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create the GitHub Release
 
-    runs-on: xcode-27
+    # Pushes, tags and manual runs go to the org's self-hosted Mac runner; pull requests stay on GitHub's xcode-27 image,
+    # so a fork's PR never runs on the self-hosted machine.
+    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || 'self-hosted' }}
 
     steps:
     - name: Checkout
@@ -538,8 +581,12 @@ jobs:
       with:
           fetch-depth: 0
 
+    # on the self-hosted Mac, install into the runner's tool cache rather than the default ~/.dotnet, so CI's SDK
+    # and workloads don't land in the machine owner's own .NET install
     - name: Setup .NET 11.0
       uses: actions/setup-dotnet@v6
+      env:
+          DOTNET_INSTALL_DIR: ${{ runner.environment == 'self-hosted' && format('{0}/dotnet', runner.tool_cache) || '' }}
       with:
           dotnet-version: '11.0.x'
 
@@ -599,7 +646,9 @@ jobs:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create the GitHub Release
 
-    runs-on: xcode-27
+    # Pushes, tags and manual runs go to the org's self-hosted Mac runner; pull requests stay on GitHub's xcode-27 image,
+    # so a fork's PR never runs on the self-hosted machine.
+    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || 'self-hosted' }}
 
     steps:
     - name: Checkout
@@ -607,8 +656,12 @@ jobs:
       with:
           fetch-depth: 0
 
+    # on the self-hosted Mac, install into the runner's tool cache rather than the default ~/.dotnet, so CI's SDK
+    # and workloads don't land in the machine owner's own .NET install
     - name: Setup .NET 11.0
       uses: actions/setup-dotnet@v6
+      env:
+          DOTNET_INSTALL_DIR: ${{ runner.environment == 'self-hosted' && format('{0}/dotnet', runner.tool_cache) || '' }}
       with:
           dotnet-version: '11.0.x'
 
@@ -674,7 +727,9 @@ jobs:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create the GitHub Release
 
-    runs-on: xcode-27
+    # Pushes, tags and manual runs go to the org's self-hosted Mac runner; pull requests stay on GitHub's xcode-27 image,
+    # so a fork's PR never runs on the self-hosted machine.
+    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || 'self-hosted' }}
 
     steps:
     - name: Checkout
@@ -682,11 +737,17 @@ jobs:
       with:
           fetch-depth: 0
 
+    # hosted images only: the self-hosted Mac builds with its own selected Xcode, and sudo would prompt there
     - name: Select Xcode
+      if: runner.environment == 'github-hosted'
       run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
 
+    # on the self-hosted Mac, install into the runner's tool cache rather than the default ~/.dotnet, so CI's SDK
+    # and workloads don't land in the machine owner's own .NET install
     - name: Setup .NET 11.0
       uses: actions/setup-dotnet@v6
+      env:
+          DOTNET_INSTALL_DIR: ${{ runner.environment == 'self-hosted' && format('{0}/dotnet', runner.tool_cache) || '' }}
       with:
           dotnet-version: '11.0.x'
 
