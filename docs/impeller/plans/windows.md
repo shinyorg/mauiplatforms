@@ -16,8 +16,10 @@ options: Impeller has no Direct3D backend, and Vulkan isn't there in VMs and on 
 | `src/Platform.Maui.Impeller.Windows.Essentials` | The Skia Windows Essentials, renamed: AppInfo, DeviceInfo, DeviceDisplay, Battery, Preferences, DPAPI SecureStorage, FileSystem, Clipboard, Connectivity, Launcher, Browser, Map, Email, PhoneDialer, Sms, VersionTracking. |
 | `src/Platform.Maui.Impeller.Native.Windows` | Packs `impeller.dll`, `libEGL.dll` and `libGLESv2.dll` for win-x64 and win-arm64 from `artifacts/impeller`. |
 | `samples/SampleImpeller/SampleImpeller.Windows` | Gallery head with `IMPELLER_TOUR`, `IMPELLER_SNAPSHOT`, `IMPELLER_PAGE`, `IMPELLER_QUIT_AFTER`. |
-| Natives | `shinyorg/impeller-natives` (branch `linux-windows`): `build.py win-x64` / `win-arm64` builds `impeller.dll` and ANGLE's `libEGL.dll` / `libGLESv2.dll` from the same tree on Windows (Visual Studio 2022 C++ tools, Windows SDK 10.0.22621 with Debugging Tools); CI builds both on `windows-2022`. `win-arm64` built locally (in the VM); `win-x64` not built yet. |
-| Release | Left out of `impeller-release.slnf` and the release job. |
+| Web views and media | WebView2 (WebView, HybridWebView) and Media Foundation (MediaElement, VideoText, CameraView), the same Win32 code as the Skia Windows host (`src/Shared/Windows`, compiled into both): see [Web views and media](../../skia/windows.md#web-views-and-media). Frames reach Impeller as RGBA images (a CPU copy). `CreatePlatformView` takes an app's own HWND (boxed `nint`) and shows it over the canvas in a clipping child window. |
+| Accessibility | No UI Automation bridge yet: the Skia Windows host has one (`src/Platform.Maui.Skia.Windows/Accessibility`), and porting it is the next accessibility step here. The accessibility settings (reduce motion, high contrast, text scale) aren't read yet either (`WindowsImpellerApplication.cs`, `TODO(accessibility, Windows wave)`). |
+| Natives | `shinyorg/impeller-natives`: `build.py win-x64` / `win-arm64` builds `impeller.dll` and ANGLE's `libEGL.dll` / `libGLESv2.dll` from the same tree on Windows (Visual Studio 2022 C++ tools, Windows SDK 10.0.22621 with Debugging Tools); CI builds both, and both are in the pinned natives release (`eng/impeller/impeller.lock.json`). |
+| Release | In `impeller-release.slnf`: `Platform.Maui.Impeller.Windows`, `.Windows.Essentials` and `.Native.Windows` ship with every `impeller-v*` tag (the release job fetches the `win-x64` and `win-arm64` natives). |
 
 Zero reflection as everywhere in the backend: `[LibraryImport]` P/Invoke, COM through vtable slots counted from the
 SDK headers (`Interop/Com.cs`), the window procedure as an `[UnmanagedCallersOnly]` function pointer, factory
@@ -47,8 +49,11 @@ HMENU menu bar, resizing, DPI changes between monitors, fullscreen, multiple win
 
 1. Natives from CI (the `windows-2025` matrix entries), then run the smoke test of `docs/skia/windows.md` on real
    hardware (x64 with a GPU, an ARM64 PC) as well as in a VM.
-2. UI Automation (`WM_GETOBJECT` → `IRawElementProviderSimple`) over `ImpellerAccessibility`: neither Windows host has
-   it yet. Accessibility settings (reduce motion, high contrast, text scale) from `SystemParametersInfo`.
-3. TSF instead of IMM32; WebView2 through `IImpellerNativeViews`; Media Foundation video and camera frames shared with
-   ANGLE (`EGL_ANGLE_d3d_texture_client_buffer`) for MediaElement and CameraView.
-4. Partial presents (`eglSwapBuffersWithDamageKHR` / `EGL_ANGLE_surface_d3d_texture_2d_share_handle`) once measured.
+2. UI Automation (`WM_GETOBJECT` → `IRawElementProviderSimple`) over `ImpellerAccessibility`, ported from the Skia
+   Windows host's bridge (source-generated COM providers over a platform-neutral mapping). Accessibility settings
+   (reduce motion, high contrast, text scale) from `SystemParametersInfo`.
+3. Run the web view and media checks (`docs/skia/windows.md`, "Smoke test: web views and media", step 10 is this
+   head). Then zero-copy video: the media engine's D3D11 frames shared with ANGLE
+   (`EGL_ANGLE_d3d_texture_client_buffer`) instead of the CPU readback.
+4. TSF instead of IMM32.
+5. Partial presents (`eglSwapBuffersWithDamageKHR` / `EGL_ANGLE_surface_d3d_texture_2d_share_handle`) once measured.

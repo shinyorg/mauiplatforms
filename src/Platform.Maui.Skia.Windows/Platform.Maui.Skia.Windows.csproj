@@ -30,6 +30,22 @@
         <PackageReference Include="HarfBuzzSharp.NativeAssets.Win32" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
     </ItemGroup>
 
+    <!-- WebView2 (WebView, HybridWebView) and Media Foundation (MediaElement, VideoText, CameraView): the Win32 code shared
+         by the drawn backends' Windows hosts (src/Shared/Windows), compiled in as internal types. -->
+    <ItemGroup>
+        <Compile Include="..\Shared\Windows\**\*.cs" Link="Win32\%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <!-- WebView2's loader (WebView2Loader.dll) per architecture, from the WebView2 SDK; none of the SDK's managed
+         assemblies (they need COM interop and WinRT projections, which this host avoids). Packed as runtime assets, and
+         copied to runtimes/<rid>/native in this repo's builds, where the host loads it from. -->
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Web.WebView2" Version="$(WebView2Version)" ExcludeAssets="all" PrivateAssets="all" GeneratePathProperty="true" />
+        <None Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll" Link="runtimes\win-x64\native\WebView2Loader.dll" Pack="true" PackagePath="runtimes/win-x64/native" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+        <None Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-arm64\native\WebView2Loader.dll" Link="runtimes\win-arm64\native\WebView2Loader.dll" Pack="true" PackagePath="runtimes/win-arm64/native" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+        <None Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x86\native\WebView2Loader.dll" Link="runtimes\win-x86\native\WebView2Loader.dll" Pack="true" PackagePath="runtimes/win-x86/native" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    </ItemGroup>
+
     <!-- App identity through runtimeconfig.json, and MauiImage/MauiFont/MauiAsset items copied next to the executable. -->
     <ItemGroup>
         <None Include="buildTransitive\Platform.Maui.Skia.Windows.targets" Pack="true" PackagePath="build;buildTransitive" />

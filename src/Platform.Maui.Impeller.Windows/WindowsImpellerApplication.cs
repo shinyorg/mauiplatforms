@@ -334,6 +334,8 @@ public static class WindowsImpellerAppHostBuilderExtensions
 		});
 		builder.Services.RemoveAll<ITicker>();
 		builder.Services.AddSingleton<ITicker>(static _ => new WindowsTicker());
+		// MediaElement, VideoText and CameraView on Media Foundation.
+		builder.Services.TryAddSingleton<Microsoft.Maui.Platform.Impeller.Media.IImpellerMediaPlatform>(static _ => new Media.WindowsMediaPlatform());
 		return builder;
 	}
 }

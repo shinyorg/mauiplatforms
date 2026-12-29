@@ -10,7 +10,7 @@ namespace Microsoft.Maui.Platform.Impeller.Windows;
 /// Impeller draws the whole UI into with its OpenGL ES backend (<see cref="WindowsImpellerRenderer"/>), and where Win32's pointer, wheel, keyboard and IME messages enter the scene.
 /// The window is per-monitor DPI aware: sizes are pixels at the window's DPI, the scene works in 1/96-inch units.
 /// </summary>
-public sealed unsafe class WindowsImpellerWindowHost : IImpellerWindowHost, IImpellerPositionedWindowHost, IImpellerNativeMenuBar, IImpellerFullScreenWindowHost
+public sealed unsafe class WindowsImpellerWindowHost : IImpellerWindowHost, IImpellerPositionedWindowHost, IImpellerNativeMenuBar, IImpellerFullScreenWindowHost, IImpellerNativeViews
 {
 	const uint Style = WinApi.WS_OVERLAPPEDWINDOW | WinApi.WS_CLIPCHILDREN;
 	const uint ExStyle = 0;
@@ -105,6 +105,24 @@ public sealed unsafe class WindowsImpellerWindowHost : IImpellerWindowHost, IImp
 	{
 		if (!_destroyed)
 			User32.InvalidateRect(_hwnd, null, 0);
+	}
+
+	/// <summary>A WebView2 control over the canvas, or null (a placeholder) when the WebView2 runtime or its loader is missing.</summary>
+	public IImpellerWebView? CreateWebView()
+		=> Microsoft.Maui.Platform.Win32.WindowsWebView2.TryCreate(_hwnd) is { } web ? new WindowsWebView(web, () => _scale) : null;
+
+	public IImpellerHybridWebView? CreateHybridWebView()
+		=> Microsoft.Maui.Platform.Win32.WindowsWebView2.TryCreate(_hwnd) is { } web ? new WindowsHybridWebView(web, () => _scale) : null;
+
+	/// <summary>An HWND of the app's own (boxed as <see cref="nint"/>) over the canvas, or null for anything else.</summary>
+	public IImpellerNativeView? CreatePlatformView(object platformView)
+		=> platformView is nint child && child != 0 ? new WindowsChildWindowView(_hwnd, child, () => _scale) : null;
+
+	/// <summary>A press on the canvas takes the keyboard back from a web view over it, so a drawn field clicked into hears typing.</summary>
+	void TakeFocusBack()
+	{
+		if (User32.GetFocus() != _hwnd)
+			User32.SetFocus(_hwnd);
 	}
 
 	public void SetCursor(ImpellerCursor cursor)
@@ -542,6 +560,7 @@ public sealed unsafe class WindowsImpellerWindowHost : IImpellerWindowHost, IImp
 		var change = ButtonChange(info.ButtonChangeType);
 		if (change is { Down: true } down)
 		{
+			TakeFocusBack();
 			if (device == ImpellerPointerDevice.Mouse)
 				User32.SetCapture(_hwnd);
 			root.OnPointerPressed(id, position, device, down.Button, modifiers);
@@ -609,6 +628,7 @@ public sealed unsafe class WindowsImpellerWindowHost : IImpellerWindowHost, IImp
 		};
 		if (down == true)
 		{
+			TakeFocusBack();
 			_mouseButtons |= button;
 			User32.SetCapture(_hwnd);
 			root.OnPointerPressed(1, position, ImpellerPointerDevice.Mouse, button, modifiers);

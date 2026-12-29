@@ -325,6 +325,8 @@ public static class WindowsSkiaAppHostBuilderExtensions
 		});
 		builder.Services.RemoveAll<ITicker>();
 		builder.Services.AddSingleton<ITicker>(static _ => new WindowsTicker());
+		// MediaElement, VideoText and CameraView on Media Foundation.
+		builder.Services.TryAddSingleton<Microsoft.Maui.Platform.Skia.Media.ISkiaMediaPlatform>(static _ => new Media.WindowsMediaPlatform());
 		return builder;
 	}
 }

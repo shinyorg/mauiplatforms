@@ -94,6 +94,9 @@ static unsafe partial class User32
 	[LibraryImport(Lib)]
 	public static partial nint SetFocus(nint hwnd);
 
+	[LibraryImport("user32.dll")]
+	public static partial nint GetFocus();
+
 	[LibraryImport(Lib)]
 	public static partial int SetForegroundWindow(nint hwnd);
 
