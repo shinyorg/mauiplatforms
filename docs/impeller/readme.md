@@ -13,7 +13,7 @@ Platform.Maui.Skia, which is unchanged. An Impeller app ships no libSkiaSharp.
 | `src/Platform.Maui.Impeller.iOS` | The UIKit host: a `UIWindowScene` per window with an `MTKView`, touch and the keyboard (a full `UITextInput`, see [Text input on iOS](#text-input-on-ios)), MAUI's iOS Essentials. It bundles `impeller.framework`, and the interop's iOS build imports `@rpath/impeller.framework/impeller`. |
 | `src/Platform.Maui.Impeller.MacOS` (+ `.Essentials`) | The AppKit host: an `MTKView` per window whose drawables Impeller wraps, with input, IME, menus and accessibility, plus macOS Essentials. |
 | `src/Platform.Maui.Impeller.Android` | The Android host: one process-wide EGL context (OpenGL ES 3) with Impeller's GLES context on it and an EGL window surface per activity. The EGL side is made on a background thread while MAUI builds the first page; Impeller's context is made on the UI thread at the first window surface (its GLES reactor only works on the thread that made it). Fonts from the NDK's `AFontMatcher` (Android 10+, `fonts.xml` before), images through `BitmapFactory`, color emoji drawn by Android's text stack, and decoder/camera frames copied from their external OES texture into a 2D texture Impeller adopts. |
-| `src/Platform.Maui.Impeller.Linux` (+ `.Essentials`) | The GTK 4 host, on Wayland and X11: a `GtkGLArea` asked for an OpenGL ES context (EGL on both). Fonts through fontconfig, images through GdkPixbuf. Noto Color Emoji draws directly. |
+| `src/Platform.Maui.Impeller.Linux` (+ `.Essentials`) | The GTK 4 host, on Wayland and X11: a `GtkGLArea` asked for an OpenGL ES context (EGL on both). Fonts through fontconfig, images through GdkPixbuf. Noto Color Emoji draws directly. WebKitGTK 6 web views over the canvas, GStreamer video and camera frames, multi-touch and touchpad pinch, from source shared with the Skia Linux host (`src/Shared/Linux`). |
 | `src/Platform.Maui.Impeller.Windows` (+ `.Essentials`) | The Win32 host (no Windows App SDK), ported from the Skia Windows host: an HWND per window with an EGL window surface on Google's ANGLE (Direct3D 11, WARP when there is no GPU), Impeller's OpenGL ES backend drawing through a retained surface. Fonts through DirectWrite, images through WIC. |
 | `src/Platform.Maui.Impeller.Web` (+ `.Essentials`) | The browser host: WebGL2, with libimpeller.a linked into `dotnet.native.wasm` (built with .NET's own Emscripten). |
 | `src/Platform.Maui.Impeller.Maps` (`net11.0`) | .NET MAUI's `Map` (Microsoft.Maui.Controls.Maps) drawn by Impeller: see [Maps](#maps). Packed and released with the other Impeller packages. |
@@ -194,8 +194,9 @@ keyboard: write `DidShowContinuousPathIntroduction` true in `com.apple.keyboard.
 ## Platform views over the canvas (WebView, HybridWebView)
 
 Web content can't be drawn by Impeller, so MAUI's `WebView` and `HybridWebView` (not BlazorWebView) are real platform
-web views floated over the canvas: a `WKWebView` on macOS and iOS, an Android `WebView`, an `<iframe>` in the browser.
-Linux and Windows have none yet and show a placeholder.
+web views floated over the canvas: a `WKWebView` on macOS and iOS, an Android `WebView`, a WebKitGTK 6 `WebKitWebView`
+on Linux, an `<iframe>` in the browser. Windows has none yet and shows a placeholder, as does Linux without
+`libwebkitgtk-6.0-4` installed.
 
 - **Core** (`Platform/ImpellerNativeViews.cs`): `IImpellerNativeView` (`Place(bounds, clip, visible)`),
   `IImpellerWebView`, `IImpellerHybridWebView`, and `IImpellerNativeViews`, implemented by window hosts that can show
@@ -205,7 +206,7 @@ Linux and Windows have none yet and show a placeholder.
   when the node is detached, invisible, or covered by a modal page or an overlay. Without a native view (a host that
   has none) it draws a placeholder.
 - **Reusable for any platform view:** `IImpellerNativeViews.CreatePlatformView(object)` shows a view of the host's own
-  toolkit (an `NSView`, a `UIView`, an `Android.Views.View`, or an HTML element as a `JSObject`) in the same slot web
+  toolkit (an `NSView`, a `UIView`, an `Android.Views.View`, a `Gtk.Widget`, or an HTML element as a `JSObject`) in the same slot web
   views use: a clip container in the host's overlay layer, moved only when its placement changes. Give the result to an
   `ImpellerNativeViewHost`; disposing it takes the view off the overlay (the caller still owns the view).
 - **Handlers** (`Handlers/WebViewHandlers.cs`): WebView: `UrlWebViewSource` (an app package path like
@@ -217,7 +218,9 @@ Linux and Windows have none yet and show a placeholder.
 - **Hosts**: `MacWebViews.cs` / `MacPlatformViewSlot` (in a mouse-transparent flipped overlay view),
   `IosWebViews.cs` / `IosPlatformViewSlot` (a touch-transparent overlay inset by the safe area),
   `AndroidWebViews.cs` / `AndroidPlatformViewSlot` (the overlay's children move to the new activity when Android
-  recreates it), and on the web `WebPlatformViews.cs` with `wwwroot/maui-impeller-webviews.js`, loaded on first use
+  recreates it), on Linux `src/Shared/Linux/LinuxWebViews.cs` / `LinuxNativeLayer.cs` (a pass-through layer on the
+  window's GtkOverlay, with a clip box per view; shared with the Skia Linux host; see
+  [../skia/linux.md](../skia/linux.md)), and on the web `WebPlatformViews.cs` with `wwwroot/maui-impeller-webviews.js`, loaded on first use
   like the media module, plus `maui-hybridwebview.js`, the bridge the HybridWebView page's
   `_framework/hybridwebview.js` reference is pointed at.
 
@@ -240,6 +243,9 @@ Shiny Controls and Shiny Shell tabs) passes with no backend errors on headless w
 Xvfb (`GDK_BACKEND=x11`), Mesa llvmpipe over EGL; it also draws under headless mutter and sway, at output scale 2 and
 at sway's fractional 1.5. See [plans/linux-wayland.md](plans/linux-wayland.md) for what was checked and what's left.
 Linux is in the release (`impeller-release.slnf`, and the release job fetches `linux-x64` and `linux-arm64`).
+WebView, HybridWebView (the bridge both ways), MediaElement (a network MP4) and CameraView (GStreamer's test pattern)
+were checked in an Xvfb container; they need the optional `libwebkitgtk-6.0-4` and GStreamer (base, good, libav)
+packages.
 
 **Windows** (`src/Platform.Maui.Impeller.Windows`, `samples/SampleImpeller/SampleImpeller.Windows`): Impeller's
 OpenGL ES backend on ANGLE (Direct3D 11). The gallery tour (149 pages) passes with no backend errors in a Windows 11
@@ -315,8 +321,8 @@ Other third-party libraries: see the plan in [../plans/third-party-libraries.md]
 
 ## Next
 
-1. **Linux and Windows verification:** input, IME and desktop behaviour on real Wayland desktops and Windows machines
-   (see the two plans). Their natives come from shinyorg/impeller-natives' CI, added to the pinned release.
+1. **Linux and Windows verification:** input (multi-touch, touchpad pinch), IME, webcams and desktop behaviour on real
+   Wayland desktops and Windows machines (see the two plans).
 2. **Media on Android:** the OES copy is written; the Shiny Controls tab's MediaElement, VideoText and CameraView pages
    play video there now, untested on a device so far.
 3. **Third-party libraries without their handlers:** parked; see [../plans/third-party-libraries.md](../plans/third-party-libraries.md).

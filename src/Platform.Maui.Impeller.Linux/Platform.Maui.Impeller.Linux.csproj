@@ -25,6 +25,12 @@
         <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
     </ItemGroup>
 
+    <!-- Web views (WebKitGTK 6), media and cameras (GStreamer) and the native-view layer, shared with the
+         Platform.Maui.Skia.Linux / Platform.Maui.Impeller.Linux host: both libraries are loaded only when an app uses them. -->
+    <ItemGroup>
+        <Compile Include="..\Shared\Linux\*.cs" LinkBase="Shared" />
+    </ItemGroup>
+
     <!-- The app's identity (runtimeconfig) and its MauiImage / MauiFont / MauiAsset items next to the executable. -->
     <ItemGroup>
         <None Include="buildTransitive\Platform.Maui.Impeller.Linux.targets" Pack="true" PackagePath="build;buildTransitive" />

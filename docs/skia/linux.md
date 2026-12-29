@@ -69,8 +69,15 @@ From a Mac (arm64), with Docker:
 FROM ubuntu:24.04
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgtk-4-1 libgl1-mesa-dri libegl1 libgles2 libgl1 xvfb xauth xdotool imagemagick \
-    fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji libicu74 ca-certificates dbus-x11 at-spi2-core
+    fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji libicu74 ca-certificates dbus-x11 at-spi2-core \
+    libwebkitgtk-6.0-4 glib-networking \
+    gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-tools
 ```
+
+The last two lines are only for the WebView, HybridWebView, MediaElement and CameraView pages. Run those with
+`WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1` (WebKit's bubblewrap sandbox can't start inside an unprivileged
+container) and `MAUI_LINUX_TEST_CAMERA=1` (adds a GStreamer `videotestsrc` "Test pattern" camera, since a container
+has no webcam).
 
 ```bash
 dotnet publish samples/SampleSkia/SampleSkia.Linux -c Debug -r linux-arm64 --self-contained -o publish
@@ -84,6 +91,11 @@ docker run --rm -v $PWD/publish:/app -v $PWD/out:/out <image> bash -c '
 typing (the filter box), Ctrl+A/C/V through the GDK clipboard, clicks, wheel scrolling, the dark theme switch and
 Application.OpenWindow (a second GTK window) in that container; Mesa llvmpipe gave an OpenGL ES 3.2 context over EGL.
 `SKIA_TOUR` opened all 156 gallery pages (MAUI, Shiny Controls, Shiny Shell tabs) with no backend error logged.
+The same container ran the WebView page (an app package page with its stylesheet and photo, and HTML content), the
+HybridWebView page (Greet from JavaScript, the slider calling `setLevel` from .NET, typing into the page), the
+MediaElement page (a network MP4 playing with the drawn transport bar over it), and the CameraView page (the test
+pattern previewed, a photo taken, a WebM clip recorded and played back). Scrolling the drawn page clips the web views at
+the page's edge.
 
 ## Status
 
@@ -100,8 +112,29 @@ Works:
   [rendering.md](rendering.md)).
 - HiDPI: the surface's (fractional) scale, else GTK's scale factor; `scale-factor` changes relayout.
 - Input: mouse buttons, drags with capture (`GtkGestureDrag`, so a press keeps reporting after it moves), hover and
-  leave, wheel and smooth touchpad scrolling (`GtkEventControllerScroll`), single-touch, pen; keys with DOM key names
+  leave, wheel and smooth touchpad scrolling (`GtkEventControllerScroll`), pen; keys with DOM key names
   and modifiers (Ctrl is the command modifier on Linux), Tab focus, the menu bar's accelerators.
+- Multi-touch: every touch sequence is its own pointer (a `GtkEventControllerLegacy` in the capture phase reads the raw
+  touch events), so two fingers make a pinch in the scene's recognizers as on the touch platforms. A touchpad pinch
+  (`GDK_TOUCHPAD_PINCH`) becomes the Ctrl+wheel steps the recognizers already take for a desktop zoom gesture.
+- WebView and HybridWebView (`ISkiaNativeViews`): WebKitGTK 6 web views over the drawn canvas, placed and clipped as
+  macOS places WKWebViews. They sit in a pass-through layer on the window's GtkOverlay: each web view is in its own
+  clip box that is allocated at the view's bounds and hides overflow, and presses between web views reach the canvas.
+  WebView covers `UrlWebViewSource` (app package paths load from next to the executable), `HtmlWebViewSource` with a
+  base URL, `Navigated`, back/forward/reload, `EvaluateJavaScriptAsync` and snapshots. HybridWebView covers the page at
+  `HybridRoot/DefaultFile` with .NET MAUI's `window.HybridWebView` bridge (a `WebKitUserContentManager` script message
+  handler), raw messages both ways, `InvokeJavaScriptAsync` and `InvokeDotNet`. While a web view has the keyboard, the
+  scene doesn't hear the keys. `MAUI_LINUX_WEBVIEW_DEVTOOLS=1` turns on WebKit's inspector.
+- MediaElement and VideoText (`ISkiaMediaPlatform`): a GStreamer `playbin` whose video sink is an RGBA `appsink`. Each
+  frame becomes an image drawn in the scene, so the transport bar draws over the picture. It covers play/pause/seek,
+  speed, volume and mute, looping, buffering and size events, and the screen kept awake (`gtk_application_inhibit`).
+- CameraView: GStreamer's device monitor ("Video/Source": V4L2, or PipeWire where the portal hands it out) feeds an
+  RGBA `appsink` preview. It covers photos (JPEG), WebM recording (VP8, plus Opus when audio is asked for, via
+  `vp8enc`/`webmmux`) and frame analyzers on the luminance plane (Shiny's BarcodeAnalyzer).
+- The web views and media need optional system libraries: `libwebkitgtk-6.0-4` (WebKitGTK 6) and GStreamer 1.0 with
+  the base and good plugins (`gstreamer1.0-libav` for H.264/AAC). Both are loaded on first use, so an app runs
+  without them. A WebView then shows the drawn placeholder (and logs a warning once), and a MediaElement reports a
+  failure.
 - Text input: keys go to the scene first (shortcuts), then to a `GtkIMMulticontext` when a text field is focused:
   committed text, preedit (composition) with its cursor, the caret rectangle for the candidate window, the surrounding
   text. Printable keys the input method doesn't take are typed directly.
@@ -130,16 +163,15 @@ Works:
 
 Not yet:
 
-- **WebView / HybridWebView**: no `ISkiaNativeViews` yet (WebKitGTK 6 views placed over the GLArea, as macOS places
-  WKWebViews, would be the way).
-- **Video and camera** in the scene (`ISkiaMediaPlatform`): GStreamer with GL texture upload (appsink, or
-  `glsinkbin` sharing GTK's context) would match the other hosts.
-- **Multi-touch** (pinch from two touches, touch ids per sequence) and touchpad pinch (`GtkGestureZoom`): only
-  single-touch drags and Ctrl+wheel today.
+- **GPU video frames**: video and camera frames are CPU RGBA images uploaded each frame. GL texture sharing (a
+  `glsinkbin` on GTK's context, or dmabuf import) would save the copy for large videos.
+- **Picture-in-picture**: GTK has no system PiP window, so the transport bar's PiP button doesn't appear on Linux.
+- **Camera controls**: zoom, torch and focus aren't mapped. V4L2 controls exist but differ by device.
+- **Now playing**: there's no MPRIS bridge for the desktop's media keys and now-playing panel.
 - **Window position**: GTK 4 can't place windows (Wayland has no global coordinates), so Window.X/Y are ignored and
   reported as 0,0; MinimumWidth/Height aren't mapped (the window's minimum is 320x240).
-- **Accessibility**: an AT-SPI bridge over `SkiaAccessibility` (GTK 4's `GtkAccessible` on a custom widget tree).
 - **Graphite on Vulkan** instead of Ganesh GL; dirty-region repaint (core work).
 - Not tried on a real Wayland compositor or a real GPU yet (verified on X11/Xvfb with llvmpipe); IME tested only with
-  GTK's simple input method (no IBus/Fcitx in the container).
+  GTK's simple input method (no IBus/Fcitx in the container). Multi-touch, touchpad pinch, a real webcam and audio
+  output weren't checked either, since Xvfb has no touch devices and the container has no camera or sound card.
 - The input method's `delete-surrounding` signal isn't honoured (the core has no API for it).

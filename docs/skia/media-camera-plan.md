@@ -3,13 +3,14 @@
 Status: **M0 (S1, S3 partly, S5), M1, M2 and most of M3 are done on the web; M4 and most of M5 are done on macOS,
 and MediaElement, VideoText and CameraView run on iOS through the same shared AVFoundation code; on Android,
 MediaElement and VideoText play through `MediaPlayer` and CameraView runs on Camera2, both into a GL external texture;
-M6's frame analysis (barcodes) runs on every host** (see [Progress](#progress-2026-12-07),
+on Linux, MediaElement, VideoText and CameraView run on GStreamer (an RGBA `appsink`, CPU frames; see
+[linux.md](linux.md)); M6's frame analysis (barcodes) runs on every host** (see [Progress](#progress-2026-12-07),
 [Apple hosts](#apple-hosts-macos-and-ios-2026-12-07), [Android host](#android-host-2026-12-07-mediaelement-and-videotext),
 [Android camera](#android-camera-and-frame-analysis-2026-12-07) and [Frame analysis](#frame-analysis-and-barcodes-every-host-2026-12-07)
 for what was built, spike results, deviations and what remains). Scope: the Shiny `MediaElement` / `MediaSurface` / `VideoText` (package
 `Shiny.Maui.Controls.MediaElement` 3.1.1) and `CameraView` (`Shiny.Maui.Controls.Camera` 3.1.1, with the
-`Shiny.Maui.Controls.Analysis[.Barcode]` add-ons) on `Platform.Maui.Skia`. Web (WASM, WebGPU first) and macOS now;
-iOS, Android, Windows and Linux later through the same seams.
+`Shiny.Maui.Controls.Analysis[.Barcode]` add-ons) on `Platform.Maui.Skia`: web, macOS, iOS, Android and Linux
+through the same seams; Windows later.
 
 ## Progress (2026-12-07)
 
