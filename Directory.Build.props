@@ -14,6 +14,8 @@
         <SkiaBackendHarfBuzzSharpVersion>15.0.0.100</SkiaBackendHarfBuzzSharpVersion>
         <!-- GTK 4 bindings for the Skia Linux host (Platform.Maui.Skia.Linux). -->
         <GirCoreVersion>0.8.1</GirCoreVersion>
+        <!-- WebView2's loader for the drawn backends' Windows hosts (WebView, HybridWebView); only its native DLL is used. -->
+        <WebView2Version>1.0.4258.31</WebView2Version>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
 

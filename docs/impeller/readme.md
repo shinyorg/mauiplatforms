@@ -194,8 +194,9 @@ keyboard: write `DidShowContinuousPathIntroduction` true in `com.apple.keyboard.
 ## Platform views over the canvas (WebView, HybridWebView)
 
 Web content can't be drawn by Impeller, so MAUI's `WebView` and `HybridWebView` (not BlazorWebView) are real platform
-web views floated over the canvas: a `WKWebView` on macOS and iOS, an Android `WebView`, an `<iframe>` in the browser.
-Linux and Windows have none yet and show a placeholder.
+web views floated over the canvas: a `WKWebView` on macOS and iOS, an Android `WebView`, an `<iframe>` in the browser,
+WebView2 on Windows (in a clipping child window, [plans/windows.md](plans/windows.md)). Linux has none yet and shows a
+placeholder.
 
 - **Core** (`Platform/ImpellerNativeViews.cs`): `IImpellerNativeView` (`Place(bounds, clip, visible)`),
   `IImpellerWebView`, `IImpellerHybridWebView`, and `IImpellerNativeViews`, implemented by window hosts that can show
@@ -244,7 +245,9 @@ Linux is in the release (`impeller-release.slnf`, and the release job fetches `l
 **Windows** (`src/Platform.Maui.Impeller.Windows`, `samples/SampleImpeller/SampleImpeller.Windows`): Impeller's
 OpenGL ES backend on ANGLE (Direct3D 11). The gallery tour (149 pages) passes with no backend errors in a Windows 11
 ARM64 VM with `win-arm64` natives built from upstream; input and the rest of the desktop behaviour aren't verified
-yet. In the release (`win-x64` and `win-arm64` natives); see [plans/windows.md](plans/windows.md).
+yet. WebView and HybridWebView on WebView2, MediaElement, VideoText and CameraView on Media Foundation (the Win32 code
+the Skia Windows host shares, `src/Shared/Windows`), written and cross-built, not yet run on Windows. In the release
+(`win-x64` and `win-arm64` natives); see [plans/windows.md](plans/windows.md).
 
 Side by side with the Skia gallery they match on these
 pages: controls, layouts, shapes, transforms, the Maui.Graphics canvas and charts, gradients, dashes, caps and joins,

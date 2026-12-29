@@ -2,7 +2,7 @@
 
     <!--
         The platform-neutral parts of the Skia Windows host (key and scan-code mapping, DPI and wheel arithmetic, menu
-        labels, the UI Automation mapping) and of its Essentials, compiled from the host's Input folder into a plain net11.0 test project so they run on any OS. The rest
+        labels, the UI Automation mapping, the WebView2/Media Foundation ABI and bridge) and of its Essentials, compiled from the host's Input folder into a plain net11.0 test project so they run on any OS. The rest
         of the host is Win32 and needs a Windows machine (see docs/skia/windows.md for the smoke test).
     -->
     <PropertyGroup>
@@ -29,6 +29,15 @@
         <Compile Include="..\..\src\Platform.Maui.Skia.Windows\Accessibility\Portable\*.cs" Link="Accessibility\%(Filename)%(Extension)" />
         <!-- The Essentials' platform-neutral helpers (report intervals, dialog filters and results, speech markup, shake detection). -->
         <Compile Include="..\..\src\Platform.Maui.Skia.Windows.Essentials\Portable\*.cs" Link="Essentials\%(Filename)%(Extension)" />
+        <!-- The drawn backends' shared Win32 web view and media code: the WebView2 and Media Foundation ABI, the
+             HybridWebView bridge, pixel and event helpers (src/Shared/Windows/Portable). -->
+        <Compile Include="..\..\src\Shared\Windows\Portable\*.cs" Link="Win32\%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <!-- WebView2.idl from the WebView2 SDK: the tests count every vtable slot the hosts call from it. -->
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Web.WebView2" Version="$(WebView2Version)" ExcludeAssets="all" PrivateAssets="all" GeneratePathProperty="true" />
+        <None Include="$(PkgMicrosoft_Web_WebView2)\WebView2.idl" Link="WebView2.idl" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>

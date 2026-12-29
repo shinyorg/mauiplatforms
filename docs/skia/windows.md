@@ -149,6 +149,38 @@ Not yet run on Windows.
 - **Cursors**: the scene's cursors as system cursors (`WM_SETCURSOR`).
 - **Fonts**: Segoe UI Variable Text (Windows 11) or Segoe UI for text that sets no family.
 
+### Web views and media
+
+The Win32 code for these lives in `src/Shared/Windows` and is compiled into both drawn Windows hosts (Skia and
+Impeller) as internal types; each host wraps it in its own native-view and media contracts (`WindowsWebViews.cs`,
+`Media/WindowsMedia.cs`). COM calls into Windows' objects are raw vtable calls (slots and IIDs in
+`Portable/WebView2Abi.cs` and `Portable/MediaFoundationAbi.cs`), the host's callbacks are source-generated COM classes:
+no COM interop wrappers, no WinRT projections, no reflection.
+
+- **WebView and HybridWebView** (`ISkiaNativeViews`): WebView2 in a clipping child window of the host's HWND, placed
+  each frame where its node is and clipped to its scroll views (`WindowsWebView2`). The loader, `WebView2Loader.dll`,
+  ships in the package as a runtime asset (from the WebView2 SDK, none of its managed assemblies); the WebView2 runtime
+  itself is part of Windows 11 (Windows 10 needs the Evergreen runtime). Without either, the views draw their
+  placeholder and the log says why (`[maui-webview2]`). User data goes to `%LOCALAPPDATA%\<exe name>\WebView2`. App
+  package files (a `WebView` source like `web/index.html`, and HTML strings' relative resources) are served from
+  `https://appfiles.maui.example/` (the folder next to the executable); HybridWebView pages from
+  `https://0.0.0.1/`, as .NET MAUI's own Windows HybridWebView serves them, with the same window.HybridWebView bridge as
+  the other hosts over `window.chrome.webview.postMessage`. `InvokeJavaScriptAsync` gets its (awaited) answer back as a
+  web message, since `ExecuteScript` doesn't wait for promises. Screenshots of the view use `CapturePreview`. A press on
+  the canvas takes keyboard focus back from a web view.
+- **MediaElement and VideoText** (`ISkiaMediaPlatform`): Media Foundation's media engine (`IMFMediaEngine`, the engine
+  behind HTML video in Windows) in frame-server mode on a Direct3D 11 device of its own: decoding is on the GPU, a
+  frame thread copies each new frame (`OnVideoStreamTick` → `TransferVideoFrame` into a BGRA target → staging copy)
+  to the CPU, and `SkiaVideoView` draws it as an image inside the scene, so drawn content sits on top. Audio plays
+  through the engine. Volume, mute, rate, loop, seek, buffering progress, errors and KeepScreenOn
+  (`SetThreadExecutionState`) work; the system media transport controls and picture-in-picture need WinRT and aren't
+  offered. Sources: http(s) URLs, files, app package files (next to the executable) and bytes (a temporary file).
+- **CameraView** (`ISkiaCamera`): webcams through a Media Foundation source reader with video processing on, so
+  frames arrive as RGB32 whatever the camera delivers; the preview is mirrored (as desktop cameras are shown), frame
+  analyzers get a luminance plane (Shiny's `BarcodeAnalyzer` works unchanged), stills are JPEG and recordings are H.264
+  MP4 through a sink writer (video only for now). Windows has no consent prompt for desktop apps: when
+  Settings > Privacy & security > Camera turns them off, opening the camera fails and says so.
+
 ### Essentials
 
 `UseSkiaWindowsEssentials()` registers: AppInfo (from the host), DeviceInfo (maker and model from SMBIOS via the
@@ -223,6 +255,39 @@ check:
 15. **Publish**: `dotnet publish -c Release -r win-x64 -p:PublishAot=true` produces a working native executable
     (trim/AOT warnings should be none from the host).
 
+## Smoke test: web views and media
+
+Written and cross-built on a Mac; the ABI (every WebView2 slot and IID, counted from `WebView2.idl` in the SDK
+package) and the bridge are unit-tested (`Win32MediaWebTests`), the Media Foundation slots and GUIDs are counted from
+the Windows SDK headers by hand. On Windows, with the gallery head in Debug:
+
+1. **Loader and runtime**: `bin\...\runtimes\win-x64\native\WebView2Loader.dll` exists (and in a `-r win-x64` publish,
+   `WebView2Loader.dll` next to the exe); the log has no `[maui-webview2]` lines. Rename the loader: the WebView page
+   shows its placeholder and the log says why.
+2. **WebView page**: the page loads inside its frame, not over the rest of the window; scroll the page: the web view
+   moves with its node and is clipped by the scroll view (no part of it over the header); open a modal or a flyout
+   over it: it hides; Back/Forward/Reload work; the app package page (`webview/index.html`) loads with its CSS and
+   images from `https://appfiles.maui.example/`; the HTML-string sample's relative image loads; `EvaluateJavaScriptAsync`
+   returns strings and numbers as MAUI does. Check with each renderer (`MAUI_SKIA_RENDERER=gl`, `=raster`): the web
+   view must draw over the canvas, not under it (the D3D12 flip-model swap chain and the child window).
+3. **Focus**: click into the web page and type; click a drawn Entry: typing goes to the Entry.
+4. **DPI**: at 150% the web view's bounds match its node exactly (no gap, no overlap), and after dragging the window
+   to a monitor with another scale.
+5. **HybridWebView page**: the page loads from `https://0.0.0.1/`; SendRawMessage both ways; InvokeDotNet (JS → C#,
+   including an exception surfacing as a JS error); InvokeJavaScriptAsync (C# → JS, a promise-returning function's
+   awaited result); EvaluateJavaScriptAsync.
+6. **Window snapshot**: `SKIA_SNAPSHOT` on the WebView page draws the web content in (CapturePreview).
+7. **MediaElement**: an MP4 over https, an app package video and a local file each play with sound; the picture is
+   inside the scene (drawn controls over it), the right way up and the right colors (BGRA); pause, seek (the frame at the
+   new position shows while paused), loop, volume, mute, rate 2×, buffering progress on a slow network; an unsupported
+   file reports an error; the display stays on with KeepScreenOn while playing. Watch the CPU and the log for
+   `TransferVideoFrame`/`Map` failures with 1080p and 4K sources.
+8. **VideoText**: renders over the video.
+9. **CameraView**: the webcam previews mirrored; Capture photo gives an upright, unmirrored JPEG; Record makes an MP4
+   that plays; the barcode sample reads a QR code; unplugging the camera raises Failed; turning camera access off in
+   Settings makes opening fail with that message.
+10. **Media on Impeller**: the same checks on the Impeller head (`samples/SampleImpeller/SampleImpeller.Windows`).
+
 ## Accessibility: UI Automation
 
 `Accessibility/WindowsAccessibility.cs` answers `WM_GETOBJECT` for `UiaRootObjectId` with a fragment root
@@ -251,12 +316,11 @@ labels, high-contrast and text-scale settings (`SkiaAccessibilitySettings` hooks
 - **TSF** (ITextStoreACP) instead of IMM32: reconversion, per-character candidate placement, the touch keyboard's text
   suggestions, and showing the touch keyboard when a field gets focus on tablets.
 - **Run the UI Automation bridge** (below) with Inspect / Accessibility Insights, Narrator and FlaUI.
-- **WebView / HybridWebView** (`ISkiaNativeViews`): WebView2 needs its loader DLL and COM; an HWND child placed over the
-  canvas, like the WKWebViews on macOS.
-- **Media** (`ISkiaMediaPlatform`): Media Foundation playback and capture into D3D12 textures for MediaElement and
-  CameraView.
+- **Run the web view and media checks** ([above](#smoke-test-web-views-and-media)). After that: zero-copy video (share
+  the media engine's D3D11 texture with the D3D12 renderer instead of the CPU readback), the camera's microphone in
+  recordings, camera controls (zoom, torch) through `IAMCameraControl`, and the system media transport controls.
 - **Dirty-region presents** (`Present1` with dirty rects) once the core renders dirty regions.
-- Essentials still missing: sharing files (needs WinRT StorageFile collections), camera capture, app actions as a jump
+- Essentials still missing: sharing files (needs WinRT StorageFile collections), MediaPicker camera capture (CameraView works), app actions as a jump
   list, passkeys (webauthn.dll), display-change events, and clipboard change notifications from other apps
   (AddClipboardFormatListener).
 - A Windows Store / MSIX packaging story (the host is unpackaged today), and drag and drop from Explorer (OLE
