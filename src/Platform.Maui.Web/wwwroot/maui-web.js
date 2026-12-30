@@ -934,6 +934,31 @@ export function focus(el) { el.focus({ preventScroll: false }); return document.
 export function blur(el) { el.blur(); }
 export function hasFocus(el) { return el.contains(document.activeElement); }
 
+const textInputSelector = 'input:not([type=button]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])'
+    + ':not([type=file]):not([type=submit]):not([type=reset]):not([type=image]):not([type=hidden]), textarea';
+
+// The page's text fields in Tab order (positive tabindex first, lowest first; then the rest in page order), leaving
+// out disabled, read-only, hidden and non-tab-stop (tabindex=-1) ones.
+function textFieldsInTabOrder() {
+    const fields = [...document.querySelectorAll(textInputSelector)]
+        .filter(f => !f.disabled && !f.readOnly && f.tabIndex >= 0 && f.getClientRects().length > 0);
+    return fields.map((f, i) => ({ f, i })).sort((a, b) => {
+        const ta = a.f.tabIndex > 0 ? a.f.tabIndex : Infinity;
+        const tb = b.f.tabIndex > 0 ? b.f.tabIndex : Infinity;
+        return ta === tb ? a.i - b.i : ta - tb;
+    }).map(x => x.f);
+}
+
+/// Return on a field whose return key is Next: focus the text field after it in Tab order. Returns whether one was there.
+export function focusNextTextField(el) {
+    const fields = textFieldsInTabOrder();
+    const index = fields.indexOf(el);
+    const next = index >= 0 ? fields[index + 1] : null;
+    if (!next) return false;
+    next.focus({ preventScroll: false });
+    return true;
+}
+
 // Whether the keyboard is with a text field (an input that takes text, a textarea or a content-editable).
 export function textInputHasFocus() {
     const a = document.activeElement;

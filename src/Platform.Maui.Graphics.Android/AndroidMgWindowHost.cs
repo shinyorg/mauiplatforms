@@ -836,11 +836,22 @@ sealed class MgSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographer.
 		else if (state is { IsMultiline: true } && (type & InputTypes.MaskClass) == InputTypes.ClassText)
 			type |= InputTypes.TextFlagMultiLine;
 		outAttrs.InputType = type;
-		outAttrs.ImeOptions = ImeFlags.NoExtractUi | ImeFlags.NoFullscreen | (state is { IsMultiline: true } ? (ImeFlags)ImeAction.None : (ImeFlags)ImeAction.Done);
+		outAttrs.ImeOptions = ImeFlags.NoExtractUi | ImeFlags.NoFullscreen | (ImeFlags)ImeActionOf(state);
 		outAttrs.InitialSelStart = state?.SelectionStart ?? 0;
 		outAttrs.InitialSelEnd = (state?.SelectionStart ?? 0) + (state?.SelectionLength ?? 0);
 		return new MgInputConnection(this, _host);
 	}
+
+	/// <summary>The keyboard's action key: the field's ReturnType (Done by default); none for a multi-line field, where Enter types a new line.</summary>
+	static ImeAction ImeActionOf(MgTextInputState? state) => state switch
+	{
+		{ IsMultiline: true } => ImeAction.None,
+		{ ReturnType: ReturnType.Go } => ImeAction.Go,
+		{ ReturnType: ReturnType.Next } => ImeAction.Next,
+		{ ReturnType: ReturnType.Search } => ImeAction.Search,
+		{ ReturnType: ReturnType.Send } => ImeAction.Send,
+		_ => ImeAction.Done,
+	};
 }
 
 /// <summary>

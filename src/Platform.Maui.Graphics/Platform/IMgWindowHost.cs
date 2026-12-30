@@ -81,7 +81,27 @@ public interface IMgFullScreenWindowHost
 }
 
 /// <summary>The focused text field, as the host's input method sees it.</summary>
-public sealed record MgTextInputState(Rect CaretBounds, Keyboard? Keyboard, bool IsMultiline, bool IsPassword, string Text, int SelectionStart, int SelectionLength);
+public sealed record MgTextInputState(Rect CaretBounds, Keyboard? Keyboard, bool IsMultiline, bool IsPassword, string Text, int SelectionStart, int SelectionLength)
+{
+	/// <summary>What the field holds as the platform's password AutoFill sees it (set by the root from the fields around it).</summary>
+	public MgTextContentKind ContentKind { get; init; }
+
+	/// <summary>The return key the field asks for (MAUI's ReturnType); Default lets the host pick (Done for a single line).</summary>
+	public ReturnType ReturnType { get; init; }
+}
+
+/// <summary>
+/// What a single-line text field holds, for the platform's password AutoFill: a login form's username and password,
+/// told apart by the fields around them (a field just before a password field is its username, two password fields
+/// in a row are a new password and its confirmation).
+/// </summary>
+public enum MgTextContentKind
+{
+	Text,
+	Username,
+	Password,
+	NewPassword,
+}
 
 public interface IMgClipboard
 {

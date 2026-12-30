@@ -739,3 +739,10 @@ virtual Microsoft.Maui.Platform.Web.WebMauiApplication.HostElementSelector.get -
 virtual Microsoft.Maui.Platform.Web.WebMauiApplication.OnStarted() -> void
 ~override Microsoft.Maui.Platform.Web.WebKeyEvent.Equals(object obj) -> bool
 ~override Microsoft.Maui.Platform.Web.WebKeyEvent.ToString() -> string
+Microsoft.Maui.Platform.Web.WebSemanticProperties
+static Microsoft.Maui.Platform.Web.WebSemanticProperties.GetIsTabStop(Microsoft.Maui.Controls.BindableObject! view) -> bool
+static Microsoft.Maui.Platform.Web.WebSemanticProperties.GetTabIndex(Microsoft.Maui.Controls.BindableObject! view) -> int
+static Microsoft.Maui.Platform.Web.WebSemanticProperties.SetIsTabStop(Microsoft.Maui.Controls.BindableObject! view, bool value) -> void
+static Microsoft.Maui.Platform.Web.WebSemanticProperties.SetTabIndex(Microsoft.Maui.Controls.BindableObject! view, int value) -> void
+static readonly Microsoft.Maui.Platform.Web.WebSemanticProperties.IsTabStopProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Platform.Web.WebSemanticProperties.TabIndexProperty -> Microsoft.Maui.Controls.BindableProperty!

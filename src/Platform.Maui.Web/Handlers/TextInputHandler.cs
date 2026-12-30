@@ -173,8 +173,12 @@ public class EntryHandler : TextInputHandler<IEntry>, Microsoft.Maui.Handlers.IE
 		base.ConnectHandler(platformView);
 		Track(platformView.OnKey("keydown", key =>
 		{
-			if (key == "Enter")
-				CurrentView?.Completed();
+			if (key != "Enter")
+				return;
+			CurrentView?.Completed();
+			// Next goes on to the next text field in Tab order, as MAUI's Entry does on the native platforms.
+			if (CurrentView?.ReturnType == ReturnType.Next && PlatformView.HasFocus)
+				Dom.FocusNextTextField(PlatformView.Js);
 		}));
 	}
 

@@ -25,6 +25,7 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 	Font _font = Font.Default;
 	double _characterSpacing;
 	bool _isPassword;
+	ReturnType _returnType;
 	bool _isMultiline;
 	bool _isReadOnly;
 	int _maxLength = int.MaxValue;
@@ -90,6 +91,12 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 	public Font Font { get => _font; set { _font = value; TextChanged(); InvalidateLayout(); } }
 	public double CharacterSpacing { get => _characterSpacing; set { _characterSpacing = value; TextChanged(); } }
 	public bool IsPassword { get => _isPassword; set { _isPassword = value; TextChanged(); } }
+
+	/// <summary>
+	/// The on-screen keyboard's return key (MAUI's ReturnType: Go, Next, Search, Send, Done). Return on a Next field
+	/// moves to the next text field in Tab order, as MAUI's Entry does on the native platforms.
+	/// </summary>
+	public ReturnType ReturnType { get => _returnType; set { _returnType = value; Root?.UpdateTextInputState(); } }
 
 	protected internal override string? SemanticValue => _isPassword ? null : Text;
 
@@ -459,6 +466,7 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 		{
 			IsTextPredictionEnabled = IsTextPredictionEnabled,
 			IsSpellCheckEnabled = IsSpellCheckEnabled,
+			ReturnType = _returnType,
 		};
 
 	// ── Input methods that edit the text around the caret (ISkiaTextEditingClient) ──
@@ -917,7 +925,11 @@ public class SkiaTextBoxView : SkiaView, ISkiaTextInputClient, ISkiaSemanticText
 				if (_isMultiline && !_isReadOnly)
 					InsertText("\n");
 				else if (!_isMultiline)
+				{
 					Completed?.Invoke(this, EventArgs.Empty);
+					if (_returnType == ReturnType.Next && IsFocused)
+						Root?.FocusNextTextField(this);
+				}
 				break;
 			default:
 				return;

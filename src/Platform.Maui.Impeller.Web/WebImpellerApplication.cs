@@ -315,7 +315,8 @@ public sealed class WebImpellerWindowHost : IImpellerWindowHost, IImpellerNative
 		return done;
 	}
 
-	public Size Size => _size;
+	/// <summary>The canvas less what the on-screen keyboard covers: the scene lays out above the keyboard, as on iOS.</summary>
+	public Size Size => new(_size.Width, Math.Max(0, _size.Height - _keyboardOverlap));
 
 	public double Scale => _ratio;
 
@@ -395,11 +396,34 @@ public sealed class WebImpellerWindowHost : IImpellerWindowHost, IImpellerNative
 
 	internal void OnResized(double width, double height, double ratio)
 	{
+		var shrank = height < _size.Height;
 		_size = new Size(width, height);
 		_ratio = ratio;
 		Root?.OnHostResized();
 		foreach (var framed in _framed)
 			framed.Root?.OnHostResized();
+		// A keyboard that resizes the page (Android with interactive-widget=resizes-content) shrinks the canvas itself.
+		if (shrank)
+			Root?.RevealTextInput();
+	}
+
+	// ── On-screen keyboard ──────────────────────────────────────────────────
+
+	double _keyboardOverlap;
+	ImpellerView? _textInputTarget;
+
+	/// <summary>
+	/// The on-screen keyboard came up, moved or went down (the visual viewport, which it shrinks, says how much of the
+	/// canvas it covers). The scene lays out in what's left and the field being edited scrolls into view.
+	/// </summary>
+	internal void OnKeyboardOverlap(double overlap)
+	{
+		if (Math.Abs(overlap - _keyboardOverlap) < 0.5)
+			return;
+		_keyboardOverlap = Math.Max(0, overlap);
+		Root?.OnHostResized();
+		if (_keyboardOverlap > 0)
+			Root?.RevealTextInput();
 	}
 
 	internal bool OnPointer(int kind, int id, double x, double y, int device, int buttons, int modifiers)
@@ -514,8 +538,18 @@ public sealed class WebImpellerWindowHost : IImpellerWindowHost, IImpellerNative
 			return;
 		if (state is null)
 		{
+			_textInputTarget = null;
 			ImpellerWebJs.HideTextInput();
 			return;
+		}
+		// Focus moved to another field while the keyboard is up (its size won't change): reveal that one, after this
+		// update (revealing updates the text input again).
+		var target = (_active?.Root ?? Root)?.FocusedView;
+		if (target != _textInputTarget)
+		{
+			_textInputTarget = target;
+			if (_keyboardOverlap > 0 && _active is null)
+				Dispatcher.GetForCurrentThread()?.Dispatch(() => Root?.RevealTextInput());
 		}
 		var keyboard = state.Keyboard;
 		var mode = keyboard == Keyboard.Numeric ? 2
@@ -523,7 +557,7 @@ public sealed class WebImpellerWindowHost : IImpellerWindowHost, IImpellerNative
 			: keyboard == Keyboard.Email ? 4
 			: keyboard == Keyboard.Url ? 5
 			: 0;
-		ImpellerWebJs.ShowTextInput(state.CaretBounds.X, state.CaretBounds.Y, state.CaretBounds.Height, mode, state.IsMultiline);
+		ImpellerWebJs.ShowTextInput(state.CaretBounds.X, state.CaretBounds.Y, state.CaretBounds.Height, mode, state.IsMultiline, (int)state.ContentKind, (int)state.ReturnType);
 	}
 
 	public IImpellerClipboard Clipboard { get; } = new WebClipboard();

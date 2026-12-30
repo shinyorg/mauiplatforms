@@ -55,6 +55,9 @@ public static class WebElementHandler
 		["HelpText"] = WebSemantics.MapAutomationProperty,
 		["LabeledBy"] = WebSemantics.MapAutomationProperty,
 		[nameof(IView.AutomationId)] = MapAutomationId,
+		// Keyboard Tab order (WebSemanticProperties: MAUI 11 has no TabIndex of its own).
+		["WebTabIndex"] = WebSemanticProperties.MapTabOrder,
+		["WebIsTabStop"] = WebSemanticProperties.MapTabOrder,
 		[nameof(IView.Shadow)] = MapShadow,
 		[nameof(IView.InputTransparent)] = MapInputTransparent,
 		[nameof(IView.Clip)] = MapClip,

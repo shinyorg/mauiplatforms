@@ -46,7 +46,7 @@ internal static partial class SkiaWebJs
 	public static partial void HideSplashScreen();
 
 	[JSImport("showTextInput", Module)]
-	public static partial void ShowTextInput(double x, double y, double height, int inputMode, bool multiline);
+	public static partial void ShowTextInput(double x, double y, double height, int inputMode, bool multiline, int contentKind, int returnType);
 
 	[JSImport("hideTextInput", Module)]
 	public static partial void HideTextInput();
@@ -179,6 +179,14 @@ public static partial class SkiaWebExports
 
 	[JSExport]
 	public static void OnComposition(string text, int cursor) => Guard("composition", () => Host?.Root?.OnCompositionChanged(text, cursor));
+
+	/// <summary>kind: a <see cref="SkiaTextContentKind"/>.</summary>
+	[JSExport]
+	public static void OnAutofill(int kind, string text) => Guard("autofill", () => Host?.Root?.OnAutofill((SkiaTextContentKind)kind, text));
+
+	/// <summary>How much of the canvas's bottom the on-screen keyboard covers, in CSS pixels (0 when it's down).</summary>
+	[JSExport]
+	public static void OnKeyboard(double overlap) => Guard("keyboard", () => Host?.OnKeyboardOverlap(overlap));
 
 	[JSExport]
 	public static void OnFocus(bool focused) => Guard("focus", () => Host?.OnWindowFocus(focused));

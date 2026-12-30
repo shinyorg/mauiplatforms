@@ -40,9 +40,10 @@ sealed class TestWindowHost(double width = 400, double height = 800) : ISkiaWind
 	{
 	}
 
-	public void UpdateTextInput(SkiaTextInputState? state)
-	{
-	}
+	/// <summary>What the scene last told the host about the focused text field.</summary>
+	public SkiaTextInputState? TextInput { get; private set; }
+
+	public void UpdateTextInput(SkiaTextInputState? state) => TextInput = state;
 
 	public ISkiaClipboard Clipboard { get; } = new InProcessClipboard();
 

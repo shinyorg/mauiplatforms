@@ -1,5 +1,5 @@
 // Browser bridge for Platform.Maui.Graphics.Web: one full-page <canvas> the whole MAUI UI is drawn into, its input,
-// a hidden <textarea> that brings up the on-screen keyboard and receives input method and paste text, and the
+// hidden text inputs that bring up the on-screen keyboard and receive input method, paste and AutoFill text, and the
 // WebGPU / WebGL2 surface setup. Every export is bound by Interop/MgWebJs.cs through [JSImport]; keep them in sync.
 
 let canvas = null;
@@ -47,7 +47,7 @@ export async function init(hostSelector, api) {
     const E = exports.Microsoft.Maui.Platform.MauiGraphics.Web.Interop.MgWebExports;
     callbacks = {
         onFrame: E.OnFrame, onResize: E.OnResize, onPointer: E.OnPointer, onWheel: E.OnWheel, onKey: E.OnKey,
-        onText: E.OnText, onComposition: E.OnComposition, onFocus: E.OnFocus, onTheme: E.OnTheme, onVisibility: E.OnVisibility,
+        onText: E.OnText, onComposition: E.OnComposition, onAutofill: E.OnAutofill, onKeyboard: E.OnKeyboard, onFocus: E.OnFocus, onTheme: E.OnTheme, onVisibility: E.OnVisibility,
         onFrameLoaded: E.OnFrameLoaded, onHybridMessage: E.OnHybridMessage, onHybridInvoke: E.OnHybridInvoke,
         onSemanticActivate: E.OnSemanticActivate, onSemanticAction: E.OnSemanticAction, onFullScreen: E.OnFullScreen,
         onAccessibilityPreferences: E.OnAccessibilityPreferences,
@@ -58,21 +58,11 @@ export async function init(hostSelector, api) {
         document.body.style.cssText += ';margin:0;height:100%;overflow:hidden;overscroll-behavior:none;';
     }
 
-    input = document.createElement('textarea');
-    input.setAttribute('autocomplete', 'off');
-    input.setAttribute('autocorrect', 'off');
-    input.setAttribute('autocapitalize', 'off');
-    input.setAttribute('spellcheck', 'false');
-    input.setAttribute('aria-hidden', 'true');
-    input.tabIndex = -1;
-    // Invisible but focusable, and 16px so iOS doesn't zoom into it.
-    input.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:20px;opacity:0;padding:0;border:0;margin:0;resize:none;' +
-        'font-size:16px;color:transparent;background:transparent;caret-color:transparent;pointer-events:none;z-index:-1;overflow:hidden;white-space:pre;';
-    host.appendChild(input);
-    attachTextInput();
+    createTextInputs();
 
     createCanvas();
     attachKeyboard();
+    watchKeyboard();
 
     const dark = matchMedia('(prefers-color-scheme: dark)');
     dark.addEventListener('change', () => callbacks.onTheme(dark.matches));
@@ -237,7 +227,7 @@ function attachPointer() {
     };
     canvas.addEventListener('pointerdown', e => {
         // Focus the canvas first, so a text field the press focuses can move focus on to the text input.
-        if (document.activeElement !== input) canvas.focus({ preventScroll: true });
+        if (!isTextInput(document.activeElement)) canvas.focus({ preventScroll: true });
         try { canvas.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
         send(0, e);
         // No compatibility mousedown: it would move focus back to the canvas from the text input a press just focused.
@@ -298,47 +288,159 @@ function attachKeyboard() {
     window.addEventListener('focus', () => callbacks.onFocus(true));
 }
 
-function attachTextInput() {
-    input.addEventListener('compositionstart', () => { composing = true; });
-    input.addEventListener('compositionupdate', e => callbacks.onComposition(e.data || '', (e.data || '').length));
-    input.addEventListener('compositionend', e => {
+// The hidden elements that bring up the on-screen keyboard and receive input method, paste and AutoFill text: a
+// <textarea> for most fields, and for a login form's fields a username <input> and a password <input> in a <form>,
+// which is what the browser's password AutoFill (iOS's QuickType bar, Chrome's suggestions, password managers) looks
+// for. `input` is the one the focused field uses.
+let textArea = null;
+let userInput = null;
+let passInput = null;
+// The focused field's SkiaTextContentKind: 0 text, 1 username, 2 password, 3 new password.
+let contentKind = 0;
+// How much of the canvas's bottom the on-screen keyboard covers, as last told to the app.
+let keyboardOverlap = 0;
+const coarsePointer = matchMedia('(pointer: coarse)');
+
+function hiddenInput(tag, type, autocomplete) {
+    const el = document.createElement(tag);
+    if (type) el.type = type;
+    el.setAttribute('autocomplete', autocomplete);
+    el.setAttribute('autocorrect', 'off');
+    el.setAttribute('autocapitalize', 'off');
+    el.setAttribute('spellcheck', 'false');
+    el.setAttribute('aria-hidden', 'true');
+    el.tabIndex = -1;
+    // Invisible but focusable, and 16px so iOS doesn't zoom into it.
+    el.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:20px;opacity:0;padding:0;border:0;margin:0;resize:none;' +
+        'font-size:16px;color:transparent;background:transparent;caret-color:transparent;pointer-events:none;z-index:-1;overflow:hidden;white-space:pre;';
+    attachTextInput(el);
+    return el;
+}
+
+function createTextInputs() {
+    textArea = hiddenInput('textarea', null, 'off');
+    const form = document.createElement('form');
+    form.setAttribute('aria-hidden', 'true');
+    form.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;margin:0;padding:0;';
+    form.addEventListener('submit', e => e.preventDefault());
+    userInput = hiddenInput('input', 'text', 'username');
+    passInput = hiddenInput('input', 'password', 'current-password');
+    form.append(userInput, passInput);
+    host.append(textArea, form);
+    input = textArea;
+}
+
+function isTextInput(el) { return el !== null && (el === textArea || el === userInput || el === passInput); }
+
+// AutoFill sets a field's whole value at once: input on the form's field that isn't focused (filling a login fills
+// both), a replacement, an input event that isn't typing (no inputType), or more than one character at once in a
+// password field (which gets no predictions or dictation; pastes come as paste events).
+function isAutofill(el, e, text) {
+    return el !== input || e.inputType === 'insertReplacementText' || !e.inputType || (el === passInput && text.length > 1);
+}
+
+function attachTextInput(el) {
+    el.addEventListener('compositionstart', () => { composing = true; });
+    el.addEventListener('compositionupdate', e => callbacks.onComposition(e.data || '', (e.data || '').length));
+    el.addEventListener('compositionend', e => {
         composing = false;
         callbacks.onComposition('', 0);
         if (e.data) callbacks.onText(e.data);
-        input.value = '';
+        el.value = '';
     });
-    input.addEventListener('input', e => {
+    el.addEventListener('input', e => {
         if (composing || e.isComposing) return;
-        const text = input.value;
-        input.value = '';
-        if (text) callbacks.onText(text);
+        const text = el.value;
+        el.value = '';
+        if (!text) return;
+        if (el !== textArea && isAutofill(el, e, text))
+            callbacks.onAutofill(el === userInput ? 1 : el === input ? contentKind : 2, text);
+        else
+            callbacks.onText(text);
     });
-    input.addEventListener('paste', e => {
+    el.addEventListener('paste', e => {
         const text = e.clipboardData?.getData('text/plain');
         e.preventDefault();
         if (text) callbacks.onText(text);
     });
+    // iOS's form assistant (the arrows over the keyboard) moves between the form's inputs on its own: move the app's
+    // focus the same way (Tab or Shift+Tab), and the app puts the keyboard where its focus went.
+    el.addEventListener('focus', () => {
+        if (el === input || !isTextInput(input)) return;
+        const back = (input.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING) ? 1 : 0;
+        const handled = callbacks.onKey(true, 'Tab', 'Tab', back, false);
+        callbacks.onKey(false, 'Tab', 'Tab', back, false);
+        if (!handled && el !== input) input.focus({ preventScroll: true });
+    });
 }
 
 const inputModes = { 0: 'text', 1: 'numeric', 2: 'decimal', 3: 'tel', 4: 'email', 5: 'url', 6: 'search' };
+// MAUI's ReturnType (Default and Done are 'done').
+const enterKeyHints = { 2: 'go', 3: 'next', 4: 'search', 5: 'send' };
 
-/// A text field took focus or moved its caret: put the hidden textarea at the caret (so the input method's candidate
-/// window and the mobile keyboard's scroll-into-view line up) and focus it.
-export function showTextInput(x, y, height, inputMode, multiline) {
-    input.style.left = `${Math.round(x)}px`;
-    input.style.top = `${Math.round(y)}px`;
+/// A text field took focus or moved its caret: put the hidden input its kind uses at the caret (so the input method's
+/// candidate window lines up) and focus it. On a touch screen it waits at the top until the keyboard is up: where the
+/// keyboard will cover it, the browser would pan the whole page to show it; the app scrolls the field into view itself.
+export function showTextInput(x, y, height, inputMode, multiline, kind, returnType) {
+    const next = kind === 1 ? userInput : kind >= 2 ? passInput : textArea;
+    if (kind >= 2) passInput.setAttribute('autocomplete', kind === 3 ? 'new-password' : 'current-password');
+    contentKind = kind;
+    if (next !== input) {
+        input.value = '';
+        input = next;
+    }
+    const origin = host === document.body ? { left: 0, top: 0 } : canvas.getBoundingClientRect();
+    const waiting = coarsePointer.matches && keyboardOverlap === 0;
+    input.style.left = `${Math.round(origin.left + x)}px`;
+    input.style.top = `${Math.round(origin.top + (waiting ? 0 : y))}px`;
     input.style.height = `${Math.max(16, Math.round(height))}px`;
     input.inputMode = inputModes[inputMode] || 'text';
-    input.enterKeyHint = multiline ? 'enter' : 'done';
+    input.enterKeyHint = multiline ? 'enter' : (enterKeyHints[returnType] || 'done');
     if (document.activeElement !== input) input.focus({ preventScroll: true });
 }
 
 export function hideTextInput() {
-    if (document.activeElement === input) {
-        input.blur();
+    if (isTextInput(document.activeElement)) {
+        document.activeElement.blur();
         canvas.focus({ preventScroll: true });
     }
     input.value = '';
+}
+
+/// The on-screen keyboard doesn't resize the page (iOS, and Android since Chrome 108): it shrinks the visual viewport
+/// over it. While a field is being edited, how much of the canvas's bottom the keyboard covers goes to the app, which
+/// lays out above it and scrolls the field into view, as on iOS. When the browser pans the page anyway (iOS does to
+/// show a focused input), the page is moved back under the visual viewport.
+function watchKeyboard() {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => {
+        const editing = isTextInput(document.activeElement);
+        let overlap = 0;
+        let pan = 0;
+        if (host === document.body) {
+            if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+            if (editing) {
+                pan = Math.max(0, Math.round(viewport.offsetTop));
+                overlap = Math.max(0, document.documentElement.clientHeight - viewport.height);
+            }
+            document.body.style.transform = pan ? `translateY(${pan}px)` : '';
+        } else if (editing) {
+            const r = canvas.getBoundingClientRect();
+            overlap = Math.min(r.height, Math.max(0, r.bottom - (viewport.offsetTop + viewport.height)));
+        }
+        overlap = Math.round(overlap);
+        if (overlap !== keyboardOverlap) {
+            keyboardOverlap = overlap;
+            callbacks.onKeyboard(overlap);
+        }
+    };
+    viewport.addEventListener('resize', update);
+    viewport.addEventListener('scroll', update);
+    window.addEventListener('scroll', update);
+    document.addEventListener('focusin', update);
+    // After focus has moved on (to another field's input, or the canvas).
+    document.addEventListener('focusout', () => setTimeout(update, 0));
 }
 
 export function writeClipboard(text) { navigator.clipboard?.writeText(text).catch(() => {}); }

@@ -809,6 +809,7 @@ public sealed class MgRoot : MgView
 		FocusedView = view;
 		old?.RaiseFocusChanged(false);
 		view?.RaiseFocusChanged(true);
+		_contentKind = null;
 		UpdateTextInputState();
 	}
 
@@ -819,7 +820,7 @@ public sealed class MgRoot : MgView
 		{
 			var caret = editor.TextInputCaretBounds ?? editor.Bounds;
 			var origin = editor.ToRoot(caret.Location);
-			Host.UpdateTextInput(client.GetTextInputState(new Rect(origin, caret.Size)));
+			Host.UpdateTextInput(client.GetTextInputState(new Rect(origin, caret.Size)) with { ContentKind = ContentKindOf(editor) });
 		}
 		else
 		{
@@ -847,6 +848,68 @@ public sealed class MgRoot : MgView
 			}
 		}
 		UpdateTextInputState();
+	}
+
+	// ── Password AutoFill ────────────────────────────────────────────────────
+
+	(MgView View, MgTextContentKind Kind)? _contentKind;
+
+	/// <summary>The single-line text fields of the active layer in reading order: where a login form's fields are found.</summary>
+	List<Controls.MgTextBoxView> LoginFields() => FocusableViews(ActiveLayer)
+		.OfType<Controls.MgTextBoxView>()
+		.Where(f => !f.IsMultiline)
+		.ToList();
+
+	/// <summary>
+	/// What a text field holds for the platform's AutoFill: a password field is a password (a new one when another
+	/// password field is next to it: sign-up and change-password forms), the field just before a password field is its
+	/// username. Kept for the focused field, as caret moves ask for it on every keystroke.
+	/// </summary>
+	MgTextContentKind ContentKindOf(MgView editor)
+	{
+		if (_contentKind is { } cached && cached.View == editor)
+			return cached.Kind;
+		var kind = MgTextContentKind.Text;
+		if (editor is Controls.MgTextBoxView { IsMultiline: false } field)
+		{
+			var fields = LoginFields();
+			var i = fields.IndexOf(field);
+			var previous = i > 0 ? fields[i - 1] : null;
+			var next = i >= 0 && i + 1 < fields.Count ? fields[i + 1] : null;
+			if (field.IsPassword)
+				kind = previous is { IsPassword: true } || next is { IsPassword: true } ? MgTextContentKind.NewPassword : MgTextContentKind.Password;
+			else if (next is { IsPassword: true })
+				kind = MgTextContentKind.Username;
+		}
+		_contentKind = (editor, kind);
+		return kind;
+	}
+
+	/// <summary>
+	/// The platform's AutoFill filled a login form: <paramref name="text"/> replaces the text of the focused field when
+	/// it holds <paramref name="kind"/>, else of the field beside it that does (the username before a focused password
+	/// field, the password after a focused username field), as the user's edit.
+	/// </summary>
+	public void OnAutofill(MgTextContentKind kind, string text)
+	{
+		if (FocusedView is not Controls.MgTextBoxView focused)
+			return;
+		var focusedKind = ContentKindOf(focused);
+		var target = focusedKind == kind ? focused : AutofillPartner(focused, focusedKind, kind);
+		target?.SemanticSetText(text ?? "");
+	}
+
+	Controls.MgTextBoxView? AutofillPartner(Controls.MgTextBoxView focused, MgTextContentKind focusedKind, MgTextContentKind kind)
+	{
+		var fields = LoginFields();
+		var i = fields.IndexOf(focused);
+		if (i < 0)
+			return null;
+		if (kind == MgTextContentKind.Username && focusedKind is MgTextContentKind.Password or MgTextContentKind.NewPassword)
+			return i > 0 && !fields[i - 1].IsPassword ? fields[i - 1] : null;
+		if (kind is MgTextContentKind.Password or MgTextContentKind.NewPassword && focusedKind == MgTextContentKind.Username)
+			return fields[i + 1];
+		return null;
 	}
 
 	IEnumerable<MgView> FocusableViews(MgView view)
@@ -877,6 +940,21 @@ public sealed class MgRoot : MgView
 			.ThenBy(x => x.Index)
 			.Select(x => x.View)
 			.ToList();
+	}
+
+	/// <summary>
+	/// Return in a field whose ReturnType is Next: focus the next text field in Tab order. After the last one focus
+	/// stays, and touch hosts put the keyboard away as they do for Done.
+	/// </summary>
+	internal void FocusNextTextField(MgView field)
+	{
+		var order = TabOrder();
+		var next = order.Skip(order.IndexOf(field) + 1).FirstOrDefault(v => v.AcceptsTextInput);
+		if (next is null)
+			return;
+		Focus(next);
+		if (next.IsFocused)
+			MgAccessibility.ShowOnScreen(next);
 	}
 
 	void MoveFocus(bool backwards)

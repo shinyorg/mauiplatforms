@@ -312,6 +312,7 @@ public class EntryHandler : TextInputHandler<IEntry>, Microsoft.Maui.Handlers.IE
 		new PropertyMapper<IEntry, EntryHandler>(TextMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.EntryHandler.Mapper))
 		{
 			[nameof(IEntry.IsPassword)] = (h, v) => h.PlatformView.IsPassword = v.IsPassword,
+			[nameof(IEntry.ReturnType)] = (h, v) => h.PlatformView.ReturnType = v.ReturnType,
 		};
 
 	public EntryHandler() : base(Mapper)
@@ -361,7 +362,12 @@ public class SearchBarHandler : TextInputHandler<ISearchBar>, Microsoft.Maui.Han
 
 	object Microsoft.Maui.Handlers.ISearchBarHandler.QueryEditor => PlatformView;
 
-	public static IPropertyMapper<ISearchBar, SearchBarHandler> Mapper = new PropertyMapper<ISearchBar, SearchBarHandler>(TextMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.SearchBarHandler.Mapper));
+	public static IPropertyMapper<ISearchBar, SearchBarHandler> Mapper =
+		new PropertyMapper<ISearchBar, SearchBarHandler>(TextMapper, MauiMapperChain.Of(Microsoft.Maui.Handlers.SearchBarHandler.Mapper))
+		{
+			// A search field's return key searches unless the app picks another.
+			[nameof(ISearchBar.ReturnType)] = (h, v) => h.PlatformView.ReturnType = v.ReturnType == ReturnType.Default ? ReturnType.Search : v.ReturnType,
+		};
 
 	public SearchBarHandler() : base(Mapper)
 	{

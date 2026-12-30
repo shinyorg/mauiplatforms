@@ -290,7 +290,12 @@ Reveal and Drag), ContentView/ControlTemplate, all layouts.
 **Common view properties:** background (solid/gradient), opacity, visibility, IsEnabled,
 shadow, clip (any geometry via `clip-path`), transforms and anchors, z-index, flow direction,
 input transparency, tooltips, semantics (`aria-*`), AutomationId (`data-automation-id`),
-focus, VisualStateManager (PointerOver, Focused, Disabled, Selected).
+focus, VisualStateManager (PointerOver, Focused, Disabled, Selected), Tab order
+(`WebSemanticProperties.TabIndex` / `IsTabStop` set `tabindex`: .NET MAUI 11 has no TabIndex of its own; a positive
+TabIndex comes before the rest, lowest first, as HTML orders it).
+
+**Text input:** `Keyboard` sets `inputmode`, `ReturnType` sets `enterkeyhint`; Return raises `Completed` (and so
+`ReturnCommand`), and on a Next field focuses the next text field in Tab order, as MAUI's Entry does natively.
 
 **Gestures:** Tap (taps required, primary/secondary), Pan, Swipe, Pointer, Pinch, Drag and Drop.
 

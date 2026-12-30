@@ -34,7 +34,7 @@ sealed class ImpellerKeyInputView : UIView
 {
 	readonly IosImpellerWindowHost _host;
 	ImpellerTextInputState? _state;
-	(UIKeyboardType, bool, UIReturnKeyType, UITextAutocapitalizationType, UITextAutocorrectionType, UITextSpellCheckingType) _appliedTraits;
+	(UIKeyboardType, bool, UIReturnKeyType, UITextAutocapitalizationType, UITextAutocorrectionType, UITextSpellCheckingType, ImpellerTextContentKind) _appliedTraits;
 	NSObject? _inputDelegate;
 	NSObject? _tokenizer;
 	NSDictionary? _markedTextStyle;
@@ -67,8 +67,8 @@ sealed class ImpellerKeyInputView : UIView
 	/// <summary>Whether the focused field wants another keyboard than the one showing (reloadInputViews applies it).</summary>
 	public bool TraitsChanged => _appliedTraits != CurrentTraits;
 
-	(UIKeyboardType, bool, UIReturnKeyType, UITextAutocapitalizationType, UITextAutocorrectionType, UITextSpellCheckingType) CurrentTraits
-		=> (KeyboardType, SecureTextEntry, ReturnKeyType, AutocapitalizationType, AutocorrectionType, SpellCheckingType);
+	(UIKeyboardType, bool, UIReturnKeyType, UITextAutocapitalizationType, UITextAutocorrectionType, UITextSpellCheckingType, ImpellerTextContentKind) CurrentTraits
+		=> (KeyboardType, SecureTextEntry, ReturnKeyType, AutocapitalizationType, AutocorrectionType, SpellCheckingType, ContentKind);
 
 	public override bool CanBecomeFirstResponder => _state is not null;
 
@@ -225,6 +225,11 @@ sealed class ImpellerKeyInputView : UIView
 			// keyboard goes away unless the app moved focus elsewhere from Completed.
 			if (!multiline && field is not null && root.FocusedView == field)
 				root.Focus(null);
+			return;
+		}
+		if (IsAutofilledPassword(text))
+		{
+			FromUIKit(_ => root.OnAutofill(ContentKind, text));
 			return;
 		}
 		// Text typed over marked text replaces it: the composition stands in for the selection, which the text replaces.
@@ -561,10 +566,40 @@ sealed class ImpellerKeyInputView : UIView
 	}
 
 	[Export("returnKeyType")]
-	public UIReturnKeyType ReturnKeyType => _state is { IsMultiline: true } ? UIReturnKeyType.Default : UIReturnKeyType.Done;
+	public UIReturnKeyType ReturnKeyType => _state switch
+	{
+		{ IsMultiline: true } => UIReturnKeyType.Default,
+		{ ReturnType: ReturnType.Go } => UIReturnKeyType.Go,
+		{ ReturnType: ReturnType.Next } => UIReturnKeyType.Next,
+		{ ReturnType: ReturnType.Search } => UIReturnKeyType.Search,
+		{ ReturnType: ReturnType.Send } => UIReturnKeyType.Send,
+		_ => UIReturnKeyType.Done,
+	};
 
 	[Export("secureTextEntry")]
 	public bool SecureTextEntry => _state?.IsPassword == true;
+
+	/// <summary>
+	/// A login form's fields as iOS's Password AutoFill knows them (the root tells them apart by the fields around
+	/// them): the QuickType bar offers saved credentials for a username or password field, and a strong password for a
+	/// new one.
+	/// </summary>
+	[Export("textContentType")]
+	public NSString? TextContentType => ContentKind switch
+	{
+		ImpellerTextContentKind.Username => UITextContentType.Username,
+		ImpellerTextContentKind.Password => UITextContentType.Password,
+		ImpellerTextContentKind.NewPassword => UITextContentType.NewPassword,
+		_ => null,
+	};
+
+	ImpellerTextContentKind ContentKind => _state?.ContentKind ?? ImpellerTextContentKind.Text;
+
+	/// <summary>
+	/// AutoFill puts a whole password in at once; typing a password goes a character at a time (password fields get
+	/// no predictions or dictation, and pastes come through paste:). A filled password replaces the field's text.
+	/// </summary>
+	bool IsAutofilledPassword(string text) => text.Length > 1 && ContentKind is ImpellerTextContentKind.Password or ImpellerTextContentKind.NewPassword;
 
 	/// <summary>Whether the keyboard's own words belong here: not for passwords, addresses, numbers, or a plain keyboard.</summary>
 	bool WordsKeyboard

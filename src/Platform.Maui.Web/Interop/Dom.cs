@@ -192,6 +192,9 @@ internal static partial class Dom
 	[JSImport("hasFocus", Module)]
 	public static partial bool HasFocus(JSObject el);
 
+	[JSImport("focusNextTextField", Module)]
+	public static partial bool FocusNextTextField(JSObject el);
+
 	[JSImport("textInputHasFocus", Module)]
 	public static partial bool TextInputHasFocus();
 

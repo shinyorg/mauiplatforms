@@ -40,9 +40,10 @@ sealed class TestWindowHost(double width = 400, double height = 800) : IImpeller
 	{
 	}
 
-	public void UpdateTextInput(ImpellerTextInputState? state)
-	{
-	}
+	/// <summary>What the scene last told the host about the focused text field.</summary>
+	public ImpellerTextInputState? TextInput { get; private set; }
+
+	public void UpdateTextInput(ImpellerTextInputState? state) => TextInput = state;
 
 	public IImpellerClipboard Clipboard { get; } = new InProcessClipboard();
 

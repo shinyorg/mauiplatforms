@@ -124,6 +124,31 @@ level). Mirroring of brackets in right-to-left runs is done by HarfBuzz while sh
 - The HarfBuzz face reads tables from the `SKTypeface` on demand (`hb_face_create_for_tables` through a table callback),
   so only the tables shaping needs are copied, not whole system fonts (Apple Color Emoji is ~180 MB).
 
+## On-screen keyboard, return keys and AutoFill
+
+The same in the Skia, Impeller and Maui.Graphics backends (each host gets it from the field's text input state):
+
+- **Keyboard kind:** Email, Url, Telephone and Numeric become the platform's keyboard on iOS (`UIKeyboardType`),
+  Android (`InputType`) and the web (`inputmode`).
+- **Return key:** Entry's `ReturnType` (Go, Next, Search, Send, Done) becomes iOS's `UIReturnKeyType`, Android's
+  `ImeAction` and the web's `enterKeyHint`; a SearchBar's is Search unless set. Return in a single-line field raises
+  `Completed` (and so runs `ReturnCommand`); on a Next field it then focuses the next text field in Tab order, as MAUI's
+  Entry does on the native platforms. After the last one focus stays, and touch keyboards close as for Done.
+- **Password AutoFill:** the root tells a login form's fields apart by the fields around them (`SkiaTextContentKind`:
+  the single-line field just before a password field is its username, two password fields in a row are a new password
+  and its confirmation). On the web the focused field types into a hidden `<input autocomplete=username>` or
+  `<input type=password autocomplete=current-password|new-password>` in a `<form>` (other fields keep the hidden
+  `<textarea>`), so the browser's AutoFill and password managers offer saved logins; filling the form fills both
+  fields (`SkiaRoot.OnAutofill`). On iOS the key input view reports `textContentType`, but UIKit offers no AutoFill to
+  this custom text input view yet (verified on the simulator against plain `UITextField`s:
+  `tests/skia-ios-uitests/UITests/AutofillTests.swift`).
+- **Keyboard over the field (web):** the on-screen keyboard shrinks the visual viewport, not the page. While a field is
+  edited the page reports how much of the canvas it covers, the scene lays out above it and the field scrolls into
+  view (as on iOS); a pan the browser makes anyway is undone by moving the page back under the visual viewport.
+
+Browser checks: `tests/browser/login-keyboard.mjs` (AutoFill inputs, fills, keyboard avoidance with a stand-in visual
+viewport) and `tests/browser/return-keys.mjs` (the Controls page's sign-in form, also on the DOM backend).
+
 ## Fallback fonts on the web (emoji, CJK, other scripts)
 
 The browser host has no system fonts in Skia: only the bundled Open Sans (Latin, Greek, Cyrillic). Everything else is

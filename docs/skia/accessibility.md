@@ -140,7 +140,8 @@ stop (the checked/selected one), and the arrow keys, Home and End move inside it
 moves, lists realize the next item). Enter/Space tap a tap-only view or select a list item. Escape closes the top
 overlay, else the top modal page (as Android's back does). Focus goes back to where it was when a dialog, menu or modal
 page closes; Tab stays inside a modal layer. Every focusable view gets the standard focus ring after keyboard use
-unless it draws its own (`SkiaView.DrawsDefaultFocusRing`).
+unless it draws its own (`SkiaView.DrawsDefaultFocusRing`). Return in an Entry whose `ReturnType` is Next focuses the
+next text field in Tab order ([text.md](text.md#on-screen-keyboard-return-keys-and-autofill)).
 
 ### System preferences
 

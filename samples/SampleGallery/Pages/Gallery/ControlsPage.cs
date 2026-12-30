@@ -84,6 +84,13 @@ public class ControlsPage : ContentPage
 
 					Separator(),
 
+					// Return keys, ReturnCommand and Tab order
+					SectionHeader("Sign-in form"),
+					new Label { Text = "Next moves on to the password, Go signs in (ReturnCommand); Tab skips \"Forgot password?\":", FontSize = 12, TextColor = Colors.Gray },
+					BuildSignInDemo(),
+
+					Separator(),
+
 					// Editor
 					SectionHeader("Editor"),
 					new Editor { Placeholder = "Multi-line text editor...", HeightRequest = 80 },
@@ -151,6 +158,31 @@ public class ControlsPage : ContentPage
 					BuildVsmDemo(),
 				}
 			}
+		};
+	}
+
+	/// <summary>
+	/// A login form: the username's return key is Next (it moves on to the password), the password's is Go and runs
+	/// ReturnCommand. TabIndex puts the fields and the button in order; "Forgot password?" is no Tab stop.
+	/// </summary>
+	static View BuildSignInDemo()
+	{
+		var status = new Label { Text = "Not signed in", FontSize = 14, TextColor = Colors.Gray, AutomationId = "signin-status" };
+		var user = new Entry { Placeholder = "Email", Keyboard = Keyboard.Email, ReturnType = ReturnType.Next, AutomationId = "signin-user" };
+		var password = new Entry { Placeholder = "Password", IsPassword = true, ReturnType = ReturnType.Go, AutomationId = "signin-password" };
+		var signIn = new Command(() => status.Text = string.IsNullOrEmpty(user.Text) ? "Enter your email" : $"Signed in as {user.Text}");
+		password.ReturnCommand = signIn;
+		var forgot = new Button { Text = "Forgot password?", AutomationId = "signin-forgot" };
+		forgot.Clicked += (_, _) => status.Text = "Check your email";
+		var submit = new Button { Text = "Sign in", Command = signIn, AutomationId = "signin-submit" };
+		BackendSemanticProperties.SetTabIndex(user, 1);
+		BackendSemanticProperties.SetTabIndex(password, 2);
+		BackendSemanticProperties.SetTabIndex(submit, 3);
+		BackendSemanticProperties.SetIsTabStop(forgot, false);
+		return new VerticalStackLayout
+		{
+			Spacing = 8,
+			Children = { user, forgot, password, submit, status },
 		};
 	}
 

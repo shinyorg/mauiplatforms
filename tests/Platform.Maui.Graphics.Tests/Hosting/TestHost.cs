@@ -40,9 +40,10 @@ sealed class TestWindowHost(double width = 400, double height = 800) : IMgWindow
 	{
 	}
 
-	public void UpdateTextInput(MgTextInputState? state)
-	{
-	}
+	/// <summary>What the scene last told the host about the focused text field.</summary>
+	public MgTextInputState? TextInput { get; private set; }
+
+	public void UpdateTextInput(MgTextInputState? state) => TextInput = state;
 
 	public IMgClipboard Clipboard { get; } = new InProcessClipboard();
 
