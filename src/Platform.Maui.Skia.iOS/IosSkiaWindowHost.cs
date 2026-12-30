@@ -433,6 +433,7 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 	long _nextTouchId = 1;
 	CADisplayLink? _frameLink;
 	SkiaView? _textInputTarget;
+	readonly IosLoginFields _loginFields;
 
 	public SkiaMetalUIView(IosSkiaWindowHost host) : base(CGRect.Empty, MTLDevice.SystemDefault)
 	{
@@ -457,6 +458,7 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 
 		_keyInput = new SkiaKeyInputView(host) { Frame = new CGRect(0, 0, 1, 1), Alpha = 0 };
 		AddSubview(_keyInput);
+		_loginFields = new IosLoginFields(host, this);
 
 		// The text edit menu (cut, copy, paste, select all) for the focused drawn field: on a long press in it, and
 		// when a touch in it leaves text selected (a double tap, a drag). The recognizer only watches: the touches
@@ -819,8 +821,8 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 
 	// ── Text input ──────────────────────────────────────────────────────────
 
-	/// <summary>True while the key input view (a focused text field) is the first responder.</summary>
-	internal bool IsEditingText => _keyInput.IsFirstResponder;
+	/// <summary>True while a focused text field has the keyboard (the key input view, or a login form's hidden field).</summary>
+	internal bool IsEditingText => _keyInput.IsFirstResponder || _loginFields.IsEditing;
 
 	internal void SetTextInput(SkiaTextInputState? state)
 	{
@@ -835,15 +837,20 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 		}
 		if (state is null)
 		{
-			if (wasEditing && _keyInput.IsFirstResponder)
+			if (wasEditing && IsEditingText)
 			{
 				_keyInput.ResignFirstResponder();
+				_loginFields.Hide();
 				_host.ViewController.BecomeFirstResponder();
 			}
 			return;
 		}
 		var insets = _host.ContentInsets;
-		_keyInput.Frame = new CGRect(state.CaretBounds.X + insets.Left, state.CaretBounds.Y + insets.Top, 1, Math.Max(1, state.CaretBounds.Height));
+		var caret = new CGRect(state.CaretBounds.X + insets.Left, state.CaretBounds.Y + insets.Top, 1, Math.Max(1, state.CaretBounds.Height));
+		// A login form's field types into a real (hidden) UITextField: UIKit offers Password AutoFill only to those.
+		if (_loginFields.Show(state, caret))
+			return;
+		_keyInput.Frame = caret;
 		if (!_keyInput.IsFirstResponder)
 			_keyInput.BecomeFirstResponder();
 		else if (_keyInput.TraitsChanged)

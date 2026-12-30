@@ -532,6 +532,19 @@ public sealed class WebImpellerWindowHost : IImpellerWindowHost, IImpellerNative
 		FullScreenChanged?.Invoke(this, EventArgs.Empty);
 	}
 
+	/// <summary>
+	/// The text before the caret (its last 200 characters) the hidden textarea holds, so the on-screen keyboard's
+	/// capitalization and corrections see where a sentence or word starts. None for a password (the state has no text).
+	/// </summary>
+	static string TextBeforeCaret(ImpellerTextInputState state)
+	{
+		var end = Math.Clamp(state.SelectionStart, 0, state.Text.Length);
+		var start = Math.Max(0, end - 200);
+		if (start > 0 && char.IsLowSurrogate(state.Text[start]))
+			start++;
+		return state.Text[start..end];
+	}
+
 	public void UpdateTextInput(ImpellerTextInputState? state)
 	{
 		if (_active is not null && state is null)
@@ -557,7 +570,15 @@ public sealed class WebImpellerWindowHost : IImpellerWindowHost, IImpellerNative
 			: keyboard == Keyboard.Email ? 4
 			: keyboard == Keyboard.Url ? 5
 			: 0;
-		ImpellerWebJs.ShowTextInput(state.CaretBounds.X, state.CaretBounds.Y, state.CaretBounds.Height, mode, state.IsMultiline, (int)state.ContentKind, (int)state.ReturnType);
+		ImpellerWebJs.ShowTextInput(state.CaretBounds.X, state.CaretBounds.Y, state.CaretBounds.Height, mode, state.IsMultiline, (int)state.ContentKind, (int)state.ReturnType,
+			ImpellerTextInputTraits.Capitalization(state) switch
+			{
+				ImpellerTextCapitalization.Characters => "characters",
+				ImpellerTextCapitalization.Words => "words",
+				ImpellerTextCapitalization.Sentences => "sentences",
+				_ => "off",
+			},
+			ImpellerTextInputTraits.Suggests(state), TextBeforeCaret(state));
 	}
 
 	public IImpellerClipboard Clipboard { get; } = new WebClipboard();

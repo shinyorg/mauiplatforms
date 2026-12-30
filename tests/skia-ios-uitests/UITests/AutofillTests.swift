@@ -9,8 +9,13 @@ final class AutofillTests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
-        app = XCUIApplication(bundleIdentifier: "org.shiny.skia.sample")
-        app.launchEnvironment["SKIA_PAGE"] = "Accessibility conformance"
+        // AUTOFILL_APP (TEST_RUNNER_AUTOFILL_APP to xcodebuild) runs these against the Impeller or Maui.Graphics
+        // gallery instead: org.shiny.impeller.sample, org.shiny.mauigraphics.sample.
+        let bundle = ProcessInfo.processInfo.environment["AUTOFILL_APP"] ?? "org.shiny.skia.sample"
+        app = XCUIApplication(bundleIdentifier: bundle)
+        for hook in ["SKIA_PAGE", "IMPELLER_PAGE", "MG_PAGE"] {
+            app.launchEnvironment[hook] = "Accessibility conformance"
+        }
         app.launch()
         XCTAssertTrue(element("conf-password").waitForExistence(timeout: 20))
     }
@@ -26,7 +31,7 @@ final class AutofillTests: XCTestCase {
         element(id).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard came up for \(id)")
         sleep(2)
-        let shot = XCTAttachment(screenshot: app.screenshot())
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = id
         shot.lifetime = .keepAlways
         add(shot)
@@ -40,6 +45,19 @@ final class AutofillTests: XCTestCase {
     func testUsernameFieldOffersPasswords() throws {
         focus("conf-entry")
         XCTAssertTrue(passwordsKey.waitForExistence(timeout: 5), "the QuickType bar offers Passwords on the username field\n\(app.debugDescription)")
+    }
+
+    /// The hidden UITextField hands the keyboard's keys to the drawn field: a letter goes in, delete takes it out.
+    func testTypingInLoginFieldReachesTheField() throws {
+        focus("conf-entry")
+        let field = element("conf-entry")
+        let before = field.value as? String ?? ""
+        app.keyboards.keys["z"].tap()
+        let typed = field.value as? String ?? ""
+        XCTAssertEqual(typed.count, before.count + 1, "a letter went in: \(typed)")
+        XCTAssertTrue(typed.contains("z"), "the letter is z: \(typed)")
+        app.keyboards.keys["delete"].tap()
+        XCTAssertEqual(field.value as? String ?? "", before, "delete took it out")
     }
 
     func testOrdinaryFieldDoesNotOfferPasswords() throws {

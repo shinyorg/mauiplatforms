@@ -13,6 +13,8 @@ public class AutofillTests
 {
 	static (ImpellerRoot Root, TestWindowHost Host, ImpellerView Content) Scene()
 	{
+		// Text fields lay out their text: the test font is the fallback.
+		_ = TestFonts.OpenSansFace;
 		var host = new TestWindowHost(400, 600);
 		var root = new ImpellerRoot(host);
 		host.Attach(root);

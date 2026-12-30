@@ -830,7 +830,20 @@ sealed class MgSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographer.
 		else if (keyboard == Keyboard.Url)
 			type = InputTypes.ClassText | InputTypes.TextVariationUri;
 		else
-			type = InputTypes.ClassText | (keyboard == Keyboard.Chat || keyboard == Keyboard.Text ? InputTypes.TextFlagCapSentences : 0);
+			type = InputTypes.ClassText;
+		if (state is not null && (type & InputTypes.MaskClass) == InputTypes.ClassText)
+		{
+			// Capitalization and suggestions as the field's Keyboard and IsTextPredictionEnabled ask (a custom keyboard's flags too).
+			type |= MgTextInputTraits.Capitalization(state) switch
+			{
+				MgTextCapitalization.Characters => InputTypes.TextFlagCapCharacters,
+				MgTextCapitalization.Words => InputTypes.TextFlagCapWords,
+				MgTextCapitalization.Sentences => InputTypes.TextFlagCapSentences,
+				_ => 0,
+			};
+			if (!MgTextInputTraits.Suggests(state))
+				type |= InputTypes.TextFlagNoSuggestions;
+		}
 		if (state is { IsPassword: true })
 			type = InputTypes.ClassText | InputTypes.TextVariationPassword;
 		else if (state is { IsMultiline: true } && (type & InputTypes.MaskClass) == InputTypes.ClassText)

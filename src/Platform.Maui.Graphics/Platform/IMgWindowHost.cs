@@ -83,6 +83,12 @@ public interface IMgFullScreenWindowHost
 /// <summary>The focused text field, as the host's input method sees it.</summary>
 public sealed record MgTextInputState(Rect CaretBounds, Keyboard? Keyboard, bool IsMultiline, bool IsPassword, string Text, int SelectionStart, int SelectionLength)
 {
+	/// <summary>Whether the input method may suggest and autocorrect words (MAUI's IsTextPredictionEnabled).</summary>
+	public bool IsTextPredictionEnabled { get; init; } = true;
+
+	/// <summary>Whether the input method may mark misspelled words (MAUI's IsSpellCheckEnabled).</summary>
+	public bool IsSpellCheckEnabled { get; init; } = true;
+
 	/// <summary>What the field holds as the platform's password AutoFill sees it (set by the root from the fields around it).</summary>
 	public MgTextContentKind ContentKind { get; init; }
 

@@ -166,6 +166,12 @@ public class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 	}
 	public Keyboard? Keyboard { get; set; }
 
+	/// <summary>Whether the on-screen keyboard may suggest and autocorrect words (MAUI's IsTextPredictionEnabled).</summary>
+	public bool IsTextPredictionEnabled { get; set; } = true;
+
+	/// <summary>Whether the on-screen keyboard may mark misspelled words (MAUI's IsSpellCheckEnabled).</summary>
+	public bool IsSpellCheckEnabled { get; set; } = true;
+
 	/// <summary>
 	/// Draws the field's frame (<see cref="FieldKind"/>'s in <see cref="MgControlStyle"/>), its padding, height and a
 	/// SearchBar's magnifying glass. Off for a bare text area inside another control: no frame, the field's own padding.
@@ -455,6 +461,8 @@ public class MgTextBoxView : MgView, IMgTextInputClient, IMgSemanticText
 	public MgTextInputState GetTextInputState(Rect caretInWindow)
 		=> new(caretInWindow, Keyboard, _isMultiline, _isPassword, _isPassword ? "" : _text, SelectionStart, SelectionLength)
 		{
+			IsTextPredictionEnabled = IsTextPredictionEnabled,
+			IsSpellCheckEnabled = IsSpellCheckEnabled,
 			ReturnType = _returnType,
 		};
 

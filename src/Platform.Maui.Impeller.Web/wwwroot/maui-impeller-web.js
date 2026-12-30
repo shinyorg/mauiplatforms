@@ -337,17 +337,62 @@ function isAutofill(el, e, text) {
     return el !== input || e.inputType === 'insertReplacementText' || !e.inputType || (el === passInput && text.length > 1);
 }
 
+// What the textarea holds: the text before the field's caret, so the on-screen keyboard capitalizes the start of a
+// sentence or word, and offers corrections, from the text it can see. A change to it is the keyboard's edit: the
+// part that differs is typed (or deleted with Backspace) into the field. The login inputs stay empty instead.
+let mirror = '';
+
+function setMirror(text) {
+    if (composing || textArea.value === text) {
+        mirror = composing ? mirror : text;
+        return;
+    }
+    textArea.value = text;
+    textArea.setSelectionRange(text.length, text.length);
+    mirror = text;
+}
+
+const graphemes = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter() : null;
+const clusterCount = text => graphemes ? [...graphemes.segment(text)].length : [...text].length;
+
+// The keyboard changed the textarea (typing, a correction, a word deleted): Backspace over what it removed from the
+// mirror, then type what it put in.
+function applyMirrorEdit() {
+    const value = textArea.value;
+    let same = 0;
+    const max = Math.min(value.length, mirror.length);
+    while (same < max && value.charCodeAt(same) === mirror.charCodeAt(same)) same++;
+    // Don't split a surrogate pair.
+    if (same > 0 && same < max && (value.charCodeAt(same - 1) & 0xFC00) === 0xD800) same--;
+    const removed = clusterCount(mirror.slice(same));
+    const typed = value.slice(same);
+    mirror = value;
+    for (let i = 0; i < removed; i++) {
+        callbacks.onKey(true, 'Backspace', 'Backspace', 0, false);
+        callbacks.onKey(false, 'Backspace', 'Backspace', 0, false);
+    }
+    if (typed) callbacks.onText(typed);
+}
+
 function attachTextInput(el) {
     el.addEventListener('compositionstart', () => { composing = true; });
     el.addEventListener('compositionupdate', e => callbacks.onComposition(e.data || '', (e.data || '').length));
     el.addEventListener('compositionend', e => {
         composing = false;
         callbacks.onComposition('', 0);
+        if (el === textArea) {
+            applyMirrorEdit();
+            return;
+        }
         if (e.data) callbacks.onText(e.data);
         el.value = '';
     });
     el.addEventListener('input', e => {
         if (composing || e.isComposing) return;
+        if (el === textArea) {
+            applyMirrorEdit();
+            return;
+        }
         const text = el.value;
         el.value = '';
         if (!text) return;
@@ -379,13 +424,20 @@ const enterKeyHints = { 2: 'go', 3: 'next', 4: 'search', 5: 'send' };
 /// A text field took focus or moved its caret: put the hidden input its kind uses at the caret (so the input method's
 /// candidate window lines up) and focus it. On a touch screen it waits at the top until the keyboard is up: where the
 /// keyboard will cover it, the browser would pan the whole page to show it; the app scrolls the field into view itself.
-export function showTextInput(x, y, height, inputMode, multiline, kind, returnType) {
+export function showTextInput(x, y, height, inputMode, multiline, kind, returnType, capitalize, suggest, before) {
     const next = kind === 1 ? userInput : kind >= 2 ? passInput : textArea;
     if (kind >= 2) passInput.setAttribute('autocomplete', kind === 3 ? 'new-password' : 'current-password');
     contentKind = kind;
     if (next !== input) {
         input.value = '';
         input = next;
+    }
+    if (input === textArea) {
+        // Capitalization and corrections as the field asks; the text before the caret for the keyboard to read.
+        textArea.setAttribute('autocapitalize', capitalize);
+        textArea.setAttribute('autocorrect', suggest ? 'on' : 'off');
+        textArea.setAttribute('spellcheck', suggest ? 'true' : 'false');
+        setMirror(before);
     }
     const origin = host === document.body ? { left: 0, top: 0 } : canvas.getBoundingClientRect();
     const waiting = coarsePointer.matches && keyboardOverlap === 0;
@@ -403,6 +455,7 @@ export function hideTextInput() {
         canvas.focus({ preventScroll: true });
     }
     input.value = '';
+    mirror = textArea.value = '';
 }
 
 /// The on-screen keyboard doesn't resize the page (iOS, and Android since Chrome 108): it shrinks the visual viewport

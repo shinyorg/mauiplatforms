@@ -119,6 +119,18 @@ try {
   await shot('typed');
   const typed = await fieldText('conf-entry-placeholder');
   check(/abc/.test(typed ?? ''), `typing reaches an ordinary field (${typed})`);
+  // The textarea holds the text before the caret, so the keyboard can capitalize and correct; its edits reach the field.
+  const area = await evaluate(`(() => { const t = document.querySelector('textarea'); return { value: t.value, cap: t.getAttribute('autocapitalize'), correct: t.getAttribute('autocorrect') }; })()`);
+  check(area.value === 'abc' && area.cap === 'sentences' && area.correct === 'on', `the textarea holds the text before the caret, capitalizes sentences (${JSON.stringify(area)})`);
+  const keyboardEdit = (value, inputType) => evaluate(`(() => { const t = document.querySelector('textarea'); t.value = ${JSON.stringify(value)}; t.dispatchEvent(new InputEvent('input', { inputType: '${inputType}', bubbles: true })); })()`);
+  await keyboardEdit('Abd x', 'insertReplacementText');
+  await sleep(1200);
+  const corrected = await fieldText('conf-entry-placeholder');
+  check(corrected === 'Abd x', `a keyboard correction replaces the word in the field (${corrected})`);
+  await keyboardEdit('Ab', 'deleteContentBackward');
+  await sleep(1200);
+  const deleted = await fieldText('conf-entry-placeholder');
+  check(deleted === 'Ab', `a keyboard deletion deletes in the field (${deleted})`);
   await tap(user.x, user.y);
   await send('Input.insertText', { text: 'x' });
   await sleep(1200);

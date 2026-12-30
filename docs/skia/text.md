@@ -130,6 +130,15 @@ The same in the Skia, Impeller and Maui.Graphics backends (each host gets it fro
 
 - **Keyboard kind:** Email, Url, Telephone and Numeric become the platform's keyboard on iOS (`UIKeyboardType`),
   Android (`InputType`) and the web (`inputmode`).
+- **Capitalization and corrections:** `SkiaTextInputTraits` decides them once for every host, as MAUI does natively:
+  the word keyboards (Default, Chat, Text) capitalize sentences and suggest, the others neither; a custom keyboard
+  (`Keyboard.Create(KeyboardFlags...)`) capitalizes characters, words or sentences and suggests or spell checks only as
+  its flags say; `IsTextPredictionEnabled` / `IsSpellCheckEnabled` turn suggestions and spell checking off, and a
+  password gets none. iOS maps them to `UITextAutocapitalizationType` and friends, Android to the `InputType` cap
+  flags and `TextFlagNoSuggestions`, the web to the textarea's `autocapitalize`, `autocorrect` and `spellcheck`. On
+  the web the textarea also holds the text before the caret (up to 200 characters), so the keyboard can see where a
+  sentence starts and offer corrections; its edits (a replaced word, a deleted one) reach the field as Backspaces and
+  typed text.
 - **Return key:** Entry's `ReturnType` (Go, Next, Search, Send, Done) becomes iOS's `UIReturnKeyType`, Android's
   `ImeAction` and the web's `enterKeyHint`; a SearchBar's is Search unless set. Return in a single-line field raises
   `Completed` (and so runs `ReturnCommand`); on a Next field it then focuses the next text field in Tab order, as MAUI's
@@ -139,9 +148,13 @@ The same in the Skia, Impeller and Maui.Graphics backends (each host gets it fro
   and its confirmation). On the web the focused field types into a hidden `<input autocomplete=username>` or
   `<input type=password autocomplete=current-password|new-password>` in a `<form>` (other fields keep the hidden
   `<textarea>`), so the browser's AutoFill and password managers offer saved logins; filling the form fills both
-  fields (`SkiaRoot.OnAutofill`). On iOS the key input view reports `textContentType`, but UIKit offers no AutoFill to
-  this custom text input view yet (verified on the simulator against plain `UITextField`s:
-  `tests/skia-ios-uitests/UITests/AutofillTests.swift`).
+  fields (`SkiaRoot.OnAutofill`). On iOS UIKit offers AutoFill only to its own text fields, so a login form's focused
+  field takes the keyboard with two hidden `UITextField`s (`IosLoginFields`: username and password, `textContentType`
+  set, clear text, touches pass through) instead of the key input view: their typing, Backspace, Return and hardware
+  keys go to the drawn field, and a whole value put in one of them is a fill. Ordinary fields keep the key input view
+  (marked text, selection, the edit menu). Checked on the simulator for all three backends:
+  `tests/skia-ios-uitests/UITests/AutofillTests.swift` (`TEST_RUNNER_AUTOFILL_APP=org.shiny.impeller.sample` or
+  `org.shiny.mauigraphics.sample` runs it against the other galleries).
 - **Keyboard over the field (web):** the on-screen keyboard shrinks the visual viewport, not the page. While a field is
   edited the page reports how much of the canvas it covers, the scene lays out above it and the field scrolls into
   view (as on iOS); a pan the browser makes anyway is undone by moving the page back under the visual viewport.

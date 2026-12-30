@@ -854,7 +854,20 @@ sealed class SkiaSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographe
 		else if (keyboard == Keyboard.Url)
 			type = InputTypes.ClassText | InputTypes.TextVariationUri;
 		else
-			type = InputTypes.ClassText | (keyboard == Keyboard.Chat || keyboard == Keyboard.Text ? InputTypes.TextFlagCapSentences : 0);
+			type = InputTypes.ClassText;
+		if (state is not null && (type & InputTypes.MaskClass) == InputTypes.ClassText)
+		{
+			// Capitalization and suggestions as the field's Keyboard and IsTextPredictionEnabled ask (a custom keyboard's flags too).
+			type |= SkiaTextInputTraits.Capitalization(state) switch
+			{
+				SkiaTextCapitalization.Characters => InputTypes.TextFlagCapCharacters,
+				SkiaTextCapitalization.Words => InputTypes.TextFlagCapWords,
+				SkiaTextCapitalization.Sentences => InputTypes.TextFlagCapSentences,
+				_ => 0,
+			};
+			if (!SkiaTextInputTraits.Suggests(state))
+				type |= InputTypes.TextFlagNoSuggestions;
+		}
 		if (state is { IsPassword: true })
 			type = InputTypes.ClassText | InputTypes.TextVariationPassword;
 		else if (state is { IsMultiline: true } && (type & InputTypes.MaskClass) == InputTypes.ClassText)

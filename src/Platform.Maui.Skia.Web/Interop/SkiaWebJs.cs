@@ -46,7 +46,7 @@ internal static partial class SkiaWebJs
 	public static partial void HideSplashScreen();
 
 	[JSImport("showTextInput", Module)]
-	public static partial void ShowTextInput(double x, double y, double height, int inputMode, bool multiline, int contentKind, int returnType);
+	public static partial void ShowTextInput(double x, double y, double height, int inputMode, bool multiline, int contentKind, int returnType, string capitalize, bool suggest, string before);
 
 	[JSImport("hideTextInput", Module)]
 	public static partial void HideTextInput();

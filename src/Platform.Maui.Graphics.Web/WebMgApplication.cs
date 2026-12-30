@@ -467,6 +467,19 @@ public sealed class WebMgWindowHost : IMgWindowHost, IMgNativeViews, IMgFullScre
 		FullScreenChanged?.Invoke(this, EventArgs.Empty);
 	}
 
+	/// <summary>
+	/// The text before the caret (its last 200 characters) the hidden textarea holds, so the on-screen keyboard's
+	/// capitalization and corrections see where a sentence or word starts. None for a password (the state has no text).
+	/// </summary>
+	static string TextBeforeCaret(MgTextInputState state)
+	{
+		var end = Math.Clamp(state.SelectionStart, 0, state.Text.Length);
+		var start = Math.Max(0, end - 200);
+		if (start > 0 && char.IsLowSurrogate(state.Text[start]))
+			start++;
+		return state.Text[start..end];
+	}
+
 	public void UpdateTextInput(MgTextInputState? state)
 	{
 		if (_active is not null && state is null)
@@ -492,7 +505,15 @@ public sealed class WebMgWindowHost : IMgWindowHost, IMgNativeViews, IMgFullScre
 			: keyboard == Keyboard.Email ? 4
 			: keyboard == Keyboard.Url ? 5
 			: 0;
-		MgWebJs.ShowTextInput(state.CaretBounds.X, state.CaretBounds.Y, state.CaretBounds.Height, mode, state.IsMultiline, (int)state.ContentKind, (int)state.ReturnType);
+		MgWebJs.ShowTextInput(state.CaretBounds.X, state.CaretBounds.Y, state.CaretBounds.Height, mode, state.IsMultiline, (int)state.ContentKind, (int)state.ReturnType,
+			MgTextInputTraits.Capitalization(state) switch
+			{
+				MgTextCapitalization.Characters => "characters",
+				MgTextCapitalization.Words => "words",
+				MgTextCapitalization.Sentences => "sentences",
+				_ => "off",
+			},
+			MgTextInputTraits.Suggests(state), TextBeforeCaret(state));
 	}
 
 	public IMgClipboard Clipboard { get; } = new WebClipboard();

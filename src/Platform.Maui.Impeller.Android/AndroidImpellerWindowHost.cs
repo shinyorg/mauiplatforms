@@ -794,7 +794,20 @@ sealed class ImpellerSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreogr
 		else if (keyboard == Keyboard.Url)
 			type = InputTypes.ClassText | InputTypes.TextVariationUri;
 		else
-			type = InputTypes.ClassText | (keyboard == Keyboard.Chat || keyboard == Keyboard.Text ? InputTypes.TextFlagCapSentences : 0);
+			type = InputTypes.ClassText;
+		if (state is not null && (type & InputTypes.MaskClass) == InputTypes.ClassText)
+		{
+			// Capitalization and suggestions as the field's Keyboard and IsTextPredictionEnabled ask (a custom keyboard's flags too).
+			type |= ImpellerTextInputTraits.Capitalization(state) switch
+			{
+				ImpellerTextCapitalization.Characters => InputTypes.TextFlagCapCharacters,
+				ImpellerTextCapitalization.Words => InputTypes.TextFlagCapWords,
+				ImpellerTextCapitalization.Sentences => InputTypes.TextFlagCapSentences,
+				_ => 0,
+			};
+			if (!ImpellerTextInputTraits.Suggests(state))
+				type |= InputTypes.TextFlagNoSuggestions;
+		}
 		if (state is { IsPassword: true })
 			type = InputTypes.ClassText | InputTypes.TextVariationPassword;
 		else if (state is { IsMultiline: true } && (type & InputTypes.MaskClass) == InputTypes.ClassText)
