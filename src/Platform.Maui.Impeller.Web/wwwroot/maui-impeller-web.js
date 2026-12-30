@@ -519,6 +519,7 @@ function applySemantics(el, node) {
     setAttr(el, 'aria-valuemax', ranged && node.fraction !== undefined ? 100 : null);
     setAttr(el, 'aria-haspopup', node.menu ? 'menu' : null);
     setAttr(el, 'aria-disabled', node.disabled ? 'true' : null);
+    setAttr(el, 'aria-modal', node.modal && (node.role === 'dialog' || node.role === 'alertdialog') ? 'true' : null);
     // UI tests find items by the view's AutomationId (Playwright: page.locator('[data-automation-id=...]')).
     setAttr(el, 'data-automation-id', node.automationId);
 }
