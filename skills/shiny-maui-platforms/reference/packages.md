@@ -71,7 +71,7 @@ There is no `Platform.Maui.Graphics.Web.Essentials` or `Platform.Maui.Impeller.W
 every web head uses `Platform.Maui.Web.Essentials` and `UseWebEssentials()`. Never emit `UseMgWebEssentials` or
 `UseImpellerWebEssentials`.
 
-## Drawn layer (`drawn-vX.Y.Z`, latest 0.1.0-beta.1)
+## Drawn layer (`drawn-vX.Y.Z`, latest 0.1.0-beta.3)
 
 | Package | TFM | Registration (namespace) |
 |---|---|---|
@@ -81,7 +81,7 @@ every web head uses `Platform.Maui.Web.Essentials` and `UseWebEssentials()`. Nev
 | `Platform.Maui.Drawn.Graphics` | `net11.0` | `UseDrawnGraphics()` (`Microsoft.Maui.Platform.Drawn.Graphics`) |
 | `Platform.Maui.Drawn.DevFlow` | `net11.0` | `AddMauiDevFlowAgent()` (`Microsoft.Maui.Platform.Drawn.DevFlow`) |
 
-## Themes (`themes-vX.Y.Z`, latest 0.1.2-beta)
+## Themes (`themes-vX.Y.Z`, latest 0.1.3-beta)
 
 | Package | TFM | Registration (namespace) |
 |---|---|---|
