@@ -127,6 +127,8 @@ internal sealed class WebSemantics(WebImpellerWindowHost host)
 					json.WriteNumber("fraction", Math.Round(fraction, 4));
 				if (node.Capabilities.HasFlag(ImpellerSemanticCapabilities.ShowMenu))
 					json.WriteBoolean("menu", true);
+				if (node.IsModal)
+					json.WriteBoolean("modal", true);
 				if (node.VirtualIndex < 0 && !string.IsNullOrEmpty(node.AutomationId))
 					json.WriteString("automationId", node.AutomationId);
 				json.WriteNumber("x", Math.Round(node.Bounds.X + origin.X, 1));
@@ -142,7 +144,7 @@ internal sealed class WebSemantics(WebImpellerWindowHost host)
 
 	// The mirror is still flat (nesting is the web bridge's next step): containers read as groups, and items whose
 	// ARIA role needs a parent (list items, cells) read as buttons when they act and as text otherwise.
-	static string Role(ImpellerSemanticNode node) => node.Role switch
+	internal static string Role(ImpellerSemanticNode node) => node.Role switch
 	{
 		ImpellerSemanticRole.Button or ImpellerSemanticRole.ComboBox => "button",
 		ImpellerSemanticRole.TextField => "textbox",
@@ -159,6 +161,8 @@ internal sealed class WebSemantics(WebImpellerWindowHost host)
 		ImpellerSemanticRole.MenuBar => "menubar",
 		ImpellerSemanticRole.MenuItem => "menuitem",
 		ImpellerSemanticRole.ListItem or ImpellerSemanticRole.Cell => node.Capabilities.HasFlag(ImpellerSemanticCapabilities.Activate) ? "button" : "text",
+		ImpellerSemanticRole.Dialog => "dialog",
+		ImpellerSemanticRole.Alert => "alertdialog",
 		_ when ImpellerAccessibility.IsContainer(node.Role) => "group",
 		_ => "text",
 	};
