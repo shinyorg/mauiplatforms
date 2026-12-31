@@ -312,7 +312,19 @@ public class RefreshSwipePage : ContentPage
 	}
 
 	// DragGestureRecognizer / DropGestureRecognizer: drag a chip into the box. The box also takes files and text
-	// dragged in from outside the app (the web backend puts dropped files under Properties["Files"]).
+	// dragged in from outside the app: every backend puts the dropped files under Properties["Files"] (WebDroppedFile on
+	// the DOM backend, SkiaDroppedFile / ImpellerDroppedFile / MgDroppedFile on the drawn ones, alike), and the box
+	// reads each one to show its size.
+	static async Task<long> ReadLength(BackendDroppedFile file)
+	{
+		await using var stream = await file.OpenReadAsync();
+		var buffer = new byte[81920];
+		long length = 0;
+		for (var read = await stream.ReadAsync(buffer); read > 0; read = await stream.ReadAsync(buffer))
+			length += read;
+		return length;
+	}
+
 	static View BuildDragDropDemo()
 	{
 		var status = new Label { Text = "Drag a chip into the box", FontSize = 14, AutomationId = "drop-status" };
@@ -337,8 +349,13 @@ public class RefreshSwipePage : ContentPage
 		{
 			box.BackgroundColor = Colors.Transparent;
 			var text = await e.Data.GetTextAsync();
-			if (e.Data.Properties.TryGetValue("Files", out var value) && value is System.Collections.IEnumerable files)
-				status.Text = $"Dropped files: {string.Join(", ", files.Cast<object>())}";
+			if (e.Data.Properties.TryGetValue("Files", out var value) && value is IReadOnlyList<BackendDroppedFile> dropped)
+			{
+				var read = new List<string>();
+				foreach (var file in dropped)
+					read.Add($"{file.FileName} ({await ReadLength(file)} bytes)");
+				status.Text = $"Dropped files: {string.Join(", ", read)}";
+			}
 			else
 				status.Text = $"Dropped: {text}";
 		};

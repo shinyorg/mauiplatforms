@@ -248,7 +248,7 @@ sealed partial class WindowsHeaders
 	static readonly string[] Files =
 	[
 		"mfobjects.idl", "mfidl.idl", "mfreadwrite.idl", "mfmediaengine.idl", "mfapi.h",
-		"d3d11.idl", "d3d10.idl", "d3dcommon.idl", "dxgiformat.idl", "dxgicommon.idl", "objidlbase.idl",
+		"d3d11.idl", "d3d10.idl", "d3dcommon.idl", "dxgiformat.idl", "dxgicommon.idl", "objidlbase.idl", "objidl.idl", "oleidl.idl",
 	];
 
 	public Dictionary<string, (Guid Id, string Base, List<string> Methods)> Interfaces { get; } = [];
@@ -385,7 +385,8 @@ sealed partial class WindowsHeaders
 		foreach (Match m in StructPattern().Matches(text))
 		{
 			var fields = m.Groups[2].Value.Split(';')
-				.Select(f => FieldPattern().Match(Regex.Replace(f, @"\s+", " ").Trim()))
+				// Field attributes ([unique] on a pointer) aren't part of the C layout.
+				.Select(f => FieldPattern().Match(Regex.Replace(Regex.Replace(f, @"\[[^\]]*\]", ""), @"\s+", " ").Trim()))
 				.Where(f => f.Success)
 				.Select(f => (Name: f.Groups[3].Value, Type: f.Groups[1].Value + f.Groups[2].Value))
 				.ToList();

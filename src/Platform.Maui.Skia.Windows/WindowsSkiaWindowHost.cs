@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
+using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
+using Microsoft.Maui.Platform.Win32;
 using Microsoft.Maui.Platform.Skia.Windows.Interop;
 using Microsoft.Maui.Platform.Skia.Windows.Rendering;
 
@@ -10,7 +12,7 @@ namespace Microsoft.Maui.Platform.Skia.Windows;
 /// (<see cref="IWindowsRenderer"/>), and where Win32's pointer, wheel, keyboard and IME messages enter the scene.
 /// The window is per-monitor DPI aware: sizes are pixels at the window's DPI, the scene works in 1/96-inch units.
 /// </summary>
-public sealed unsafe class WindowsSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHost, ISkiaNativeMenuBar, ISkiaFullScreenWindowHost, ISkiaNativeViews
+public sealed unsafe class WindowsSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHost, ISkiaNativeMenuBar, ISkiaFullScreenWindowHost, ISkiaNativeViews, IWin32DropSink
 {
 	const uint Style = WinApi.WS_OVERLAPPEDWINDOW | WinApi.WS_CLIPCHILDREN;
 	const uint ExStyle = 0;
@@ -38,6 +40,8 @@ public sealed unsafe class WindowsSkiaWindowHost : ISkiaWindowHost, ISkiaPositio
 	bool _suppressChar;
 	char _highSurrogate;
 	bool _trackingMouseLeave;
+	Win32DropTarget? _drop;
+	SkiaExternalDrag? _externalDrag;
 	SkiaPointerButtons _mouseButtons;
 
 	public WindowsSkiaWindowHost(WindowsSkiaApplication application, IWindow virtualWindow)
@@ -66,6 +70,9 @@ public sealed unsafe class WindowsSkiaWindowHost : ISkiaWindowHost, ISkiaPositio
 		_textInput.Scale = _scale;
 		// No text field has focus yet: keys go to the scene, not the IME.
 		_textInput.Update(null);
+		// Files and text dragged in from outside the app (Explorer, a browser): OLE, so the cursor shows whether the
+		// view under it takes them.
+		_drop = Win32DropTarget.Attach(_hwnd, this);
 
 		// The requested size is the content's, in units, at the DPI of the monitor the window opened on.
 		var width = virtualWindow.Width > 0 && double.IsFinite(virtualWindow.Width) ? virtualWindow.Width : 1024;
@@ -351,6 +358,9 @@ public sealed unsafe class WindowsSkiaWindowHost : ISkiaWindowHost, ISkiaPositio
 			case WinApi.WM_CLOSE:
 				User32.DestroyWindow(_hwnd);
 				return 0;
+			case OleDropAbi.WM_DROPFILES:
+				_drop?.OnDropFiles(wParam);
+				return 0;
 			case WinApi.WM_DESTROY:
 				OnDestroy();
 				return 0;
@@ -486,6 +496,10 @@ public sealed unsafe class WindowsSkiaWindowHost : ISkiaWindowHost, ISkiaPositio
 		if (_destroyed)
 			return;
 		_destroyed = true;
+		_drop?.Detach();
+		_drop = null;
+		_externalDrag?.Leave();
+		_externalDrag = null;
 		SkiaTheme.Changed -= OnThemeChanged;
 		s_windows.Remove(_hwnd);
 		_menu.Detach();
@@ -669,6 +683,40 @@ public sealed unsafe class WindowsSkiaWindowHost : ISkiaWindowHost, ISkiaPositio
 			root.OnPointerMoved(1, position, SkiaPointerDevice.Mouse, _mouseButtons, modifiers);
 		}
 	}
+
+	// ── Drags from outside the app (IWin32DropSink): points are client pixels, the scene's are DIPs ──
+
+	void IWin32DropSink.DragEnter(string? text, IReadOnlyList<string> paths)
+	{
+		_externalDrag?.Leave();
+		_externalDrag = _root is { } root ? new SkiaExternalDrag(root, text, Files(paths)) : null;
+	}
+
+	DataPackageOperation IWin32DropSink.DragOver(int x, int y)
+		=> _externalDrag?.Over(WindowsUnits.ToDips(x, y, _scale)) ?? DataPackageOperation.None;
+
+	void IWin32DropSink.DragLeave()
+	{
+		_externalDrag?.Leave();
+		_externalDrag = null;
+	}
+
+	void IWin32DropSink.Drop(int x, int y, string? text, IReadOnlyList<string> paths, bool accept)
+	{
+		var drag = _externalDrag;
+		_externalDrag = null;
+		if (drag is null)
+			return;
+		if (!accept)
+		{
+			drag.Leave();
+			return;
+		}
+		drag.Drop(WindowsUnits.ToDips(x, y, _scale), text, Files(paths)).ContinueWith(
+			t => SkiaDiagnostics.ReportUnhandled("drop", t.Exception!), CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+	}
+
+	static List<SkiaDroppedFile> Files(IReadOnlyList<string> paths) => paths.Select(path => SkiaDroppedFile.FromPath(path)).ToList();
 
 	// ── Keyboard ────────────────────────────────────────────────────────────
 

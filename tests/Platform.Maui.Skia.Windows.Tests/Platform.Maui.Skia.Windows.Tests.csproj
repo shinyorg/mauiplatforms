@@ -10,6 +10,8 @@
         <IsPackable>false</IsPackable>
         <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
         <GenerateDocumentationFile>false</GenerateDocumentationFile>
+        <!-- The OLE drop target and its tests call COM through raw vtables. -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 
     <ItemGroup>
@@ -32,6 +34,8 @@
         <!-- The drawn backends' shared Win32 web view and media code: the WebView2 and Media Foundation ABI, the
              HybridWebView bridge, pixel and event helpers (src/Shared/Windows/Portable). -->
         <Compile Include="..\..\src\Shared\Windows\Portable\*.cs" Link="Win32\%(Filename)%(Extension)" />
+        <!-- The windows' OLE drop target: its IDropTarget runs against real OLE data objects when the tests run on Windows. -->
+        <Compile Include="..\..\src\Shared\Windows\Win32DropTarget.cs" Link="Win32\%(Filename)%(Extension)" />
     </ItemGroup>
 
     <!-- WebView2.idl from the WebView2 SDK: the tests count every vtable slot the hosts call from it. -->

@@ -8,6 +8,7 @@ using Android.Views.InputMethods;
 using Android.Widget;
 using Java.Lang;
 using Microsoft.Maui.Graphics;
+using Microsoft.Maui.Platform.Drawn.Android;
 using Microsoft.Maui.Platform.MauiGraphics.Media;
 using Microsoft.Maui.Graphics.Platform;
 using Exception = System.Exception;
@@ -650,6 +651,77 @@ sealed class MgSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographer.
 
 	// Android reuses pointer ids from 0 in every gesture; the scene's ids start at 1 (0 is the hover/wheel pointer).
 	static long PointerId(MotionEvent e, int index) => e.GetPointerId(index) + 1;
+
+	// ── Drags from other apps ───────────────────────────────────────────────
+	// Files and text dragged in from another app (split screen, freeform windows on desktop mode, ChromeOS, Samsung DeX):
+	// DragOver / DragLeave / Drop go to the DropGestureRecognizer of the view under the drag (MgExternalDrag). A drag
+	// inside the app never comes here: the scene runs it from touch input.
+
+	MgExternalDrag? _externalDrag;
+
+	public override bool OnDragEvent(DragEvent? e)
+	{
+		if (e is null || _host.Root is not { } root)
+			return false;
+		// An exception from app code (a drop handler) is reported, not thrown back into Android, where it ends the app.
+		try
+		{
+			return OnExternalDrag(e, root);
+		}
+		catch (Exception ex)
+		{
+			MgDiagnostics.ReportUnhandled("drag and drop", ex);
+			return false;
+		}
+	}
+
+	bool OnExternalDrag(DragEvent e, MgRoot root)
+	{
+		switch (e.Action)
+		{
+			case DragAction.Started:
+				_externalDrag = null;
+				return AndroidExternalDrop.Carries(e.ClipDescription);
+			case DragAction.Entered:
+			case DragAction.Location:
+				_externalDrag ??= new MgExternalDrag(root);
+				_externalDrag.Over(_host.ToScene(e.GetX(), e.GetY()));
+				return true;
+			case DragAction.Drop:
+				var drag = _externalDrag ?? new MgExternalDrag(root);
+				_externalDrag = null;
+				var point = _host.ToScene(e.GetX(), e.GetY());
+				// Whether the view there takes it is the drop's answer to the system (and the source app), so it's asked
+				// now; only then is the permission to read the files asked for.
+				if (drag.Over(point) == Microsoft.Maui.Controls.DataPackageOperation.None)
+				{
+					drag.Leave();
+					return false;
+				}
+				var (text, files) = AndroidExternalDrop.Read(_host.Activity, e, static (name, type, size, open) => new MgDroppedFile(name, type, size, null, open));
+				Drop(drag, point, text, files);
+				return true;
+			case DragAction.Exited:
+			case DragAction.Ended:
+				_externalDrag?.Leave();
+				_externalDrag = null;
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	static async void Drop(MgExternalDrag drag, Point point, string? text, List<MgDroppedFile> files)
+	{
+		try
+		{
+			await drag.Drop(point, text, files);
+		}
+		catch (Exception ex)
+		{
+			MgDiagnostics.ReportUnhandled("drop", ex);
+		}
+	}
 
 	public override bool OnTouchEvent(MotionEvent? e)
 	{

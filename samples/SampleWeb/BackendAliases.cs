@@ -7,3 +7,4 @@ global using BackendDiagnostics = Microsoft.Maui.Platform.Web.WebMauiApplication
 global using BackendRoot = Microsoft.Maui.Platform.Web.WebWindow;
 global using BackendView = Microsoft.Maui.Platform.Web.WebElement;
 global using BackendSemanticProperties = Microsoft.Maui.Platform.Web.WebSemanticProperties;
+global using BackendDroppedFile = Microsoft.Maui.Platform.Web.WebDroppedFile;

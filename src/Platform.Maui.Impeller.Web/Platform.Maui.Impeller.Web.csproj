@@ -21,6 +21,7 @@
 
     <ItemGroup>
         <Compile Include="..\Shared\Web\DrawnBrowserHistory.cs" Link="DrawnBrowserHistory.cs" />
+        <Compile Include="..\Shared\Web\DrawnWebDrop.cs" Link="DrawnWebDrop.cs" />
     </ItemGroup>
 
     <ItemGroup>

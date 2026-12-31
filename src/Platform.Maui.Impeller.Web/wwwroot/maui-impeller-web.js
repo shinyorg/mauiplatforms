@@ -50,6 +50,7 @@ export async function init(hostSelector, api) {
         onText: E.OnText, onComposition: E.OnComposition, onAutofill: E.OnAutofill, onKeyboard: E.OnKeyboard, onFocus: E.OnFocus, onTheme: E.OnTheme, onVisibility: E.OnVisibility,
         onSemanticActivate: E.OnSemanticActivate, onSemanticAction: E.OnSemanticAction, onFullScreen: E.OnFullScreen,
         onAccessibilityPreferences: E.OnAccessibilityPreferences,
+        onExternalDragOver: E.OnExternalDragOver, onExternalDragLeave: E.OnExternalDragLeave, onExternalDrop: E.OnExternalDrop,
     };
     host = (hostSelector && document.querySelector(hostSelector)) || document.body;
     if (host === document.body) {
@@ -106,6 +107,7 @@ function createCanvas() {
         host.style.position = 'relative';
     host.appendChild(canvas);
     attachPointer();
+    attachExternalDrop();
     observeSize();
     canvas.focus({ preventScroll: true });
     return canvas;
@@ -267,6 +269,60 @@ function preciseWheel(e) {
         return true;
     }
     return false;
+}
+
+// ── Drags from outside the page ──────────────────────────────────────────
+// Files from the desktop, and text or links from another app or page, dragged onto the canvas: as MAUI Web reads them
+// (maui-web.js listenExternalDrop). Each dragover asks the app which operation the view under the pointer accepts
+// (the call is synchronous, so dragover answers it: the cursor's badge); dragover is always canceled, so a drop
+// nothing accepts is refused rather than opened by the browser in place of the app. What was dropped is read on
+// drop, when the browser hands it over: the files are kept by id and their bytes read when the app opens one.
+const droppedFiles = new Map();
+const droppedBytes = new Map();
+let nextDroppedFileId = 1;
+
+const carriesData = e => !!e.dataTransfer && [...(e.dataTransfer.types || [])].some(t => t === 'Files' || t.startsWith('text/'));
+
+function attachExternalDrop() {
+    const over = e => {
+        if (!carriesData(e)) return;
+        e.preventDefault();
+        const r = canvas.getBoundingClientRect();
+        const operation = callbacks.onExternalDragOver(e.clientX - r.left, e.clientY - r.top);
+        e.dataTransfer.dropEffect = operation ? 'copy' : 'none';
+    };
+    canvas.addEventListener('dragenter', over);
+    canvas.addEventListener('dragover', over);
+    // The canvas has no children, so a dragleave is the drag leaving it (for the page outside it, or a web view over it).
+    canvas.addEventListener('dragleave', e => { if (carriesData(e)) callbacks.onExternalDragLeave(); });
+    canvas.addEventListener('drop', e => {
+        if (!carriesData(e)) return;
+        e.preventDefault();
+        const files = [...(e.dataTransfer.files || [])].map(f => {
+            const id = nextDroppedFileId++;
+            droppedFiles.set(id, f);
+            return { id, name: f.name, type: f.type || null, size: f.size };
+        });
+        const text = e.dataTransfer.getData('text/plain') || e.dataTransfer.getData('text/uri-list') || null;
+        const r = canvas.getBoundingClientRect();
+        callbacks.onExternalDrop(e.clientX - r.left, e.clientY - r.top, JSON.stringify({ text, files }));
+    });
+}
+
+/// A dropped file's bytes, in two steps: readDroppedFile resolves with the length and parks the bytes, and
+/// copyDroppedFile copies them into a .NET buffer of that size. The File stays readable, so a file can be opened again.
+export async function readDroppedFile(id) {
+    const file = droppedFiles.get(id);
+    if (!file) throw new Error('The dropped file is no longer available.');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    droppedBytes.set(id, bytes);
+    return bytes.length;
+}
+
+export function copyDroppedFile(id, view) {
+    const bytes = droppedBytes.get(id);
+    droppedBytes.delete(id);
+    if (bytes) view.set(bytes);
 }
 
 // ── Keyboard and text ────────────────────────────────────────────────────

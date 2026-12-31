@@ -30,6 +30,13 @@
         <PackageReference Include="HarfBuzzSharp.NativeAssets.Win32" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
     </ItemGroup>
 
+    <ItemGroup>
+        <!-- The drawn backends' shared OLE drop target (drags from outside the app), compiled in as internal types. The
+             rest of src/Shared/Windows (web views, media) is the Skia and Impeller hosts' only. -->
+        <Compile Include="..\Shared\Windows\Win32DropTarget.cs" Link="Win32\Win32DropTarget.cs" />
+        <Compile Include="..\Shared\Windows\Portable\OleDropAbi.cs" Link="Win32\Portable\OleDropAbi.cs" />
+    </ItemGroup>
+
     <!-- App identity through runtimeconfig.json, and MauiImage/MauiFont/MauiAsset items copied next to the executable. -->
     <ItemGroup>
         <None Include="buildTransitive\Platform.Maui.Graphics.Windows.targets" Pack="true" PackagePath="build;buildTransitive" />

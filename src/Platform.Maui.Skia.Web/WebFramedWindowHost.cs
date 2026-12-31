@@ -36,6 +36,9 @@ public sealed class WebFramedWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 
 	Rect Content => new(Frame.X, Frame.Y + TitleHeight, Frame.Width, Frame.Height - TitleHeight);
 
+	/// <summary>A point in page units as this window's own coordinates (its content's, under the title bar).</summary>
+	internal Point ToWindow(Point page) => new(page.X - Content.X, page.Y - Content.Y);
+
 	Rect CloseButton => new(Frame.Right - TitleHeight, Frame.Y, TitleHeight, TitleHeight);
 
 	public void Attach(SkiaRoot root)
@@ -150,9 +153,9 @@ public sealed class WebFramedWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 		}
 		if (inTitle && kind == 1)
 			return false;
-		return WebSkiaWindowHost.Dispatch(root, kind, id, new Point(position.X - Content.X, position.Y - Content.Y), device, buttons, mods);
+		return WebSkiaWindowHost.Dispatch(root, kind, id, ToWindow(position), device, buttons, mods);
 	}
 
 	internal bool OnWheel(Point position, Vector2 delta, SkiaKeyModifiers modifiers, bool precise)
-		=> Root?.OnPointerWheel(new Point(position.X - Content.X, position.Y - Content.Y), delta, modifiers, precise) ?? false;
+		=> Root?.OnPointerWheel(ToWindow(position), delta, modifiers, precise) ?? false;
 }

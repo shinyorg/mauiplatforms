@@ -19,6 +19,10 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Compile Include="..\Shared\Android\AndroidExternalDrop.cs" Link="AndroidExternalDrop.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\Platform.Maui.Impeller\Platform.Maui.Impeller.csproj" />
         <!-- The native library: a package dependency when packed (this repo's builds use artifacts/impeller). -->
         <ProjectReference Include="..\Platform.Maui.Impeller.Native.Android\Platform.Maui.Impeller.Native.Android.csproj" />

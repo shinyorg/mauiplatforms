@@ -1,4 +1,6 @@
+using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
+using Microsoft.Maui.Platform.LinuxHost;
 using SkiaSharp;
 
 namespace Microsoft.Maui.Platform.Skia.Linux;
@@ -11,7 +13,7 @@ namespace Microsoft.Maui.Platform.Skia.Linux;
 /// The page's MenuBarItems are drawn by the backend along the top of the window (the web host does the same), with
 /// their keyboard accelerators: GTK 4 has no global menu bar, and a GtkPopoverMenuBar would sit outside the scene.
 /// </remarks>
-public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHost, ISkiaFullScreenWindowHost, ISkiaNativeViews
+public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindowHost, ISkiaFullScreenWindowHost, ISkiaNativeViews, ILinuxDropSink
 {
 	readonly LinuxSkiaApplication _application;
 	readonly Gtk.ApplicationWindow _window;
@@ -503,6 +505,48 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 	bool _dragging;
 	Point _dragStart;
 
+	// ── Drags from outside the app (ILinuxDropSink): surface points, as pointer input ──
+
+	SkiaExternalDrag? _externalDrag;
+
+	void ILinuxDropSink.DragEnter()
+	{
+		_externalDrag?.Leave();
+		_externalDrag = _root is { } root ? new SkiaExternalDrag(root) : null;
+	}
+
+	DataPackageOperation ILinuxDropSink.DragOver(double x, double y)
+	{
+		if (_externalDrag is null && _root is { } root)
+			_externalDrag = new SkiaExternalDrag(root);
+		return _externalDrag?.Over(new Point(x, y)) ?? DataPackageOperation.None;
+	}
+
+	void ILinuxDropSink.DragLeave()
+	{
+		_externalDrag?.Leave();
+		_externalDrag = null;
+	}
+
+	bool ILinuxDropSink.Drop(double x, double y, string? text, IReadOnlyList<string> paths)
+	{
+		// GTK may say the drag left before it has read the data and raised the drop: start the drag again then.
+		var drag = _externalDrag ?? (_root is { } root ? new SkiaExternalDrag(root) : null);
+		_externalDrag = null;
+		if (drag is null)
+			return false;
+		var point = new Point(x, y);
+		if (drag.Over(point) == DataPackageOperation.None)
+		{
+			drag.Leave();
+			return false;
+		}
+		var files = paths.Select(path => SkiaDroppedFile.FromPath(path)).ToList();
+		drag.Drop(point, text, files).ContinueWith(
+			t => SkiaDiagnostics.ReportUnhandled("drop", t.Exception!), CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+		return true;
+	}
+
 	void AttachInput()
 	{
 		// Touchscreens: every finger its own pointer (two make a pinch). In the capture phase, so the drag gesture
@@ -571,6 +615,9 @@ public sealed class LinuxSkiaWindowHost : ISkiaWindowHost, ISkiaPositionedWindow
 			return _root?.OnPointerWheel(_pointer, delta, Modifiers(controller.GetCurrentEventState()), precise) ?? false;
 		};
 		_surface.AddController(scroll);
+
+		// Files and text dragged in from outside the app (a file manager, a browser).
+		LinuxDropTarget.Attach(_surface, this);
 
 		var keys = Gtk.EventControllerKey.New();
 		keys.OnKeyPressed += (controller, args) => OnKeyPressed(controller, args.Keyval, args.State);

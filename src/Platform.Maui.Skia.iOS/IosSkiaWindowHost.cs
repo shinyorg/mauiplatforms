@@ -1,11 +1,13 @@
 using CoreAnimation;
 using CoreGraphics;
 using Foundation;
+using Microsoft.Maui.Platform.AppleHost;
 using Metal;
 using MetalKit;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Graphics;
 using ObjCRuntime;
+using Microsoft.Maui.Platform.Skia.Apple;
 using Microsoft.Maui.Platform.Skia.Apple.Media;
 using Microsoft.Maui.Platform.Skia.Media;
 using SkiaSharp;
@@ -484,7 +486,13 @@ sealed class SkiaMetalUIView : MTKView, IMTKViewDelegate
 		// state and PointerGestureRecognizer's entered / moved / exited. Touches don't hover.
 		var hover = new UIHoverGestureRecognizer(OnHover);
 		AddGestureRecognizer(hover);
+
+		// Drops from outside the app: files from the Files app and other apps, text, links (src/Shared/Apple). The
+		// interaction holds its delegate weakly: the view keeps it.
+		_drop = IosExternalDrop.Attach(this, new AppleExternalDropTarget(() => host.Root), host.ToScene);
 	}
+
+	readonly IosExternalDrop _drop;
 
 	// Hover isn't a touch: it has an id of its own (touch ids start at 1).
 	const long HoverPointerId = 0;

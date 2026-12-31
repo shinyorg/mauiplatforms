@@ -506,6 +506,66 @@ public sealed class WebSkiaWindowHost : ISkiaWindowHost, ISkiaNativeViews, ISkia
 		return Root?.OnPointerWheel(position, new Vector2(deltaX, deltaY), modifiers, precise) ?? false;
 	}
 
+	// ── Drags from outside the page ─────────────────────────────────────────
+
+	SkiaExternalDrag? _externalDrag;
+	SkiaRoot? _externalDragRoot;
+
+	/// <summary>
+	/// The drag for the window under <paramref name="position"/> (canvas CSS pixels, the page's DIPs), a framed one or
+	/// the page's own, and the point in that window. Crossing into another window leaves the last one first.
+	/// </summary>
+	(SkiaExternalDrag? Drag, Point Window) ExternalDragAt(Point position)
+	{
+		var framed = FramedAt(position);
+		var root = framed is null ? Root : framed.Root;
+		var window = framed?.ToWindow(position) ?? position;
+		if (root != _externalDragRoot)
+		{
+			_externalDrag?.Leave();
+			_externalDrag = root is null ? null : new SkiaExternalDrag(root);
+			_externalDragRoot = root;
+		}
+		return (_externalDrag, window);
+	}
+
+	/// <summary>A drag from outside the page moved over the canvas: the operation the view under it accepts.</summary>
+	internal Microsoft.Maui.Controls.DataPackageOperation OnExternalDragOver(double x, double y)
+	{
+		var (drag, window) = ExternalDragAt(new Point(x, y));
+		return drag?.Over(window) ?? Microsoft.Maui.Controls.DataPackageOperation.None;
+	}
+
+	/// <summary>The drag left the canvas, or the user canceled it.</summary>
+	internal void OnExternalDragLeave()
+	{
+		_externalDrag?.Leave();
+		_externalDrag = null;
+		_externalDragRoot = null;
+	}
+
+	/// <summary>Dropped on the canvas: <paramref name="json"/> is what the page read (<see cref="DrawnWebDrop"/>).</summary>
+	internal async void OnExternalDrop(double x, double y, string? json)
+	{
+		try
+		{
+			var (drag, window) = ExternalDragAt(new Point(x, y));
+			_externalDrag = null;
+			_externalDragRoot = null;
+			if (drag is null)
+				return;
+			var dropped = DrawnWebDrop.Parse(json);
+			var files = dropped.Files
+				.Select(f => new SkiaDroppedFile(f.Name, f.Type, f.Size, null, DrawnWebDrop.Opener(f.Id, SkiaWebJs.ReadDroppedFile, SkiaWebJs.CopyDroppedFile)))
+				.ToList();
+			await drag.Drop(window, dropped.Text, files);
+		}
+		catch (Exception ex)
+		{
+			SkiaDiagnostics.ReportUnhandled("drop", ex);
+		}
+	}
+
 	internal bool OnKey(bool down, string key, string? code, SkiaKeyModifiers modifiers, bool repeat)
 	{
 		var root = _active?.Root ?? Root;

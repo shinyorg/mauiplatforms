@@ -11,3 +11,4 @@ global using BackendAccessibility = Microsoft.Maui.Platform.Skia.SkiaAccessibili
 global using BackendDiagnostics = Microsoft.Maui.Platform.Skia.SkiaDiagnostics;
 global using BackendRoot = Microsoft.Maui.Platform.Skia.SkiaRoot;
 global using BackendView = Microsoft.Maui.Platform.Skia.SkiaView;
+global using BackendDroppedFile = Microsoft.Maui.Platform.Skia.SkiaDroppedFile;

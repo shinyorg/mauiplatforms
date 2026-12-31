@@ -18,6 +18,10 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Compile Include="..\Shared\Android\AndroidExternalDrop.cs" Link="AndroidExternalDrop.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\Platform.Maui.Graphics\Platform.Maui.Graphics.csproj" />
     </ItemGroup>
 

@@ -23,6 +23,12 @@
         <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
     </ItemGroup>
 
+    <ItemGroup>
+        <!-- The drawn backends' shared GTK drop target (drags from outside the app), compiled in as an internal type. The
+             rest of src/Shared/Linux (web views, media) is the Skia and Impeller hosts' only. -->
+        <Compile Include="..\Shared\Linux\LinuxDropTarget.cs" LinkBase="Shared" />
+    </ItemGroup>
+
     <!-- The app's identity (runtimeconfig) and its MauiImage / MauiFont / MauiAsset items next to the executable. -->
     <ItemGroup>
         <None Include="buildTransitive\Platform.Maui.Graphics.Linux.targets" Pack="true" PackagePath="build;buildTransitive" />

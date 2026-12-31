@@ -311,7 +311,11 @@ TabIndex comes before the rest, lowest first, as HTML orders it).
 - **Dropping from outside the page:** a view with a `DropGestureRecognizer` also takes files from the desktop and text
   or links from other apps. The text is in `e.Data.GetTextAsync()`; files are in
   `e.Data.Properties["Files"]` (`WebDroppedFile.PropertyKey`) as a list of `WebDroppedFile` (`FileName`,
-  `ContentType`, `Size`, `OpenReadAsync()`: a browser gives a dropped file no path).
+  `ContentType`, `Size`, `OpenReadAsync()`, and `FullPath`, always null: a browser gives a dropped file no path).
+  The drawn backends' dropped files (`SkiaDroppedFile`, `ImpellerDroppedFile`, `MgDroppedFile`) have the same members
+  under the same key, so a drop handler reads the same on every backend; their web heads take drops on the canvas the
+  same way (the page keeps each File and copies its bytes into .NET when the app opens it). `Release()` lets the page
+  forget a file once the app is done with it.
 - **Pull to refresh:** a downward drag that starts while the content under it is scrolled to its top pulls the
   content down; let go past the threshold and `IsRefreshing` turns true (which runs `Command` and raises
   `Refreshing`). Works with touch, pen and mouse; `IsEnabled` and `IsRefreshEnabled` turn it off.

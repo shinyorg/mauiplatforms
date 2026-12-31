@@ -191,6 +191,7 @@ Microsoft.Maui.Platform.Web.WebCanvas.WebCanvas() -> void
 Microsoft.Maui.Platform.Web.WebDroppedFile
 Microsoft.Maui.Platform.Web.WebDroppedFile.ContentType.get -> string?
 Microsoft.Maui.Platform.Web.WebDroppedFile.FileName.get -> string!
+Microsoft.Maui.Platform.Web.WebDroppedFile.FullPath.get -> string?
 Microsoft.Maui.Platform.Web.WebDroppedFile.OpenReadAsync() -> System.Threading.Tasks.Task<System.IO.Stream!>!
 Microsoft.Maui.Platform.Web.WebDroppedFile.Release() -> void
 Microsoft.Maui.Platform.Web.WebDroppedFile.Size.get -> long

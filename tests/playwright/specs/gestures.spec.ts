@@ -146,7 +146,7 @@ test.describe('Gestures', () => {
       inner.dispatchEvent(new DragEvent('dragover', init));
       inner.dispatchEvent(new DragEvent('drop', init));
     }, [x, y]);
-    await expect(app.label('Dropped files: notes.txt')).toBeVisible();
+    await expect(app.label('Dropped files: notes.txt (5 bytes)')).toBeVisible();
   });
 
   test('Drag mode slides the items in with the row', async ({ app, page }) => {

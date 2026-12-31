@@ -209,6 +209,12 @@ public sealed class WebDroppedFile
 	/// <summary>The size in bytes.</summary>
 	public long Size { get; }
 
+	/// <summary>
+	/// Always null: a browser gives a dropped file no path. It is here so app code reads a dropped file the same way on
+	/// every platform (the drawn backends' dropped files have a path when the file is on disk).
+	/// </summary>
+	public string? FullPath => null;
+
 	/// <summary>Reads the whole file.</summary>
 	public async Task<Stream> OpenReadAsync()
 	{

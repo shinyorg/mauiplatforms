@@ -114,7 +114,12 @@ Caching across deploys: static hosts let browsers keep a script under the same U
   item's own `StyleClass`) switch the default rows to a Grid / Image / Label built like MAUI's default template so
   those styles apply. Titles are drawn in their color, not tinted, so emoji keep their colors.
 - **Gestures**: tap, pan, swipe, pinch (two touches, or Ctrl+wheel for trackpads), drag and drop between views
-  (with a snapshot preview), pointer. Nested recognizers arbitrate as on UIKit: a press on a view that only taps is
+  (with a snapshot preview), pointer. In the browser head, files from the desktop and text or links from other apps
+  dropped on the canvas reach the `DropGestureRecognizer` of the view under them (the window under them when framed
+  windows are open), as on MAUI Web: `dragover` asks the view which operation it accepts and shows it
+  (`dropEffect`), and is always canceled, so a drop nothing takes is refused rather than opened by the browser in
+  place of the app. The files are `SkiaDroppedFile`s with no `FullPath` (the page keeps each File and copies its
+  bytes when `OpenReadAsync` runs). The Impeller and Maui.Graphics web heads share the code (`src/Shared/Web/DrawnWebDrop.cs`). Nested recognizers arbitrate as on UIKit: a press on a view that only taps is
   taken over by its nearest panning or swiping ancestor once it moves past the slop (the tap is canceled), ahead of
   scroll views outside that ancestor (rules in [shiny-controls-handlers-plan.md](shiny-controls-handlers-plan.md)). On touch: momentum scrolling, nested scroll views (the inner one keeps the drag
   until its edge), edge swipe to open and swipe to close the FlyoutPage and Shell flyouts, and the focused field is
@@ -180,6 +185,63 @@ members, the chat composer's grid, MAUI's position-carrying drag event args) are
 binds at compile time: no reflection, trim and AOT safe. On the web's mono runtime `[UnsafeAccessorType]` works for a
 static member's declaring type, but a field accessor whose field type was named that way (an internal type) failed
 and took the whole page down with it, blank and with no console error, so field accessors use public field types.
+
+## Drops from outside the app
+
+A view with a `DropGestureRecognizer` also takes files, text and links dragged in from outside the app (Finder, the
+Files app, another app in split view, the desktop), as on MAUI Web. `DragOver` and `DragLeave` go to the nearest view
+under the pointer whose recognizer has `AllowDrop`, and its `AcceptedOperation` is what the platform shows (the
+cursor's badge, or the iOS drag preview's). `None` refuses the drop. Text is in `e.Data.GetTextAsync()`. Files are in
+`e.Data.Properties["Files"]` (`SkiaDroppedFile.PropertyKey`), as a list of `SkiaDroppedFile`, which has the same
+members as MAUI Web's `WebDroppedFile`: `FileName`, `ContentType` (MIME, when the platform knows it), `Size`,
+`FullPath` (when the file is on disk) and `OpenReadAsync()`. Some platforms hand over the data only on release, so
+`DragOver` may see no files or text yet.
+
+```csharp
+var status = new Label { Text = "Drop files here" };
+var drop = new DropGestureRecognizer { AllowDrop = true };
+drop.DragOver += (_, e) => e.AcceptedOperation = DataPackageOperation.Copy;
+drop.Drop += async (_, e) =>
+{
+    if (e.Data.Properties.TryGetValue(SkiaDroppedFile.PropertyKey, out var value) && value is IReadOnlyList<SkiaDroppedFile> files)
+    {
+        foreach (var file in files)
+        {
+            await using var stream = await file.OpenReadAsync();
+            // file.FileName, file.ContentType, file.Size, file.FullPath
+        }
+        status.Text = $"Dropped {string.Join(", ", files.Select(f => f.FileName))}";
+    }
+    else
+        status.Text = $"Dropped text: {await e.Data.GetTextAsync()}";
+};
+var box = new Border { HeightRequest = 120, Content = status };
+box.GestureRecognizers.Add(drop);
+```
+
+A window host drives the drag with `SkiaExternalDrag`: it creates one when the platform's drag enters the window, calls
+`Over(point)` as it moves (the operation to show the platform), `Leave()` when it leaves or is canceled, and
+`Drop(point, text, files)` on release. Points are in window coordinates, the same as pointer input to the root. The
+Impeller and Maui.Graphics backends have the same API (`ImpellerExternalDrag` / `ImpellerDroppedFile`,
+`MgExternalDrag` / `MgDroppedFile`).
+
+On the Apple hosts (macOS and iOS, the same code for the three drawn backends, in `src/Shared/Apple`):
+
+- **macOS**: the window's content view is an `NSDraggingDestination` for file URLs, URLs, plain text and file
+  promises (`MacExternalDrop.cs`). Files from Finder come as they are, with their `FullPath`, and are known when the
+  drag enters. Files promised by apps like Mail (attachments) and Photos are written by their source into a new folder
+  under the temporary folder on release, and the drop gets them once they are written. A link (a URL that isn't a
+  file) comes as text. The operation is mapped to AppKit's, within what the source allows: Copy, or Move when the
+  view accepts Move and the source allows it.
+- **iOS and iPadOS**: a `UIDropInteraction` on the window's view (`IosExternalDrop.cs`) takes drags from the Files
+  app and other apps (iPad split view and Slide Over, and the iPhone's drags between apps). iOS hands an item's data
+  over only on release, so `DragOver` sees no files or text. On release each item loads: a link or a plain-text
+  selection as text (several are joined by new lines), anything else as a file in its source's first type.
+  `LoadFileRepresentation` copies it into a new folder under the app's temporary folder before its callback returns
+  (iOS deletes its own copy then), named as the source suggests. Move is offered only when the session allows it,
+  otherwise Copy.
+
+Copied and promised files stay in the temporary folder until the system clears it: move what the app keeps.
 
 ## Give the backend your colors
 

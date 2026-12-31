@@ -1,10 +1,12 @@
 using AppKit;
 using CoreGraphics;
 using Foundation;
+using Microsoft.Maui.Platform.AppleHost;
 using Metal;
 using MetalKit;
 using Microsoft.Maui.Graphics;
 using ObjCRuntime;
+using Microsoft.Maui.Platform.Skia.Apple;
 using Microsoft.Maui.Platform.Skia.Apple.Media;
 using Microsoft.Maui.Platform.Skia.Media;
 using SkiaSharp;
@@ -251,9 +253,28 @@ sealed class SkiaMetalView : MTKView, IMTKViewDelegate, INSTextInputClient
 		EnableSetNeedsDisplay = true;
 		AutoResizeDrawable = true;
 		Delegate = this;
+		// Drops from outside the app: files from Finder and other apps, file promises, text.
+		_drop = new MacExternalDrop(this, new AppleExternalDropTarget(() => host.Root));
+		_drop.Register();
 	}
 
 	public override bool IsFlipped => true;
+
+	// ── Drops from outside the app (the shared NSDraggingDestination: src/Shared/Apple/MacExternalDrop.cs) ──
+
+	readonly MacExternalDrop _drop;
+
+	public override NSDragOperation DraggingEntered(INSDraggingInfo sender) => _drop.Entered(sender);
+
+	public override NSDragOperation DraggingUpdated(INSDraggingInfo sender) => _drop.Updated(sender);
+
+	public override void DraggingExited(INSDraggingInfo? sender) => _drop.Exited();
+
+	public override bool PrepareForDragOperation(INSDraggingInfo sender) => true;
+
+	public override bool PerformDragOperation(INSDraggingInfo sender) => _drop.Perform(sender);
+
+	public override void ConcludeDragOperation(INSDraggingInfo? sender) => _drop.Concluded();
 
 	public override bool AcceptsFirstResponder() => true;
 

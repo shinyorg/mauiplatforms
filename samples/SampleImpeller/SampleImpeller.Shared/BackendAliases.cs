@@ -15,3 +15,4 @@ global using BackendGraphics = Microsoft.Maui.Platform.Impeller.ImpellerGraphics
 global using BackendCanvas = Microsoft.Maui.Platform.Impeller.ImpellerCanvas;
 global using BackendPaints = Microsoft.Maui.Platform.Impeller.ImpellerPaints;
 global using Render = Microsoft.Maui.Platform.Impeller;
+global using BackendDroppedFile = Microsoft.Maui.Platform.Impeller.ImpellerDroppedFile;

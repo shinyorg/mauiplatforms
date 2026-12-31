@@ -132,6 +132,36 @@ last frame's pixels so it only needs those rectangles:
 Approximated: blur and backdrop filters draw nothing extra. Sweep gradients become a solid colour, conical gradients
 become radial, and gradient strokes use one colour. Cairo and GDI+ shadows are unblurred, half-transparent copies.
 
+## Drops from outside the app
+
+As on the Skia backend ([../skia/readme.md](../skia/readme.md#drops-from-outside-the-app)), a view with a
+`DropGestureRecognizer` takes files, text and links dragged in from outside the app. Text is in
+`e.Data.GetTextAsync()`; files are in `e.Data.Properties["Files"]` (`MgDroppedFile.PropertyKey`) as a list of `MgDroppedFile`
+(`FileName`, `ContentType`, `Size`, `FullPath`, `OpenReadAsync()`, the members of MAUI Web's `WebDroppedFile`). Window
+hosts drive the drag with `MgExternalDrag` (`Over`, `Leave`, `Drop`, in window coordinates). The macOS and iOS hosts share
+the Skia hosts' code (`src/Shared/Apple`): on macOS the content view is an `NSDraggingDestination` (Finder's files with
+their paths, file promises from Mail and Photos written to a temporary folder on release, text, links); on iOS and
+iPadOS a `UIDropInteraction` loads each item on release (files copied to a temporary folder, text and links as text).
+
+```csharp
+var drop = new DropGestureRecognizer { AllowDrop = true };
+drop.DragOver += (_, e) => e.AcceptedOperation = DataPackageOperation.Copy;
+drop.Drop += async (_, e) =>
+{
+    if (e.Data.Properties.TryGetValue(MgDroppedFile.PropertyKey, out var value) && value is IReadOnlyList<MgDroppedFile> files)
+    {
+        foreach (var file in files)
+        {
+            await using var stream = await file.OpenReadAsync();
+            // file.FileName, file.ContentType, file.Size, file.FullPath
+        }
+    }
+    else
+        Console.WriteLine(await e.Data.GetTextAsync());
+};
+dropTarget.GestureRecognizers.Add(drop);
+```
+
 ## Status (2026-12-09)
 
 | Platform | Checked | Result |

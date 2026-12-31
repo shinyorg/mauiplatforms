@@ -237,6 +237,36 @@ HybridWebView behave as on the native hosts.
 The gallery's **WebView** page (HTML content with `EvaluateJavaScriptAsync`, and a URL with back, forward, reload and
 the `Navigated` events) and **HybridWebView** page (the shared `SampleGallery/Resources/Raw/hybrid` page) exercise them.
 
+## Drops from outside the app
+
+As on the Skia backend ([../skia/readme.md](../skia/readme.md#drops-from-outside-the-app)), a view with a
+`DropGestureRecognizer` takes files, text and links dragged in from outside the app. Text is in
+`e.Data.GetTextAsync()`; files are in `e.Data.Properties["Files"]` (`ImpellerDroppedFile.PropertyKey`) as a list of `ImpellerDroppedFile`
+(`FileName`, `ContentType`, `Size`, `FullPath`, `OpenReadAsync()`, the members of MAUI Web's `WebDroppedFile`). Window
+hosts drive the drag with `ImpellerExternalDrag` (`Over`, `Leave`, `Drop`, in window coordinates). The macOS and iOS hosts share
+the Skia hosts' code (`src/Shared/Apple`): on macOS the content view is an `NSDraggingDestination` (Finder's files with
+their paths, file promises from Mail and Photos written to a temporary folder on release, text, links); on iOS and
+iPadOS a `UIDropInteraction` loads each item on release (files copied to a temporary folder, text and links as text).
+
+```csharp
+var drop = new DropGestureRecognizer { AllowDrop = true };
+drop.DragOver += (_, e) => e.AcceptedOperation = DataPackageOperation.Copy;
+drop.Drop += async (_, e) =>
+{
+    if (e.Data.Properties.TryGetValue(ImpellerDroppedFile.PropertyKey, out var value) && value is IReadOnlyList<ImpellerDroppedFile> files)
+    {
+        foreach (var file in files)
+        {
+            await using var stream = await file.OpenReadAsync();
+            // file.FileName, file.ContentType, file.Size, file.FullPath
+        }
+    }
+    else
+        Console.WriteLine(await e.Data.GetTextAsync());
+};
+dropTarget.GestureRecognizers.Add(drop);
+```
+
 ## Status
 
 All 40 gallery pages open and render with no backend errors on macOS and Android (emulator, API 37), on the

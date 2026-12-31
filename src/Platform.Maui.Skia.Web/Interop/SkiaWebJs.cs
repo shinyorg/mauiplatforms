@@ -147,6 +147,14 @@ internal static partial class SkiaWebJs
 	/// <summary>How many steps Back can take inside the app now.</summary>
 	[JSImport("historySync", Module)]
 	public static partial void HistorySync(int depth);
+
+	/// <summary>Resolves with the length of dropped file <paramref name="id"/> once the page has read its bytes.</summary>
+	[JSImport("readDroppedFile", Module)]
+	public static partial Task<int> ReadDroppedFile(int id);
+
+	/// <summary>Copies the bytes <see cref="ReadDroppedFile"/> read into <paramref name="view"/>.</summary>
+	[JSImport("copyDroppedFile", Module)]
+	public static partial void CopyDroppedFile(int id, [JSMarshalAs<JSType.MemoryView>] Span<byte> view);
 }
 
 /// <summary>Callbacks from wwwroot/maui-skia-web.js into the running app.</summary>
@@ -224,6 +232,21 @@ public static partial class SkiaWebExports
 	/// <summary>A screen reader asked an item of the ARIA mirror for "focus", "increment" or "decrement". True when done.</summary>
 	[JSExport]
 	public static bool OnSemanticAction(string id, string action) => Guard("accessibility", () => Host?.SemanticAction(id, action) ?? false);
+
+	/// <summary>
+	/// Something dragged from outside the page (files, text, a link) is over the canvas at (x, y), in canvas CSS pixels:
+	/// the <see cref="Microsoft.Maui.Controls.DataPackageOperation"/> the view there accepts (0 none, 1 copy).
+	/// </summary>
+	[JSExport]
+	public static int OnExternalDragOver(double x, double y) => Guard("drag over", () => (int)(Host?.OnExternalDragOver(x, y) ?? Microsoft.Maui.Controls.DataPackageOperation.None));
+
+	/// <summary>The drag from outside the page left the canvas.</summary>
+	[JSExport]
+	public static void OnExternalDragLeave() => Guard("drag leave", () => Host?.OnExternalDragLeave());
+
+	/// <summary>Dropped on the canvas at (x, y): <c>{ text, files: [{ id, name, type, size }] }</c>.</summary>
+	[JSExport]
+	public static void OnExternalDrop(double x, double y, string json) => Guard("drop", () => Host?.OnExternalDrop(x, y, json));
 
 	static void Guard(string context, Action action)
 	{

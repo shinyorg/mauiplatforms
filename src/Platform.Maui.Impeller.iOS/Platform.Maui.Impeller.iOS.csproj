@@ -30,6 +30,12 @@
         <Compile Include="..\Platform.Maui.Impeller.Apple\**\*.cs" Link="Apple\%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
 
+    <!-- Drops from outside the app (files, file promises, text), shared by every drawn backend's Apple hosts: see
+         src/Shared/Apple. -->
+    <ItemGroup>
+        <Compile Include="..\Shared\Apple\AppleExternalDrop.cs;..\Shared\Apple\IosExternalDrop.cs" LinkBase="Shared\Apple" />
+    </ItemGroup>
+
     <ItemGroup>
         <PackageReference Include="HarfBuzzSharp.NativeAssets.iOS" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
     </ItemGroup>

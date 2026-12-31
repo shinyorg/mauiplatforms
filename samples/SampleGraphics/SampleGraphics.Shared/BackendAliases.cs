@@ -15,3 +15,4 @@ global using BackendGraphics = Microsoft.Maui.Platform.MauiGraphics.MgGraphics;
 global using BackendCanvas = Microsoft.Maui.Platform.MauiGraphics.MgCanvas;
 global using BackendPaints = Microsoft.Maui.Platform.MauiGraphics.MgPaints;
 global using Render = Microsoft.Maui.Platform.MauiGraphics;
+global using BackendDroppedFile = Microsoft.Maui.Platform.MauiGraphics.MgDroppedFile;
