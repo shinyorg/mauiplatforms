@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Devices.Sensors;
+using Microsoft.Maui.Dispatching;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Maps;
 using Microsoft.Maui.Maps.Handlers;
@@ -64,6 +65,7 @@ public class WebMapHandler : WebElementHandler<IMap, WebElement>, IMapHandler
 	readonly Dictionary<int, IMapElement> _elementsById = new();
 	int _nextId;
 	bool _ready;
+	bool _pinSyncPending;
 	int _clusterImageVersion = -1;
 	MoveToRegionRequest? _pendingRegion;
 	// Bumped on every connect and disconnect, so an attach that finishes after a disconnect is dropped.
@@ -121,6 +123,7 @@ public class WebMapHandler : WebElementHandler<IMap, WebElement>, IMapHandler
 	protected override void DisconnectHandler(WebElement platformView)
 	{
 		_generation++;
+		_pinSyncPending = false;
 		if (_ready)
 			MapsJs.Destroy(platformView.Js);
 		_ready = false;
@@ -160,7 +163,7 @@ public class WebMapHandler : WebElementHandler<IMap, WebElement>, IMapHandler
 
 	public static void MapIsClusteringEnabled(WebMapHandler handler, IMap map) => handler.UpdateClustering();
 
-	public static void MapPins(WebMapHandler handler, IMap map) => handler.SyncPins();
+	public static void MapPins(WebMapHandler handler, IMap map) => handler.QueuePinSync();
 
 	public static void MapElements(WebMapHandler handler, IMap map) => handler.SyncElements();
 
@@ -185,12 +188,14 @@ public class WebMapHandler : WebElementHandler<IMap, WebElement>, IMapHandler
 
 	public static void MapShowInfoWindow(WebMapHandler handler, IMap map, object? arg)
 	{
+		handler.FlushPendingPins();
 		if (handler._ready && arg is IMapPin pin && handler._pins.TryGetValue(pin, out var entry))
 			MapsJs.ShowInfoWindow(handler.PlatformView.Js, entry.Id);
 	}
 
 	public static void MapHideInfoWindow(WebMapHandler handler, IMap map, object? arg)
 	{
+		handler.FlushPendingPins();
 		if (handler._ready && arg is IMapPin pin && handler._pins.TryGetValue(pin, out var entry))
 			MapsJs.HideInfoWindow(handler.PlatformView.Js, entry.Id);
 	}
@@ -203,24 +208,54 @@ public class WebMapHandler : WebElementHandler<IMap, WebElement>, IMapHandler
 
 	// ---- pins ---------------------------------------------------------------
 
+	// Each Pins.Add/Remove invokes the mapper. Wait until the end of the
+	// current turn so we only materialize and serialize the final list.
+	void QueuePinSync()
+	{
+		if (!_ready || _pinSyncPending)
+			return;
+
+		_pinSyncPending = true;
+		var generation = _generation;
+		var queued = Dispatcher.GetForCurrentThread()?.Dispatch(() =>
+		{
+			if (generation == _generation)
+				FlushPendingPins();
+		});
+		if (queued != true)
+			FlushPendingPins();
+	}
+
+	// A pin can be added and asked to show its info window in the same turn.
+	void FlushPendingPins()
+	{
+		if (_pinSyncPending)
+		{
+			_pinSyncPending = false;
+			SyncPins();
+		}
+	}
+
 	void SyncPins()
 	{
 		if (!_ready || CurrentView is not { } map)
 			return;
 
-		var current = new HashSet<IMapPin>(map.Pins, ReferenceEqualityComparer.Instance);
+		// The MAUI Map creates a new list for every read of IMap.Pins.
+		var pins = map.Pins;
+		var current = new HashSet<IMapPin>(pins, ReferenceEqualityComparer.Instance);
 		foreach (var removed in _pins.Keys.Where(p => !current.Contains(p)).ToList())
 			ForgetPin(removed);
 
-		foreach (var pin in map.Pins.Where(p => !_pins.ContainsKey(p)))
+		foreach (var pin in pins.Where(p => !_pins.ContainsKey(p)))
 			TrackPin(pin);
 
-		var replacedIcons = map.Pins.Select(p => LoadIcon(p, _pins[p])).OfType<string>().ToList();
+		var replacedIcons = pins.Select(p => LoadIcon(p, _pins[p])).OfType<string>().ToList();
 
 		MapsJs.SetPins(PlatformView.Js, Json(w =>
 		{
 			w.WriteStartArray();
-			foreach (var pin in map.Pins.Where(p => p.Location is not null))
+			foreach (var pin in pins.Where(p => p.Location is not null))
 				WritePin(w, pin, _pins[pin]);
 			w.WriteEndArray();
 		}));
@@ -261,7 +296,7 @@ public class WebMapHandler : WebElementHandler<IMap, WebElement>, IMapHandler
 	/// <summary>Redraws one pin after a change to its location, label, address, image or cluster group.</summary>
 	public void UpdatePin(IMapPin pin)
 	{
-		if (!_ready || !_pins.TryGetValue(pin, out var entry))
+		if (!_ready || _pinSyncPending || !_pins.TryGetValue(pin, out var entry))
 			return;
 
 		var replacedIcon = LoadIcon(pin, entry);
@@ -273,7 +308,7 @@ public class WebMapHandler : WebElementHandler<IMap, WebElement>, IMapHandler
 	{
 		if (pin.Location is null)
 		{
-			SyncPins();
+			QueuePinSync();
 			return;
 		}
 		MapsJs.UpdatePin(PlatformView.Js, Json(w => WritePin(w, pin, entry)));
@@ -305,14 +340,19 @@ public class WebMapHandler : WebElementHandler<IMap, WebElement>, IMapHandler
 	{
 		try
 		{
-			var url = await WebImageSource.ResolveAsync(source, MauiContext?.Services.GetService<IFontManager>(), token);
+			var load = WebImageSource.ResolveAsync(source, MauiContext?.Services.GetService<IFontManager>(), token);
+			var resolvedInline = load.IsCompleted;
+			var url = await load;
 			if (token.IsCancellationRequested || !_ready || !_pins.TryGetValue(pin, out var current) || current != entry)
 			{
 				WebImageSource.Release(url);
 				return;
 			}
 			entry.IconUrl = url;
-			SendPin(pin, entry);
+			// The caller already includes inline icons (files and URIs) in
+			// the pin being written. Only later completions need another send.
+			if (!resolvedInline && !_pinSyncPending)
+				SendPin(pin, entry);
 		}
 		catch (OperationCanceledException)
 		{
