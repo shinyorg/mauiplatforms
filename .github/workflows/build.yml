@@ -65,9 +65,10 @@ jobs:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create GitHub Releases for tags
 
-    # Pushes, tags and manual runs go to the org's self-hosted Mac runner; pull requests stay on GitHub's xcode-27 image,
+    # Pushes, tags and manual runs go to the Mac RunnerRunner starts (target rr-mac-arm64, host acrmacbuild; a bare
+    # self-hosted would also match its Linux and Windows runners); pull requests stay on GitHub's xcode-27 image,
     # so a fork's PR never runs on the self-hosted machine.
-    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || 'self-hosted' }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || fromJSON('["self-hosted", "rr-mac-arm64"]') }}
 
     steps:
     - name: Checkout
@@ -278,9 +279,10 @@ jobs:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create the GitHub Release
 
-    # Pushes, tags and manual runs go to the org's self-hosted Mac runner; pull requests stay on GitHub's xcode-27 image,
+    # Pushes, tags and manual runs go to the Mac RunnerRunner starts (target rr-mac-arm64, host acrmacbuild; a bare
+    # self-hosted would also match its Linux and Windows runners); pull requests stay on GitHub's xcode-27 image,
     # so a fork's PR never runs on the self-hosted machine.
-    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || 'self-hosted' }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || fromJSON('["self-hosted", "rr-mac-arm64"]') }}
 
     steps:
     - name: Checkout
@@ -348,9 +350,10 @@ jobs:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create the GitHub Release
 
-    # Pushes, tags and manual runs go to the org's self-hosted Mac runner; pull requests stay on GitHub's xcode-27 image,
+    # Pushes, tags and manual runs go to the Mac RunnerRunner starts (target rr-mac-arm64, host acrmacbuild; a bare
+    # self-hosted would also match its Linux and Windows runners); pull requests stay on GitHub's xcode-27 image,
     # so a fork's PR never runs on the self-hosted machine.
-    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || 'self-hosted' }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || fromJSON('["self-hosted", "rr-mac-arm64"]') }}
 
     steps:
     - name: Checkout
@@ -427,9 +430,10 @@ jobs:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create the GitHub Release
 
-    # Pushes, tags and manual runs go to the org's self-hosted Mac runner; pull requests stay on GitHub's xcode-27 image,
+    # Pushes, tags and manual runs go to the Mac RunnerRunner starts (target rr-mac-arm64, host acrmacbuild; a bare
+    # self-hosted would also match its Linux and Windows runners); pull requests stay on GitHub's xcode-27 image,
     # so a fork's PR never runs on the self-hosted machine.
-    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || 'self-hosted' }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || fromJSON('["self-hosted", "rr-mac-arm64"]') }}
 
     steps:
     - name: Checkout
@@ -508,9 +512,10 @@ jobs:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create the GitHub Release
 
-    # Pushes, tags and manual runs go to the org's self-hosted Mac runner; pull requests stay on GitHub's xcode-27 image,
+    # Pushes, tags and manual runs go to the Mac RunnerRunner starts (target rr-mac-arm64, host acrmacbuild; a bare
+    # self-hosted would also match its Linux and Windows runners); pull requests stay on GitHub's xcode-27 image,
     # so a fork's PR never runs on the self-hosted machine.
-    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || 'self-hosted' }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || fromJSON('["self-hosted", "rr-mac-arm64"]') }}
 
     steps:
     - name: Checkout
@@ -602,9 +607,10 @@ jobs:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create the GitHub Release
 
-    # Pushes, tags and manual runs go to the org's self-hosted Mac runner; pull requests stay on GitHub's xcode-27 image,
+    # Pushes, tags and manual runs go to the Mac RunnerRunner starts (target rr-mac-arm64, host acrmacbuild; a bare
+    # self-hosted would also match its Linux and Windows runners); pull requests stay on GitHub's xcode-27 image,
     # so a fork's PR never runs on the self-hosted machine.
-    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || 'self-hosted' }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || fromJSON('["self-hosted", "rr-mac-arm64"]') }}
 
     steps:
     - name: Checkout
@@ -677,9 +683,10 @@ jobs:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create the GitHub Release
 
-    # Pushes, tags and manual runs go to the org's self-hosted Mac runner; pull requests stay on GitHub's xcode-27 image,
+    # Pushes, tags and manual runs go to the Mac RunnerRunner starts (target rr-mac-arm64, host acrmacbuild; a bare
+    # self-hosted would also match its Linux and Windows runners); pull requests stay on GitHub's xcode-27 image,
     # so a fork's PR never runs on the self-hosted machine.
-    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || 'self-hosted' }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || fromJSON('["self-hosted", "rr-mac-arm64"]') }}
 
     steps:
     - name: Checkout
@@ -758,9 +765,10 @@ jobs:
       id-token: write   # required for NuGet trusted publishing (OIDC)
       contents: write   # required to create the GitHub Release
 
-    # Pushes, tags and manual runs go to the org's self-hosted Mac runner; pull requests stay on GitHub's xcode-27 image,
+    # Pushes, tags and manual runs go to the Mac RunnerRunner starts (target rr-mac-arm64, host acrmacbuild; a bare
+    # self-hosted would also match its Linux and Windows runners); pull requests stay on GitHub's xcode-27 image,
     # so a fork's PR never runs on the self-hosted machine.
-    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || 'self-hosted' }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'xcode-27' || fromJSON('["self-hosted", "rr-mac-arm64"]') }}
 
     steps:
     - name: Checkout
