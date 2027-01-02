@@ -32,7 +32,7 @@ publishes them. The Shiny bridges (`Shiny.Maui.Controls.*Graphics*`), the sample
 `Platform.Maui.Graphics` is one multitargeted package: the core is its `net11.0` build, and each host is the build for
 that platform's target framework, from `src/Platform.Maui.Graphics/Platforms/<Host>` (its build files are in
 `src/Platform.Maui.Graphics/buildTransitive`). Linux, which has no target framework of its own, keeps a separate
-`net11.0` package. Before the next release each platform had its own host package (`Platform.Maui.Graphics.MacOS`,
+`net11.0` package. Up to 0.2.12-beta each platform had its own host package (`Platform.Maui.Graphics.MacOS`,
 `.iOS`, `.Android`, `.Windows`, `.Web`); apps now reference `Platform.Maui.Graphics` instead. A browser app's static
 assets are served from `_content/Platform.Maui.Graphics/`. The Essentials for macOS, Windows and Linux are no longer
 Maui.Graphics packages: every drawn backend shares `Platform.Maui.Drawn.Essentials` and

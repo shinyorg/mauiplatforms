@@ -80,7 +80,7 @@ Add-ons: `Platform.Maui.Skia.Maps` (MAUI `Map`, OpenStreetMap/Esri tiles), `Plat
 `Platform.Maui.Drawn.Essentials` and `Platform.Maui.Drawn.Linux.Essentials` are shared by every drawn backend (drawn
 family, `drawn-v` tags) and registered with `UseDrawnEssentials()` (`using Microsoft.Maui.Essentials.Drawn;`).
 
-**Migrating:** before the next release each platform had its own host package (`Platform.Maui.Skia.MacOS`, `.iOS`,
+**Migrating:** up to 0.4.0-beta each platform had its own host package (`Platform.Maui.Skia.MacOS`, `.iOS`,
 `.Android`, `.Windows`, `.Web`), and they're no longer published. Replace them with `Platform.Maui.Skia`. The host
 namespaces, `using`s and `UseMauiAppSkia...` calls don't change. Web static assets moved from
 `_content/Platform.Maui.Skia.Web/` to `_content/Platform.Maui.Skia/`. The Essentials are now shared by every drawn
@@ -89,7 +89,7 @@ backend: replace `Platform.Maui.Skia.Essentials` (earlier `.MacOS.Essentials` / 
 `using Microsoft.Maui.Essentials.Skia.MacOS;` (or `.Windows`, `.Linux`) with `using Microsoft.Maui.Essentials.Drawn;`,
 and `UseSkiaMacOSEssentials()` / `UseSkiaWindowsEssentials()` / `UseSkiaLinuxEssentials()` with `UseDrawnEssentials()`.
 
-Version: own release family, `skia-vX.Y.Z` tags (`skia-v0.4.0-beta` at the time of writing). Beta: expect gaps and
+Version: own release family, `skia-vX.Y.Z` tags (`skia-v0.5.0-beta` at the time of writing). Beta: expect gaps and
 changes. Apps get the `SKIA` and `DRAWN` compilation symbols; `OperatingSystem.IsSkia()` is true once a host's
 `UseMauiAppSkia...` has run.
 

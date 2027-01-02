@@ -529,7 +529,7 @@ The Skia packages are a beta with their own version (0.1.0-beta.1), apart from t
 no reflection and is trim friendly: handlers and services are registered with factories. Details, status and design
 notes are in [docs/skia/readme.md](docs/skia/readme.md).
 
-> **Moving from an earlier release:** before the next release, each platform had its own host package
+> **Moving from an earlier release:** up to Skia 0.4.0-beta (Impeller 0.3.15-beta, Maui.Graphics 0.2.12-beta), each platform had its own host package
 > (`Platform.Maui.Skia.MacOS`, `.iOS`, `.Android`, `.Windows`, `.Web`). They're now one package, `Platform.Maui.Skia`,
 > with a target framework per platform, and the old IDs are no longer published. Replace the host package references
 > with `Platform.Maui.Skia`. The host namespaces didn't change. A browser app's static assets are now under

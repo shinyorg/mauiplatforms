@@ -75,7 +75,7 @@ Linux (which has no target framework of its own) has a separate host package.
 | Linux (GTK 4) | `Platform.Maui.Graphics.Linux` | Cairo in a `DrawingArea` | `Platform.Maui.Drawn.Linux.Essentials` |
 | Windows (Win32) | `Platform.Maui.Graphics` (net11.0-windows) | GDI+ in a plain HWND | `Platform.Maui.Drawn.Essentials` |
 
-**Migrating:** before the next release each platform had its own host package (`Platform.Maui.Graphics.MacOS`, `.iOS`,
+**Migrating:** up to 0.2.12-beta each platform had its own host package (`Platform.Maui.Graphics.MacOS`, `.iOS`,
 `.Android`, `.Windows`, `.Web`), and they're no longer published. Replace them with `Platform.Maui.Graphics`. The
 host namespaces and `UseMauiAppMg...` calls don't change. Web static assets moved from
 `_content/Platform.Maui.Graphics.Web/` to `_content/Platform.Maui.Graphics/`. The Essentials are now shared by every
@@ -86,7 +86,7 @@ drawn backend (drawn family, `drawn-v` tags): replace `Platform.Maui.Graphics.Es
 `using Microsoft.Maui.Essentials.Drawn;`, and `UseMgMacOSEssentials()` / `UseMgWindowsEssentials()` /
 `UseMgLinuxEssentials()` with `UseDrawnEssentials()`.
 
-Add-on: `Platform.Maui.Graphics.Maps`. Version: own family, `mg-vX.Y.Z` tags (`mg-v0.2.12-beta` at the time of
+Add-on: `Platform.Maui.Graphics.Maps`. Version: own family, `mg-vX.Y.Z` tags (`mg-v0.3.0-beta` at the time of
 writing). Beta. Symbols `MAUIGRAPHICS`, `DRAWN`; runtime check `OperatingSystem.IsMg()`.
 
 Requirements: .NET 11 SDK; workloads `macos`, `ios`, `android`, `wasm-tools` (web: HarfBuzz links into

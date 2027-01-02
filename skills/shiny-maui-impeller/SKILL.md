@@ -79,7 +79,7 @@ brings the core and the Linux natives. Apps reference only those (+ Essentials).
 `Platform.Maui.Drawn.Linux.Essentials` are shared by every drawn backend (drawn family, `drawn-v` tags) and registered
 with `UseDrawnEssentials()` (`using Microsoft.Maui.Essentials.Drawn;`).
 
-**Migrating:** before the next release each platform had its own host package (`Platform.Maui.Impeller.MacOS`, `.iOS`,
+**Migrating:** up to 0.3.15-beta each platform had its own host package (`Platform.Maui.Impeller.MacOS`, `.iOS`,
 `.Android`, `.Windows`, `.Web`), and they're no longer published. Replace them with `Platform.Maui.Impeller`. The
 host namespaces and `UseMauiAppImpeller...` calls don't change. Web static assets moved from
 `_content/Platform.Maui.Impeller.Web/` to `_content/Platform.Maui.Impeller/`. The Essentials are now shared by every
@@ -89,7 +89,7 @@ drawn backend: replace `Platform.Maui.Impeller.Essentials` (earlier `.MacOS.Esse
 with `using Microsoft.Maui.Essentials.Drawn;`, and `UseImpellerMacOSEssentials()` / `UseImpellerWindowsEssentials()` /
 `UseImpellerLinuxEssentials()` with `UseDrawnEssentials()`.
 
-Version: own release family, `impeller-vX.Y.Z` tags (`impeller-v0.3.15-beta` at the time of writing). Beta. Symbols:
+Version: own release family, `impeller-vX.Y.Z` tags (`impeller-v0.4.0-beta` at the time of writing). Beta. Symbols:
 `IMPELLER`, `DRAWN`; runtime check `OperatingSystem.IsImpeller()`.
 
 Requirements: .NET 11 SDK; workloads `macos`, `ios`, `android`, `wasm-tools` (the web host turns on `WasmBuildNative`

@@ -8,7 +8,7 @@ Platform.Maui.Skia, which is unchanged. An Impeller app ships no libSkiaSharp.
 `Platform.Maui.Impeller` is one multitargeted package: the core is its `net11.0` build, and each host is the build for
 that platform's target framework, from `src/Platform.Maui.Impeller/Platforms/<Host>` (its build files are in
 `src/Platform.Maui.Impeller/buildTransitive`). Linux, which has no target framework of its own, keeps a separate
-`net11.0` package. Before the next release each platform had its own host package (`Platform.Maui.Impeller.MacOS`,
+`net11.0` package. Up to 0.3.15-beta each platform had its own host package (`Platform.Maui.Impeller.MacOS`,
 `.iOS`, `.Android`, `.Windows`, `.Web`); apps now reference `Platform.Maui.Impeller` instead. The Essentials for
 macOS, Windows and Linux are no longer Impeller packages: every drawn backend shares `Platform.Maui.Drawn.Essentials`
 and `Platform.Maui.Drawn.Linux.Essentials` (`UseDrawnEssentials()`).

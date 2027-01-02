@@ -82,7 +82,7 @@ There is no `Platform.Maui.Graphics.Web.Essentials` or `Platform.Maui.Impeller.W
 every web head uses `Platform.Maui.Web.Essentials` and `UseWebEssentials()`. Never emit `UseMgWebEssentials` or
 `UseImpellerWebEssentials`.
 
-Before the next release, each platform had its own host package (`Platform.Maui.Skia.MacOS`, `.iOS`, `.Android`,
+Up to Skia 0.4.0-beta, Impeller 0.3.15-beta and Maui.Graphics 0.2.12-beta, each platform had its own host package (`Platform.Maui.Skia.MacOS`, `.iOS`, `.Android`,
 `.Windows`, `.Web`, and the same for Impeller and Graphics). They're no longer published: never emit them. Replace the
 host package references with `Platform.Maui.Skia` (or `.Impeller`, `.Graphics`). The host namespaces didn't change. A
 browser app's static assets are under `_content/Platform.Maui.Skia/` (likewise `Impeller`, `Graphics`). The
@@ -92,7 +92,7 @@ per-backend Essentials (`Platform.Maui.Skia.Essentials`, `.Impeller.Essentials`,
 `Platform.Maui.Drawn.Essentials` (macOS, Windows) or `Platform.Maui.Drawn.Linux.Essentials` (Linux),
 `using Microsoft.Maui.Essentials.Drawn;` and `UseDrawnEssentials()`, after the host's `UseMauiApp...`.
 
-## Drawn layer (`drawn-vX.Y.Z`, latest 0.1.0-beta.3)
+## Drawn layer (`drawn-vX.Y.Z`, latest 0.1.0-beta.4)
 
 | Package | TFM | Registration (namespace) |
 |---|---|---|

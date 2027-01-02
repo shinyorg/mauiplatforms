@@ -166,12 +166,12 @@ Every family has its own version and its own git tag; only tags publish to nuget
 
 | Family | Packages | Tag | Latest tag at the time of writing |
 |---|---|---|---|
-| Web | `Platform.Maui.Web*` (with `Platform.Maui.Web.Essentials`, `.Maps`, `.SkiaSharp`, `.Templates`, `.Sdk`) | `vX.Y.Z` | `v0.9.7-beta` |
+| Web | `Platform.Maui.Web*` (with `Platform.Maui.Web.Essentials`, `.Maps`, `.SkiaSharp`, `.Templates`, `.Sdk`) | `vX.Y.Z` | `v0.9.8-beta` |
 | tvOS | `Platform.Maui.TvOS`, `Platform.Maui.Essentials.TvOS` | `tvos-vX.Y.Z` (released by `v` tags with web up to `v0.9.4-beta`) | `tvos-v0.9.6-beta` |
-| Skia | `Platform.Maui.Skia*` | `skia-vX.Y.Z` | `skia-v0.4.0-beta` |
-| Impeller | `Platform.Maui.Impeller*` | `impeller-vX.Y.Z` | `impeller-v0.3.15-beta` |
-| Maui.Graphics | `Platform.Maui.Graphics*` | `mg-vX.Y.Z` | `mg-v0.2.12-beta` |
-| Drawn layer | `Platform.Maui.Drawn`, `.Skia`, `.Impeller`, `.Graphics`, `.DevFlow`, `.Essentials`, `.Linux.Essentials` | `drawn-vX.Y.Z` | `drawn-v0.1.0-beta.3` |
+| Skia | `Platform.Maui.Skia*` | `skia-vX.Y.Z` | `skia-v0.5.0-beta` |
+| Impeller | `Platform.Maui.Impeller*` | `impeller-vX.Y.Z` | `impeller-v0.4.0-beta` |
+| Maui.Graphics | `Platform.Maui.Graphics*` | `mg-vX.Y.Z` | `mg-v0.3.0-beta` |
+| Drawn layer | `Platform.Maui.Drawn`, `.Skia`, `.Impeller`, `.Graphics`, `.DevFlow`, `.Essentials`, `.Linux.Essentials` | `drawn-vX.Y.Z` | `drawn-v0.1.0-beta.4` |
 | Themes | `Platform.Maui.Themes`, `.Skia`, `.Impeller`, `.Graphics`, `.Web` | `themes-vX.Y.Z` | `themes-v0.1.3-beta` |
 | Shiny controls for these backends | the 10 `Shiny.Maui.Controls.*` packages of this repo | `controls-vX.Y.Z` | `controls-v1.0.0-beta.1` |
 
