@@ -5,20 +5,29 @@ A standalone .NET MAUI backend whose windows are drawn by Flutter's Impeller ren
 focus, accessibility, text engine and handlers. It has its own drawing layer and depends on no part of
 Platform.Maui.Skia, which is unchanged. An Impeller app ships no libSkiaSharp.
 
+`Platform.Maui.Impeller` is one multitargeted package: the core is its `net11.0` build, and each host is the build for
+that platform's target framework, from `src/Platform.Maui.Impeller/Platforms/<Host>` (its build files are in
+`src/Platform.Maui.Impeller/buildTransitive`). Linux, which has no target framework of its own, keeps a separate
+`net11.0` package. Before the next release each platform had its own host package (`Platform.Maui.Impeller.MacOS`,
+`.iOS`, `.Android`, `.Windows`, `.Web`); apps now reference `Platform.Maui.Impeller` instead. The Essentials for
+macOS, Windows and Linux are no longer Impeller packages: every drawn backend shares `Platform.Maui.Drawn.Essentials`
+and `Platform.Maui.Drawn.Linux.Essentials` (`UseDrawnEssentials()`).
+
 | Project | What it is |
 |---|---|
 | `src/Platform.Maui.Impeller.Interop` | The generated binding: typed blittable handles, enums, structs and `LibraryImport` entry points for all 192 functions of the pinned `impeller.h`. No reflection, AOT and trim clean. |
 | `src/Platform.Maui.Impeller` (`net11.0`) | The core. `Rendering/` holds the backend's own drawing types: `RenderRect`/`RenderMatrix`/`RenderColor`..., `RenderPaint` (gradients, color filters, blur and drop-shadow filters, dashes), a managed `RenderPath` (SVG path data, arcs, flattening, hit testing, dashing, measuring, Clipper2 unions), `RenderImage`/`RenderBitmap`, `RenderPicture` (an Impeller display list) and `ImpellerCanvas`, an immediate-mode canvas over Impeller's display-list builder. `Text/Typeface.cs` reads fonts with HarfBuzz (tables, coverage, metrics, variation axes) and makes Impeller typefaces from the same bytes. |
-| `src/Platform.Maui.Impeller.Apple` | Shared by the Apple hosts: the Metal context, CoreText font matching and fallback, the ImageIO codec, the CoreText emoji rasterizer and AVFoundation media. |
-| `src/Platform.Maui.Impeller.iOS` | The UIKit host: a `UIWindowScene` per window with an `MTKView`, touch and the keyboard (a full `UITextInput`, see [Text input on iOS](#text-input-on-ios)), MAUI's iOS Essentials. It bundles `impeller.framework`, and the interop's iOS build imports `@rpath/impeller.framework/impeller`. |
-| `src/Platform.Maui.Impeller.MacOS` (+ `.Essentials`) | The AppKit host: an `MTKView` per window whose drawables Impeller wraps, with input, IME, menus and accessibility, plus macOS Essentials. |
-| `src/Platform.Maui.Impeller.Android` | The Android host: one process-wide EGL context (OpenGL ES 3) with Impeller's GLES context on it and an EGL window surface per activity. The EGL side is made on a background thread while MAUI builds the first page; Impeller's context is made on the UI thread at the first window surface (its GLES reactor only works on the thread that made it). Fonts from the NDK's `AFontMatcher` (Android 10+, `fonts.xml` before), images through `BitmapFactory`, color emoji drawn by Android's text stack, and decoder/camera frames copied from their external OES texture into a 2D texture Impeller adopts. |
-| `src/Platform.Maui.Impeller.Linux` (+ `.Essentials`) | The GTK 4 host, on Wayland and X11: a `GtkGLArea` asked for an OpenGL ES context (EGL on both). Fonts through fontconfig, images through GdkPixbuf. Noto Color Emoji draws directly. WebKitGTK 6 web views over the canvas, GStreamer video and camera frames, multi-touch and touchpad pinch, from source shared with the Skia Linux host (`src/Shared/Linux`). |
-| `src/Platform.Maui.Impeller.Windows` (+ `.Essentials`) | The Win32 host (no Windows App SDK), ported from the Skia Windows host: an HWND per window with an EGL window surface on Google's ANGLE (Direct3D 11, WARP when there is no GPU), Impeller's OpenGL ES backend drawing through a retained surface. Fonts through DirectWrite, images through WIC. |
-| `src/Platform.Maui.Impeller.Web` (+ `.Essentials`) | The browser host: WebGL2, with libimpeller.a linked into `dotnet.native.wasm` (built with .NET's own Emscripten). |
+| `src/Platform.Maui.Impeller/Platforms/Apple` | Shared by the Apple hosts: the Metal context, CoreText font matching and fallback, the ImageIO codec, the CoreText emoji rasterizer and AVFoundation media. |
+| `src/Platform.Maui.Impeller/Platforms/iOS` (`net11.0-ios`) | The UIKit host: a `UIWindowScene` per window with an `MTKView`, touch and the keyboard (a full `UITextInput`, see [Text input on iOS](#text-input-on-ios)), MAUI's iOS Essentials. It bundles `impeller.framework`, and the interop's iOS build imports `@rpath/impeller.framework/impeller`. |
+| `src/Platform.Maui.Impeller/Platforms/MacOS` (`net11.0-macos`) | The AppKit host: an `MTKView` per window whose drawables Impeller wraps, with input, IME, menus and accessibility. |
+| `src/Platform.Maui.Impeller/Platforms/Android` (`net11.0-android`) | The Android host: one process-wide EGL context (OpenGL ES 3) with Impeller's GLES context on it and an EGL window surface per activity. The EGL side is made on a background thread while MAUI builds the first page; Impeller's context is made on the UI thread at the first window surface (its GLES reactor only works on the thread that made it). Fonts from the NDK's `AFontMatcher` (Android 10+, `fonts.xml` before), images through `BitmapFactory`, color emoji drawn by Android's text stack, and decoder/camera frames copied from their external OES texture into a 2D texture Impeller adopts. |
+| `src/Platform.Maui.Impeller.Linux` | The GTK 4 host, on Wayland and X11: a `GtkGLArea` asked for an OpenGL ES context (EGL on both). Fonts through fontconfig, images through GdkPixbuf. Noto Color Emoji draws directly. WebKitGTK 6 web views over the canvas, GStreamer video and camera frames, multi-touch and touchpad pinch, from source shared with the Skia Linux host (`src/Shared/Linux`). |
+| `src/Platform.Maui.Impeller/Platforms/Windows` (`net11.0-windows`) | The Win32 host (no Windows App SDK), ported from the Skia Windows host: an HWND per window with an EGL window surface on Google's ANGLE (Direct3D 11, WARP when there is no GPU), Impeller's OpenGL ES backend drawing through a retained surface. Fonts through DirectWrite, images through WIC. |
+| `src/Platform.Maui.Impeller/Platforms/Browser` (`net11.0-browser`) | The browser host: WebGL2, with libimpeller.a linked into `dotnet.native.wasm` (built with .NET's own Emscripten). Static assets are served from `_content/Platform.Maui.Impeller/`. |
+| `src/Platform.Maui.Drawn.Essentials` (`net11.0-macos`, `net11.0-windows`), `src/Platform.Maui.Drawn.Linux.Essentials` (`net11.0`) | MAUI Essentials for the macOS, Windows and Linux hosts, shared by every drawn backend (`UseDrawnEssentials()`). The browser uses the shared `Platform.Maui.Web.Essentials`. |
 | `src/Platform.Maui.Impeller.Maps` (`net11.0`) | .NET MAUI's `Map` (Microsoft.Maui.Controls.Maps) drawn by Impeller: see [Maps](#maps). Packed and released with the other Impeller packages. |
-| `src/Platform.Maui.Impeller.Native.*` | Impeller itself per platform (macOS, iOS, Android, Linux, Windows with ANGLE, Web), packed from `artifacts/impeller`. |
-| `samples/SampleImpeller` | The MAUI gallery's backend-neutral pages (40), copied from SampleSkia with Skia's names ported, and heads for macOS, iOS, Android, Linux, Windows and web, plus Maps, WebView and HybridWebView pages. `ImpellerSmoke.MacOS` is a bare AppKit window drawing with the raw binding. No Skia-specific controls. |
+| `src/Platform.Maui.Impeller.Native.*` | Impeller itself per platform (macOS, iOS, Android, Linux, Windows with ANGLE, Web), packed from `artifacts/impeller`. `Platform.Maui.Impeller` depends on the right one for each target framework. |
+| `samples/SampleImpeller` | The MAUI gallery's backend-neutral pages (40), copied from SampleSkia with Skia's names ported, in one project with a target framework per host (macOS, iOS, Android, Linux as plain `net11.0`, Windows and web; pick one with `-f`), plus Maps, WebView and HybridWebView pages. `ImpellerSmoke.MacOS` is a bare AppKit window drawing with the raw binding. No Skia-specific controls. |
 | `tools/ImpellerBindingGen` | Regenerates the binding from a header. |
 | `eng/impeller` | `impeller.lock.json` pins one native build. `fetch-natives.sh [rid...]` downloads it into `artifacts/impeller/<rid>` and verifies its SHA-256 checksums and header hash. |
 
@@ -70,24 +79,29 @@ Then extract the archive into `artifacts/impeller/osx-arm64`.
 
 **Packages.** `Platform.Maui.Impeller.Native.macOS` (osx-arm64, osx-x64) and `Platform.Maui.Impeller.Native.iOS`
 (device and simulator frameworks) carry the natives in the `artifacts/impeller` layout under `native/`. Their props
-set `ImpellerNativeRoot`, which the hosts' build targets read, and each host package depends on its native package.
+set `ImpellerNativeRoot`, which the hosts' build targets read, and `Platform.Maui.Impeller` depends on the native
+package for each target framework.
 In this repo the hosts use `artifacts/impeller` directly. `ImpellerNativeDirectory` overrides both.
 `Platform.Maui.Impeller.Native.Web` does the same for the web host (`native/browser-wasm/lib/libimpeller.a`).
 
 ## Running
 
+The backend's target frameworks come from `DrawnTargetFrameworks` in `Directory.Build.props`: all six on macOS, and
+`net11.0`, `net11.0-windows` and `net11.0-browser` elsewhere (restoring the Android, iOS and macOS targets needs their
+workloads). Override it with `-p:DrawnTargetFrameworks=...`.
+
 ```bash
 eng/impeller/fetch-natives.sh
-dotnet build samples/SampleImpeller/SampleImpeller.MacOS
-open "samples/SampleImpeller/SampleImpeller.MacOS/bin/Debug/net11.0-macos/osx-arm64/MAUI Impeller.app"
+dotnet build samples/SampleImpeller/SampleImpeller -f net11.0-macos
+open "samples/SampleImpeller/SampleImpeller/bin/Debug/net11.0-macos/osx-arm64/MAUI Impeller.app"
 ```
 
 iOS simulator:
 
 ```bash
 eng/impeller/fetch-natives.sh ios
-dotnet build samples/SampleImpeller/SampleImpeller.iOS -r iossimulator-arm64
-xcrun simctl install booted samples/SampleImpeller/SampleImpeller.iOS/bin/Debug/net11.0-ios/iossimulator-arm64/SampleImpeller.iOS.app
+dotnet build samples/SampleImpeller/SampleImpeller -f net11.0-ios -r iossimulator-arm64
+xcrun simctl install booted samples/SampleImpeller/SampleImpeller/bin/Debug/net11.0-ios/iossimulator-arm64/SampleImpeller.app
 xcrun simctl launch booted org.shiny.impeller.sample      # SIMCTL_CHILD_IMPELLER_PAGE="Controls" opens a page
 ```
 
@@ -95,7 +109,7 @@ Web (needs the wasm-tools workload; libimpeller.a is linked into `dotnet.native.
 
 ```bash
 eng/impeller/fetch-natives.sh browser-wasm
-dotnet publish samples/SampleImpeller/SampleImpeller.Web -c Release -o artifacts/SampleImpeller   # AOT; add -p:RunAOTCompilation=false for a quicker interpreted build
+dotnet publish samples/SampleImpeller/SampleImpeller -f net11.0-browser -c Release -o artifacts/SampleImpeller   # AOT; add -p:RunAOTCompilation=false for a quicker interpreted build
 # serve artifacts/SampleImpeller/wwwroot with any static server
 ```
 
@@ -177,7 +191,7 @@ the web; every host also feeds the system's accessibility settings (reduce motio
 
 ## Text input on iOS
 
-The on-screen keyboard types into `ImpellerKeyInputView` (`src/Platform.Maui.Impeller.iOS/IosTextInput.cs`), a full
+The on-screen keyboard types into `ImpellerKeyInputView` (`src/Platform.Maui.Impeller/Platforms/iOS/IosTextInput.cs`), a full
 `UITextInput` ported from the Skia host: UIKit reads the text around the caret and edits it directly, so autocorrection,
 predictive text, automatic capitalization, dictation, the space bar's caret trackpad and the input methods that compose
 text (marked text for Japanese, Chinese and Korean keyboards) work. The field's document comes from the focused view's
@@ -282,7 +296,7 @@ WebView, HybridWebView (the bridge both ways), MediaElement (a network MP4) and 
 were checked in an Xvfb container; they need the optional `libwebkitgtk-6.0-4` and GStreamer (base, good, libav)
 packages.
 
-**Windows** (`src/Platform.Maui.Impeller.Windows`, `samples/SampleImpeller/SampleImpeller.Windows`): Impeller's
+**Windows** (`src/Platform.Maui.Impeller/Platforms/Windows`, `samples/SampleImpeller/SampleImpeller`, `net11.0-windows`): Impeller's
 OpenGL ES backend on ANGLE (Direct3D 11). The gallery tour (149 pages) passes with no backend errors in a Windows 11
 ARM64 VM with `win-arm64` natives built from upstream; input and the rest of the desktop behaviour aren't verified
 yet. WebView and HybridWebView on WebView2, MediaElement, VideoText and CameraView on Media Foundation (the Win32 code

@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        MAUI Essentials for the drawn backends' (Skia, Impeller, Maui.Graphics) hosts MAUI has no Essentials of its own
+        for: macOS (AppKit, adapted from dotnet/maui-labs' macOS Essentials) and Windows (plain Win32, no Windows App
+        SDK). Battery, preferences, the browser and the rest don't depend on what draws the app, so one implementation
+        serves every backend: this library references none. What does depend on it is the host's (IAppInfo, the
+        Windows screenshot drawn off screen, the screen reader's accessibility bridge, which falls back to this
+        library's under ScreenReaderFallbackKey). A target framework per host (Platforms/<host>); on Android and iOS
+        the app uses MAUI's own Essentials, on Linux Platform.Maui.Drawn.Linux.Essentials.
+    -->
+    <PropertyGroup>
+        <_DrawnEssentialsHost Condition="$(TargetFramework.EndsWith('-macos'))">MacOS</_DrawnEssentialsHost>
+        <_DrawnEssentialsHost Condition="$(TargetFramework.EndsWith('-windows'))">Windows</_DrawnEssentialsHost>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <!-- The hosts of DrawnTargetFrameworks (Directory.Build.props) that have Essentials here. -->
+        <TargetFrameworks>$(BaseTargetFramework)-windows</TargetFrameworks>
+        <TargetFrameworks Condition="$(DrawnTargetFrameworks.Contains('$(BaseTargetFramework)-macos'))">$(BaseTargetFramework)-macos;$(BaseTargetFramework)-windows</TargetFrameworks>
+        <RootNamespace>Microsoft.Maui.Essentials.Drawn</RootNamespace>
+        <PackageId>Platform.Maui.Drawn.Essentials</PackageId>
+        <PackageVersion>$(DrawnPackageVersion)</PackageVersion>
+        <Description>MAUI Essentials for the drawn backends' (Platform.Maui.Skia, Platform.Maui.Impeller, Platform.Maui.Graphics) macOS (AppKit) and Windows (Win32) hosts: app and device info, display, preferences, secure storage, file system, clipboard, connectivity, launcher, browser, maps, email, battery, screenshots, sensors, geolocation, file and media pickers, text to speech, share and more. One implementation for every backend; no Windows App SDK; no reflection.</Description>
+        <PackageTags>$(PackageTags) skia impeller graphics drawn macos appkit windows win32 essentials</PackageTags>
+        <IsTrimmable>true</IsTrimmable>
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <!-- CS1591: undocumented members; CA1422: AppKit APIs (NSSpeechSynthesizer) marked obsolete on newer macOS. -->
+        <NoWarn>$(NoWarn);CS1591;CA1422</NoWarn>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(_DrawnEssentialsHost)' == 'MacOS'">
+        <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Compile Remove="Platforms/**" />
+        <None Include="Platforms/**" />
+        <Compile Include="Platforms/$(_DrawnEssentialsHost)/**/*.cs" />
+    </ItemGroup>
+
+    <!-- The clipboard text the drawn backends' Windows hosts use too (src/Shared/Windows), compiled in as internal. -->
+    <ItemGroup Condition="'$(_DrawnEssentialsHost)' == 'Windows'">
+        <Compile Include="..\Shared\Windows\WindowsClipboardText.cs" Link="Platforms\Windows\Shared\WindowsClipboardText.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Controls, as every MAUI app has: Application.Current's dispatcher, and MAUI's implicit usings. -->
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <PackageReference Include="Microsoft.Maui.Essentials" Version="$(MauiVersion)" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for every driver, enforced at build time. -->
+    <Import Project="../../eng/NoReflection.props" />
+
+</Project>

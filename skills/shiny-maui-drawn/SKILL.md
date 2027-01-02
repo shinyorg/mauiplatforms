@@ -56,6 +56,8 @@ Impeller, Maui.Graphics) and, for `DrawnView`, stock .NET MAUI too. All drawing 
 | `Platform.Maui.Drawn.Skia` | `net11.0` | `UseDrawnSkia()` (`Microsoft.Maui.Platform.Drawn.Skia`) |
 | `Platform.Maui.Drawn.Impeller` | `net11.0` | `UseDrawnImpeller()` (`Microsoft.Maui.Platform.Drawn.Impeller`) |
 | `Platform.Maui.Drawn.Graphics` | `net11.0` | `UseDrawnGraphics()` (`Microsoft.Maui.Platform.Drawn.Graphics`) |
+| `Platform.Maui.Drawn.Essentials` | `net11.0-macos`, `net11.0-windows` | MAUI Essentials for every drawn backend's macOS and Windows hosts: `UseDrawnEssentials()` (`Microsoft.Maui.Essentials.Drawn`) |
+| `Platform.Maui.Drawn.Linux.Essentials` | `net11.0` | MAUI Essentials for every drawn backend's Linux host: `UseDrawnEssentials()` (`Microsoft.Maui.Essentials.Drawn`) |
 
 **Release status:** own family (`drawn-vX.Y.Z` tags, first release 0.1.0-beta.1). Each adapter
 depends on its backend's newest released version.

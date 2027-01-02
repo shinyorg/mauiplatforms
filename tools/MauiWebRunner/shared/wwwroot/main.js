@@ -79,9 +79,9 @@ try {
     const { setModuleImports, getAssemblyExports, getConfig, runMain } = await dotnet.create();
     setModuleImports('runner', runner);
     const renderer = {
-        'Runner.Skia': 'Skia (Platform.Maui.Skia.Web)',
-        'Runner.Graphics': 'Graphics (Platform.Maui.Graphics.Web)',
-        'Runner.Impeller': 'Impeller (Platform.Maui.Impeller.Web)',
+        'Runner.Skia': 'Skia (Platform.Maui.Skia)',
+        'Runner.Graphics': 'Graphics (Platform.Maui.Graphics)',
+        'Runner.Impeller': 'Impeller (Platform.Maui.Impeller)',
     }[getConfig().mainAssemblyName] ?? 'HTML (Platform.Maui.Web)';
     title.textContent = `MAUI Web Runner: ${renderer}`;
     await runMain();

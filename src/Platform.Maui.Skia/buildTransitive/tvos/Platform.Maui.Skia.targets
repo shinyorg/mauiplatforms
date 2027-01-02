@@ -1,0 +1,4 @@
+<Project>
+  <!-- NuGet imports this in an app on the package's tvos target framework; it brings in the shared files beside it. -->
+  <Import Project="$(MSBuildThisFileDirectory)../Platform.Maui.Skia.TvOS.targets" />
+</Project>

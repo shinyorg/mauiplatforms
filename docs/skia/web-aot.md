@@ -1,4 +1,4 @@
-# AOT on the web (Platform.Maui.Skia.Web)
+# AOT on the web (Platform.Maui.Skia, net11.0-browser)
 
 Skia web apps can be published with `RunAOTCompilation=true`. .NET 11's Mono AOT compiler aborts on SkiaSharp 4.157+'s
 `SkiaSharp.dll`, so the backend's build targets leave that one assembly to the interpreter and AOT-compile everything
@@ -6,7 +6,7 @@ else (mixed mode). An app doesn't need to do anything besides set `RunAOTCompila
 
 ## What you get
 
-`Platform.Maui.Skia.Web`'s `buildTransitive/Platform.Maui.Skia.Web.targets` adds
+`Platform.Maui.Skia`'s `buildTransitive/Platform.Maui.Skia.Web.targets` (its browser build) adds
 
 ```xml
 <_AOT_InternalForceInterpretAssemblies Include="SkiaSharp.dll" />
@@ -37,7 +37,7 @@ module` for the rest; loading the gallery and opening a page logged about 6,100 
 SkiaSharp is a thin layer over native Skia (P/Invokes, handle bookkeeping), so interpreting it costs little: the drawing
 is native either way.
 
-### Numbers (samples/SampleSkia/SampleSkia.Web, Release, Apple M-series, Chrome for Testing 1248, localhost)
+### Numbers (samples/SampleSkia/SampleSkia, net11.0-browser, Release, Apple M-series, Chrome for Testing 1248, localhost)
 
 | | Interpreted | AOT (SkiaSharp interpreted) |
 |---|---|---|

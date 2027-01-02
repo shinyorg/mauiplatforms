@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <Import Project="../../../../src/Platform.Maui.Graphics.Android/buildTransitive/Platform.Maui.Graphics.Android.props" />
+    <Import Project="../../../../src/Platform.Maui.Graphics/buildTransitive/Platform.Maui.Graphics.Android.props" />
 
     <!-- The startup benchmark's Graphics Android head (tests/Benchmarks/readme.md): the shared bench app on the drawn host. -->
     <PropertyGroup>
@@ -21,9 +21,9 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../../../../src/Platform.Maui.Graphics.Android/Platform.Maui.Graphics.Android.csproj" />
+        <ProjectReference Include="../../../../src/Platform.Maui.Graphics/Platform.Maui.Graphics.csproj" />
     </ItemGroup>
 
-    <Import Project="../../../../src/Platform.Maui.Graphics.Android/buildTransitive/Platform.Maui.Graphics.Android.targets" />
+    <Import Project="../../../../src/Platform.Maui.Graphics/buildTransitive/Platform.Maui.Graphics.Android.targets" />
 
 </Project>

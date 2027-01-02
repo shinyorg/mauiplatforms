@@ -46,18 +46,22 @@ export function init() {
 // ---- splash screen ----------------------------------------------------------
 
 // Fades out the #maui-splash element (shown by Platform.Maui.Web.lib.module.js or the page itself) once the frame
-// MAUI just laid out has been painted, then removes it.
+// MAUI just laid out has been painted, then removes it. It waits for the app's fonts first, so the first screen shows in
+// them rather than in a fallback that swaps a moment later (they load while .NET starts; on a slow device, a TV say,
+// they may not have finished). Not for ever: a font that doesn't load holds the page back for a few seconds at most.
+const splashFontWaitMs = 3000;
 export function hideSplashScreen() {
     const splash = document.getElementById('maui-splash');
     if (!splash || splash.classList.contains('maui-splash-hidden'))
         return;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    const fontsLoaded = Promise.race([Promise.all(pendingFonts), new Promise(resolve => setTimeout(resolve, splashFontWaitMs))]);
+    fontsLoaded.then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
         splash.classList.add('maui-splash-hidden');
         const remove = () => splash.remove();
         splash.addEventListener('transitionend', remove, { once: true });
         // No transition (reduced motion, or an app style without one): remove it anyway.
         setTimeout(remove, 1000);
-    }));
+    })));
 }
 
 // ---- elements -------------------------------------------------------------
@@ -1043,6 +1047,12 @@ function track(promise) {
 
 export function loadFontUrl(family, url) {
     return track((async () => {
+        // Platform.Maui.Web.lib.module.js may have downloaded it already, while the runtime started.
+        const prefetched = await globalThis.__mauiWebFontPrefetch?.get(url);
+        if (prefetched) {
+            await addFont(family, prefetched);
+            return;
+        }
         const response = await fetch(url);
         if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
         await addFont(family, await response.arrayBuffer());

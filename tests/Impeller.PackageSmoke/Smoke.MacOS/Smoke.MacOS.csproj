@@ -8,6 +8,6 @@
   <ItemGroup>
     <Compile Include="../Shared/*.cs" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
-    <PackageReference Include="Platform.Maui.Impeller.MacOS" Version="$(ImpellerSmokeVersion)" />
+    <PackageReference Include="Platform.Maui.Impeller" Version="$(ImpellerSmokeVersion)" />
   </ItemGroup>
 </Project>

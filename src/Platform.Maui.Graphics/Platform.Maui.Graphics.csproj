@@ -1,43 +1,76 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<!-- The static web assets SDK ships wwwroot/ (maui-mg-web.js, the HybridWebView bridge) to browser apps under
+     _content/Platform.Maui.Graphics/. -->
+<Project Sdk="Microsoft.NET.Sdk.StaticWebAssets">
+
+    <!--
+        One package for the Microsoft.Maui.Graphics-drawn backend: the platform-agnostic core (drawn controls, scene tree,
+        text layout, handlers) is net11.0, and each platform host is a target framework of its own (Platforms/<host>),
+        adding the view and its ICanvas, input, a dispatcher and a ticker. An app references Platform.Maui.Graphics and
+        NuGet picks its platform's build. Linux, plain net11.0 too, is the Platform.Maui.Graphics.Linux package.
+    -->
+    <PropertyGroup>
+        <_MgHost Condition="$(TargetFramework.EndsWith('-android'))">Android</_MgHost>
+        <_MgHost Condition="$(TargetFramework.EndsWith('-ios'))">iOS</_MgHost>
+        <_MgHost Condition="$(TargetFramework.EndsWith('-macos'))">MacOS</_MgHost>
+        <_MgHost Condition="$(TargetFramework.EndsWith('-windows'))">Windows</_MgHost>
+        <_MgHost Condition="'$(TargetFramework)' == '$(WebTargetFramework)'">Browser</_MgHost>
+    </PropertyGroup>
+
+    <!-- The props first, so the default MgPortablePackage list applies to the Android and iOS hosts too: they compile
+         against MAUI's portable net11.0 assemblies, the ones the app runs with. -->
+    <PropertyGroup>
+        <!-- The hosts compile against the portable assemblies the swap picks (the app keeps resolving the platform ones). -->
+        <_MgPortableCompileHintPath>true</_MgPortableCompileHintPath>
+    </PropertyGroup>
+    <Import Project="buildTransitive/Platform.Maui.Graphics.Android.props" Condition="'$(_MgHost)' == 'Android'" />
+    <Import Project="buildTransitive/Platform.Maui.Graphics.iOS.props" Condition="'$(_MgHost)' == 'iOS'" />
 
     <PropertyGroup>
-        <!-- Platform-agnostic: the drawn controls, scene tree, text layout and handlers, drawn through Microsoft.Maui.Graphics.
-             Each platform host (Platform.Maui.Graphics.MacOS, ...) adds the view and its ICanvas, input, a dispatcher and a ticker. -->
-        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <TargetFrameworks>$(DrawnTargetFrameworks)</TargetFrameworks>
         <RootNamespace>Microsoft.Maui.Platform.MauiGraphics</RootNamespace>
         <PackageId>Platform.Maui.Graphics</PackageId>
         <PackageVersion>$(MgPackageVersion)</PackageVersion>
         <GeneratePackageInfo>true</GeneratePackageInfo>
-        <Description>A .NET MAUI backend drawn entirely through Microsoft.Maui.Graphics on the platform's own 2D API (CoreGraphics on Apple), with no native graphics library. The platform-agnostic core; add a host package for each platform.</Description>
-        <PackageTags>$(PackageTags) maui-graphics microsoft.maui.graphics drawn canvas coregraphics</PackageTags>
+        <Description>A .NET MAUI backend drawn entirely through Microsoft.Maui.Graphics on the platform's own 2D API, with no native graphics library. One package for every platform: the portable core, and the Android (hardware-accelerated canvas), iOS and macOS (CoreGraphics), Windows (Win32 with GDI+, no Windows App SDK) and browser (WebAssembly, Canvas 2D) hosts. Linux is Platform.Maui.Graphics.Linux.</Description>
+        <PackageTags>$(PackageTags) maui-graphics microsoft.maui.graphics drawn canvas coregraphics android ios macos appkit uikit windows win32 gdiplus wasm webassembly browser</PackageTags>
+        <!-- NU5129: the package's MSBuild files are per target framework (build/<tfm>/), none at the root. -->
+        <NoWarn>$(NoWarn);CS1591;NU5129</NoWarn>
+        <!-- The Windows host builds on macOS and Linux too (CI packs the Graphics package on a Mac). -->
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+        <!-- The core's and the hosts' interop, and the browser host's [JSImport] source generator, use unsafe code. -->
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <StaticWebAssetsDisableProjectBuildPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>true</StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(_MgHost)' == '' or '$(_MgHost)' == 'Browser'">
         <IsTrimmable>true</IsTrimmable>
-        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+    <!-- MAUI ships net11.0-android and net11.0-ios assemblies for its native backends: the portable-asset swap
+         (buildTransitive) replaces them with its platform-agnostic net11.0 ones, which is what a drawn backend needs. -->
+    <PropertyGroup Condition="'$(_MgHost)' == 'Android'">
+        <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(_MgHost)' == 'iOS'">
+        <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    </PropertyGroup>
+    <!-- MAUI ships no macOS (AppKit) assemblies, so NuGet picks its platform-agnostic net11.0 ones. Plain Win32, no
+         Windows App SDK: net11.0-windows (no OS version) makes NuGet pick MAUI's net11.0 assemblies over its WinUI ones. -->
+    <PropertyGroup Condition="'$(_MgHost)' == 'MacOS'">
+        <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
     </PropertyGroup>
 
     <ItemGroup>
-        <InternalsVisibleTo Include="Platform.Maui.Graphics.MacOS" />
-        <InternalsVisibleTo Include="Platform.Maui.Graphics.iOS" />
-        <InternalsVisibleTo Include="Platform.Maui.Graphics.Android" />
         <InternalsVisibleTo Include="Platform.Maui.Graphics.Linux" />
-        <InternalsVisibleTo Include="Platform.Maui.Graphics.Windows" />
         <InternalsVisibleTo Include="Platform.Maui.Graphics.Tests" />
     </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
-        <!-- HarfBuzz text shaping, font tables and metrics. Each host adds its native assets. -->
+        <!-- HarfBuzz text shaping. Each host adds its native assets. -->
         <PackageReference Include="HarfBuzzSharp" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
-        <!-- Path unions (SVG clip paths). Pure managed. -->
         <PackageReference Include="Clipper2" Version="1.5.4" />
-    </ItemGroup>
-
-    <!-- ZERO reflection, as for the Skia backend. -->
-    <Import Project="../../eng/NoReflection.props" />
-
-    <!-- The MAUIGRAPHICS and DRAWN compilation symbols for the apps that use this backend (and its host packages). -->
-    <ItemGroup>
-        <None Include="buildTransitive\Platform.Maui.Graphics.props" Pack="true" PackagePath="build;buildTransitive" />
     </ItemGroup>
 
     <ItemGroup>
@@ -47,5 +80,99 @@
         <Compile Include="..\Shared\Measure\SettlingGridLayoutManager.cs" Link="Platform\SettlingGridLayoutManager.cs" />
         <Compile Include="..\Shared\Swipe\SwipeTransitions.cs" Link="Platform\SwipeTransitions.cs" />
     </ItemGroup>
+
+    <!-- wwwroot is the browser host's (static web assets): the native hosts would bundle it as app content. -->
+    <ItemGroup Condition="'$(_MgHost)' != '' and '$(_MgHost)' != 'Browser'">
+        <Content Remove="wwwroot/**" />
+        <None Include="wwwroot/**" />
+    </ItemGroup>
+
+    <!-- The platform hosts: each target framework compiles its own folder (the Apple one into both Apple hosts). -->
+    <ItemGroup>
+        <Compile Remove="Platforms/**" />
+        <None Include="Platforms/**" />
+        <Compile Include="Platforms/$(_MgHost)/**/*.cs" Condition="'$(_MgHost)' != ''" />
+    </ItemGroup>
+
+    <!-- Android: each MAUI window is one Activity whose whole UI Microsoft.Maui.Graphics draws into a hardware-accelerated
+         canvas. -->
+    <ItemGroup Condition="'$(_MgHost)' == 'Android'">
+        <Compile Include="..\Shared\Android\AndroidExternalDrop.cs" Link="Platforms\Android\AndroidExternalDrop.cs" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.Android" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!-- iOS (UIKit) and macOS (AppKit): each MAUI window is one UIWindow / NSWindow drawn with CoreGraphics. AVFoundation
+         media and cameras (Platforms/Apple), and drops from outside the app (files, file promises, text: src/Shared/Apple),
+         are shared by the two. -->
+    <ItemGroup Condition="'$(_MgHost)' == 'iOS' or '$(_MgHost)' == 'MacOS'">
+        <Compile Include="Platforms/Apple/**/*.cs" />
+        <Compile Include="..\Shared\Apple\AppleExternalDrop.cs" LinkBase="Shared\Apple" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_MgHost)' == 'iOS'">
+        <Compile Include="..\Shared\Apple\IosExternalDrop.cs" LinkBase="Shared\Apple" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.iOS" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_MgHost)' == 'MacOS'">
+        <Compile Include="..\Shared\Apple\MacExternalDrop.cs" LinkBase="Shared\Apple" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.macOS" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!-- Windows (Win32): each MAUI window is one HWND drawn with GDI+. The drawn backends' shared OLE drop target (drags
+         from outside the app) and clipboard text, compiled in as internal types; the rest of src/Shared/Windows (web
+         views, media) is the Skia and Impeller hosts' only. -->
+    <ItemGroup Condition="'$(_MgHost)' == 'Windows'">
+        <Compile Include="..\Shared\Windows\Win32DropTarget.cs" Link="Win32\Win32DropTarget.cs" />
+        <Compile Include="..\Shared\Windows\WindowsClipboardText.cs" Link="Win32\WindowsClipboardText.cs" />
+        <Compile Include="..\Shared\Windows\Portable\OleDropAbi.cs" Link="Win32\Portable\OleDropAbi.cs" />
+        <PackageReference Include="System.Drawing.Common" Version="9.0.0" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.Win32" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!-- Browser (WebAssembly): the app drawn into one HTML canvas (Canvas 2D, which browsers draw on the GPU). -->
+    <ItemGroup Condition="'$(_MgHost)' == 'Browser'">
+        <Compile Include="..\Shared\Web\DrawnBrowserHistory.cs" Link="Platforms\Browser\DrawnBrowserHistory.cs" />
+        <Compile Include="..\Shared\Web\DrawnWebDrop.cs" Link="Platforms\Browser\DrawnWebDrop.cs" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.WebAssembly" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!--
+        MSBuild for apps, per target framework (buildTransitive/<host>/Platform.Maui.Graphics.props and .targets, which NuGet
+        picks by the app's framework, import the shared files beside them): the MAUIGRAPHICS and DRAWN compilation symbols
+        everywhere, the portable-asset swap on Android, iOS and macOS, app identity and MAUI resources on Windows and in
+        the browser. The shared files go to the root of build/ and buildTransitive/ (NuGet imports only files named for
+        the package), each host's entry files to the folder of its target framework, added by its own build so the
+        folder has the platform version NuGet wants (net11.0-android37.0, net11.0-browser1.0, ...).
+    -->
+    <ItemGroup>
+        <None Include="buildTransitive\*.props;buildTransitive\*.targets;buildTransitive\*.plist" Pack="true" PackagePath="build;buildTransitive" />
+        <None Include="buildTransitive\*\*" />
+    </ItemGroup>
+    <PropertyGroup>
+        <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_MgHostBuildFiles</TargetsForTfmSpecificContentInPackage>
+    </PropertyGroup>
+    <Target Name="_MgHostBuildFiles">
+        <PropertyGroup>
+            <_MgHostBuildDir>net</_MgHostBuildDir>
+            <_MgHostBuildDir Condition="'$(_MgHost)' != ''">$(_MgHost.ToLowerInvariant())</_MgHostBuildDir>
+            <_MgHostPackageTfm>$(TargetFramework)</_MgHostPackageTfm>
+            <_MgHostPackageTfm Condition="'$(TargetPlatformIdentifier)' != '' and '$(TargetPlatformVersion)' != ''">$(TargetFramework)$(TargetPlatformVersion)</_MgHostPackageTfm>
+        </PropertyGroup>
+        <ItemGroup>
+            <TfmSpecificPackageFile Include="buildTransitive\$(_MgHostBuildDir)\*" PackagePath="build/$(_MgHostPackageTfm)" />
+            <TfmSpecificPackageFile Include="buildTransitive\$(_MgHostBuildDir)\*" PackagePath="buildTransitive/$(_MgHostPackageTfm)" />
+        </ItemGroup>
+    </Target>
+
+    <!-- ZERO reflection: an absolute rule for the Microsoft.Maui.Graphics backend, enforced at build time. -->
+    <Import Project="../../eng/NoReflection.props" />
+
+    <Import Project="buildTransitive/Platform.Maui.Graphics.Android.targets" Condition="'$(_MgHost)' == 'Android'" />
+    <Import Project="buildTransitive/Platform.Maui.Graphics.iOS.targets" Condition="'$(_MgHost)' == 'iOS'" />
+
+    <!-- WebModuleVersion.Query: a content version on the browser host's JavaScript module URLs. -->
+    <PropertyGroup Condition="'$(_MgHost)' == 'Browser'">
+        <MgWebModuleVersionNamespace>Microsoft.Maui.Platform.MauiGraphics.Web</MgWebModuleVersionNamespace>
+    </PropertyGroup>
+    <Import Project="MgWebModuleVersion.targets" Condition="'$(_MgHost)' == 'Browser'" />
 
 </Project>

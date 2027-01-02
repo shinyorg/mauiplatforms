@@ -1,0 +1,42 @@
+<!-- The static web assets SDK ships wwwroot/ (the remote script and its library initializer) to consumers under
+     _content/Platform.Maui.Web.WebOS/. -->
+<Project Sdk="Microsoft.NET.Sdk.StaticWebAssets">
+
+    <PropertyGroup>
+        <TargetFramework>$(WebTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Platform.Web.WebOS</RootNamespace>
+        <PackageId>Platform.Maui.Web.WebOS</PackageId>
+        <PackageVersion>$(WebPackageVersion)</PackageVersion>
+        <Description>LG webOS TV apps from Platform.Maui.Web: the remote (arrows move focus, OK presses, Back goes back, colour and media keys), and dotnet publish writing the app's appinfo.json and .ipk package. Runs on webOS 22 (2022 TVs) and later. No reflection.</Description>
+        <PackageTags>$(PackageTags) web wasm webassembly browser webos lg tv smarttv</PackageTags>
+        <!-- The [JSImport] source generator emits unsafe code. -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsTrimmable>true</IsTrimmable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Platform.Maui.Web\Platform.Maui.Web.csproj" />
+    </ItemGroup>
+
+    <PropertyGroup>
+        <StaticWebAssetsDisableProjectBuildPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>true</StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>
+    </PropertyGroup>
+    <!-- With the SDK's generated build files turned off, these bring the package's assets to apps, set up the web
+         engine build for older TVs and write the webOS package on publish (see each file). -->
+    <ItemGroup>
+        <None Include="buildTransitive\*" Pack="true" PackagePath="build;buildTransitive" />
+    </ItemGroup>
+
+    <!-- Package consumers get this from Platform.Maui.Web's build/ folder; a project reference must import it.
+         It keeps this library's dev-server manifests out of referencing apps and generates MauiWebAssets. -->
+    <Import Project="..\Platform.Maui.Web\buildTransitive\Platform.Maui.Web.targets" />
+
+    <!-- ZERO reflection: an absolute rule for every backend, enforced at build time (AGENTS.md). -->
+    <Import Project="../../eng/NoReflection.props" />
+
+    <!-- The public API is locked (PublicAPI.Shipped.txt / PublicAPI.Unshipped.txt). -->
+    <Import Project="../../eng/PublicApi.props" />
+
+</Project>

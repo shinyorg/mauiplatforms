@@ -15,14 +15,14 @@
     <Import Project="../../Bench.props" />
 
     <ItemGroup>
-        <ProjectReference Include="../../../../src/Platform.Maui.Skia.Web/Platform.Maui.Skia.Web.csproj" />
+        <ProjectReference Include="../../../../src/Platform.Maui.Skia/Platform.Maui.Skia.csproj" />
     </ItemGroup>
 
     <ItemGroup>
         <MauiSplashScreen Include="../../Bench.Shared/Resources/splash.svg" Color="#5B3FE0" BaseSize="128,128" />
     </ItemGroup>
 
-    <Import Project="../../../../src/Platform.Maui.Skia.Web/buildTransitive/Platform.Maui.Skia.Web.targets" />
+    <Import Project="../../../../src/Platform.Maui.Skia/buildTransitive/Platform.Maui.Skia.Web.targets" />
 
     <!-- The same zero-reflection rule as the backend's samples. -->
     <PropertyGroup>

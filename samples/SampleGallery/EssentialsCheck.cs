@@ -94,7 +94,7 @@ public static class EssentialsCheck
 		await Check("Geolocation.GetLastKnownLocationAsync", async () => (await Geolocation.Default.GetLastKnownLocationAsync())?.ToString() ?? "null");
 		await Check("Geolocation.GetLocationAsync", async () => (await Geolocation.Default.GetLocationAsync(new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(10))))?.ToString() ?? "null");
 		await Check("Geocoding", async () => (await Geocoding.Default.GetLocationsAsync("Lisbon")).Count().ToString());
-		await Check("Contacts", async () => (await Contacts.Default.GetAllAsync()).Count().ToString());
+		await Check("Contacts", async () => (await Microsoft.Maui.ApplicationModel.Communication.Contacts.Default.GetAllAsync()).Count().ToString());
 		await Check("Flashlight.IsSupportedAsync", async () => (await Flashlight.Default.IsSupportedAsync()).ToString());
 		await Check("Flashlight.TurnOnAsync", async () => { await Flashlight.Default.TurnOnAsync(); return "on"; });
 		await Check("AppActions.IsSupported", () => Task.FromResult(AppActions.Current.IsSupported.ToString()));

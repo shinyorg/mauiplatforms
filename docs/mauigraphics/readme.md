@@ -19,7 +19,7 @@ focus, accessibility, HarfBuzz text and handlers as both. Skia and Impeller are 
 
 The backend is versioned and released apart from tvOS, web and Skia, the same way Skia is. Pushing a tag
 `mg-vX.Y.Z` (for example `mg-v0.1.0-beta.1`) runs only the `mg-release` job in `.github/workflows/build.yml`:
-1. It builds and packs `graphics.slnf` (the 12 `Platform.Maui.Graphics*` libraries) at exactly X.Y.Z
+1. It builds and packs `graphics.slnf` (the five `Platform.Maui.Graphics*` libraries) at exactly X.Y.Z
    (`MgReleaseVersion`).
 2. It checks that every package is a Graphics package at that version.
 3. It publishes them to nuget.org and creates a GitHub Release with the packages attached.
@@ -29,27 +29,41 @@ publishes them. The Shiny bridges (`Shiny.Maui.Controls.*Graphics*`), the sample
 
 ## Projects
 
+`Platform.Maui.Graphics` is one multitargeted package: the core is its `net11.0` build, and each host is the build for
+that platform's target framework, from `src/Platform.Maui.Graphics/Platforms/<Host>` (its build files are in
+`src/Platform.Maui.Graphics/buildTransitive`). Linux, which has no target framework of its own, keeps a separate
+`net11.0` package. Before the next release each platform had its own host package (`Platform.Maui.Graphics.MacOS`,
+`.iOS`, `.Android`, `.Windows`, `.Web`); apps now reference `Platform.Maui.Graphics` instead. A browser app's static
+assets are served from `_content/Platform.Maui.Graphics/`. The Essentials for macOS, Windows and Linux are no longer
+Maui.Graphics packages: every drawn backend shares `Platform.Maui.Drawn.Essentials` and
+`Platform.Maui.Drawn.Linux.Essentials` (`UseDrawnEssentials()`).
+
+The target frameworks come from `DrawnTargetFrameworks` in `Directory.Build.props`: all six on macOS, and `net11.0`,
+`net11.0-windows` and `net11.0-browser` elsewhere (restoring the Android, iOS and macOS targets needs their workloads).
+Override it with `-p:DrawnTargetFrameworks=...`.
+
 | Project | What it is |
 |---|---|
-| `src/Platform.Maui.Graphics` | The core. `Rendering/MgCanvas` records a frame into a managed display list (`RenderPicture`). `Rendering/MgCanvasPlayer` replays it onto any `ICanvas`. `IMgPlatformCanvas` (in `MgResources.cs`) is the hook for what `ICanvas` lacks: glyph runs, layers, bitmaps, shadow space, local transforms. `Text/GlyphOutlines` reads outlines through HarfBuzz's draw API, the glyph fallback everywhere. |
-| `src/Platform.Maui.Graphics.Web` (+ `.Essentials`) | The browser host: `WebCanvas2D`, `WebPlatformCanvas` (glyph runs as cached Path2Ds, layers as offscreen canvases), the browser image codec (createImageBitmap), and an offscreen rasterizer for snapshots. |
-| `src/Platform.Maui.Graphics.Apple`, `.MacOS` (+ `.Essentials`), `.iOS` | `AppleCanvas`: CoreText glyph runs from the shaped glyphs at their variation coordinates, transparency layers, CGImages and the CGBitmapContext rasterizer. `AppleFontProvider` (CoreText's fonts and fallback) remembers each system face's PostScript name, so a face CoreGraphics can't read from its bytes (PingFang) is drawn with the system font of that name. |
-| `src/Platform.Maui.Graphics.Android` | `AndroidCanvas`: `Canvas.drawGlyphs` (Android 12+, colour emoji included), `saveLayer`, hardware bitmaps for images (GPU memory, not the Java heap), mutable bitmaps for video, and a Picture-based rasterizer. Also `AndroidFontProvider` (the system's fonts.xml), `AndroidImageCodec`, and video through an ImageReader. |
-| `src/Platform.Maui.Graphics.Linux` (+ `.Essentials`) | `CairoCanvas`, `LinuxCanvas` (Cairo groups for layers), `CairoGlyphRuns` (hinted glyph runs: FreeType faces through cairo-ft), `LinuxFontProvider` (fontconfig), `LinuxImageCodec` (GdkPixbuf), and `LinuxGlyphRasterizer` (colour emoji through Pango). |
-| `src/Platform.Maui.Graphics.Windows` (+ `.Essentials`) | `GdiCanvas`, `GdiRenderer` (a retained bitmap, so frames repaint only their damage), `DirectWriteGlyphRuns` (hinted glyph runs rasterized by DirectWrite), `WindowsFontProvider` (the registry's font list), and `WindowsImageCodec` (GDI+). |
+| `src/Platform.Maui.Graphics` (`net11.0`) | The core. `Rendering/MgCanvas` records a frame into a managed display list (`RenderPicture`). `Rendering/MgCanvasPlayer` replays it onto any `ICanvas`. `IMgPlatformCanvas` (in `MgResources.cs`) is the hook for what `ICanvas` lacks: glyph runs, layers, bitmaps, shadow space, local transforms. `Text/GlyphOutlines` reads outlines through HarfBuzz's draw API, the glyph fallback everywhere. |
+| `src/Platform.Maui.Graphics/Platforms/Browser` (`net11.0-browser`) | The browser host: `WebCanvas2D`, `WebPlatformCanvas` (glyph runs as cached Path2Ds, layers as offscreen canvases), the browser image codec (createImageBitmap), and an offscreen rasterizer for snapshots. |
+| `src/Platform.Maui.Graphics/Platforms/Apple`, `Platforms/MacOS`, `Platforms/iOS` | `AppleCanvas`: CoreText glyph runs from the shaped glyphs at their variation coordinates, transparency layers, CGImages and the CGBitmapContext rasterizer. `AppleFontProvider` (CoreText's fonts and fallback) remembers each system face's PostScript name, so a face CoreGraphics can't read from its bytes (PingFang) is drawn with the system font of that name. |
+| `src/Platform.Maui.Graphics/Platforms/Android` | `AndroidCanvas`: `Canvas.drawGlyphs` (Android 12+, colour emoji included), `saveLayer`, hardware bitmaps for images (GPU memory, not the Java heap), mutable bitmaps for video, and a Picture-based rasterizer. Also `AndroidFontProvider` (the system's fonts.xml), `AndroidImageCodec`, and video through an ImageReader. |
+| `src/Platform.Maui.Graphics.Linux` | `CairoCanvas`, `LinuxCanvas` (Cairo groups for layers), `CairoGlyphRuns` (hinted glyph runs: FreeType faces through cairo-ft), `LinuxFontProvider` (fontconfig), `LinuxImageCodec` (GdkPixbuf), and `LinuxGlyphRasterizer` (colour emoji through Pango). |
+| `src/Platform.Maui.Graphics/Platforms/Windows` | `GdiCanvas`, `GdiRenderer` (a retained bitmap, so frames repaint only their damage), `DirectWriteGlyphRuns` (hinted glyph runs rasterized by DirectWrite), `WindowsFontProvider` (the registry's font list), and `WindowsImageCodec` (GDI+). |
+| `src/Platform.Maui.Drawn.Essentials`, `src/Platform.Maui.Drawn.Linux.Essentials` | MAUI Essentials for the macOS and Windows hosts (`Platforms/MacOS`, `Platforms/Windows`, `net11.0-macos` and `net11.0-windows`) and the Linux host (`net11.0`), shared by every drawn backend (`UseDrawnEssentials()`). |
 | `src/Platform.Maui.Graphics.Maps` | MAUI's Map drawn from OpenStreetMap tiles. |
 | Shiny controls | Not in this backend: they come from `Shiny.Maui.Controls.Drawn` (`UseDrawnGraphics().UseShinyControlsDrawn()`, browser file drop included), `Shiny.Maui.Controls.Camera.Drawn` and `Shiny.Maui.Controls.MediaElement.Drawn`, written once for every drawn backend (see [../drawn/readme.md](../drawn/readme.md)). |
-| `graphics.slnf` | The released packages (what an `mg-v` tag packs). Build a sample head by its project. |
+| `graphics.slnf` | The released packages (what an `mg-v` tag packs). Build the sample for one host with `-f`. |
 | `tests/Platform.Maui.Graphics.Tests` | Headless tests of the core (no GPU, no platform canvas): layout and safe areas, text (shaping, bidi, line breaking, editing, platform metrics) copied from the Skia tests, and paths (SVG data, hit testing, measuring, dashes, boolean operations, what `MgCanvas` records). The build job runs them; they're in neither `build.slnf` nor `graphics.slnf`, whose builds are packed. |
-| `samples/SampleGraphics` | The full gallery: 149 pages over the MAUI, Shiny Controls and Shiny Shell tabs, with heads for every platform. It leaves out the SkiaSharp-drawn Shiny controls (Office, FloorPlan) and the web view pages. |
+| `samples/SampleGraphics` | The full gallery: 149 pages over the MAUI, Shiny Controls and Shiny Shell tabs, in one project with a target framework per host (`-f net11.0-macos`, ..., plain `net11.0` for Linux). It leaves out the SkiaSharp-drawn Shiny controls (Office, FloorPlan) and the web view pages. |
 
 Type names use the `Mg` prefix (`MgRoot`, `MgView`...). The namespace is `Microsoft.Maui.Platform.MauiGraphics`,
 because `...Platform.Graphics` would shadow `Microsoft.Maui.Graphics` inside MAUI code.
 
 ## Running and checking
 
-Every head has the same verification hooks (`samples/SampleGraphics/SampleGraphics.Shared/MgVerification.cs`, plus
-the macOS, Linux and Windows heads' own Program.cs):
+Every head has the same verification hooks (`samples/SampleGraphics/SampleGraphics/MgVerification.cs`, plus
+the macOS, Linux and Windows hosts' own `Platforms/<host>/Program.cs`):
 
 - `MG_PAGE="Page title"`: opens a page.
 - `MG_SNAPSHOT=/path.png`: renders the window off screen (each platform's rasterizer).
@@ -64,25 +78,25 @@ On the web they are `?maui-mg-page=...` and `?maui-mg-tour=1` (errors go to the 
 
 ```bash
 # web: publish, then serve wwwroot statically (Release = trimmed + AOT; -p:RunAOTCompilation=false is far smaller uncompressed)
-dotnet publish samples/SampleGraphics/SampleGraphics.Web -c Release -o out/web
+dotnet publish samples/SampleGraphics/SampleGraphics -f net11.0-browser -c Release -o out/web
 
 # macOS
-dotnet build samples/SampleGraphics/SampleGraphics.MacOS
-MG_TOUR=/tmp/tour "samples/SampleGraphics/SampleGraphics.MacOS/bin/Debug/net11.0-macos/osx-arm64/MAUI Graphics.app/Contents/MacOS/SampleGraphics.MacOS"
+dotnet build samples/SampleGraphics/SampleGraphics -f net11.0-macos
+MG_TOUR=/tmp/tour "samples/SampleGraphics/SampleGraphics/bin/Debug/net11.0-macos/osx-arm64/MAUI Graphics.app/Contents/MacOS/SampleGraphics"
 
 # iOS simulator
-dotnet build samples/SampleGraphics/SampleGraphics.iOS -r iossimulator-arm64
-xcrun simctl install booted samples/SampleGraphics/SampleGraphics.iOS/bin/Debug/net11.0-ios/iossimulator-arm64/SampleGraphics.iOS.app
+dotnet build samples/SampleGraphics/SampleGraphics -f net11.0-ios -r iossimulator-arm64
+xcrun simctl install booted samples/SampleGraphics/SampleGraphics/bin/Debug/net11.0-ios/iossimulator-arm64/SampleGraphics.app
 SIMCTL_CHILD_MG_TOUR=tour xcrun simctl launch --console-pty booted org.shiny.mauigraphics.sample
 
 # Android (emulator or device)
-dotnet build samples/SampleGraphics/SampleGraphics.Android -t:Install
+dotnet build samples/SampleGraphics/SampleGraphics -f net11.0-android -t:Install
 adb shell am start -n org.shiny.mauigraphics.sample/samplegraphics.MainActivity -e MG_TOUR tour
 
 # Linux, in Docker (Ubuntu 24.04 with libgtk-4-1, xvfb, fontconfig and Noto fonts)
-dotnet publish samples/SampleGraphics/SampleGraphics.Linux -r linux-arm64 --self-contained -o out/linux
+dotnet publish samples/SampleGraphics/SampleGraphics -f net11.0 -r linux-arm64 --self-contained -o out/linux
 docker run --rm -v $PWD/out/linux:/app -v /tmp/out:/out -e GSK_RENDERER=cairo -e MG_TOUR=/out/tour <image> \
-  bash -c 'cd /app && xvfb-run -a dbus-launch ./SampleGraphics.Linux'
+  bash -c 'cd /app && xvfb-run -a dbus-launch ./SampleGraphics'
 ```
 
 ## How drawing works

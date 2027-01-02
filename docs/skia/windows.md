@@ -1,9 +1,10 @@
 # Windows host (Win32)
 
-`src/Platform.Maui.Skia.Windows` hosts the Skia-drawn backend in plain Win32 windows: no WinUI, no Windows App SDK,
-no XAML. Each MAUI window is one top-level HWND whose client area is a single GPU surface Skia draws the whole UI into.
-`src/Platform.Maui.Skia.Windows.Essentials` adds the MAUI Essentials, and `samples/SampleSkia/SampleSkia.Windows` is
-the gallery head.
+`Platform.Maui.Skia`'s `net11.0-windows` build (`src/Platform.Maui.Skia/Platforms/Windows`) hosts the Skia-drawn
+backend in plain Win32 windows: no WinUI, no Windows App SDK, no XAML. Each MAUI window is one top-level HWND whose
+client area is a single GPU surface Skia draws the whole UI into. `Platform.Maui.Drawn.Essentials`
+(`src/Platform.Maui.Drawn.Essentials/Platforms/Windows`, shared by every drawn backend) adds the MAUI Essentials, and
+`samples/SampleSkia/SampleSkia`'s `net11.0-windows` target is the gallery on Windows.
 
 > **Status: built, never run.** Everything here was written and cross-compiled on a Mac (`EnableWindowsTargeting`).
 > Nothing has run on Windows yet. The platform-neutral parts (key and scan-code mapping, DPI and wheel arithmetic, menu
@@ -21,8 +22,8 @@ the gallery head.
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
 </PropertyGroup>
 <ItemGroup>
-    <PackageReference Include="Platform.Maui.Skia.Windows" Version="..." />
-    <PackageReference Include="Platform.Maui.Skia.Windows.Essentials" Version="..." />
+    <PackageReference Include="Platform.Maui.Skia" Version="..." />
+    <PackageReference Include="Platform.Maui.Drawn.Essentials" Version="..." />
 </ItemGroup>
 ```
 
@@ -31,7 +32,7 @@ public class MyApp : WindowsSkiaApplication
 {
     protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
         .UseMauiAppSkiaWindows(_ => new App())
-        .UseSkiaWindowsEssentials()
+        .UseDrawnEssentials()
         .Build();
 }
 
@@ -50,12 +51,13 @@ public static class Program
   runtimeconfig.json (the package's buildTransitive targets), not assembly attributes.
 - `MauiImage`, `MauiFont` and `MauiAsset` items are copied next to the executable, where the host loads fonts and images
   by name and `FileSystem.OpenAppPackageFileAsync` finds raw assets. (The gallery head lists its files as `Content`.)
-- `EnableWindowsTargeting=true` is set in the host projects, so they build (and pack) on macOS and Linux too.
+- `EnableWindowsTargeting=true` is set in the backend projects, so their `net11.0-windows` builds build (and pack) on
+  macOS and Linux too.
 
 Running the gallery on Windows:
 
 ```powershell
-dotnet run --project samples/SampleSkia/SampleSkia.Windows
+dotnet run --project samples/SampleSkia/SampleSkia -f net11.0-windows
 # Debug builds are console apps, so the backend's log shows: "[maui-skia] Drawing with Direct3D12."
 $env:SKIA_SNAPSHOT="C:\temp\shot.png"     # the first window as Skia drew it, to a PNG
 $env:SKIA_PAGE="Entry"                    # opens a gallery page at launch
@@ -183,7 +185,7 @@ no COM interop wrappers, no WinRT projections, no reflection.
 
 ### Essentials
 
-`UseSkiaWindowsEssentials()` registers: AppInfo (from the host), DeviceInfo (maker and model from SMBIOS via the
+`UseDrawnEssentials()` registers: AppInfo (from the host), DeviceInfo (maker and model from SMBIOS via the
 registry, `DevicePlatform.WinUI`, desktop idiom), DeviceDisplay (primary monitor, refresh rate, KeepScreenOn through
 `SetThreadExecutionState`), Battery (`GetSystemPowerStatus`, polled while observed), Preferences (a JSON file per
 preference set in `%LOCALAPPDATA%\{ApplicationId}`), SecureStorage (DPAPI, current user), FileSystem (app data and cache
@@ -191,9 +193,9 @@ under `%LOCALAPPDATA%\{ApplicationId}`, package files next to the executable), C
 (`System.Net.NetworkInformation`, changes on the UI thread), Launcher and Browser (`ShellExecute`), Map (`bingmaps:`),
 Email (`mailto:`), PhoneDialer (`tel:`), Sms (`sms:`), VersionTracking, and unsupported Vibration/HapticFeedback.
 
-It also registers (the Impeller and Maui.Graphics Windows Essentials are the same code):
+It also registers the following (the Impeller and Maui.Graphics Windows hosts use the same package):
 
-- **Screenshot**: the app's window drawn off screen by the backend's own snapshot (`SkiaRoot.Snapshot`), so the pixels
+- **Screenshot** (registered by the Skia host, since the backend draws it): the app's window drawn off screen by the backend's own snapshot (`SkiaRoot.Snapshot`), so the pixels
   are the app's whatever overlaps it; `VisualElement.CaptureAsync` cuts the snapshot to the view (`IViewScreenshot`).
   PNG and JPEG.
 - **Sensors**: Accelerometer (with MAUI's shake detection), Gyroscope, Magnetometer, Compass, Barometer and
@@ -286,7 +288,7 @@ the Windows SDK headers by hand. On Windows, with the gallery head in Debug:
 9. **CameraView**: the webcam previews mirrored; Capture photo gives an upright, unmirrored JPEG; Record makes an MP4
    that plays; the barcode sample reads a QR code; unplugging the camera raises Failed; turning camera access off in
    Settings makes opening fail with that message.
-10. **Media on Impeller**: the same checks on the Impeller head (`samples/SampleImpeller/SampleImpeller.Windows`).
+10. **Media on Impeller**: the same checks on the Impeller head (`samples/SampleImpeller/SampleImpeller`, `-f net11.0-windows`).
 
 ## Accessibility: UI Automation
 

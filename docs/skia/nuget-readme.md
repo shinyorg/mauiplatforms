@@ -5,14 +5,9 @@ so you get the same pixels on every platform from MAUI's own layout and your exi
 
 | Package | What it is |
 |---|---|
-| `Platform.Maui.Skia` | The platform-agnostic core: scene, input, text, drawn controls and handlers |
-| `Platform.Maui.Skia.MacOS` | macOS (AppKit) host, Metal |
-| `Platform.Maui.Skia.iOS` | iOS (UIKit) host, Metal |
-| `Platform.Maui.Skia.Android` | Android host, OpenGL ES |
-| `Platform.Maui.Skia.Linux` | Linux host (GTK 4, Wayland and X11), OpenGL |
-| `Platform.Maui.Skia.Windows` | Windows host: Win32, Direct3D 12 |
-| `Platform.Maui.Skia.Web` | Browser (WebAssembly) host: WebGPU, falling back to WebGL2 and then the CPU |
-| `Platform.Maui.Skia.MacOS.Essentials`, `.Linux.Essentials`, `.Windows.Essentials`, `Platform.Maui.Web.Essentials` | MAUI Essentials for those hosts (`Platform.Maui.Web.Essentials` is shared by every web backend; iOS and Android use MAUI's own) |
+| `Platform.Maui.Skia` | The backend, one package with a build per target framework: the platform-agnostic core (`net11.0`: scene, input, text, drawn controls and handlers) and the hosts for macOS (`net11.0-macos`: AppKit, Metal), iOS (`net11.0-ios`: UIKit, Metal), Android (`net11.0-android`: OpenGL ES), Windows (`net11.0-windows`: Win32, Direct3D 12) and the browser (`net11.0-browser`: WebAssembly, WebGPU, falling back to WebGL2 and then the CPU) |
+| `Platform.Maui.Skia.Linux` | Linux host (GTK 4, Wayland and X11), OpenGL. Linux has no target framework of its own, so its host is a separate `net11.0` package |
+| `Platform.Maui.Drawn.Essentials`, `Platform.Maui.Drawn.Linux.Essentials`, `Platform.Maui.Web.Essentials` | MAUI Essentials for the macOS and Windows hosts, the Linux host and the browser (`UseDrawnEssentials()`; the Drawn ones are shared by every drawn backend and `Platform.Maui.Web.Essentials` by every web backend; iOS and Android use MAUI's own) |
 | `Platform.Maui.Skia.Maps` | MAUI's Map control drawn by Skia (OpenStreetMap and Esri tiles) |
 | `Platform.Maui.Skia.SkiaSharp` | SkiaSharp's `SKCanvasView` drawing straight into the scene |
 
@@ -24,8 +19,8 @@ Windows 11; the loader ships in the package), and media uses Media Foundation.
 
 ## Getting started
 
-Reference the host package for your platform. Then start the app with the host's builder method, passing a factory
-for your `App`:
+Reference `Platform.Maui.Skia` from each platform head (`Platform.Maui.Skia.Linux` on Linux): NuGet picks the host
+for the head's target framework. Then start the app with the host's builder method, passing a factory for your `App`:
 
 ```csharp
 var builder = MauiApp.CreateBuilder();
@@ -38,6 +33,16 @@ on the Skia backend (with `OperatingSystem.IsBrowser()` and the rest saying whic
 
 The backend uses no reflection and is trim and AOT friendly. Handlers and services are registered with factories, so
 there are no type-activated registrations.
+
+Before the next release, each platform had its own host package (`Platform.Maui.Skia.MacOS`, `.iOS`, `.Android`,
+`.Windows`, `.Web`). They're now one package, `Platform.Maui.Skia`, with a target framework per platform, and the old
+IDs are no longer published. Replace the host package references with `Platform.Maui.Skia`. The host namespaces
+didn't change; a browser app's static assets are now under `_content/Platform.Maui.Skia/`. The Essentials are now one
+implementation shared by every drawn backend: replace `Platform.Maui.Skia.Essentials` (earlier `.MacOS.Essentials` /
+`.Windows.Essentials`) with `Platform.Maui.Drawn.Essentials` and `Platform.Maui.Skia.Linux.Essentials` with
+`Platform.Maui.Drawn.Linux.Essentials`, then `using Microsoft.Maui.Essentials.Skia.MacOS;` (or `.Windows`, `.Linux`)
+with `using Microsoft.Maui.Essentials.Drawn;` and `UseSkiaMacOSEssentials()` (or `UseSkiaWindowsEssentials()`,
+`UseSkiaLinuxEssentials()`) with `UseDrawnEssentials()`.
 
 ## Give the backend your colors
 

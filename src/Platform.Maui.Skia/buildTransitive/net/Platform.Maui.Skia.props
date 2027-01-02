@@ -1,0 +1,4 @@
+<Project>
+  <!-- NuGet imports this in an app on the portable net11.0 target framework (Linux, tests, libraries); it brings in the shared files beside it. -->
+  <Import Project="$(MSBuildThisFileDirectory)../Platform.Maui.Skia.Common.props" />
+</Project>

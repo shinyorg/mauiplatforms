@@ -9,8 +9,8 @@ context GTK made current). It is a plain `net11.0` library (there is no Linux ta
 | Project | What it is |
 |---|---|
 | `src/Platform.Maui.Skia.Linux` | The host: `LinuxSkiaApplication`, `LinuxSkiaWindowHost`, `UseMauiAppSkiaLinux(...)` |
-| `src/Platform.Maui.Skia.Linux.Essentials` | MAUI Essentials for it: `UseSkiaLinuxEssentials()`, adapted from dotnet/maui-labs' Linux GTK 4 Essentials |
-| `samples/SampleSkia/SampleSkia.Linux` | The shared gallery (`SampleSkia.Shared`) on Linux |
+| `src/Platform.Maui.Drawn.Linux.Essentials` | MAUI Essentials for it (and for the other drawn backends' Linux hosts): `UseDrawnEssentials()`, adapted from dotnet/maui-labs' Linux GTK 4 Essentials |
+| `samples/SampleSkia/SampleSkia` (`net11.0`) | The gallery on Linux: the sample's plain `net11.0` target is the Linux host |
 
 Why GTK 4 and not SDL3: GTK gives the desktop integration a drawn UI can't make itself (the input method framework
 through `GtkIMContext`, the clipboard, cursors, HiDPI and fractional scaling, client-side decorations on Wayland, the
@@ -27,7 +27,7 @@ public class App : LinuxSkiaApplication
         var builder = MauiApp.CreateBuilder();
         builder
             .UseMauiAppSkiaLinux(_ => new MyApp())   // instead of UseMauiApp<MyApp>()
-            .UseSkiaLinuxEssentials();
+            .UseDrawnEssentials();
         return builder.Build();
     }
 }
@@ -38,7 +38,7 @@ public static class Program
 }
 ```
 
-The project is a plain `net11.0` `Exe` that references `Platform.Maui.Skia.Linux` (and `.Essentials`). Its
+The project is a plain `net11.0` `Exe` that references `Platform.Maui.Skia.Linux` (and `Platform.Maui.Drawn.Linux.Essentials`). Its
 `ApplicationTitle`, `ApplicationId`, `ApplicationDisplayVersion` and `ApplicationVersion` go into the runtime config
 (the package's build targets), where `IAppInfo` and the GTK application id read them. `MauiImage`, `MauiFont` and
 `MauiAsset` items are copied next to the executable, where the backend and `FileSystem.OpenAppPackageFileAsync` find
@@ -50,10 +50,14 @@ The machine needs GTK 4.14+ (the Linux Essentials need it) and an OpenGL (ES) dr
 ## Running the sample
 
 ```bash
-dotnet build samples/SampleSkia/SampleSkia.Linux                     # builds on any OS (it's net11.0)
-dotnet publish samples/SampleSkia/SampleSkia.Linux -c Debug -r linux-x64 --self-contained -o out   # or linux-arm64
-./out/SampleSkia.Linux
+dotnet build samples/SampleSkia/SampleSkia -f net11.0   # builds on any OS (it's net11.0)
+dotnet publish samples/SampleSkia/SampleSkia -f net11.0 -c Debug -r linux-x64 --self-contained -o out   # or linux-arm64
+./out/SampleSkia
 ```
+
+The sample is one project with a target framework per host, and a build restores all of them: the browser's needs the
+`wasm-tools` workload. Without it, add `-p:DrawnTargetFrameworks=net11.0` to the build (a publish with `-r linux-*`
+restores the Linux host alone).
 
 Environment variables on the sample (as on the macOS head): `SKIA_SNAPSHOT=/path.png` (the first window drawn on the
 CPU with `SkiaRoot.Snapshot`, 1.5 s in), `SKIA_PAGE="Page title"`, `SKIA_TOUR=/folder` (every gallery page to a PNG,
@@ -80,11 +84,11 @@ container) and `MAUI_LINUX_TEST_CAMERA=1` (adds a GStreamer `videotestsrc` "Test
 has no webcam).
 
 ```bash
-dotnet publish samples/SampleSkia/SampleSkia.Linux -c Debug -r linux-arm64 --self-contained -o publish
+dotnet publish samples/SampleSkia/SampleSkia -f net11.0 -c Debug -r linux-arm64 --self-contained -o publish
 docker run --rm -v $PWD/publish:/app -v $PWD/out:/out <image> bash -c '
   Xvfb :99 -screen 0 1280x860x24 & sleep 1.5
   cd /app && DISPLAY=:99 GDK_BACKEND=x11 SKIA_SNAPSHOT=/out/snapshot.png SKIA_QUIT_AFTER=14 \
-    dbus-run-session -- ./SampleSkia.Linux & sleep 9; DISPLAY=:99 import -window root /out/screen.png; wait'
+    dbus-run-session -- ./SampleSkia & sleep 9; DISPLAY=:99 import -window root /out/screen.png; wait'
 ```
 
 `screen.png` is the X server's screen (what GTK and GL put on it), `snapshot.png` the CPU snapshot. xdotool drove
@@ -151,7 +155,7 @@ Works:
   surface for it.
 - Menu bar: the page's MenuBarItems are drawn by the backend along the top of the window with their accelerators (as
   on the web): GTK 4 has no global menu bar, and a `GtkPopoverMenuBar` would sit outside the drawn scene.
-- Essentials (`UseSkiaLinuxEssentials`): AppInfo (host), DeviceInfo, DeviceDisplay, Preferences (JSON under
+- Essentials (`Platform.Maui.Drawn.Linux.Essentials`, `UseDrawnEssentials`): AppInfo (host), DeviceInfo, DeviceDisplay, Preferences (JSON under
   `$XDG_CONFIG_HOME/<app id>/`), SecureStorage (Secret Service via `secret-tool`), FileSystem (XDG folders, package
   files next to the executable), Clipboard, Connectivity (`/sys/class/net`), Launcher/Browser/Map/Email/SMS/phone
   (`xdg-open`), Share, FilePicker and MediaPicker (`GtkFileDialog`, GStreamer capture), Geolocation (GeoClue's where-am-i),

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <Import Project="../../../../src/Platform.Maui.Graphics.MacOS/buildTransitive/Platform.Maui.Graphics.MacOS.props" />
+    <Import Project="../../../../src/Platform.Maui.Graphics/buildTransitive/Platform.Maui.Graphics.MacOS.props" />
 
     <!-- The startup benchmark's Graphics MacOS head (tests/Benchmarks/readme.md): the shared bench app on the drawn host. -->
     <PropertyGroup>
@@ -17,9 +17,9 @@
     <Import Project="../../Bench.props" />
 
     <ItemGroup>
-        <ProjectReference Include="../../../../src/Platform.Maui.Graphics.MacOS/Platform.Maui.Graphics.MacOS.csproj" />
+        <ProjectReference Include="../../../../src/Platform.Maui.Graphics/Platform.Maui.Graphics.csproj" />
     </ItemGroup>
 
-    <Import Project="../../../../src/Platform.Maui.Graphics.MacOS/buildTransitive/Platform.Maui.Graphics.MacOS.targets" />
+    <Import Project="../../../../src/Platform.Maui.Graphics/buildTransitive/Platform.Maui.Graphics.MacOS.targets" />
 
 </Project>

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <Import Project="../../../../src/Platform.Maui.Skia.Android/buildTransitive/Platform.Maui.Skia.Android.props" />
+    <Import Project="../../../../src/Platform.Maui.Skia/buildTransitive/Platform.Maui.Skia.Android.props" />
 
     <!-- The startup benchmark's Skia Android head (tests/Benchmarks/readme.md): the shared bench app on the drawn host. -->
     <PropertyGroup>
@@ -21,7 +21,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../../../../src/Platform.Maui.Skia.Android/Platform.Maui.Skia.Android.csproj" />
+        <ProjectReference Include="../../../../src/Platform.Maui.Skia/Platform.Maui.Skia.csproj" />
     </ItemGroup>
 
     <!-- The same zero-reflection rule as the backend's samples. -->
@@ -30,6 +30,6 @@
     </PropertyGroup>
     <Import Project="../../../../eng/NoReflection.props" />
 
-    <Import Project="../../../../src/Platform.Maui.Skia.Android/buildTransitive/Platform.Maui.Skia.Android.targets" />
+    <Import Project="../../../../src/Platform.Maui.Skia/buildTransitive/Platform.Maui.Skia.Android.targets" />
 
 </Project>

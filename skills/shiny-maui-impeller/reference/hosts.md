@@ -1,7 +1,11 @@
 # Impeller heads per host
 
 Each head references the shared project (omitted below) and calls `ConfigureApp()`. Project files are the Skia
-backend's with the Impeller package names; only the differences are spelled out.
+backend's with the Impeller package names; only the differences are spelled out. Every head but Linux references the
+one `Platform.Maui.Impeller` package (NuGet picks the host, and the matching `Platform.Maui.Impeller.Native.*`, from
+the head's target framework), and macOS and Windows add `Platform.Maui.Drawn.Essentials` (Linux:
+`Platform.Maui.Drawn.Linux.Essentials`), shared by every drawn backend and versioned with the drawn family
+(`drawn-v`).
 
 ## iOS
 
@@ -19,7 +23,7 @@ backend's with the Impeller package names; only the differences are spelled out.
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Impeller.iOS" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Impeller" Version="*-*" />
     <BundleResource Include="Resources\**\*" Link="Resources\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
@@ -63,7 +67,7 @@ The package bundles `impeller.framework`. Run with `dotnet run`.
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Impeller.Android" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Impeller" Version="*-*" />
     <AndroidAsset Include="Resources\**\*" Link="Assets\%(Filename)%(Extension)" />
     <!-- Shown until Impeller's first frame (the activity's Maui.SplashTheme). -->
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
@@ -107,7 +111,7 @@ public class MainActivity : ImpellerActivity
     <!-- <RunAOTCompilation>true</RunAOTCompilation> -->
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Impeller.Web" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Impeller" Version="*-*" />
     <PackageReference Include="Platform.Maui.Web.Essentials" Version="*-*" />
     <MauiImage Include="Resources\Images\*" />
     <MauiFont Include="Resources\Fonts\*" />
@@ -155,14 +159,14 @@ with `dotnet publish -c Release` and serve `wwwroot`. Splash: `WebSplashScreen` 
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Platform.Maui.Impeller.Linux" Version="*-*" />
-    <PackageReference Include="Platform.Maui.Impeller.Linux.Essentials" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Drawn.Linux.Essentials" Version="*-*" />
     <Content Include="Resources\**\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
 ```
 
 ```csharp
-using Microsoft.Maui.Essentials.Impeller.Linux;
+using Microsoft.Maui.Essentials.Drawn;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Impeller.Linux;
 
@@ -172,7 +176,7 @@ public class MyLinuxApp : LinuxImpellerApplication
 {
     protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
         .UseMauiAppImpellerLinux(_ => new App())
-        .UseImpellerLinuxEssentials()
+        .UseDrawnEssentials()
         .ConfigureApp()
         .Build();
 }
@@ -199,15 +203,15 @@ Natives ship for `linux-x64` and `linux-arm64`. Runs on Wayland and X11 (`GDK_BA
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Impeller.Windows" Version="*-*" />
-    <PackageReference Include="Platform.Maui.Impeller.Windows.Essentials" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Impeller" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Drawn.Essentials" Version="*-*" />
     <Content Include="Resources\**\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
 ```
 
 ```csharp
-using Microsoft.Maui.Essentials.Impeller.Windows;
+using Microsoft.Maui.Essentials.Drawn;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Impeller.Windows;
 
@@ -217,7 +221,7 @@ public class MyWindowsApp : WindowsImpellerApplication
 {
     protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
         .UseMauiAppImpellerWindows(_ => new App())
-        .UseImpellerWindowsEssentials()
+        .UseDrawnEssentials()
         .ConfigureApp()
         .Build();
 }

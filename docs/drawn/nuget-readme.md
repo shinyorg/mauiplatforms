@@ -12,6 +12,8 @@ gets a small adapter package.
 | `Platform.Maui.Drawn.Impeller` | The adapter for `Platform.Maui.Impeller`: `UseDrawnImpeller()` |
 | `Platform.Maui.Drawn.Graphics` | The adapter for `Platform.Maui.Graphics`: `UseDrawnGraphics()` |
 | `Platform.Maui.Drawn.DevFlow` | [MAUI DevFlow](https://github.com/dotnet/maui-labs) for apps on any drawn backend: `AddMauiDevFlowAgent()`, in Debug builds |
+| `Platform.Maui.Drawn.Essentials` | MAUI Essentials for every drawn backend's macOS (AppKit) and Windows (Win32) hosts: `UseDrawnEssentials()` after the host's `UseMauiApp...` |
+| `Platform.Maui.Drawn.Linux.Essentials` | MAUI Essentials for every drawn backend's Linux host (GTK 4, freedesktop): `UseDrawnEssentials()` after the host's `UseMauiApp...` |
 
 ## Getting started
 

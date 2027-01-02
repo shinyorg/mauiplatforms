@@ -1,26 +1,79 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<!-- The static web assets SDK ships wwwroot/ (maui-skia-web.js, the HybridWebView bridge, the fallback fonts) to browser
+     apps under _content/Platform.Maui.Skia/. -->
+<Project Sdk="Microsoft.NET.Sdk.StaticWebAssets">
+
+    <!--
+        One package for the Skia-drawn backend: the platform-agnostic core (drawn controls, scene tree, text layout,
+        handlers) is net11.0, and each platform host is a target framework of its own (Platforms/<host>), adding a GPU
+        surface, input, a dispatcher and a ticker to the core. An app references Platform.Maui.Skia and NuGet picks its
+        platform's build. Linux, plain net11.0 too, is the Platform.Maui.Skia.Linux package.
+    -->
+    <PropertyGroup>
+        <_SkiaHost Condition="$(TargetFramework.EndsWith('-android'))">Android</_SkiaHost>
+        <_SkiaHost Condition="$(TargetFramework.EndsWith('-ios'))">iOS</_SkiaHost>
+        <_SkiaHost Condition="$(TargetFramework.EndsWith('-tvos'))">TvOS</_SkiaHost>
+        <_SkiaHost Condition="$(TargetFramework.EndsWith('-macos'))">MacOS</_SkiaHost>
+        <_SkiaHost Condition="$(TargetFramework.EndsWith('-windows'))">Windows</_SkiaHost>
+        <_SkiaHost Condition="'$(TargetFramework)' == '$(WebTargetFramework)'">Browser</_SkiaHost>
+    </PropertyGroup>
+
+    <!-- The props first, so the default SkiaPortablePackage list applies to the Android and iOS hosts too: they compile
+         against MAUI's portable net11.0 assemblies, the ones the app runs with. -->
+    <PropertyGroup>
+        <!-- The hosts compile against the portable assemblies the swap picks (the app keeps resolving the platform ones). -->
+        <_SkiaPortableCompileHintPath>true</_SkiaPortableCompileHintPath>
+    </PropertyGroup>
+    <Import Project="buildTransitive/Platform.Maui.Skia.Android.props" Condition="'$(_SkiaHost)' == 'Android'" />
+    <Import Project="buildTransitive/Platform.Maui.Skia.iOS.props" Condition="'$(_SkiaHost)' == 'iOS'" />
 
     <PropertyGroup>
-        <!-- Platform-agnostic: the drawn controls, scene tree, text layout and handlers. Each platform host
-             (Platform.Maui.Skia.Web, .MacOS, ...) adds a GPU surface, input, a dispatcher and a ticker. -->
-        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <TargetFrameworks>$(DrawnTargetFrameworks)</TargetFrameworks>
+        <!-- tvOS (preview): the iOS host built for Apple TV, the Siri Remote moving focus (docs/skia/tvos.md). Only this
+             backend has it, so it's added here rather than to DrawnTargetFrameworks: wherever the iOS host builds (a Mac
+             with the tvos workload), unless SkiaTvOS is false. -->
+        <TargetFrameworks Condition="'$(SkiaTvOS)' != 'false' and $(DrawnTargetFrameworks.Contains('-ios'))">$(TargetFrameworks);$(BaseTargetFramework)-tvos</TargetFrameworks>
         <RootNamespace>Microsoft.Maui.Platform.Skia</RootNamespace>
         <PackageId>Platform.Maui.Skia</PackageId>
         <PackageVersion>$(SkiaPackageVersion)</PackageVersion>
         <GeneratePackageInfo>true</GeneratePackageInfo>
-        <Description>A .NET MAUI backend drawn entirely by Skia: one GPU surface per window, the same pixels on every platform. The platform-agnostic core; add a host package for each platform.</Description>
-        <PackageTags>$(PackageTags) skia skiasharp drawn canvas gpu</PackageTags>
+        <Description>A .NET MAUI backend drawn entirely by Skia: one GPU surface per window, the same pixels on every platform. One package for every platform: the portable core, and the Android (OpenGL ES), iOS, tvOS (preview) and macOS (Metal), Windows (Win32: Direct3D 12, OpenGL or the CPU, no Windows App SDK) and browser (WebAssembly: WebGPU, WebGL2 or the CPU) hosts. Linux (GTK 4) is Platform.Maui.Skia.Linux.</Description>
+        <PackageTags>$(PackageTags) skia skiasharp drawn canvas gpu android ios tvos macos appkit uikit metal opengl windows win32 direct3d wasm webassembly browser webgpu</PackageTags>
+        <!-- NU5129: the package's MSBuild files are per target framework (build/<tfm>/), none at the root. -->
+        <NoWarn>$(NoWarn);CS1591;NU5129</NoWarn>
+        <!-- The Windows host builds on macOS and Linux too (CI packs the Skia package on a Mac). -->
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+        <!-- The Windows host's COM interop, and the browser host's [JSImport] source generator, emit unsafe code. -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <StaticWebAssetsDisableProjectBuildPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>true</StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(_SkiaHost)' == '' or '$(_SkiaHost)' == 'Browser'">
         <IsTrimmable>true</IsTrimmable>
-        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+    <!-- MAUI ships net11.0-android and net11.0-ios assemblies for its native backends: the portable-asset swap
+         (buildTransitive) replaces them with its platform-agnostic net11.0 ones, which is what a drawn backend needs. -->
+    <PropertyGroup Condition="'$(_SkiaHost)' == 'Android'">
+        <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(_SkiaHost)' == 'iOS'">
+        <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    </PropertyGroup>
+    <!-- MAUI ships no tvOS assemblies, so NuGet picks its portable net11.0 ones, as on macOS: no swap needed. -->
+    <PropertyGroup Condition="'$(_SkiaHost)' == 'TvOS'">
+        <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    </PropertyGroup>
+    <!-- MAUI ships no macOS (AppKit) assemblies, so NuGet picks its platform-agnostic net11.0 ones. Plain Win32, no
+         Windows App SDK: net11.0-windows (no OS version) makes NuGet pick MAUI's net11.0 assemblies over its WinUI ones. -->
+    <PropertyGroup Condition="'$(_SkiaHost)' == 'MacOS'">
+        <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
     </PropertyGroup>
 
     <ItemGroup>
-        <InternalsVisibleTo Include="Platform.Maui.Skia.Web" />
-        <InternalsVisibleTo Include="Platform.Maui.Skia.MacOS" />
-        <InternalsVisibleTo Include="Platform.Maui.Skia.iOS" />
-        <InternalsVisibleTo Include="Platform.Maui.Skia.Android" />
         <InternalsVisibleTo Include="Platform.Maui.Skia.Linux" />
         <InternalsVisibleTo Include="Platform.Maui.Skia.Tests" />
+        <InternalsVisibleTo Include="Platform.Maui.Skia.Windows.Tests" />
     </ItemGroup>
 
     <ItemGroup>
@@ -32,15 +85,6 @@
         <PackageReference Include="Microsoft.Maui.Graphics.Skia" Version="$(MauiVersion)" />
     </ItemGroup>
 
-
-    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
-    <Import Project="../../eng/NoReflection.props" />
-
-    <!-- The SKIA and DRAWN compilation symbols for the apps that use this backend (and its host packages). -->
-    <ItemGroup>
-        <None Include="buildTransitive\Platform.Maui.Skia.props" Pack="true" PackagePath="build;buildTransitive" />
-    </ItemGroup>
-
     <ItemGroup>
         <!-- .NET Hot Reload's refresh, shared by the backends (Platform/XHotReload.cs is the handler). -->
         <Compile Include="..\Shared\HotReload\HotReloadCore.cs" Link="Platform\HotReloadCore.cs" />
@@ -48,5 +92,121 @@
         <Compile Include="..\Shared\Measure\SettlingGridLayoutManager.cs" Link="Platform\SettlingGridLayoutManager.cs" />
         <Compile Include="..\Shared\Swipe\SwipeTransitions.cs" Link="Platform\SwipeTransitions.cs" />
     </ItemGroup>
+
+    <!-- wwwroot is the browser host's (static web assets): the native hosts would bundle it as app content. -->
+    <ItemGroup Condition="'$(_SkiaHost)' != '' and '$(_SkiaHost)' != 'Browser'">
+        <Content Remove="wwwroot/**" />
+        <None Include="wwwroot/**" />
+    </ItemGroup>
+
+    <!-- The platform hosts: each target framework compiles its own folder (the Apple one into both Apple hosts). -->
+    <ItemGroup>
+        <Compile Remove="Platforms/**" />
+        <None Include="Platforms/**" />
+        <Compile Include="Platforms/$(_SkiaHost)/**/*.cs" Condition="'$(_SkiaHost)' != ''" />
+    </ItemGroup>
+    <!-- tvOS: the iOS host's own sources (UIKit is shared; what Apple TV lacks is behind #if TVOS in them), plus the
+         tvOS-only pieces in Platforms/TvOS. -->
+    <ItemGroup Condition="'$(_SkiaHost)' == 'TvOS'">
+        <!-- No WebKit on tvOS: WebView and HybridWebView show nothing (IosSkiaWindowHost). -->
+        <Compile Include="Platforms/iOS/**/*.cs" Exclude="Platforms/iOS/IosWebViews.cs" />
+        <!-- AVFoundation media (AVPlayer; tvOS has no cameras, see AppleCamera). No drag and drop on tvOS. -->
+        <Compile Include="Platforms/Apple/**/*.cs" Exclude="Platforms/Apple/AppleExternalDropTarget.cs;Platforms/Apple/Media/AppleCamera.cs" />
+        <PackageReference Include="SkiaSharp.NativeAssets.tvOS" Version="$(SkiaBackendSkiaSharpVersion)" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.tvOS" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!-- Android: each MAUI window is one Activity with an OpenGL ES surface that Skia draws the whole UI into. -->
+    <ItemGroup Condition="'$(_SkiaHost)' == 'Android'">
+        <Compile Include="..\Shared\Android\AndroidExternalDrop.cs" Link="Platforms\Android\AndroidExternalDrop.cs" />
+        <PackageReference Include="SkiaSharp.NativeAssets.Android" Version="$(SkiaBackendSkiaSharpVersion)" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.Android" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!-- iOS (UIKit) and macOS (AppKit): each MAUI window is one UIWindow / NSWindow with a Metal surface. AVFoundation
+         media and cameras (Platforms/Apple), and drops from outside the app (files, file promises, text: src/Shared/Apple),
+         are shared by the two. -->
+    <ItemGroup Condition="'$(_SkiaHost)' == 'iOS' or '$(_SkiaHost)' == 'MacOS'">
+        <Compile Include="Platforms/Apple/**/*.cs" />
+        <Compile Include="..\Shared\Apple\AppleExternalDrop.cs" LinkBase="Shared\Apple" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_SkiaHost)' == 'iOS'">
+        <Compile Include="..\Shared\Apple\IosExternalDrop.cs" LinkBase="Shared\Apple" />
+        <PackageReference Include="SkiaSharp.NativeAssets.iOS" Version="$(SkiaBackendSkiaSharpVersion)" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.iOS" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_SkiaHost)' == 'MacOS'">
+        <Compile Include="..\Shared\Apple\MacExternalDrop.cs" LinkBase="Shared\Apple" />
+        <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="$(SkiaBackendSkiaSharpVersion)" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.macOS" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!-- Windows (Win32): each MAUI window is one HWND that Skia draws into, on Direct3D 12 (falling back to OpenGL, then
+         the CPU). WebView2 (WebView, HybridWebView) and Media Foundation (MediaElement, VideoText, CameraView): the Win32
+         code shared by the drawn backends' Windows hosts (src/Shared/Windows), compiled in as internal types. -->
+    <ItemGroup Condition="'$(_SkiaHost)' == 'Windows'">
+        <Compile Include="..\Shared\Windows\**\*.cs" Link="Win32\%(RecursiveDir)%(Filename)%(Extension)" />
+        <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="$(SkiaBackendSkiaSharpVersion)" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.Win32" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+        <!-- WebView2's loader (WebView2Loader.dll) per architecture, from the WebView2 SDK; none of the SDK's managed
+             assemblies (they need COM interop and WinRT projections, which this host avoids). Packed as runtime assets,
+             and copied to runtimes/<rid>/native in this repo's builds, where the host loads it from. -->
+        <PackageReference Include="Microsoft.Web.WebView2" Version="$(WebView2Version)" ExcludeAssets="all" PrivateAssets="all" GeneratePathProperty="true" />
+        <None Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll" Link="runtimes\win-x64\native\WebView2Loader.dll" Pack="true" PackagePath="runtimes/win-x64/native" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+        <None Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-arm64\native\WebView2Loader.dll" Link="runtimes\win-arm64\native\WebView2Loader.dll" Pack="true" PackagePath="runtimes/win-arm64/native" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+        <None Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x86\native\WebView2Loader.dll" Link="runtimes\win-x86\native\WebView2Loader.dll" Pack="true" PackagePath="runtimes/win-x86/native" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    </ItemGroup>
+
+    <!-- Browser (WebAssembly): the app drawn into one canvas, with WebGPU (Graphite over Dawn), falling back to WebGL2
+         and then the CPU. -->
+    <ItemGroup Condition="'$(_SkiaHost)' == 'Browser'">
+        <Compile Include="..\Shared\Web\DrawnBrowserHistory.cs" Link="Platforms\Browser\DrawnBrowserHistory.cs" />
+        <Compile Include="..\Shared\Web\DrawnWebDrop.cs" Link="Platforms\Browser\DrawnWebDrop.cs" />
+        <!-- libSkiaSharp.a with Graphite and Dawn's emdawnwebgpu port, and libHarfBuzzSharp.a, linked into the app's
+             dotnet.native.wasm (WasmBuildNative, which needs the wasm-tools workload). -->
+        <PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" Version="$(SkiaBackendSkiaSharpVersion)" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.WebAssembly" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!--
+        MSBuild for apps, per target framework (buildTransitive/<host>/Platform.Maui.Skia.props and .targets, which NuGet
+        picks by the app's framework, import the shared files beside them): the SKIA and DRAWN compilation symbols
+        everywhere, the portable-asset swap on Android, iOS and macOS, app identity and MAUI resources on Windows and in
+        the browser. The shared files go to the root of build/ and buildTransitive/ (NuGet imports only files named for
+        the package), each host's entry files to the folder of its target framework, added by its own build so the
+        folder has the platform version NuGet wants (net11.0-android37.0, net11.0-browser1.0, ...).
+    -->
+    <ItemGroup>
+        <None Include="buildTransitive\*.props;buildTransitive\*.targets;buildTransitive\*.plist" Pack="true" PackagePath="build;buildTransitive" />
+        <None Include="buildTransitive\*\*" />
+    </ItemGroup>
+    <PropertyGroup>
+        <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_SkiaHostBuildFiles</TargetsForTfmSpecificContentInPackage>
+    </PropertyGroup>
+    <Target Name="_SkiaHostBuildFiles">
+        <PropertyGroup>
+            <_SkiaHostBuildDir>net</_SkiaHostBuildDir>
+            <_SkiaHostBuildDir Condition="'$(_SkiaHost)' != ''">$(_SkiaHost.ToLowerInvariant())</_SkiaHostBuildDir>
+            <_SkiaHostPackageTfm>$(TargetFramework)</_SkiaHostPackageTfm>
+            <_SkiaHostPackageTfm Condition="'$(TargetPlatformIdentifier)' != '' and '$(TargetPlatformVersion)' != ''">$(TargetFramework)$(TargetPlatformVersion)</_SkiaHostPackageTfm>
+        </PropertyGroup>
+        <ItemGroup>
+            <TfmSpecificPackageFile Include="buildTransitive\$(_SkiaHostBuildDir)\*" PackagePath="build/$(_SkiaHostPackageTfm)" />
+            <TfmSpecificPackageFile Include="buildTransitive\$(_SkiaHostBuildDir)\*" PackagePath="buildTransitive/$(_SkiaHostPackageTfm)" />
+        </ItemGroup>
+    </Target>
+
+    <!-- ZERO reflection: an absolute rule for the Skia backend, enforced at build time. -->
+    <Import Project="../../eng/NoReflection.props" />
+
+    <Import Project="buildTransitive/Platform.Maui.Skia.Android.targets" Condition="'$(_SkiaHost)' == 'Android'" />
+    <Import Project="buildTransitive/Platform.Maui.Skia.iOS.targets" Condition="'$(_SkiaHost)' == 'iOS'" />
+    <Import Project="buildTransitive/Platform.Maui.Skia.TvOS.targets" Condition="'$(_SkiaHost)' == 'TvOS'" />
+
+    <!-- WebModuleVersion.Query: a content version on the browser host's JavaScript module URLs. -->
+    <PropertyGroup Condition="'$(_SkiaHost)' == 'Browser'">
+        <SkiaWebModuleVersionNamespace>Microsoft.Maui.Platform.Skia.Web</SkiaWebModuleVersionNamespace>
+    </PropertyGroup>
+    <Import Project="SkiaWebModuleVersion.targets" Condition="'$(_SkiaHost)' == 'Browser'" />
 
 </Project>

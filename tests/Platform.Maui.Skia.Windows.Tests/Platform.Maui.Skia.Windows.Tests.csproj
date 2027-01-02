@@ -26,11 +26,11 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Include="..\..\src\Platform.Maui.Skia.Windows\Input\*.cs" Link="Host\%(Filename)%(Extension)" />
+        <Compile Include="..\..\src\Platform.Maui.Skia\Platforms\Windows\Input\*.cs" Link="Host\%(Filename)%(Extension)" />
         <!-- The UI Automation bridge's mapping: control types, properties, patterns, runtime ids, text-range movement. -->
-        <Compile Include="..\..\src\Platform.Maui.Skia.Windows\Accessibility\Portable\*.cs" Link="Accessibility\%(Filename)%(Extension)" />
-        <!-- The Essentials' platform-neutral helpers (report intervals, dialog filters and results, speech markup, shake detection). -->
-        <Compile Include="..\..\src\Platform.Maui.Skia.Windows.Essentials\Portable\*.cs" Link="Essentials\%(Filename)%(Extension)" />
+        <Compile Include="..\..\src\Platform.Maui.Skia\Platforms\Windows\Accessibility\Portable\*.cs" Link="Accessibility\%(Filename)%(Extension)" />
+        <!-- The drawn Essentials' (Platform.Maui.Drawn.Essentials, every backend's) platform-neutral helpers (report intervals, dialog filters and results, speech markup, shake detection). -->
+        <Compile Include="..\..\src\Platform.Maui.Drawn.Essentials\Platforms\Windows\Portable\*.cs" Link="Essentials\%(Filename)%(Extension)" />
         <!-- The drawn backends' shared Win32 web view and media code: the WebView2 and Media Foundation ABI, the
              HybridWebView bridge, pixel and event helpers (src/Shared/Windows/Portable). -->
         <Compile Include="..\..\src\Shared\Windows\Portable\*.cs" Link="Win32\%(Filename)%(Extension)" />

@@ -963,6 +963,64 @@ public sealed class SkiaRoot : SkiaView
 			SkiaAccessibility.ShowOnScreen(next);
 	}
 
+	/// <summary>
+	/// Moves focus to the nearest focusable view in <paramref name="direction"/>, for hosts driven by a directional
+	/// remote or pad rather than a pointer (the Siri Remote on tvOS): views in line with the focused one first (overlapping
+	/// it across the direction), the nearest of them; else the nearest by distance, weighted towards the direction (as
+	/// Android's focus finder). With nothing focused, focuses the first view in Tab order. The arrow keys don't call
+	/// it (they keep moving a field's caret and a group's items); a host does. False when focus didn't move.
+	/// </summary>
+	public bool MoveFocus(SkiaFocusDirection direction)
+	{
+		SetShowFocusRings(true);
+		var focused = FocusedView is { } current && current.Root == this ? current : null;
+		var next = focused is null
+			? TabOrder().FirstOrDefault()
+			: FocusableViews(ActiveLayer)
+				.Where(v => v != focused && v.IsTabStop && v.IsEffectivelyEnabled)
+				.Select(v => (View: v, Score: DirectionalScore(focused.BoundsInRoot(), v.BoundsInRoot(), direction)))
+				.Where(x => x.Score is not null)
+				.OrderBy(x => x.Score!.Value.OutOfLine)
+				.ThenBy(x => x.Score!.Value.Distance)
+				.Select(x => x.View)
+				.FirstOrDefault();
+		if (next is null)
+			return false;
+		Focus(next);
+		if (!next.IsFocused)
+			return false;
+		SkiaAccessibility.ShowOnScreen(next);
+		return true;
+	}
+
+	/// <summary>
+	/// Where <paramref name="to"/> is from <paramref name="from"/> going in <paramref name="direction"/>: whether it is out
+	/// of line (their extents across the direction don't overlap), and how far: the gap between their facing edges when
+	/// in line, else that gap and the offset across weighted 13:1 (squared), as Android's focus finder weighs them. Null
+	/// when it isn't in that direction (its center isn't beyond the focused view's far edge: nothing is to the right of a
+	/// full-width row) or has no area.
+	/// </summary>
+	static (bool OutOfLine, double Distance)? DirectionalScore(Rect from, Rect to, SkiaFocusDirection direction)
+	{
+		if (to.Width <= 0 || to.Height <= 0)
+			return null;
+		var (beyond, gap, offset) = direction switch
+		{
+			SkiaFocusDirection.Right => (to.Center.X > from.Right - 1, to.Left - from.Right, Apart(from.Top, from.Bottom, to.Top, to.Bottom)),
+			SkiaFocusDirection.Left => (to.Center.X < from.Left + 1, from.Left - to.Right, Apart(from.Top, from.Bottom, to.Top, to.Bottom)),
+			SkiaFocusDirection.Down => (to.Center.Y > from.Bottom - 1, to.Top - from.Bottom, Apart(from.Left, from.Right, to.Left, to.Right)),
+			_ => (to.Center.Y < from.Top + 1, from.Top - to.Bottom, Apart(from.Left, from.Right, to.Left, to.Right)),
+		};
+		if (!beyond)
+			return null;
+		var major = Math.Max(0, gap);
+		return offset <= 0 ? (false, major) : (true, 13 * major * major + offset * offset);
+	}
+
+	/// <summary>The distance between two extents on one axis (0 when they overlap).</summary>
+	static double Apart(double start, double end, double otherStart, double otherEnd)
+		=> Math.Max(0, Math.Max(otherStart - end, start - otherEnd));
+
 	static SkiaSemanticRole RoleOf(SkiaView view) => view.Semantics.RoleOverride ?? view.Semantics.Role;
 
 	/// <summary>Radio buttons and list items move focus among their siblings with the arrow keys (one Tab stop per group).</summary>

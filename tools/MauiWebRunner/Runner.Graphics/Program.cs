@@ -5,7 +5,7 @@ using Microsoft.Maui.Platform.MauiGraphics.Web;
 
 namespace MauiApkRunner;
 
-/// <summary>Runs the app on Platform.Maui.Graphics.Web: CreateMauiApp() is the app's own MauiProgram, retargeted to the browser.</summary>
+/// <summary>Runs the app on Platform.Maui.Graphics (browser host): CreateMauiApp() is the app's own MauiProgram, retargeted to the browser.</summary>
 sealed class PackageMauiApplication(MethodInfo createMauiApp) : WebMgApplication
 {
 	protected override string? HostElementSelector => "#app";
@@ -15,7 +15,7 @@ sealed class PackageMauiApplication(MethodInfo createMauiApp) : WebMgApplication
 
 public static partial class Program
 {
-	public static void Main() => RunnerHost.Log("Graphics renderer (Platform.Maui.Graphics.Web) ready");
+	public static void Main() => RunnerHost.Log("Graphics renderer (Platform.Maui.Graphics) ready");
 
 	/// <summary>Called by main.js with the .apk or .ipa.</summary>
 	[JSExport]

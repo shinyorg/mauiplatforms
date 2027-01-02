@@ -2,7 +2,7 @@
 
     <!--
         MAUI Web Runner, Graphics renderer: runs the .NET MAUI app inside an APK or IPA in the browser on the
-        Platform.Maui.Graphics.Web backend (MAUI drawn through Microsoft.Maui.Graphics' ICanvas into one HTML canvas, on
+        Platform.Maui.Graphics browser backend (MAUI drawn through Microsoft.Maui.Graphics' ICanvas into one HTML canvas, on
         Canvas 2D). Deployed under graphics/. A build of its own: it links no SkiaSharp at all.
     -->
     <PropertyGroup>
@@ -37,7 +37,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Runner.Core\Runner.Core.csproj" />
-        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Graphics.Web\Platform.Maui.Graphics.Web.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Graphics\Platform.Maui.Graphics.csproj" />
         <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Essentials.Web\Platform.Maui.Essentials.Web.csproj" />
         <Content Include="..\shared\wwwroot\**" Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
@@ -56,6 +56,6 @@
         <PackageReference Include="Shiny.Hosting.Maui" Version="7.2.2" />
     </ItemGroup>
 
-    <Import Project="$(MauiPlatformsRoot)src\Platform.Maui.Graphics.Web\buildTransitive\Platform.Maui.Graphics.Web.targets" />
+    <Import Project="$(MauiPlatformsRoot)src\Platform.Maui.Graphics\buildTransitive\Platform.Maui.Graphics.Web.targets" />
 
 </Project>

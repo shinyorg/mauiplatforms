@@ -89,8 +89,10 @@ jobs:
       with:
           dotnet-version: '11.0.x'
 
+    # macos too: the drawn backends (Platform.Maui.Skia, .Impeller, .Graphics) target net11.0-macos on a Mac, and the
+    # tests that reference them restore every target framework.
     - name: Add .NET Workloads
-      run: dotnet workload install maui tvos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
+      run: dotnet workload install maui macos tvos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
 
     - name: Version
       id: version
@@ -259,7 +261,7 @@ jobs:
           dotnet-version: '11.0.x'
 
     - name: Build
-      run: dotnet build samples/SampleSkia/SampleSkia.Windows/SampleSkia.Windows.csproj -c Release -p:GeneratePackageOnBuild=false
+      run: dotnet build samples/SampleSkia/SampleSkia/SampleSkia.csproj -f net11.0-windows -c Release -p:GeneratePackageOnBuild=false
 
     - name: Test
       run: dotnet test tests/Platform.Maui.Skia.Windows.Tests/Platform.Maui.Skia.Windows.Tests.csproj -c Release -p:GeneratePackageOnBuild=false --logger "console;verbosity=normal"
@@ -377,10 +379,10 @@ jobs:
           java-version: '21'
 
     - name: Add .NET Workloads
-      run: dotnet workload install maui macos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
+      run: dotnet workload install maui macos tvos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
 
     - name: Android SDK
-      run: dotnet build src/Platform.Maui.Skia.Android/Platform.Maui.Skia.Android.csproj -t:InstallAndroidDependencies -p:AcceptAndroidSDKLicenses=True -p:GeneratePackageOnBuild=false
+      run: dotnet build src/Platform.Maui.Skia/Platform.Maui.Skia.csproj -f net11.0-android -t:InstallAndroidDependencies -p:AcceptAndroidSDKLicenses=True -p:GeneratePackageOnBuild=false
 
     - name: Version
       id: version
@@ -459,7 +461,7 @@ jobs:
       run: dotnet workload install maui macos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
 
     - name: Android SDK
-      run: dotnet build src/Platform.Maui.Graphics.Android/Platform.Maui.Graphics.Android.csproj -t:InstallAndroidDependencies -p:AcceptAndroidSDKLicenses=True -p:GeneratePackageOnBuild=false
+      run: dotnet build src/Platform.Maui.Graphics/Platform.Maui.Graphics.csproj -f net11.0-android -t:InstallAndroidDependencies -p:AcceptAndroidSDKLicenses=True -p:GeneratePackageOnBuild=false
 
     - name: Version
       id: version
@@ -540,7 +542,7 @@ jobs:
       run: dotnet workload install maui macos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
 
     - name: Android SDK
-      run: dotnet build src/Platform.Maui.Impeller.Android/Platform.Maui.Impeller.Android.csproj -t:InstallAndroidDependencies -p:AcceptAndroidSDKLicenses=True -p:GeneratePackageOnBuild=false
+      run: dotnet build src/Platform.Maui.Impeller/Platform.Maui.Impeller.csproj -f net11.0-android -t:InstallAndroidDependencies -p:AcceptAndroidSDKLicenses=True -p:GeneratePackageOnBuild=false
 
     - name: Version
       id: version
@@ -590,7 +592,8 @@ jobs:
         gh release create "$GITHUB_REF_NAME" "${flags[@]}" artifacts/nuget/*.nupkg $(ls artifacts/nuget/*.snupkg 2>/dev/null)
 
   # The drawn controls layer's release: only for a drawn-vX.Y.Z tag, publishing exactly X.Y.Z of the packages in
-  # drawn.slnf (Platform.Maui.Drawn, its .Skia, .Impeller and .Graphics adapters, and .DevFlow). Each adapter depends on its
+  # drawn.slnf (Platform.Maui.Drawn, its .Skia, .Impeller and .Graphics adapters, .DevFlow, and the Essentials every drawn
+  # backend's macOS, Windows and Linux hosts share: .Essentials and .Linux.Essentials). Each adapter depends on its
   # backend's newest released version (the newest skia-v, impeller-v and mg-v tags), so tag the backends first. The
   # backend packages this build also packs are not published.
   drawn-release:
@@ -621,7 +624,7 @@ jobs:
     # The backends' interop and platform projects are restored for every target they have (Impeller's interop has an
     # iOS target), so the drawn packages need the same workloads as the backends' releases.
     - name: Add .NET Workloads
-      run: dotnet workload install maui macos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
+      run: dotnet workload install maui macos tvos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
 
     - name: Version
       id: version
@@ -640,13 +643,13 @@ jobs:
       run: dotnet build drawn.slnf -c Release -p:DrawnReleaseVersion=${{ steps.version.outputs.version }} ${{ steps.version.outputs.backends }}
 
     - name: Check Package Versions
-      # The five drawn packages at the tag's version; the backend packages built alongside are left out.
+      # The seven drawn packages at the tag's version; the backend packages built alongside are left out.
       run: |
         mkdir -p artifacts/drawn
         mv artifacts/nuget/Platform.Maui.Drawn*.${{ steps.version.outputs.version }}.*nupkg artifacts/drawn/
         ls artifacts/drawn
         count=$(ls artifacts/drawn/*.nupkg | wc -l)
-        if [[ "$count" -ne 5 ]]; then echo "Expected 5 drawn packages, found $count"; exit 1; fi
+        if [[ "$count" -ne 7 ]]; then echo "Expected 7 drawn packages, found $count"; exit 1; fi
 
     - name: NuGet Login (OIDC)
       id: nuget-login
@@ -696,7 +699,7 @@ jobs:
     # The backends' interop and platform projects are restored for every target they have, as in drawn-release;
     # Platform.Maui.Themes itself has a browser target.
     - name: Add .NET Workloads
-      run: dotnet workload install maui macos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
+      run: dotnet workload install maui macos tvos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
 
     - name: Version
       id: version
@@ -779,8 +782,10 @@ jobs:
       with:
           dotnet-version: '11.0.x'
 
+    # macos too: Shiny.Maui.Controls.Office.Skia (and the drawn adapters) reference Platform.Maui.Skia, which targets
+    # net11.0-macos on a Mac and restores every target framework.
     - name: Add .NET Workloads
-      run: dotnet workload install maui tvos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
+      run: dotnet workload install maui macos tvos wasm-tools --version ${{ env.WORKLOAD_VERSION }}
 
     - name: Version
       id: version

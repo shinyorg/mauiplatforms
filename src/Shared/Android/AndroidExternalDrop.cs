@@ -1,4 +1,4 @@
-// Compiled into each drawn backend's Android host (Platform.Maui.Skia.Android / .Impeller.Android / .Graphics.Android).
+// Compiled into each drawn backend's Android host (Platform.Maui.Skia, .Impeller and .Graphics, in their net11.0-android builds).
 // The host's surface view hands it the drag events; it hands back what was dropped, built into the backend's own
 // dropped-file type by the factory the host passes.
 using Android.App;

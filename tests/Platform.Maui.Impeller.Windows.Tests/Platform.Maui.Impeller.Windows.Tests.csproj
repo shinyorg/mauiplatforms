@@ -2,7 +2,9 @@
 
     <!--
         The platform-neutral parts of the Impeller Windows host (key and scan-code mapping, DPI and wheel arithmetic, menu
-        labels, the UI Automation mapping) and of its Essentials, compiled from the host's Input folder into a plain net11.0 test project so they run on any OS. The rest
+        labels, the UI Automation mapping), compiled from the host's Input folder into a plain net11.0 test project so they
+        run on any OS. The Essentials are every drawn backend's (Platform.Maui.Drawn.Essentials), tested in
+        Platform.Maui.Skia.Windows.Tests. The rest
         of the host is Win32 and needs a Windows machine (see docs/impeller/plans/windows.md).
     -->
     <PropertyGroup>
@@ -24,11 +26,9 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Include="..\..\src\Platform.Maui.Impeller.Windows\Input\*.cs" Link="Host\%(Filename)%(Extension)" />
+        <Compile Include="..\..\src\Platform.Maui.Impeller\Platforms\Windows\Input\*.cs" Link="Host\%(Filename)%(Extension)" />
         <!-- The UI Automation bridge's mapping: control types, properties, patterns, runtime ids, text-range movement. -->
-        <Compile Include="..\..\src\Platform.Maui.Impeller.Windows\Accessibility\Portable\*.cs" Link="Accessibility\%(Filename)%(Extension)" />
-        <!-- The Essentials' platform-neutral helpers (report intervals, dialog filters and results, speech markup, shake detection). -->
-        <Compile Include="..\..\src\Platform.Maui.Impeller.Windows.Essentials\Portable\*.cs" Link="Essentials\%(Filename)%(Extension)" />
+        <Compile Include="..\..\src\Platform.Maui.Impeller\Platforms\Windows\Accessibility\Portable\*.cs" Link="Accessibility\%(Filename)%(Extension)" />
     </ItemGroup>
 
     <ItemGroup>

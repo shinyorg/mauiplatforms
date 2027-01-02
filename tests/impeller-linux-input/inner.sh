@@ -2,7 +2,7 @@
 # Inside the D-Bus session: start the app, run the scenario, stop the app.
 set -u
 cd /app
-./${APP:-SampleImpeller.Linux} >"$OUT/app.log" 2>&1 &
+./${APP:-SampleImpeller} >"$OUT/app.log" 2>&1 &
 export APID=$!
 if [ "$MODE" = x11 ]; then
   shot() { import -window root "$OUT/$1.png"; }

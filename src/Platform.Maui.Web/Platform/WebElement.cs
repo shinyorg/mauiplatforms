@@ -10,31 +10,61 @@ namespace Microsoft.Maui.Platform.Web;
 public class WebElement
 {
 	public WebElement(string tag, string? className = null)
-		: this(Dom.CreateElement(tag, className))
+		: this(Dom.CreateElement(tag, className), new WebElementState(className))
 	{
 	}
 
+	/// <summary>Wraps an element .NET didn't create: every call reaches it, since what it already has isn't known.</summary>
 	public WebElement(JSObject element)
 	{
 		Js = element;
 	}
 
-	public static WebElement CreateSvg(string tag) => new(Dom.CreateSvgElement(tag));
+	WebElement(JSObject element, WebElementState state)
+	{
+		Js = element;
+		_state = state;
+	}
+
+	public static WebElement CreateSvg(string tag) => new(Dom.CreateSvgElement(tag), new WebElementState(null));
+
+	// What .NET has set on an element it created, so calls that would change nothing are skipped (WebElementState).
+	readonly WebElementState? _state;
 
 	/// <summary>The underlying DOM element.</summary>
 	public JSObject Js { get; }
 
-	public void SetStyle(string name, string? value) => Dom.SetStyle(Js, name, value);
+	public void SetStyle(string name, string? value)
+	{
+		if (_state?.Style(name, value) != false)
+			Dom.SetStyle(Js, name, value);
+	}
 
-	public void SetAttribute(string name, string? value) => Dom.SetAttribute(Js, name, value);
+	public void SetAttribute(string name, string? value)
+	{
+		if (_state?.Attribute(name, value) != false)
+			Dom.SetAttribute(Js, name, value);
+	}
 
 	public string? GetAttribute(string name) => Dom.GetAttribute(Js, name);
 
-	public void SetProperty(string name, string? value) => Dom.SetPropString(Js, name, value);
+	public void SetProperty(string name, string? value)
+	{
+		_state?.Property(name);
+		Dom.SetPropString(Js, name, value);
+	}
 
-	public void SetProperty(string name, bool value) => Dom.SetPropBool(Js, name, value);
+	public void SetProperty(string name, bool value)
+	{
+		_state?.Property(name);
+		Dom.SetPropBool(Js, name, value);
+	}
 
-	public void SetProperty(string name, double value) => Dom.SetPropNumber(Js, name, value);
+	public void SetProperty(string name, double value)
+	{
+		_state?.Property(name);
+		Dom.SetPropNumber(Js, name, value);
+	}
 
 	public string? GetString(string name) => Dom.GetPropString(Js, name);
 
@@ -46,11 +76,15 @@ public class WebElement
 
 	public void SetHtml(string? html) => Dom.SetHtml(Js, html);
 
-	public void ToggleClass(string name, bool on) => Dom.ToggleClass(Js, name, on);
+	public void ToggleClass(string name, bool on)
+	{
+		if (_state?.Class(name, on) != false)
+			Dom.ToggleClass(Js, name, on);
+	}
 
-	public void AddClass(string name) => Dom.ToggleClass(Js, name, true);
+	public void AddClass(string name) => ToggleClass(name, true);
 
-	public void RemoveClass(string name) => Dom.ToggleClass(Js, name, false);
+	public void RemoveClass(string name) => ToggleClass(name, false);
 
 	public void Append(WebElement child) => Dom.AppendChild(Js, child.Js);
 
@@ -65,9 +99,13 @@ public class WebElement
 
 	public void Clear() => Dom.ClearChildren(Js);
 
-	public void SetFrame(Rect frame) => Dom.SetFrame(Js, frame.X, frame.Y, frame.Width, frame.Height);
+	public void SetFrame(Rect frame) => SetFrame(frame.X, frame.Y, frame.Width, frame.Height);
 
-	public void SetFrame(double x, double y, double width, double height) => Dom.SetFrame(Js, x, y, width, height);
+	public void SetFrame(double x, double y, double width, double height)
+	{
+		if (_state?.Frame(x, y, width, height) != false)
+			Dom.SetFrame(Js, x, y, width, height);
+	}
 
 	/// <summary>Measures the element's natural size. Infinite constraints are unbounded.</summary>
 	public Size Measure(double widthConstraint, double heightConstraint)

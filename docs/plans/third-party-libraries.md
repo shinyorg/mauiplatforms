@@ -182,7 +182,7 @@ already work.
   the web's Mono runtime, a field accessor whose field type is named via `[UnsafeAccessorType]` failed silently, so
   field accessors use public field types (Skia readme).
 
-The developer cost today is visible in `SampleSkia.Shared/MauiProgram.cs`: seven Shiny calls whose order matters.
+The developer cost today is visible in `samples/SampleSkia/SampleSkia/MauiProgram.cs`: seven Shiny calls whose order matters.
 
 ### 3.2 The portable-asset swap (`SkiaPortablePackage`, `ImpellerPortablePackage`, `MgPortablePackage`)
 
@@ -584,7 +584,7 @@ builder
 - `UseDrawnLibraries` throws a clear `InvalidOperationException` when no drawn backend is configured yet (it must come
   after the host's `UseMauiApp...`). It also makes the app's own later `UseXxx()` calls harmless if spike S4 works.
 - Plus one package reference per library. The swap configures itself through the integration's buildTransitive props.
-- Shiny: later, `libs.ShinyControls()` replaces the seven ordered calls in `SampleSkia.Shared/MauiProgram.cs`. The
+- Shiny: later, `libs.ShinyControls()` replaces the seven ordered calls in `samples/SampleSkia/SampleSkia/MauiProgram.cs`. The
   Shiny packages keep their names.
 
 ---

@@ -1,7 +1,8 @@
 # iOS and Android hosts
 
-`Platform.Maui.Skia.iOS` and `Platform.Maui.Skia.Android` run the drawn backend on phones and tablets, with
-`samples/SampleSkia/SampleSkia.iOS` and `SampleSkia.Android` running the shared gallery.
+`Platform.Maui.Skia`'s `net11.0-ios` and `net11.0-android` builds (from `src/Platform.Maui.Skia/Platforms/iOS` and
+`Platforms/Android`) run the drawn backend on phones and tablets, with
+`samples/SampleSkia/SampleSkia`'s `net11.0-ios` and `net11.0-android` targets running the shared gallery.
 
 ## The spike: MAUI's portable assemblies on iOS and Android
 
@@ -45,7 +46,7 @@ What was checked, and how:
 Essentials doesn't depend on MAUI's handlers, so both hosts keep `Microsoft.Maui.Essentials` (and
 `Microsoft.Maui.Graphics`, which it's compiled against) in their native form: Preferences, SecureStorage, DeviceInfo,
 AppInfo, Connectivity, Clipboard, Launcher, pickers, sensors and the rest work as in any MAUI app, with no
-`Platform.Maui.Skia.*.Essentials` project to write (unlike macOS and the web, where MAUI has no implementation). What
+Essentials project to write (unlike macOS and the web, where MAUI has no implementation). What
 the native Essentials need from a host is the same as from MAUI's own backend, and the hosts do it:
 
 - iOS: `WindowStateManager.Default.Init(() => rootViewController)` so pickers and sheets have a presenter.
@@ -58,7 +59,7 @@ web Essentials projects do: code that resolves Essentials from DI (the gallery's
 objects as the static facades. Platform requirements stay the app's, as in any MAUI app (Android's `BATTERY_STATS`
 permission for Battery, iOS `LSApplicationQueriesSchemes` for `CanOpen`).
 
-### The swap (`buildTransitive/Platform.Maui.Skia.{iOS,Android}.{props,targets}`)
+### The swap (`src/Platform.Maui.Skia/buildTransitive/Platform.Maui.Skia.{iOS,Android}.{props,targets}`)
 
 - A target after `ResolvePackageAssets` replaces each `SkiaPortablePackage`'s `lib/netX-ios*` (or `-android*`)
   compile, runtime **and satellite** assemblies with the same package's `lib/netX` ones; a file with no portable
@@ -77,7 +78,7 @@ permission for Battery, iOS `LSApplicationQueriesSchemes` for `CanOpen`).
   as it is). Folding them into one shared targets file with the platform as a parameter is a possible clean-up.
 - The heads don't set `UseMaui`: they reference the host and the shared gallery, which brings MAUI's packages.
 
-## iOS host (`Platform.Maui.Skia.iOS`)
+## iOS host (`Platform.Maui.Skia`, `net11.0-ios`)
 
 | | |
 |---|---|
@@ -91,7 +92,7 @@ permission for Battery, iOS `LSApplicationQueriesSchemes` for `CanOpen`).
 | Text | A hidden responder implementing **`UITextInput`** (`IosTextInput.cs`) plus the `UITextInputTraits` takes the on-screen keyboard. It reads the focused field live through the core's `ISkiaTextEditingClient` (the field's text with the input method's composition in place of the selection, as UTF-16 offsets), so UIKit can read the text around the caret and edit it: **autocorrection and predictive text** (corrections arrive as `replaceRange:withText:`), **automatic capitalization** (the keyboard shifts at the start of a sentence), smart quotes and dashes, **marked text** for the input methods that compose (Japanese, Chinese, Korean: `setMarkedText:selectedRange:`, drawn underlined in place with the candidate bar above the keyboard; `unmarkText` or a picked candidate commits it), **dictation**, and the caret, first-rect and selection rects UIKit asks for (in the Metal view's coordinates, `textInputView`). Changes UIKit didn't make (a tap moving the caret, a hardware key, the app setting `Text`) are reported to its input delegate (`textWillChange:`/`selectionDidChange:`), so the keyboard drops stale suggestions; a touch commits a composition first, as in a native text view. Traits as in MAUI's iOS Entry: keyboard type from `Entry.Keyboard`, secure entry, return key, capitalization (sentences for the default/chat/text keyboards, a custom keyboard's flags), and autocorrection / spell checking unless `IsTextPredictionEnabled` / `IsSpellCheckEnabled` is false or the keyboard is a password, email, URL, numeric, telephone or plain one. Text goes to the focused field, backspace and return as keys. Done on a single-line field fires Completed and ends editing (the keyboard goes away) unless Completed moved focus; the number and phone pads get MAUI's Done bar. When the keyboard comes up, or a field gains focus under it, the field is scrolled into view (`SkiaRoot.RevealTextInput`). The edit menu (`UIEditMenuInteraction`, iOS 16+: Cut, Copy, Paste, Select All, run as the field's own shortcuts) opens on a long press in the focused field and when a touch leaves text selected (double tap, drag). Hardware keyboards: `pressesBegan` offers every key to the scene first (shortcuts, arrows, backspace), and UIKit types it only when nothing handled it, as on the Mac; keys the field didn't take aren't offered a second time by the view controller. |
 | Other | `CADisplayLink` ticker, main-queue dispatcher, `UIPasteboard` clipboard, light/dark from the trait collection (status bar style follows the theme), scene foreground/background as MAUI's Resumed/Stopped, `WKWebView` WebView and HybridWebView over the canvas (the macOS implementation, ported). |
 
-## Android host (`Platform.Maui.Skia.Android`)
+## Android host (`Platform.Maui.Skia`, `net11.0-android`)
 
 | | |
 |---|---|
@@ -110,7 +111,7 @@ permission for Battery, iOS `LSApplicationQueriesSchemes` for `CanOpen`).
 
 ## Release builds (iOS: trimmed, ReadyToRun, NativeAOT)
 
-Tried on 2026-12-29 with `SampleSkia.iOS` (the whole gallery, 163 pages) on .NET 11.0.100, iOS SDK 27.2.11039.
+Tried on 2026-12-29 with `SampleSkia` on `net11.0-ios` (the whole gallery, 163 pages) on .NET 11.0.100, iOS SDK 27.2.11039.
 .NET 11 builds iOS apps on CoreCLR only: `UseMonoRuntime=true` is refused (`NETSDK1242`), so Mono's full AOT is gone.
 An App Store build is either the default CoreCLR Release build (trimmed, composite ReadyToRun, with the interpreter
 for code that wasn't precompiled, so nothing is JIT compiled on the device) or NativeAOT (`PublishAot=true`).
@@ -135,14 +136,14 @@ Recipe:
 
 ```bash
 # Default CoreCLR Release, device
-dotnet build samples/SampleSkia/SampleSkia.iOS -c Release -r ios-arm64 -p:CodesignKey="Apple Development: ..." -p:CodesignProvision="..."
-xcrun devicectl device install app --device <udid> samples/SampleSkia/SampleSkia.iOS/bin/Release/net11.0-ios/ios-arm64/SampleSkia.iOS.app
+dotnet build samples/SampleSkia/SampleSkia -f net11.0-ios -c Release -r ios-arm64 -p:CodesignKey="Apple Development: ..." -p:CodesignProvision="..."
+xcrun devicectl device install app --device <udid> samples/SampleSkia/SampleSkia/bin/Release/net11.0-ios/ios-arm64/SampleSkia.app
 xcrun devicectl device process launch --device <udid> --console --environment-variables '{"SKIA_TOUR":"tour"}' org.shiny.skia.sample
 xcrun devicectl device copy from --device <udid> --domain-type appDataContainer --domain-identifier org.shiny.skia.sample \
   --source Documents/tour/000-Home.png --destination /tmp/000-Home.png
 
 # Release on the simulator (same SKIA_TOUR hook through SIMCTL_CHILD_)
-dotnet build samples/SampleSkia/SampleSkia.iOS -c Release -r iossimulator-arm64
+dotnet build samples/SampleSkia/SampleSkia -f net11.0-ios -c Release -r iossimulator-arm64
 SIMCTL_CHILD_SKIA_TOUR=tour xcrun simctl launch --console-pty <udid> org.shiny.skia.sample
 ```
 
@@ -157,7 +158,7 @@ from the earlier mode.
 
 A device benchmark (telepathy app: Skia ctor-to-first-frame 476–559 ms on Android against 119 ms on iOS, and "MauiApp
 built" 60–90 ms behind native Android) led to a measured pass over the Android host's startup, on 2026-12-08. Setup:
-`SampleSkia.Android` in Release with `UseMonoRuntime=false` (composite ReadyToRun), an arm64 API 37 emulator, temporary
+`SampleSkia` (`net11.0-android`) in Release with `UseMonoRuntime=false` (composite ReadyToRun), an arm64 API 37 emulator, temporary
 compile-time timing marks (ms since `Process.StartElapsedRealtime`, plus `JitInfo` method counts) and `am start -W`,
 medians of 15 cold starts with the variants installed side by side under different application ids and launched in
 turn. The emulator is a fast arm64 host, so absolute times are well below a phone's; the shares are what count.
@@ -173,7 +174,7 @@ backend, SkiaSharp and the portable MAUI code paths it takes are in none of them
 **Fix: the backend is ReadyToRun compiled in full.** `buildTransitive/Platform.Maui.Skia.Android.targets` writes a
 profile naming every method of each `SkiaReadyToRunAssembly` (the Android SDK's own `GenerateMibcProfile` task, the one
 it uses for the app's main assembly) and hands them to crossgen2 with `PublishReadyToRunPgoFiles`. The default list
-(`.props`): `Platform.Maui.Skia`, `Platform.Maui.Skia.Android`, `SkiaSharp`, `HarfBuzzSharp`, `SkiaSharp.HarfBuzz`,
+(`.props`): `Platform.Maui.Skia`, `SkiaSharp`, `HarfBuzzSharp`, `SkiaSharp.HarfBuzz`,
 `Microsoft.Maui.Graphics.Skia`, `Microsoft.Maui`, `Microsoft.Maui.Controls` and `Microsoft.Maui.Essentials` (MAUI
 resolves every registered Essentials service at startup to bridge DI and the static facades). Apps add their own
 assemblies with `<SkiaReadyToRunAssembly Include="MyApp.Shared" />`, or turn it off with
@@ -261,7 +262,7 @@ indicator).
 
 ## Running and verifying
 
-The heads share the verification hooks of `SampleSkia.Shared/SkiaVerification.cs`: `SKIA_SNAPSHOT` (first window to
+The heads share the verification hooks of `samples/SampleSkia/SampleSkia/SkiaVerification.cs`: `SKIA_SNAPSHOT` (first window to
 a PNG), `SKIA_PAGE` (open a gallery page), `SKIA_TOUR` (every page to a PNG, then quit), `SKIA_WINDOWS` (Application.OpenWindow opens a second window, both are
 written to PNGs in the given folder, the first is activated again and the second closed, each window's lifecycle logged as
 `[windows]` lines, then quit; on iOS it needs an iPad). Relative paths go to the app's own folder. `SKIA_AUTH` (`IMPELLER_AUTH`, `MG_AUTH` on the other backends) is the gallery's own
@@ -278,8 +279,8 @@ first-run screen comes up once before the Custom Tab.
 iOS simulator:
 
 ```bash
-dotnet build samples/SampleSkia/SampleSkia.iOS -r iossimulator-arm64
-xcrun simctl install booted samples/SampleSkia/SampleSkia.iOS/bin/Debug/net11.0-ios/iossimulator-arm64/SampleSkia.iOS.app
+dotnet build samples/SampleSkia/SampleSkia -f net11.0-ios -r iossimulator-arm64
+xcrun simctl install booted samples/SampleSkia/SampleSkia/bin/Debug/net11.0-ios/iossimulator-arm64/SampleSkia.app
 SIMCTL_CHILD_SKIA_SNAPSHOT=/tmp/ios.png xcrun simctl launch --console booted org.shiny.skia.sample
 xcrun simctl io booted screenshot /tmp/sim.png        # the simulator's screen only
 xcrun simctl ui booted appearance dark                # live theme switch
@@ -305,7 +306,7 @@ your change.
 Android emulator:
 
 ```bash
-dotnet build samples/SampleSkia/SampleSkia.Android -t:Install
+dotnet build samples/SampleSkia/SampleSkia -f net11.0-android -t:Install
 adb shell am start -n org.shiny.skia.sample/sampleskia.MainActivity -e SKIA_TOUR tour
 adb logcat | grep -E "\[tour\]|maui-skia"
 adb exec-out run-as org.shiny.skia.sample ls files/Documents/tour

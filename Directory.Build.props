@@ -3,6 +3,16 @@
         <BaseTargetFramework>net11.0</BaseTargetFramework>
         <!-- Web apps and libraries: the SDK's browser platform (BROWSER constants, browser asset selection in NuGet). -->
         <WebTargetFramework>$(BaseTargetFramework)-browser</WebTargetFramework>
+        <!--
+            The drawn backends' packages (Platform.Maui.Skia, .Impeller, .Graphics, and the Platform.Maui.Drawn.Essentials
+            they share) are one multitargeted library each: the portable core is net11.0 and each platform host is its
+            own target framework in the same package (Linux, plain net11.0 too, stays a package of its own). Restoring a target framework
+            needs its workload, so the Android, iOS and macOS hosts are built on a Mac only (where CI packs them);
+            windows and browser need no workload. Set DrawnTargetFrameworks to build another set (e.g. on a Windows
+            machine with the maui workload, or just $(BaseTargetFramework) for the portable core alone).
+        -->
+        <DrawnTargetFrameworks Condition="'$(DrawnTargetFrameworks)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">$(BaseTargetFramework);$(BaseTargetFramework)-android;$(BaseTargetFramework)-ios;$(BaseTargetFramework)-macos;$(BaseTargetFramework)-windows;$(WebTargetFramework)</DrawnTargetFrameworks>
+        <DrawnTargetFrameworks Condition="'$(DrawnTargetFrameworks)' == ''">$(BaseTargetFramework);$(BaseTargetFramework)-windows;$(WebTargetFramework)</DrawnTargetFrameworks>
         <MauiVersion>11.0.10</MauiVersion>
         <ShinyControlsVersion>3.1.1</ShinyControlsVersion>
         <!-- MAUI DevFlow's agent core (dotnet/maui-labs), under Platform.Maui.Drawn.DevFlow. -->

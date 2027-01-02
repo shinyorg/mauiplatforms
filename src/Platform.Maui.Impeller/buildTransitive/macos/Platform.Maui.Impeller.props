@@ -1,0 +1,5 @@
+<Project>
+  <!-- NuGet imports this in an app on the package's macos target framework; it brings in the shared files beside it. -->
+  <Import Project="$(MSBuildThisFileDirectory)../Platform.Maui.Impeller.Common.props" />
+  <Import Project="$(MSBuildThisFileDirectory)../Platform.Maui.Impeller.MacOS.props" />
+</Project>

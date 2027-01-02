@@ -7,6 +7,9 @@ triggers:
   - maui impeller
   - flutter impeller maui
   - Platform.Maui.Impeller
+  - Platform.Maui.Impeller.Essentials
+  - Platform.Maui.Drawn.Essentials
+  - Platform.Maui.Drawn.Linux.Essentials
   - Platform.Maui.Impeller.MacOS
   - Platform.Maui.Impeller.iOS
   - Platform.Maui.Impeller.Android
@@ -25,6 +28,7 @@ triggers:
   - UseImpellerMacOSEssentials
   - UseImpellerLinuxEssentials
   - UseImpellerWindowsEssentials
+  - UseDrawnEssentials
   - UseMauiMapsImpeller
   - MacImpellerApplication
   - IosImpellerApplication
@@ -57,18 +61,33 @@ accessibility, HarfBuzz text, handlers) but has its own drawing layer and **ship
 **GitHub**: https://github.com/shinyorg/mauiplatforms (docs/impeller/readme.md) · **Docs**: https://shinylib.net/mauiplatforms/impeller/
 **Live**: https://shinyorg.github.io/mauiplatforms/impeller/
 
+`Platform.Maui.Impeller` is one multitargeted package: NuGet picks the host from the head's target framework. Only
+Linux (which has no target framework of its own) has a separate host package.
+
 | Host | Package | Draws with | Essentials |
 |---|---|---|---|
-| macOS (AppKit) | `Platform.Maui.Impeller.MacOS` | Metal (`MTKView`) | `Platform.Maui.Impeller.MacOS.Essentials` |
-| iOS (UIKit) | `Platform.Maui.Impeller.iOS` | Metal | MAUI's own |
-| Android | `Platform.Maui.Impeller.Android` | OpenGL ES 3 (EGL) | MAUI's own |
-| Web (WebAssembly) | `Platform.Maui.Impeller.Web` | WebGL2 (Impeller linked into `dotnet.native.wasm`) | `Platform.Maui.Web.Essentials` |
-| Linux (GTK 4) | `Platform.Maui.Impeller.Linux` | OpenGL ES on EGL, Wayland and X11 | `Platform.Maui.Impeller.Linux.Essentials` |
-| Windows (Win32) | `Platform.Maui.Impeller.Windows` | OpenGL ES on ANGLE (Direct3D 11, WARP without a GPU) | `Platform.Maui.Impeller.Windows.Essentials` |
+| macOS (AppKit) | `Platform.Maui.Impeller` (net11.0-macos) | Metal (`MTKView`) | `Platform.Maui.Drawn.Essentials` |
+| iOS (UIKit) | `Platform.Maui.Impeller` (net11.0-ios) | Metal | MAUI's own |
+| Android | `Platform.Maui.Impeller` (net11.0-android) | OpenGL ES 3 (EGL) | MAUI's own |
+| Web (WebAssembly) | `Platform.Maui.Impeller` (net11.0-browser) | WebGL2 (Impeller linked into `dotnet.native.wasm`) | `Platform.Maui.Web.Essentials` |
+| Linux (GTK 4) | `Platform.Maui.Impeller.Linux` | OpenGL ES on EGL, Wayland and X11 | `Platform.Maui.Drawn.Linux.Essentials` |
+| Windows (Win32) | `Platform.Maui.Impeller` (net11.0-windows) | OpenGL ES on ANGLE (Direct3D 11, WARP without a GPU) | `Platform.Maui.Drawn.Essentials` |
 
-Add-on: `Platform.Maui.Impeller.Maps`. Each host package depends on the core (`Platform.Maui.Impeller`), the binding
-(`Platform.Maui.Impeller.Interop`) and its native package (`Platform.Maui.Impeller.Native.*`), so apps reference only
-the host (+ Essentials).
+Add-on: `Platform.Maui.Impeller.Maps`. `Platform.Maui.Impeller` depends on the binding (`Platform.Maui.Impeller.Interop`)
+and, per target framework, the matching native package (`Platform.Maui.Impeller.Native.*`); `Platform.Maui.Impeller.Linux`
+brings the core and the Linux natives. Apps reference only those (+ Essentials). `Platform.Maui.Drawn.Essentials` and
+`Platform.Maui.Drawn.Linux.Essentials` are shared by every drawn backend (drawn family, `drawn-v` tags) and registered
+with `UseDrawnEssentials()` (`using Microsoft.Maui.Essentials.Drawn;`).
+
+**Migrating:** before the next release each platform had its own host package (`Platform.Maui.Impeller.MacOS`, `.iOS`,
+`.Android`, `.Windows`, `.Web`), and they're no longer published. Replace them with `Platform.Maui.Impeller`. The
+host namespaces and `UseMauiAppImpeller...` calls don't change. Web static assets moved from
+`_content/Platform.Maui.Impeller.Web/` to `_content/Platform.Maui.Impeller/`. The Essentials are now shared by every
+drawn backend: replace `Platform.Maui.Impeller.Essentials` (earlier `.MacOS.Essentials` / `.Windows.Essentials`) with
+`Platform.Maui.Drawn.Essentials` and `Platform.Maui.Impeller.Linux.Essentials` with
+`Platform.Maui.Drawn.Linux.Essentials`, `using Microsoft.Maui.Essentials.Impeller.MacOS;` (or `.Windows`, `.Linux`)
+with `using Microsoft.Maui.Essentials.Drawn;`, and `UseImpellerMacOSEssentials()` / `UseImpellerWindowsEssentials()` /
+`UseImpellerLinuxEssentials()` with `UseDrawnEssentials()`.
 
 Version: own release family, `impeller-vX.Y.Z` tags (`impeller-v0.3.15-beta` at the time of writing). Beta. Symbols:
 `IMPELLER`, `DRAWN`; runtime check `OperatingSystem.IsImpeller()`.
@@ -94,8 +113,8 @@ The layout is the same as the Skia backend's: a `net11.0` shared project with `A
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Impeller.MacOS" Version="*-*" />
-    <PackageReference Include="Platform.Maui.Impeller.MacOS.Essentials" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Impeller" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Drawn.Essentials" Version="*-*" />
     <ProjectReference Include="..\MyApp.Shared\MyApp.Shared.csproj" />
     <MauiImage Include="Resources\Images\*" />
     <MauiFont Include="Resources\Fonts\*" />
@@ -104,7 +123,7 @@ The layout is the same as the Skia backend's: a `net11.0` shared project with `A
 ```
 
 ```csharp
-using Microsoft.Maui.Essentials.Impeller.MacOS;
+using Microsoft.Maui.Essentials.Drawn;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Impeller.MacOS;
 
@@ -114,7 +133,7 @@ public class MyMacApp : MacImpellerApplication
 {
     protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
         .UseMauiAppImpellerMacOS(_ => new App())
-        .UseImpellerMacOSEssentials()
+        .UseDrawnEssentials()
         .ConfigureApp()
         .Build();
 
@@ -155,8 +174,9 @@ ImpellerTheme.Dark = ImpellerTheme.Dark with { Primary = RenderColor.Parse("#AC9
 
 ## Code Generation Rules
 
-1. Reference the **host** package per head; never the `.Native.*` or `.Interop` packages directly.
-2. `UseMauiAppImpeller...(_ => new App())` first, then Essentials, then the shared configuration. Factory
+1. Reference `Platform.Maui.Impeller` per head (`Platform.Maui.Impeller.Linux` on Linux, never the old per-host IDs);
+   never the `.Native.*` or `.Interop` packages directly.
+2. `UseMauiAppImpeller...(_ => new App())` first, then Essentials (`UseDrawnEssentials()`), then the shared configuration. Factory
    registrations only (no reflection in the backend; trim and AOT friendly).
 3. No SkiaSharp: don't call `UseSkiaSharp()`; `SKCanvasView`, Shiny Office and FloorPlan (SkiaSharp-drawn) don't run.
    Draw custom things with `GraphicsView` or a `DrawnView` (`shiny-maui-drawn`).

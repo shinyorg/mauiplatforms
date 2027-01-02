@@ -10,6 +10,9 @@ triggers:
   - cairo maui
   - gdi+ maui
   - Platform.Maui.Graphics
+  - Platform.Maui.Graphics.Essentials
+  - Platform.Maui.Drawn.Essentials
+  - Platform.Maui.Drawn.Linux.Essentials
   - Platform.Maui.Graphics.MacOS
   - Platform.Maui.Graphics.iOS
   - Platform.Maui.Graphics.Android
@@ -26,6 +29,7 @@ triggers:
   - UseMgMacOSEssentials
   - UseMgLinuxEssentials
   - UseMgWindowsEssentials
+  - UseDrawnEssentials
   - UseMauiMapsMg
   - MacMgApplication
   - IosMgApplication
@@ -59,14 +63,28 @@ native dependency. Same design as the Skia and Impeller backends; type names use
 **GitHub**: https://github.com/shinyorg/mauiplatforms (docs/mauigraphics/readme.md) · **Docs**: https://shinylib.net/mauiplatforms/graphics/
 **Live**: https://shinyorg.github.io/mauiplatforms/graphics/
 
+`Platform.Maui.Graphics` is one multitargeted package: NuGet picks the host from the head's target framework. Only
+Linux (which has no target framework of its own) has a separate host package.
+
 | Host | Package | Draws with | Essentials |
 |---|---|---|---|
-| Web (WebAssembly) | `Platform.Maui.Graphics.Web` | HTML Canvas 2D (frame commands replayed by JS onto one `<canvas>`) | `Platform.Maui.Web.Essentials` |
-| macOS (AppKit) | `Platform.Maui.Graphics.MacOS` | CoreGraphics in an `NSView` | `Platform.Maui.Graphics.MacOS.Essentials` |
-| iOS (UIKit) | `Platform.Maui.Graphics.iOS` | CoreGraphics in a `UIView` | MAUI's own |
-| Android | `Platform.Maui.Graphics.Android` | Android `Canvas` over `Surface.lockHardwareCanvas` | MAUI's own |
-| Linux (GTK 4) | `Platform.Maui.Graphics.Linux` | Cairo in a `DrawingArea` | `Platform.Maui.Graphics.Linux.Essentials` |
-| Windows (Win32) | `Platform.Maui.Graphics.Windows` | GDI+ in a plain HWND | `Platform.Maui.Graphics.Windows.Essentials` |
+| Web (WebAssembly) | `Platform.Maui.Graphics` (net11.0-browser) | HTML Canvas 2D (frame commands replayed by JS onto one `<canvas>`) | `Platform.Maui.Web.Essentials` |
+| macOS (AppKit) | `Platform.Maui.Graphics` (net11.0-macos) | CoreGraphics in an `NSView` | `Platform.Maui.Drawn.Essentials` |
+| iOS (UIKit) | `Platform.Maui.Graphics` (net11.0-ios) | CoreGraphics in a `UIView` | MAUI's own |
+| Android | `Platform.Maui.Graphics` (net11.0-android) | Android `Canvas` over `Surface.lockHardwareCanvas` | MAUI's own |
+| Linux (GTK 4) | `Platform.Maui.Graphics.Linux` | Cairo in a `DrawingArea` | `Platform.Maui.Drawn.Linux.Essentials` |
+| Windows (Win32) | `Platform.Maui.Graphics` (net11.0-windows) | GDI+ in a plain HWND | `Platform.Maui.Drawn.Essentials` |
+
+**Migrating:** before the next release each platform had its own host package (`Platform.Maui.Graphics.MacOS`, `.iOS`,
+`.Android`, `.Windows`, `.Web`), and they're no longer published. Replace them with `Platform.Maui.Graphics`. The
+host namespaces and `UseMauiAppMg...` calls don't change. Web static assets moved from
+`_content/Platform.Maui.Graphics.Web/` to `_content/Platform.Maui.Graphics/`. The Essentials are now shared by every
+drawn backend (drawn family, `drawn-v` tags): replace `Platform.Maui.Graphics.Essentials` (earlier
+`.MacOS.Essentials` / `.Windows.Essentials`) with `Platform.Maui.Drawn.Essentials` and
+`Platform.Maui.Graphics.Linux.Essentials` with `Platform.Maui.Drawn.Linux.Essentials`,
+`using Microsoft.Maui.Essentials.MauiGraphics.MacOS;` (or `.Windows`, `.Linux`) with
+`using Microsoft.Maui.Essentials.Drawn;`, and `UseMgMacOSEssentials()` / `UseMgWindowsEssentials()` /
+`UseMgLinuxEssentials()` with `UseDrawnEssentials()`.
 
 Add-on: `Platform.Maui.Graphics.Maps`. Version: own family, `mg-vX.Y.Z` tags (`mg-v0.2.12-beta` at the time of
 writing). Beta. Symbols `MAUIGRAPHICS`, `DRAWN`; runtime check `OperatingSystem.IsMg()`.
@@ -92,7 +110,7 @@ Shared `net11.0` project with `App`, pages and `ConfigureApp(this MauiAppBuilder
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Graphics.Web" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Graphics" Version="*-*" />
     <PackageReference Include="Platform.Maui.Web.Essentials" Version="*-*" />
     <ProjectReference Include="..\MyApp.Shared\MyApp.Shared.csproj" />
     <MauiImage Include="Resources\Images\*" />
@@ -158,9 +176,9 @@ builder
 
 ## Code Generation Rules
 
-1. Reference the host package per head; `UseMauiAppMg...(_ => new App())` first, then Essentials, then shared config.
-2. Namespaces are `Microsoft.Maui.Platform.MauiGraphics.*` / `Microsoft.Maui.Essentials.MauiGraphics.*` (not
-   `.Graphics`); the runtime check is `OperatingSystem.IsMg()`; the symbol is `MAUIGRAPHICS`.
+1. Reference `Platform.Maui.Graphics` per head (`Platform.Maui.Graphics.Linux` on Linux, never the old per-host IDs); `UseMauiAppMg...(_ => new App())` first, then Essentials (`UseDrawnEssentials()`), then shared config.
+2. Namespaces are `Microsoft.Maui.Platform.MauiGraphics.*` (not `.Graphics`); the Essentials are
+   `Microsoft.Maui.Essentials.Drawn`, shared by every drawn backend; the runtime check is `OperatingSystem.IsMg()`; the symbol is `MAUIGRAPHICS`.
 3. Factory registrations only; the backend uses no reflection.
 4. Libraries with native handler builds on iOS/Android/macOS: `MgPortablePackage` items
    (`MgUsePortablePackageAssets=false` turns the swap off).

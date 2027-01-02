@@ -1,0 +1,126 @@
+<Project>
+  <!--
+    Portable package assets for the Skia macOS host.
+
+    NuGet always resolves the asset folder closest to the project's framework, so a library that also ships a
+    net11.0-macos build for a native AppKit backend would be used in that form. For each SkiaPortablePackage (defaults
+    and how to change them: Platform.Maui.Skia.MacOS.props) this swaps the resolved compile and runtime assemblies from
+    lib/netX-macos* to the same package's portable lib/netX. A platform-only assembly with no portable counterpart is
+    dropped.
+  -->
+  <Target Name="_SkiaUsePortablePackageAssets"
+          AfterTargets="ResolvePackageAssets"
+          Condition="'$(SkiaUsePortablePackageAssets)' == 'true' And '@(SkiaPortablePackage)' != ''">
+    <PropertyGroup>
+      <_SkiaPortableIds>;@(SkiaPortablePackage->'%(Identity)'->ToLowerInvariant());</_SkiaPortableIds>
+      <_SkiaMacLibPattern>lib[/\\]net(\d+\.\d+)-macos[^/\\]*</_SkiaMacLibPattern>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_SkiaMacCompile Include="@(ResolvedCompileFileDefinitions)"
+                       Condition="$(_SkiaPortableIds.Contains(';$([System.String]::Copy('%(ResolvedCompileFileDefinitions.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedCompileFileDefinitions.Identity)', '$(_SkiaMacLibPattern)'))" />
+      <_SkiaMacRuntime Include="@(RuntimeCopyLocalItems)"
+                       Condition="$(_SkiaPortableIds.Contains(';$([System.String]::Copy('%(RuntimeCopyLocalItems.NuGetPackageId)').ToLowerInvariant());')) And $([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimeCopyLocalItems.Identity)', '$(_SkiaMacLibPattern)'))" />
+
+      <_SkiaMacCompile>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_SkiaMacLibPattern)', 'lib/net$1'))</PortablePath>
+      </_SkiaMacCompile>
+      <_SkiaMacRuntime>
+        <PortablePath>$([System.Text.RegularExpressions.Regex]::Replace('%(Identity)', '$(_SkiaMacLibPattern)', 'lib/net$1'))</PortablePath>
+      </_SkiaMacRuntime>
+
+      <ResolvedCompileFileDefinitions Remove="@(_SkiaMacCompile)" />
+      <RuntimeCopyLocalItems Remove="@(_SkiaMacRuntime)" />
+      <!-- A transform keeps each item's metadata (NuGetPackageId, DestinationSubPath, ...), which copying needs. -->
+      <_SkiaPortableCompile Include="@(_SkiaMacCompile->'%(PortablePath)')" />
+      <!--
+        The transform keeps HintPath too, which still names the platform assembly, and reference resolution goes by it:
+        the backend's own build (_SkiaPortableCompileHintPath) points it at the portable assembly, as it implements MAUI's
+        handler interfaces. An app keeps the platform one, whose Android library (maui.aar: Maui.SplashTheme and the
+        other MAUI theme resources) the Android build finds beside it.
+      -->
+      <_SkiaPortableCompile Condition="'$(_SkiaPortableCompileHintPath)' == 'true'">
+        <HintPath>%(Identity)</HintPath>
+      </_SkiaPortableCompile>
+      <_SkiaPortableRuntime Include="@(_SkiaMacRuntime->'%(PortablePath)')" />
+      <ResolvedCompileFileDefinitions Include="@(_SkiaPortableCompile)" Condition="Exists('%(_SkiaPortableCompile.Identity)')" />
+      <RuntimeCopyLocalItems Include="@(_SkiaPortableRuntime)" Condition="Exists('%(_SkiaPortableRuntime.Identity)')" />
+    </ItemGroup>
+
+    <Message Importance="normal" Text="Skia macOS host: portable assets for @(SkiaPortablePackage)" />
+  </Target>
+
+  <!--
+    Incremental builds. The macOS SDK copies assemblies into its post-processing folder and the app bundle only when
+    the source is newer than the copy already there, and a swapped assembly is usually the older file (both come from
+    the NuGet cache). So whenever the set of swapped assemblies changes, those copies are deleted and made again, and the
+    codesign stamps are cleared so the bundle is signed again (a bundle with re-copied files and an old signature is
+    killed by macOS at launch).
+  -->
+  <Target Name="_SkiaInvalidatePortablePackageCopies" AfterTargets="ResolvePackageAssets" DependsOnTargets="_SkiaUsePortablePackageAssets">
+    <PropertyGroup>
+      <_SkiaPortableMarker>$(IntermediateOutputPath)skia-portable-assets.txt</_SkiaPortableMarker>
+      <_SkiaPortablePrevious Condition="Exists('$(_SkiaPortableMarker)')">$([System.IO.File]::ReadAllText('$(_SkiaPortableMarker)').Trim())</_SkiaPortablePrevious>
+      <!-- One line ('|'-separated): WriteLinesToFile would split a ';' list into lines. -->
+      <_SkiaPortableCurrent>@(_SkiaPortableRuntime->'%(Identity)', '|')</_SkiaPortableCurrent>
+      <_SkiaPortableChanged Condition="'$(_SkiaPortablePrevious)' != '$(_SkiaPortableCurrent)'">true</_SkiaPortableChanged>
+      <_SkiaPostprocessedDir>$(DeviceSpecificIntermediateOutputPath)postprocessed-assemblies</_SkiaPostprocessedDir>
+    </PropertyGroup>
+
+    <RemoveDir Directories="$(_SkiaPostprocessedDir)" Condition="'$(_SkiaPortableChanged)' == 'true' And Exists('$(_SkiaPostprocessedDir)')" />
+    <!-- The bundle is re-signed only for files its codesign stamps say changed: forget them so it's signed again whole. -->
+    <RemoveDir Directories="$(DeviceSpecificIntermediateOutputPath)codesign" Condition="'$(_SkiaPortableChanged)' == 'true' And Exists('$(DeviceSpecificIntermediateOutputPath)codesign')" />
+    <WriteLinesToFile File="$(_SkiaPortableMarker)" Lines="$(_SkiaPortableCurrent)" Overwrite="true"
+                      Condition="'$(_SkiaPortableChanged)' == 'true'" />
+    <ItemGroup>
+      <FileWrites Include="$(_SkiaPortableMarker)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    MAUI resources: an app's MauiImage, MauiFont and MauiAsset items, as a MAUI single project lists them, go into the
+    app bundle's Resources folder, where the host loads them by name: fonts by file name (ConfigureFonts), images by name
+    ("logo.png" finds logo.svg: SVGs are drawn as SVG, not rasterized), raw assets by their LogicalName
+    (FileSystem.OpenAppPackageFileAsync). Nothing is resized: the drawn backend scales images itself. A project that
+    lists none gets nothing, so apps that list their files as BundleResource items (SampleSkia on macOS) are unaffected.
+  -->
+  <ItemGroup>
+    <AvailableItemName Include="MauiAsset" />
+    <AvailableItemName Include="MauiImage" />
+    <AvailableItemName Include="MauiFont" />
+  </ItemGroup>
+
+  <Target Name="_SkiaMacMauiResources" BeforeTargets="_CollectBundleResources" Condition="'$(UseMaui)' != 'true'">
+    <ItemGroup>
+      <_SkiaMacMauiResource Include="@(MauiImage->Distinct())">
+        <LogicalName Condition="'%(MauiImage.Link)' != ''">$([System.IO.Path]::GetFileNameWithoutExtension('%(MauiImage.Link)'))%(MauiImage.Extension)</LogicalName>
+        <LogicalName Condition="'%(MauiImage.Link)' == ''">%(MauiImage.Filename)%(MauiImage.Extension)</LogicalName>
+      </_SkiaMacMauiResource>
+      <_SkiaMacMauiResource Include="@(MauiFont->Distinct())">
+        <LogicalName>%(Filename)%(Extension)</LogicalName>
+      </_SkiaMacMauiResource>
+      <_SkiaMacMauiResource Include="@(MauiAsset->Distinct())">
+        <LogicalName Condition="'%(MauiAsset.LogicalName)' == ''">%(MauiAsset.RecursiveDir)%(MauiAsset.Filename)%(MauiAsset.Extension)</LogicalName>
+      </_SkiaMacMauiResource>
+      <BundleResource Include="@(_SkiaMacMauiResource)">
+        <LogicalName>$([System.String]::Copy('%(_SkiaMacMauiResource.LogicalName)').Replace('\', '/'))</LogicalName>
+      </BundleResource>
+    </ItemGroup>
+  </Target>
+
+  <!-- The app bundle's copies, once the SDK has worked out where the bundle is (_GenerateBundleName sets AppBundleDir). -->
+  <Target Name="_SkiaInvalidatePortableBundleCopies" AfterTargets="_GenerateBundleName" Condition="'$(_SkiaPortableChanged)' == 'true' And '$(AppBundleDir)' != ''">
+    <RemoveDir Directories="$(AppBundleDir)/Contents/MonoBundle" Condition="Exists('$(AppBundleDir)/Contents/MonoBundle')" />
+  </Target>
+  <!--
+    HarfBuzz (text shaping). The macOS SDK gives every bundled dylib a new install name
+    (@executable_path/../../Contents/MonoBundle/...), and libHarfBuzzSharp.dylib from HarfBuzzSharp.NativeAssets.macOS is
+    linked without room in its header for a name that long (install_name_tool fails: "larger updated load commands do
+    not fit"). So it is bundled as it ships, with its own @rpath name: .NET loads it by path and nothing links to it.
+  -->
+  <Target Name="_SkiaKeepHarfBuzzInstallName" AfterTargets="_ComputeDynamicLibrariesToReidentify">
+    <ItemGroup>
+      <_DynamicLibraryToReidentify Remove="@(_DynamicLibraryToReidentify)" Condition="'%(Filename)%(Extension)' == 'libHarfBuzzSharp.dylib'" />
+    </ItemGroup>
+  </Target>
+</Project>

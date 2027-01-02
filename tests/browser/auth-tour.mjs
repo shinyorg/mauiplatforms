@@ -3,7 +3,7 @@
 // gallery's ?maui-gallery-auth= hook (samples/SampleGallery/GalleryTour.cs) and checks the [auth] line it logs.
 // No npm dependencies (Node 22+).
 //
-//   dotnet publish samples/SampleSkia/SampleSkia.Web -c Release -p:RunAOTCompilation=false -o artifacts/skia-web
+//   dotnet publish samples/SampleSkia/SampleSkia -f net11.0-browser -c Release -p:RunAOTCompilation=false -o artifacts/skia-web
 //   node tests/browser/auth-tour.mjs artifacts/skia-web/wwwroot
 //
 // Cases: a code in the query, a token in the fragment, a provider that sends Cross-Origin-Opener-Policy: same-origin

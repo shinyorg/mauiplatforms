@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        MAUI Essentials for every drawn backend's Linux host (Platform.Maui.Skia.Linux, .Impeller.Linux, .Graphics.Linux):
+        GTK 4 and freedesktop.org, nothing drawn, so one implementation serves them all. References no backend: each
+        host registers its own IAppInfo and its screen reader (which falls back to this library's under
+        ScreenReaderFallbackKey).
+    -->
+    <PropertyGroup>
+        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <RootNamespace>Microsoft.Maui.Essentials.Drawn.Linux</RootNamespace>
+        <PackageId>Platform.Maui.Drawn.Linux.Essentials</PackageId>
+        <PackageVersion>$(DrawnPackageVersion)</PackageVersion>
+        <Description>MAUI Essentials for the drawn backends' Linux hosts (Platform.Maui.Skia.Linux, Platform.Maui.Impeller.Linux, Platform.Maui.Graphics.Linux): preferences, secure storage (Secret Service), device info, connectivity, clipboard, launcher, file and media pickers, geolocation (GeoClue), text to speech and more using GTK 4, freedesktop.org tools and APIs. Adapted from dotnet/maui-labs' Linux GTK 4 Essentials; no reflection.</Description>
+        <PackageTags>$(PackageTags) skia impeller graphics drawn linux gtk gtk4 essentials</PackageTags>
+        <IsTrimmable>true</IsTrimmable>
+        <Nullable>enable</Nullable>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- Controls, as every MAUI app has: the dispatcher of Application.Current, and MAUI's implicit usings. -->
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <PackageReference Include="Microsoft.Maui.Essentials" Version="$(MauiVersion)" />
+        <PackageReference Include="GirCore.Gtk-4.0" Version="$(GirCoreVersion)" />
+    </ItemGroup>
+
+    <!-- ZERO reflection: an absolute rule for every driver, enforced at build time. -->
+    <Import Project="../../eng/NoReflection.props" />
+
+</Project>

@@ -1,4 +1,4 @@
-// Compiled into each drawn backend's Windows host (Platform.Maui.Skia.Windows, Platform.Maui.Impeller.Windows) as an
+// Compiled into each drawn backend's Windows host (Platform.Maui.Skia and Platform.Maui.Impeller, in their net11.0-windows builds) as an
 // internal type.
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;

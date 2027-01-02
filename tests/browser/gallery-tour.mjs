@@ -3,7 +3,7 @@
 // page was open. With --essentials it runs the gallery's EssentialsCheck instead and prints its lines. No npm dependencies
 // (Node 22+).
 //
-//   dotnet publish samples/SampleSkia/SampleSkia.Web -c Release -p:RunAOTCompilation=false -o artifacts/skia-web
+//   dotnet publish samples/SampleSkia/SampleSkia -f net11.0-browser -c Release -p:RunAOTCompilation=false -o artifacts/skia-web
 //   node tests/browser/gallery-tour.mjs artifacts/skia-web/wwwroot [--essentials] [--timeout 900]
 //
 // Exit code 1 when a page logged an error or an exception, failed to open, or the tour didn't finish.

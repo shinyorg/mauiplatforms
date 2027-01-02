@@ -20,6 +20,7 @@ lessons of the backends in [dotnet/maui-labs](https://github.com/dotnet/maui-lab
 | `Platform.Maui.Web.Essentials` | MAUI Essentials implemented with browser APIs |
 | `Platform.Maui.Web.SkiaSharp` | SkiaSharp's `SKCanvasView`, drawn by Skia on WebAssembly (`UseSkiaSharpWeb()`; needs the `wasm-tools` workload). See the [main readme](../../readme.md#skiasharp) |
 | `Platform.Maui.Web.Maps` | MAUI's `Map` control (`Microsoft.Maui.Controls.Maps`), drawn by Leaflet with OpenStreetMap tiles; no API key (`UseMauiMapsWeb()`). See the [main readme](../../readme.md#maps) |
+| `Platform.Maui.Web.WebOS` | LG webOS TV apps (webOS 6+, 2021 TVs): the remote (arrows move focus, OK presses, Back goes back, colour and media keys) and `dotnet publish` writing the `.ipk`. See [webOS](webos.md) |
 | `Platform.Maui.Web.Sdk` | MSBuild SDK for a MAUI single project that also targets `net11.0-browser`. See [Single project](#single-project-the-browser-as-another-target-framework) |
 
 Everything targets **`net11.0-browser`**, the .NET SDK's browser platform, from 0.8.0 on. See
@@ -126,6 +127,8 @@ It's on screen before .NET downloads and fades out once the first window is disp
   another color first, and drop any "Loading…" placeholder: the splash screen covers it. To have it
   on the first paint, put the element in the page yourself:
   `<div id="maui-splash" aria-hidden="true" style="--maui-splash-color: #512BD4"><img src="maui-splash.svg" alt="" style="width: 128px; height: 128px"></div>`.
+- **Fonts:** the app's `MauiFont` files are fetched while the runtime loads, and the splash screen waits for them to
+  load (at most 3 s), so the first screen doesn't redraw in its fonts a moment after it appears.
 - **Hiding:** by default the splash screen fades out after MAUI's first frame. Control it from code
   with `WebSplashScreen` (`Microsoft.Maui.Platform.Web`):
 
@@ -727,11 +730,13 @@ src/Platform.Maui.Web/                 Microsoft.Maui.Platform.Web
 src/Platform.Maui.Essentials.Web/      Microsoft.Maui.Essentials.Web (package Platform.Maui.Web.Essentials)
 src/Platform.Maui.Web.Maps/            Microsoft.Maui.Platform.Web.Maps
 src/Platform.Maui.Web.SkiaSharp/       Microsoft.Maui.Platform.Web.Skia
+src/Platform.Maui.Web.WebOS/           Microsoft.Maui.Platform.Web.WebOS (LG webOS TV: remote, .ipk packaging)
 templates/Platform.Maui.Web.Templates/ dotnet new mauiweb, maui-browser
 src/Platform.Maui.Web.Sdk/             MSBuild SDK for single projects (Sdk/Sdk.props, Sdk/Sdk.targets)
 samples/SampleWeb/      Shell gallery app
 samples/SampleSingle/   Mac Catalyst + browser single project
 samples/SampleLibrary/  multi-targeted library with web assets (TypeScript, CSS, initializer, image)
+samples/SampleWebOS/    LG webOS TV app (the remote, the .ipk)
 tests/Platform.Maui.Web.Tests/         xUnit
 tests/browser/           CDP smoke test (no dependencies)
 tests/templates/         dotnet new + build of each template against a local feed (CI runs it)

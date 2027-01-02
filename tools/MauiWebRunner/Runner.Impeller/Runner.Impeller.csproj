@@ -2,7 +2,7 @@
 
     <!--
         MAUI Web Runner, Impeller renderer: runs the .NET MAUI app inside an APK or IPA in the browser on the
-        Platform.Maui.Impeller.Web backend (MAUI drawn by Flutter's Impeller into one HTML canvas, on WebGL2).
+        Platform.Maui.Impeller browser backend (MAUI drawn by Flutter's Impeller into one HTML canvas, on WebGL2).
         Deployed under impeller/. A build of its own: no SkiaSharp; libimpeller.a (the pinned impeller-natives build,
         eng/impeller/fetch-natives.sh browser-wasm) is linked into dotnet.native.wasm.
     -->
@@ -36,7 +36,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Runner.Core\Runner.Core.csproj" />
-        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Impeller.Web\Platform.Maui.Impeller.Web.csproj" />
+        <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Impeller\Platform.Maui.Impeller.csproj" />
         <ProjectReference Include="$(MauiPlatformsRoot)src\Platform.Maui.Essentials.Web\Platform.Maui.Essentials.Web.csproj" />
         <Content Include="..\shared\wwwroot\**" Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
@@ -46,6 +46,6 @@
         <PackageReference Include="Shiny.Hosting.Maui" Version="7.2.2" />
     </ItemGroup>
 
-    <Import Project="$(MauiPlatformsRoot)src\Platform.Maui.Impeller.Web\buildTransitive\Platform.Maui.Impeller.Web.targets" />
+    <Import Project="$(MauiPlatformsRoot)src\Platform.Maui.Impeller\buildTransitive\Platform.Maui.Impeller.Web.targets" />
 
 </Project>

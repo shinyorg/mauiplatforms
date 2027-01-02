@@ -18,58 +18,79 @@ registration methods live in.
 
 ## Skia family (`skia-vX.Y.Z`)
 
+`Platform.Maui.Skia` is one multitargeted package: the core and the macOS, iOS, Android, browser and Windows hosts
+are its builds per TFM, so a head references `Platform.Maui.Skia` and NuGet picks the host. Linux (plain `net11.0`)
+keeps its own host package. The Essentials for macOS and Windows (`Platform.Maui.Drawn.Essentials`, `net11.0-macos`
+and `net11.0-windows`) and Linux (`Platform.Maui.Drawn.Linux.Essentials`) are shared by every drawn backend.
+
 | Package | TFM | App class / entry | Registration (namespace) |
 |---|---|---|---|
-| `Platform.Maui.Skia` | `net11.0` | core (dependency of every host) | `OperatingSystem.IsSkia()` |
-| `Platform.Maui.Skia.MacOS` | `net11.0-macos` | `MacSkiaApplication`, `MacSkiaApplication.Run<T>(args)` | `UseMauiAppSkiaMacOS` (`Microsoft.Maui.Platform.Skia.MacOS`) |
-| `Platform.Maui.Skia.MacOS.Essentials` | `net11.0-macos` | | `UseSkiaMacOSEssentials()` (`Microsoft.Maui.Essentials.Skia.MacOS`) |
-| `Platform.Maui.Skia.iOS` | `net11.0-ios` | `IosSkiaApplication`, `IosSkiaApplication.Run<T>(args)` | `UseMauiAppSkiaIos` (`Microsoft.Maui.Platform.Skia.iOS`) |
-| `Platform.Maui.Skia.Android` | `net11.0-android` | `SkiaActivity` | `UseMauiAppSkiaAndroid` (`Microsoft.Maui.Platform.Skia.Android`) |
-| `Platform.Maui.Skia.Web` | `net11.0-browser` | `WebSkiaApplication`, `RunAsync()` | `UseMauiAppSkiaWeb` (`Microsoft.Maui.Platform.Skia.Web`) |
+| `Platform.Maui.Skia` | `net11.0` | core (dependency of the Linux host and the add-ons) | `OperatingSystem.IsSkia()` |
+| `Platform.Maui.Skia` | `net11.0-macos` | `MacSkiaApplication`, `MacSkiaApplication.Run<T>(args)` | `UseMauiAppSkiaMacOS` (`Microsoft.Maui.Platform.Skia.MacOS`) |
+| `Platform.Maui.Drawn.Essentials` | `net11.0-macos` | shared by every drawn backend (`drawn-v` tags) | `UseDrawnEssentials()` (`Microsoft.Maui.Essentials.Drawn`) |
+| `Platform.Maui.Skia` | `net11.0-ios` | `IosSkiaApplication`, `IosSkiaApplication.Run<T>(args)` | `UseMauiAppSkiaIos` (`Microsoft.Maui.Platform.Skia.iOS`) |
+| `Platform.Maui.Skia` | `net11.0-android` | `SkiaActivity` | `UseMauiAppSkiaAndroid` (`Microsoft.Maui.Platform.Skia.Android`) |
+| `Platform.Maui.Skia` | `net11.0-browser` | `WebSkiaApplication`, `RunAsync()` | `UseMauiAppSkiaWeb` (`Microsoft.Maui.Platform.Skia.Web`) |
 | `Platform.Maui.Skia.Linux` | `net11.0` | `LinuxSkiaApplication`, `LinuxSkiaApplication.Run<T>(args)` | `UseMauiAppSkiaLinux` (`Microsoft.Maui.Platform.Skia.Linux`) |
-| `Platform.Maui.Skia.Linux.Essentials` | `net11.0` | | `UseSkiaLinuxEssentials()` (`Microsoft.Maui.Essentials.Skia.Linux`) |
-| `Platform.Maui.Skia.Windows` | `net11.0-windows` | `WindowsSkiaApplication`, `WindowsSkiaApplication.Run<T>(args)` (returns `int`) | `UseMauiAppSkiaWindows` (`Microsoft.Maui.Platform.Skia.Windows`) |
-| `Platform.Maui.Skia.Windows.Essentials` | `net11.0-windows` | | `UseSkiaWindowsEssentials()` (`Microsoft.Maui.Essentials.Skia.Windows`) |
+| `Platform.Maui.Drawn.Linux.Essentials` | `net11.0` | shared by every drawn backend (`drawn-v` tags) | `UseDrawnEssentials()` (`Microsoft.Maui.Essentials.Drawn`) |
+| `Platform.Maui.Skia` | `net11.0-windows` | `WindowsSkiaApplication`, `WindowsSkiaApplication.Run<T>(args)` (returns `int`) | `UseMauiAppSkiaWindows` (`Microsoft.Maui.Platform.Skia.Windows`) |
+| `Platform.Maui.Drawn.Essentials` | `net11.0-windows` | shared by every drawn backend (`drawn-v` tags) | `UseDrawnEssentials()` (`Microsoft.Maui.Essentials.Drawn`) |
 | `Platform.Maui.Skia.Maps` | `net11.0` | | `UseMauiMapsSkia()` (`Microsoft.Maui.Platform.Skia.Maps`) |
 | `Platform.Maui.Skia.SkiaSharp` | `net11.0` | | `UseSkiaSharpSkia()` (`Microsoft.Maui.Platform.Skia.SkiaSharpViews`) |
 
 ## Impeller family (`impeller-vX.Y.Z`)
 
+Multitargeted the same way: a head references `Platform.Maui.Impeller` (Linux: `Platform.Maui.Impeller.Linux`) and
+`Platform.Maui.Drawn.Essentials` on macOS and Windows (`Platform.Maui.Drawn.Linux.Essentials` on Linux).
+
 | Package | TFM | App class / entry | Registration (namespace) |
 |---|---|---|---|
 | `Platform.Maui.Impeller` | `net11.0` | core | `OperatingSystem.IsImpeller()` |
 | `Platform.Maui.Impeller.Interop` | `net11.0`, `net11.0-browser` | generated binding of Impeller's C API (dependency) | |
-| `Platform.Maui.Impeller.Native.macOS` / `.iOS` / `.Android` / `.Linux` / `.Windows` / `.Web` | | Impeller natives (dependencies of the hosts) | |
-| `Platform.Maui.Impeller.MacOS` | `net11.0-macos` | `MacImpellerApplication`, `Run<T>(args)` | `UseMauiAppImpellerMacOS` (`Microsoft.Maui.Platform.Impeller.MacOS`) |
-| `Platform.Maui.Impeller.MacOS.Essentials` | `net11.0-macos` | | `UseImpellerMacOSEssentials()` (`Microsoft.Maui.Essentials.Impeller.MacOS`) |
-| `Platform.Maui.Impeller.iOS` | `net11.0-ios` | `IosImpellerApplication`, `Run<T>(args)` | `UseMauiAppImpellerIos` (`Microsoft.Maui.Platform.Impeller.iOS`) |
-| `Platform.Maui.Impeller.Android` | `net11.0-android` | `ImpellerActivity` | `UseMauiAppImpellerAndroid` (`Microsoft.Maui.Platform.Impeller.Android`) |
-| `Platform.Maui.Impeller.Web` | `net11.0-browser` | `WebImpellerApplication`, `RunAsync()` | `UseMauiAppImpellerWeb` (`Microsoft.Maui.Platform.Impeller.Web`) |
+| `Platform.Maui.Impeller.Native.macOS` / `.iOS` / `.Android` / `.Linux` / `.Windows` / `.Web` | | Impeller natives (`Platform.Maui.Impeller` depends on the right one per TFM, `.Linux` on the Linux one) | |
+| `Platform.Maui.Impeller` | `net11.0-macos` | `MacImpellerApplication`, `Run<T>(args)` | `UseMauiAppImpellerMacOS` (`Microsoft.Maui.Platform.Impeller.MacOS`) |
+| `Platform.Maui.Drawn.Essentials` | `net11.0-macos` | shared by every drawn backend (`drawn-v` tags) | `UseDrawnEssentials()` (`Microsoft.Maui.Essentials.Drawn`) |
+| `Platform.Maui.Impeller` | `net11.0-ios` | `IosImpellerApplication`, `Run<T>(args)` | `UseMauiAppImpellerIos` (`Microsoft.Maui.Platform.Impeller.iOS`) |
+| `Platform.Maui.Impeller` | `net11.0-android` | `ImpellerActivity` | `UseMauiAppImpellerAndroid` (`Microsoft.Maui.Platform.Impeller.Android`) |
+| `Platform.Maui.Impeller` | `net11.0-browser` | `WebImpellerApplication`, `RunAsync()` | `UseMauiAppImpellerWeb` (`Microsoft.Maui.Platform.Impeller.Web`) |
 | `Platform.Maui.Impeller.Linux` | `net11.0` | `LinuxImpellerApplication`, `Run<T>(args)` | `UseMauiAppImpellerLinux` (`Microsoft.Maui.Platform.Impeller.Linux`) |
-| `Platform.Maui.Impeller.Linux.Essentials` | `net11.0` | | `UseImpellerLinuxEssentials()` (`Microsoft.Maui.Essentials.Impeller.Linux`) |
-| `Platform.Maui.Impeller.Windows` | `net11.0-windows` | `WindowsImpellerApplication`, `Run<T>(args)` (returns `int`) | `UseMauiAppImpellerWindows` (`Microsoft.Maui.Platform.Impeller.Windows`) |
-| `Platform.Maui.Impeller.Windows.Essentials` | `net11.0-windows` | | `UseImpellerWindowsEssentials()` (`Microsoft.Maui.Essentials.Impeller.Windows`) |
+| `Platform.Maui.Drawn.Linux.Essentials` | `net11.0` | shared by every drawn backend (`drawn-v` tags) | `UseDrawnEssentials()` (`Microsoft.Maui.Essentials.Drawn`) |
+| `Platform.Maui.Impeller` | `net11.0-windows` | `WindowsImpellerApplication`, `Run<T>(args)` (returns `int`) | `UseMauiAppImpellerWindows` (`Microsoft.Maui.Platform.Impeller.Windows`) |
+| `Platform.Maui.Drawn.Essentials` | `net11.0-windows` | shared by every drawn backend (`drawn-v` tags) | `UseDrawnEssentials()` (`Microsoft.Maui.Essentials.Drawn`) |
 | `Platform.Maui.Impeller.Maps` | `net11.0` | | `UseMauiMapsImpeller()` (`Microsoft.Maui.Platform.Impeller.Maps`) |
 
 ## Maui.Graphics family (`mg-vX.Y.Z`)
 
+Multitargeted the same way: a head references `Platform.Maui.Graphics` (Linux: `Platform.Maui.Graphics.Linux`) and
+`Platform.Maui.Drawn.Essentials` on macOS and Windows (`Platform.Maui.Drawn.Linux.Essentials` on Linux).
+
 | Package | TFM | App class / entry | Registration (namespace) |
 |---|---|---|---|
 | `Platform.Maui.Graphics` | `net11.0` | core | `OperatingSystem.IsMg()` |
-| `Platform.Maui.Graphics.MacOS` | `net11.0-macos` | `MacMgApplication`, `Run<T>(args)` | `UseMauiAppMgMacOS` (`Microsoft.Maui.Platform.MauiGraphics.MacOS`) |
-| `Platform.Maui.Graphics.MacOS.Essentials` | `net11.0-macos` | | `UseMgMacOSEssentials()` (`Microsoft.Maui.Essentials.MauiGraphics.MacOS`) |
-| `Platform.Maui.Graphics.iOS` | `net11.0-ios` | `IosMgApplication`, `Run<T>(args)` | `UseMauiAppMgIos` (`Microsoft.Maui.Platform.MauiGraphics.iOS`) |
-| `Platform.Maui.Graphics.Android` | `net11.0-android` | `MgActivity` | `UseMauiAppMgAndroid` (`Microsoft.Maui.Platform.MauiGraphics.Android`) |
-| `Platform.Maui.Graphics.Web` | `net11.0-browser` | `WebMgApplication`, `RunAsync()` | `UseMauiAppMgWeb` (`Microsoft.Maui.Platform.MauiGraphics.Web`) |
+| `Platform.Maui.Graphics` | `net11.0-macos` | `MacMgApplication`, `Run<T>(args)` | `UseMauiAppMgMacOS` (`Microsoft.Maui.Platform.MauiGraphics.MacOS`) |
+| `Platform.Maui.Drawn.Essentials` | `net11.0-macos` | shared by every drawn backend (`drawn-v` tags) | `UseDrawnEssentials()` (`Microsoft.Maui.Essentials.Drawn`) |
+| `Platform.Maui.Graphics` | `net11.0-ios` | `IosMgApplication`, `Run<T>(args)` | `UseMauiAppMgIos` (`Microsoft.Maui.Platform.MauiGraphics.iOS`) |
+| `Platform.Maui.Graphics` | `net11.0-android` | `MgActivity` | `UseMauiAppMgAndroid` (`Microsoft.Maui.Platform.MauiGraphics.Android`) |
+| `Platform.Maui.Graphics` | `net11.0-browser` | `WebMgApplication`, `RunAsync()` | `UseMauiAppMgWeb` (`Microsoft.Maui.Platform.MauiGraphics.Web`) |
 | `Platform.Maui.Graphics.Linux` | `net11.0` | `LinuxMgApplication`, `Run<T>(args)` | `UseMauiAppMgLinux` (`Microsoft.Maui.Platform.MauiGraphics.Linux`) |
-| `Platform.Maui.Graphics.Linux.Essentials` | `net11.0` | | `UseMgLinuxEssentials()` (`Microsoft.Maui.Essentials.MauiGraphics.Linux`) |
-| `Platform.Maui.Graphics.Windows` | `net11.0-windows` | `WindowsMgApplication`, `Run<T>(args)` (returns `int`) | `UseMauiAppMgWindows` (`Microsoft.Maui.Platform.MauiGraphics.Windows`) |
-| `Platform.Maui.Graphics.Windows.Essentials` | `net11.0-windows` | | `UseMgWindowsEssentials()` (`Microsoft.Maui.Essentials.MauiGraphics.Windows`) |
+| `Platform.Maui.Drawn.Linux.Essentials` | `net11.0` | shared by every drawn backend (`drawn-v` tags) | `UseDrawnEssentials()` (`Microsoft.Maui.Essentials.Drawn`) |
+| `Platform.Maui.Graphics` | `net11.0-windows` | `WindowsMgApplication`, `Run<T>(args)` (returns `int`) | `UseMauiAppMgWindows` (`Microsoft.Maui.Platform.MauiGraphics.Windows`) |
+| `Platform.Maui.Drawn.Essentials` | `net11.0-windows` | shared by every drawn backend (`drawn-v` tags) | `UseDrawnEssentials()` (`Microsoft.Maui.Essentials.Drawn`) |
 | `Platform.Maui.Graphics.Maps` | `net11.0` | | `UseMauiMapsMg()` (`Microsoft.Maui.Platform.MauiGraphics.Maps`) |
 
 There is no `Platform.Maui.Graphics.Web.Essentials` or `Platform.Maui.Impeller.Web.Essentials` package any more:
 every web head uses `Platform.Maui.Web.Essentials` and `UseWebEssentials()`. Never emit `UseMgWebEssentials` or
 `UseImpellerWebEssentials`.
+
+Before the next release, each platform had its own host package (`Platform.Maui.Skia.MacOS`, `.iOS`, `.Android`,
+`.Windows`, `.Web`, and the same for Impeller and Graphics). They're no longer published: never emit them. Replace the
+host package references with `Platform.Maui.Skia` (or `.Impeller`, `.Graphics`). The host namespaces didn't change. A
+browser app's static assets are under `_content/Platform.Maui.Skia/` (likewise `Impeller`, `Graphics`). The
+per-backend Essentials (`Platform.Maui.Skia.Essentials`, `.Impeller.Essentials`, `.Graphics.Essentials`, their
+`.Linux.Essentials`, and the older `.MacOS.Essentials` / `.Windows.Essentials`) are gone too: never emit them or
+`UseSkiaMacOSEssentials`, `UseImpellerWindowsEssentials`, `UseMgLinuxEssentials` and the like. Use
+`Platform.Maui.Drawn.Essentials` (macOS, Windows) or `Platform.Maui.Drawn.Linux.Essentials` (Linux),
+`using Microsoft.Maui.Essentials.Drawn;` and `UseDrawnEssentials()`, after the host's `UseMauiApp...`.
 
 ## Drawn layer (`drawn-vX.Y.Z`, latest 0.1.0-beta.3)
 
@@ -80,6 +101,8 @@ every web head uses `Platform.Maui.Web.Essentials` and `UseWebEssentials()`. Nev
 | `Platform.Maui.Drawn.Impeller` | `net11.0` | `UseDrawnImpeller()` (`Microsoft.Maui.Platform.Drawn.Impeller`) |
 | `Platform.Maui.Drawn.Graphics` | `net11.0` | `UseDrawnGraphics()` (`Microsoft.Maui.Platform.Drawn.Graphics`) |
 | `Platform.Maui.Drawn.DevFlow` | `net11.0` | `AddMauiDevFlowAgent()` (`Microsoft.Maui.Platform.Drawn.DevFlow`) |
+| `Platform.Maui.Drawn.Essentials` | `net11.0-macos`, `net11.0-windows` | MAUI Essentials for every drawn backend's macOS and Windows hosts: `UseDrawnEssentials()` (`Microsoft.Maui.Essentials.Drawn`) |
+| `Platform.Maui.Drawn.Linux.Essentials` | `net11.0` | MAUI Essentials for every drawn backend's Linux host (GTK 4): `UseDrawnEssentials()` (`Microsoft.Maui.Essentials.Drawn`) |
 
 ## Themes (`themes-vX.Y.Z`, latest 0.1.3-beta)
 

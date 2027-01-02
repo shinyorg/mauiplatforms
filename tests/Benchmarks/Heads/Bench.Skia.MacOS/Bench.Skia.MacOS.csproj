@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <Import Project="../../../../src/Platform.Maui.Skia.MacOS/buildTransitive/Platform.Maui.Skia.MacOS.props" />
+    <Import Project="../../../../src/Platform.Maui.Skia/buildTransitive/Platform.Maui.Skia.MacOS.props" />
 
     <!-- The startup benchmark's Skia MacOS head (tests/Benchmarks/readme.md): the shared bench app on the drawn host. -->
     <PropertyGroup>
@@ -17,7 +17,7 @@
     <Import Project="../../Bench.props" />
 
     <ItemGroup>
-        <ProjectReference Include="../../../../src/Platform.Maui.Skia.MacOS/Platform.Maui.Skia.MacOS.csproj" />
+        <ProjectReference Include="../../../../src/Platform.Maui.Skia/Platform.Maui.Skia.csproj" />
     </ItemGroup>
 
     <!-- The same zero-reflection rule as the backend's samples. -->
@@ -26,6 +26,6 @@
     </PropertyGroup>
     <Import Project="../../../../eng/NoReflection.props" />
 
-    <Import Project="../../../../src/Platform.Maui.Skia.MacOS/buildTransitive/Platform.Maui.Skia.MacOS.targets" />
+    <Import Project="../../../../src/Platform.Maui.Skia/buildTransitive/Platform.Maui.Skia.MacOS.targets" />
 
 </Project>

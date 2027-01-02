@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Small AT-SPI client for the drawn Linux hosts: dump the tree, act on items, read/write text, find where items are, watch events.
-APP (environment) names the app: SampleImpeller.Linux by default."""
+APP (environment) names the app: SampleImpeller by default."""
 import os, sys, time, threading
 import gi
 gi.require_version('Atspi', '2.0')
 from gi.repository import Atspi, GLib
 import pyatspi
 
-APP = os.environ.get('APP', 'SampleImpeller.Linux')
+APP = os.environ.get('APP', 'SampleImpeller')
 
 
 def app():

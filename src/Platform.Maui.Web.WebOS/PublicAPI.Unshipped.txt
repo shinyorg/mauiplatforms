@@ -1,0 +1,25 @@
+#nullable enable
+Microsoft.Maui.Platform.Web.WebOS.WebOSKey
+Microsoft.Maui.Platform.Web.WebOS.WebOSKey.Blue = 3 -> Microsoft.Maui.Platform.Web.WebOS.WebOSKey
+Microsoft.Maui.Platform.Web.WebOS.WebOSKey.ChannelDown = 11 -> Microsoft.Maui.Platform.Web.WebOS.WebOSKey
+Microsoft.Maui.Platform.Web.WebOS.WebOSKey.ChannelUp = 10 -> Microsoft.Maui.Platform.Web.WebOS.WebOSKey
+Microsoft.Maui.Platform.Web.WebOS.WebOSKey.FastForward = 9 -> Microsoft.Maui.Platform.Web.WebOS.WebOSKey
+Microsoft.Maui.Platform.Web.WebOS.WebOSKey.Green = 1 -> Microsoft.Maui.Platform.Web.WebOS.WebOSKey
+Microsoft.Maui.Platform.Web.WebOS.WebOSKey.Info = 12 -> Microsoft.Maui.Platform.Web.WebOS.WebOSKey
+Microsoft.Maui.Platform.Web.WebOS.WebOSKey.Pause = 5 -> Microsoft.Maui.Platform.Web.WebOS.WebOSKey
+Microsoft.Maui.Platform.Web.WebOS.WebOSKey.Play = 4 -> Microsoft.Maui.Platform.Web.WebOS.WebOSKey
+Microsoft.Maui.Platform.Web.WebOS.WebOSKey.PlayPause = 6 -> Microsoft.Maui.Platform.Web.WebOS.WebOSKey
+Microsoft.Maui.Platform.Web.WebOS.WebOSKey.Red = 0 -> Microsoft.Maui.Platform.Web.WebOS.WebOSKey
+Microsoft.Maui.Platform.Web.WebOS.WebOSKey.Rewind = 8 -> Microsoft.Maui.Platform.Web.WebOS.WebOSKey
+Microsoft.Maui.Platform.Web.WebOS.WebOSKey.Stop = 7 -> Microsoft.Maui.Platform.Web.WebOS.WebOSKey
+Microsoft.Maui.Platform.Web.WebOS.WebOSKey.Yellow = 2 -> Microsoft.Maui.Platform.Web.WebOS.WebOSKey
+Microsoft.Maui.Platform.Web.WebOS.WebOSKeyEventArgs
+Microsoft.Maui.Platform.Web.WebOS.WebOSKeyEventArgs.Handled.get -> bool
+Microsoft.Maui.Platform.Web.WebOS.WebOSKeyEventArgs.Handled.set -> void
+Microsoft.Maui.Platform.Web.WebOS.WebOSKeyEventArgs.Key.get -> Microsoft.Maui.Platform.Web.WebOS.WebOSKey
+Microsoft.Maui.Platform.Web.WebOS.WebOSKeyEventArgs.WebOSKeyEventArgs(Microsoft.Maui.Platform.Web.WebOS.WebOSKey key) -> void
+Microsoft.Maui.Platform.Web.WebOS.WebOSRemote
+static Microsoft.Maui.Platform.Web.WebOS.WebOSRemote.ExitAsync() -> System.Threading.Tasks.Task!
+static Microsoft.Maui.Platform.Web.WebOS.WebOSRemote.IsWebOS.get -> bool
+static Microsoft.Maui.Platform.Web.WebOS.WebOSRemote.KeyPressed -> System.EventHandler<Microsoft.Maui.Platform.Web.WebOS.WebOSKeyEventArgs!>?
+static Microsoft.Maui.Platform.Web.WebOS.WebOSRemote.SetFocusRingAsync(Microsoft.Maui.Graphics.Color? color, double width = 4) -> System.Threading.Tasks.Task!

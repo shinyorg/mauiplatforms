@@ -17,7 +17,7 @@ Branch `skia` of the gallery (local worktree `~/Desktop/dev/maui-gallery-skia`, 
 |---|---|
 | `src/MauiGallery.Skia` | A library (`net11.0;net11.0-browser`) that links the app's XAML and C# from `src/MauiGallery` (as the Linux and macOS heads do) and holds what each platform implements for itself, in `Platforms/Skia`. Both Skia heads reference it. |
 | `src/MauiGallery.Skia.Web` | The browser head: `Microsoft.NET.Sdk.WebAssembly`, `UseMauiAppSkiaWeb` + `UseWebEssentials`, `wwwroot/index.html`, and test hooks (`GalleryTour.cs`). |
-| `src/MauiGallery.Skia.MacOS` | The AppKit head: `net11.0-macos`, `UseMauiAppSkiaMacOS` + `UseSkiaMacOSEssentials`, `Info.plist`, and the `SKIA_*` test hooks (`Program.cs`). |
+| `src/MauiGallery.Skia.MacOS` | The AppKit head: `net11.0-macos`, `UseMauiAppSkiaMacOS` + `UseDrawnEssentials`, `Info.plist`, and the `SKIA_*` test hooks (`Program.cs`). |
 | `Directory.Packages.props` | `MauiSkiaVersion` and the six `Platform.Maui.Skia*` package versions (label "Skia"). |
 
 Why a shared library rather than linking the pages into each head (as `MauiGallery.MacOS` does): compiled into a
@@ -57,15 +57,15 @@ at it with `RestoreAdditionalProjectSources` (nothing is added to the gallery's 
 V=0.9.0-gallery.4
 FEED=~/skia-feed   # any folder
 # In this repo: Release builds pack (GeneratePackageOnBuild) into artifacts/nuget, dependencies included.
-for p in Platform.Maui.Essentials.Web Platform.Maui.Skia.MacOS.Essentials Platform.Maui.Skia.Maps; do
+for p in Platform.Maui.Essentials.Web Platform.Maui.Drawn.Essentials Platform.Maui.Skia.Maps; do
   dotnet build src/$p -c Release -p:ReleaseVersion=$V
 done
-mkdir -p $FEED && cp artifacts/nuget/Platform.Maui.Skia*.$V.nupkg artifacts/nuget/Platform.Maui.Web.Essentials.$V.nupkg $FEED/
+mkdir -p $FEED && cp artifacts/nuget/Platform.Maui.Skia*.$V.nupkg artifacts/nuget/Platform.Maui.Drawn.Essentials.$V.nupkg artifacts/nuget/Platform.Maui.Web.Essentials.$V.nupkg $FEED/
 # Rebuilding the same version? Forget the cached copy first: rm -rf ~/.nuget/packages/platform.maui.skia*/$V
 ```
 
 `dotnet build -c Release` is used rather than `dotnet pack`, which dropped the static web assets before. Check that
-`Platform.Maui.Skia.Web.nupkg` and `Platform.Maui.Web.Essentials.nupkg` contain `staticwebassets/*.js`,
+`Platform.Maui.Skia.nupkg` and `Platform.Maui.Web.Essentials.nupkg` contain `staticwebassets/*.js`,
 `build/Microsoft.AspNetCore.StaticWebAssets.targets` and `build(Transitive)/<id>.targets`.
 
 Browser head (needs the `wasm-tools` workload; serve the published folder, `dotnet run`'s dev server served empty files):
@@ -184,7 +184,7 @@ All changes are additive to the public surface, use no reflection (the NoReflect
 | Drawn menu bar not in the ARIA mirror | Menu bar (web) | `SkiaMenuBar` contributes no semantics nodes. | Add `menubar`/`menuitem` virtual semantics so screen readers (and tests) reach the menus. |
 | No app icon on the Mac | (app) | `MauiIcon` isn't processed by the macOS host (the web favicon is served; `MauiSplashScreen` now works on the web, iOS and Android). | Generate an `.icns` (or asset catalog) from the MauiIcon in the host's targets. |
 | Title bar, deep links | Title bar, Deep links | Window.TitleBar isn't mapped by either host; the heads register no URL scheme. | Map `Window.TitleBar` on macOS (full-size content view + titlebar accessory) later; deep links need an `Info.plist` scheme and an Apple Event handler in the macOS host. |
-| Web publish is interpreted | (all) | .NET 11's Mono AOT compiler crashes on SkiaSharp 4.159; Platform.Maui.Skia.Web now keeps only SkiaSharp.dll interpreted ([web-aot.md](web-aot.md)). | Drop the head's `RunAOTCompilation=false` once a package with the fix ships. |
+| Web publish is interpreted | (all) | .NET 11's Mono AOT compiler crashes on SkiaSharp 4.159; Platform.Maui.Skia's browser build now keeps only SkiaSharp.dll interpreted ([web-aot.md](web-aot.md)). | Drop the head's `RunAOTCompilation=false` once a package with the fix ships. |
 
 The local feed used here lives in the session scratchpad (`gallery/feed`, versions `0.9.0-gallery.1` to `.4`), which isn't
 durable: rebuild it with the commands above.

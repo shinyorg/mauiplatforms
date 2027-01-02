@@ -1,0 +1,14 @@
+<Project>
+  <!--
+    Packages with a tvOS build of their own that the Skia tvOS host uses in their portable net11.0 form instead (see
+    Platform.Maui.Skia.TvOS.targets). MAUI itself has no tvOS build, so it needs no swap. As on iOS, an app can change
+    the list in its project file (SkiaPortablePackage items), or set SkiaUsePortablePackageAssets to false.
+  -->
+  <PropertyGroup>
+    <SkiaUsePortablePackageAssets Condition="'$(SkiaUsePortablePackageAssets)' == ''">true</SkiaUsePortablePackageAssets>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(SkiaUsePortablePackageAssets)' == 'true'">
+    <SkiaPortablePackage Include="Shiny.Gamepad" />
+  </ItemGroup>
+</Project>

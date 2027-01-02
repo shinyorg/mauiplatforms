@@ -306,7 +306,7 @@ More web samples:
 
 [`tools/MauiWebRunner`](tools/MauiWebRunner) runs the MAUI app inside an Android **APK** or iOS **IPA** in the browser,
 with no emulator and no changes to the app: its own assemblies run on .NET for WebAssembly, retargeted (with Cecil, in
-the tab) from the platform layer to `Platform.Maui.Web` (real HTML elements), `Platform.Maui.Skia.Web` (drawn by Skia),
+the tab) from the platform layer to `Platform.Maui.Web` (real HTML elements), `Platform.Maui.Skia` (drawn by Skia),
 or both side by side. It's deployed with the gallery on each release at
 **[shinyorg.github.io/mauiplatforms/runner](https://shinyorg.github.io/mauiplatforms/runner/)** (the *Runner* link on
 the gallery); drop a package on it, or try the stock `dotnet new maui` app.
@@ -505,20 +505,21 @@ sample's **Shiny TV** tab.
 
 `Platform.Maui.Skia` draws a MAUI app itself instead of using native controls: each window is one GPU surface, and
 Skia draws the whole UI into it. You get the same pixels on every platform, from MAUI's own layout and your existing
-pages. One portable core runs on six hosts:
+pages. One portable core runs on six hosts. `Platform.Maui.Skia` is one multitargeted package: NuGet picks the host
+from the app's target framework, and only Linux (which has no target framework of its own) has a separate package:
 
 | Host | Package | Draws with |
 |---|---|---|
-| macOS (AppKit) | `Platform.Maui.Skia.MacOS` | Metal |
-| iOS (UIKit) | `Platform.Maui.Skia.iOS` | Metal |
-| Android | `Platform.Maui.Skia.Android` | OpenGL ES |
-| Web (WebAssembly) | `Platform.Maui.Skia.Web` | WebGPU, falling back to WebGL2 and then the CPU |
+| macOS (AppKit) | `Platform.Maui.Skia` (net11.0-macos) | Metal |
+| iOS (UIKit) | `Platform.Maui.Skia` (net11.0-ios) | Metal |
+| Android | `Platform.Maui.Skia` (net11.0-android) | OpenGL ES |
+| Web (WebAssembly) | `Platform.Maui.Skia` (net11.0-browser) | WebGPU, falling back to WebGL2 and then the CPU |
 | Linux (GTK 4) | `Platform.Maui.Skia.Linux` | OpenGL (Ganesh), falling back to the CPU |
-| Windows (Win32) | `Platform.Maui.Skia.Windows` | Direct3D 12, falling back to OpenGL and then the CPU (preview: not yet run on Windows) |
+| Windows (Win32) | `Platform.Maui.Skia` (net11.0-windows) | Direct3D 12, falling back to OpenGL and then the CPU (preview: not yet run on Windows) |
 
-Add-ons: `Platform.Maui.Skia.MacOS.Essentials`, `Platform.Maui.Web.Essentials` (the browser Essentials every web
-backend shares), `Platform.Maui.Skia.Linux.Essentials` and `Platform.Maui.Skia.Windows.Essentials` (iOS and Android use MAUI's
-own Essentials, so they need nothing extra), `Platform.Maui.Skia.Maps` (MAUI's Map drawn by Skia, with OpenStreetMap
+Add-ons: `Platform.Maui.Drawn.Essentials` (macOS and Windows) and `Platform.Maui.Drawn.Linux.Essentials` (Linux), the
+Essentials every drawn backend shares, `Platform.Maui.Web.Essentials` (the browser Essentials every web backend
+shares; iOS and Android use MAUI's own Essentials, so they need nothing extra), `Platform.Maui.Skia.Maps` (MAUI's Map drawn by Skia, with OpenStreetMap
 and Esri tiles) and `Platform.Maui.Skia.SkiaSharp` (SkiaSharp's `SKCanvasView`).
 
 **▶ Try it live: [shinyorg.github.io/mauiplatforms/skia](https://shinyorg.github.io/mauiplatforms/skia/)**, the same
@@ -528,9 +529,22 @@ The Skia packages are a beta with their own version (0.1.0-beta.1), apart from t
 no reflection and is trim friendly: handlers and services are registered with factories. Details, status and design
 notes are in [docs/skia/readme.md](docs/skia/readme.md).
 
+> **Moving from an earlier release:** before the next release, each platform had its own host package
+> (`Platform.Maui.Skia.MacOS`, `.iOS`, `.Android`, `.Windows`, `.Web`). They're now one package, `Platform.Maui.Skia`,
+> with a target framework per platform, and the old IDs are no longer published. Replace the host package references
+> with `Platform.Maui.Skia`. The host namespaces didn't change. A browser app's static assets are now under
+> `_content/Platform.Maui.Skia/`. The same goes for Impeller (`Platform.Maui.Impeller`) and Maui.Graphics
+> (`Platform.Maui.Graphics`). The Essentials are now one implementation shared by every drawn backend: replace
+> `Platform.Maui.Skia.Essentials` (earlier `.MacOS.Essentials` / `.Windows.Essentials`) with
+> `Platform.Maui.Drawn.Essentials`, and `Platform.Maui.Skia.Linux.Essentials` with `Platform.Maui.Drawn.Linux.Essentials`
+> (likewise for the Impeller and Maui.Graphics ones), then replace `using Microsoft.Maui.Essentials.Skia.MacOS;` (or
+> `.Windows`, `.Linux`) with `using Microsoft.Maui.Essentials.Drawn;` and `UseSkiaMacOSEssentials()` (or
+> `UseSkiaWindowsEssentials()`, `UseSkiaLinuxEssentials()`, `UseImpeller...Essentials()`, `UseMg...Essentials()`) with
+> `UseDrawnEssentials()`.
+
 ### Setting up a Skia app
 
-Every host follows the same pattern: a small platform project references the host package, and a class derived from
+Every host follows the same pattern: a small platform project references the backend package, and a class derived from
 the host's application type builds MAUI with `UseMauiAppSkia...`. Your pages, `App` and services are ordinary MAUI
 code, so put them in a shared project (or shared files) and reference it from each host project.
 
@@ -576,8 +590,8 @@ files). Shared code can check `OperatingSystem.IsSkia()` to tell it's running on
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Skia.MacOS" Version="0.1.0-beta.1" />
-    <PackageReference Include="Platform.Maui.Skia.MacOS.Essentials" Version="0.1.0-beta.1" />
+    <PackageReference Include="Platform.Maui.Skia" Version="0.1.0-beta.1" />
+    <PackageReference Include="Platform.Maui.Drawn.Essentials" Version="*-*" />
     <MauiImage Include="Resources\Images\*" />
     <MauiFont Include="Resources\Fonts\*" />
   </ItemGroup>
@@ -585,7 +599,7 @@ files). Shared code can check `OperatingSystem.IsSkia()` to tell it's running on
 ```
 
 ```csharp title="Program.cs"
-using Microsoft.Maui.Essentials.Skia.MacOS;
+using Microsoft.Maui.Essentials.Drawn;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Skia.MacOS;
 
@@ -595,7 +609,7 @@ public class MyMacApp : MacSkiaApplication
 {
     protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
         .UseMauiAppSkiaMacOS(_ => new App())
-        .UseSkiaMacOSEssentials()
+        .UseDrawnEssentials()
         .ConfigureApp()
         .Build();
 
@@ -621,7 +635,7 @@ Run it with `dotnet run`. No `Info.plist` is needed (add one for usage descripti
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Skia.iOS" Version="0.1.0-beta.1" />
+    <PackageReference Include="Platform.Maui.Skia" Version="0.1.0-beta.1" />
     <!-- Images, fonts and raw files by name, at the bundle's root. -->
     <BundleResource Include="Resources\**\*" Link="Resources\%(Filename)%(Extension)" />
   </ItemGroup>
@@ -667,7 +681,7 @@ your own keys (usage descriptions, orientations, background modes). Run with `do
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Skia.Android" Version="0.1.0-beta.1" />
+    <PackageReference Include="Platform.Maui.Skia" Version="0.1.0-beta.1" />
     <!-- Images, fonts and raw files by name, as Android assets. -->
     <AndroidAsset Include="Resources\**\*" Link="Assets\%(Filename)%(Extension)" />
   </ItemGroup>
@@ -717,7 +731,7 @@ Run with `dotnet build -t:Run` on an emulator or device.
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Skia.Web" Version="0.1.0-beta.1" />
+    <PackageReference Include="Platform.Maui.Skia" Version="0.1.0-beta.1" />
     <PackageReference Include="Platform.Maui.Web.Essentials" Version="*-*" />
     <MauiImage Include="Resources\Images\*" />
     <MauiFont Include="Resources\Fonts\*" />
@@ -790,7 +804,7 @@ console project; it needs GTK 4 at runtime (`sudo apt install libgtk-4-1` on Ubu
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Platform.Maui.Skia.Linux" Version="0.1.0-beta.2" />
-    <PackageReference Include="Platform.Maui.Skia.Linux.Essentials" Version="0.1.0-beta.2" />
+    <PackageReference Include="Platform.Maui.Drawn.Linux.Essentials" Version="*-*" />
     <!-- Fonts, images and raw files by name, next to the executable. -->
     <Content Include="Resources\**\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
@@ -798,7 +812,7 @@ console project; it needs GTK 4 at runtime (`sudo apt install libgtk-4-1` on Ubu
 ```
 
 ```csharp title="Program.cs"
-using Microsoft.Maui.Essentials.Skia.Linux;
+using Microsoft.Maui.Essentials.Drawn;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Skia.Linux;
 
@@ -808,7 +822,7 @@ public class MyLinuxApp : LinuxSkiaApplication
 {
     protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
         .UseMauiAppSkiaLinux(_ => new App())
-        .UseSkiaLinuxEssentials()
+        .UseDrawnEssentials()
         .ConfigureApp()
         .Build();
 }
@@ -837,15 +851,15 @@ needed.
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Skia.Windows" Version="0.1.0-beta.2" />
-    <PackageReference Include="Platform.Maui.Skia.Windows.Essentials" Version="0.1.0-beta.2" />
+    <PackageReference Include="Platform.Maui.Skia" Version="0.1.0-beta.2" />
+    <PackageReference Include="Platform.Maui.Drawn.Essentials" Version="*-*" />
     <Content Include="Resources\**\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
 ```
 
 ```csharp title="Program.cs"
-using Microsoft.Maui.Essentials.Skia.Windows;
+using Microsoft.Maui.Essentials.Drawn;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Skia.Windows;
 
@@ -855,7 +869,7 @@ public class MyWindowsApp : WindowsSkiaApplication
 {
     protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
         .UseMauiAppSkiaWindows(_ => new App())
-        .UseSkiaWindowsEssentials()
+        .UseDrawnEssentials()
         .ConfigureApp()
         .Build();
 }
@@ -884,8 +898,8 @@ hosts bundle or serve them and load them by name (`"logo.png"` finds `logo.svg`,
 rasterized). On iOS and Android, add the same files as `BundleResource` and `AndroidAsset` items, as above.
 
 [`samples/SampleSkia`](samples/SampleSkia) is the full gallery (MAUI controls plus the Shiny controls, from
-[`samples/SampleGallery`](samples/SampleGallery)) with every host sharing one project; its heads reference the source
-projects rather than the packages.
+[`samples/SampleGallery`](samples/SampleGallery)) as one project with a target framework per host (`-f net11.0-macos`, `-f net11.0-browser`...); it references the
+source projects rather than the packages.
 
 ## Themes (preview)
 
@@ -1007,15 +1021,21 @@ src/
   Shiny.Maui.Controls.MediaElement.Web/ # Web backend for the Shiny MediaElement and VideoText (<video>)
   Shiny.Maui.Controls.Office.Web/   # Keys, file dialogs and downloads for the Shiny Office editors
   Shiny.Maui.Controls.Web/          # Web backends for core Shiny controls (grids, carousel, shortcuts, file drop)
-  Platform.Maui.Skia/               # Skia-drawn backend core (net11.0): scene, input, text, drawn controls, handlers
-  Platform.Maui.Skia.MacOS/         # Skia host for macOS (AppKit + Metal), with .Essentials
-  Platform.Maui.Skia.iOS/           # Skia host for iOS (UIKit + Metal)
-  Platform.Maui.Skia.Android/       # Skia host for Android (OpenGL ES)
-  Platform.Maui.Skia.Web/           # Skia host for the browser (WebGPU / WebGL2 / CPU), with .Essentials
-  Platform.Maui.Skia.Apple/         # Media code shared by the macOS and iOS hosts (compiled into both)
+  Platform.Maui.Skia/               # Skia-drawn backend, one multitargeted package; the root is the portable core
+                                    # (net11.0): scene, input, text, drawn controls, handlers
+    Platforms/MacOS/                # macOS host (AppKit + Metal, net11.0-macos)
+    Platforms/iOS/                  # iOS host (UIKit + Metal, net11.0-ios)
+    Platforms/Android/              # Android host (OpenGL ES, net11.0-android)
+    Platforms/Windows/              # Windows host (Win32 + Direct3D 12, net11.0-windows)
+    Platforms/Browser/              # Browser host (WebGPU / WebGL2 / CPU, net11.0-browser)
+    Platforms/Apple/                # Media code shared by the macOS and iOS hosts (compiled into both)
+    buildTransitive/                # MSBuild props and targets for apps, per host
+  Platform.Maui.Skia.Linux/         # Skia host for Linux (GTK 4)
   Platform.Maui.Skia.Maps/          # MAUI's Map drawn by Skia
   Platform.Maui.Skia.SkiaSharp/     # SkiaSharp's SKCanvasView on the Skia backend
   Shiny.Maui.Controls.*.Skia/       # Skia support for the Shiny controls (local to the gallery, not packed)
+  Platform.Maui.Drawn.Essentials/   # Essentials for every drawn backend's macOS and Windows hosts (Platforms/MacOS, Platforms/Windows)
+  Platform.Maui.Drawn.Linux.Essentials/ # Essentials for every drawn backend's Linux host (GTK 4)
 samples/
   SampleTv/                         # tvOS sample app (a streaming-style catalog driven by the Siri Remote)
   SampleTv.TopShelf/                # SampleTv's Top Shelf app extension
@@ -1023,7 +1043,7 @@ samples/
   SampleWeb/                        # The gallery on the web (DOM) backend
   SampleSingle/                     # One MAUI project for Mac Catalyst and the browser (Platform.Maui.Web.Sdk)
   SampleLibrary/                    # Multi-targeted MAUI library shipping web assets (TypeScript, CSS, image)
-  SampleSkia/                       # The gallery on the Skia backend: one shared project, macOS/iOS/Android/Linux/Windows/web heads
+  SampleSkia/                       # The gallery on the Skia backend: one project, a target framework per host (macOS/iOS/Android/Linux/Windows/web)
   SampleImpeller/                   # The gallery on the Impeller backend
   SampleGraphics/                   # The gallery on the Maui.Graphics backend
 tools/
@@ -1414,12 +1434,19 @@ cd tests/playwright && npm ci && npx playwright install chromium webkit && npx p
 # Web: regenerate the README screenshots (docs/web/images) from the published sample
 cd tests/playwright && npm run screenshots
 
-# Skia: each gallery head (build one at a time; they share outputs)
-dotnet build samples/SampleSkia/SampleSkia.MacOS -t:Run
-dotnet build samples/SampleSkia/SampleSkia.iOS -r iossimulator-arm64 -t:Run
-dotnet build samples/SampleSkia/SampleSkia.Android -t:Run
-dotnet publish samples/SampleSkia/SampleSkia.Web -c Release -o artifacts/SampleSkia   # then serve artifacts/SampleSkia/wwwroot
+# Skia: the gallery on each host (one project; -f picks the host, and net11.0 is Linux)
+dotnet build samples/SampleSkia/SampleSkia -f net11.0-macos -t:Run
+dotnet build samples/SampleSkia/SampleSkia -f net11.0-ios -r iossimulator-arm64 -t:Run
+dotnet build samples/SampleSkia/SampleSkia -f net11.0-android -t:Run
+dotnet publish samples/SampleSkia/SampleSkia -f net11.0-browser -c Release -o artifacts/SampleSkia   # then serve artifacts/SampleSkia/wwwroot
 ```
+
+The drawn backends (`Platform.Maui.Skia`, `Platform.Maui.Impeller` and `Platform.Maui.Graphics`) are multitargeted,
+and the target frameworks come from `DrawnTargetFrameworks` in [`Directory.Build.props`](Directory.Build.props). On
+macOS it's all six (net11.0, net11.0-android, net11.0-ios, net11.0-macos, net11.0-windows, net11.0-browser); elsewhere
+it's net11.0, net11.0-windows and net11.0-browser, because restoring the Android, iOS and macOS targets needs their
+workloads. Override it with `-p:DrawnTargetFrameworks=...` (for example `-p:DrawnTargetFrameworks=net11.0` for the
+portable core alone).
 
 ### Hot reload
 
@@ -1428,8 +1455,8 @@ the running app updates. The backends redraw and re-measure after each change, a
 that's open. It's Debug only, and trimmed Release builds don't contain it. See [docs/hot-reload.md](docs/hot-reload.md).
 
 ```bash
-dotnet watch --project samples/SampleSkia/SampleSkia.Web
-dotnet watch --project samples/SampleImpeller/SampleImpeller.MacOS
+dotnet watch --project samples/SampleSkia/SampleSkia -f net11.0-browser
+dotnet watch --project samples/SampleImpeller/SampleImpeller -f net11.0-macos
 ```
 
 ## Versions & releases

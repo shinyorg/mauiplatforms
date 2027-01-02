@@ -5,7 +5,7 @@ Switch Access, Voice Access and UI test tools (UiAutomator, Appium, Espresso's a
 controls through an `AccessibilityNodeProvider` on that view, built over the same accessibility tree the web host
 mirrors as ARIA (`SkiaAccessibility` in the core).
 
-Code: `src/Platform.Maui.Skia.Android/AndroidAccessibility.cs` (`SkiaAccessibilityProvider`), wired up in
+Code: `src/Platform.Maui.Skia/Platforms/Android/AndroidAccessibility.cs` (`SkiaAccessibilityProvider`), wired up in
 `SkiaSurfaceView` (`AndroidSkiaWindowHost.cs`). No AndroidX dependency: the provider is written against the platform
 API directly (what `ExploreByTouchHelper` does, without the library).
 
@@ -78,7 +78,7 @@ All additive; the web mirror is unchanged (it calls `Collect(root)` and doesn't 
   current CursorPosition or SelectionLength is a no-op: the Entry handler echoing a selection back collapsed any
   forward selection (found through `ACTION_SET_SELECTION`, but it affected shift-selection too).
 
-## Verified (2026-12-07, arm64 Android 17 / API 37 emulator, `SampleSkia.Android`)
+## Verified (2026-12-07, arm64 Android 17 / API 37 emulator, `SampleSkia`, `net11.0-android`)
 
 - **`adb shell uiautomator dump`** lists the drawn controls under the `SurfaceView` with the right classes, text, hints
   and bounds (checked against a screenshot). From the Accessibility page:

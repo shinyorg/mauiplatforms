@@ -3,7 +3,7 @@
 // browser's buttons do (Page.navigateToHistoryEntry). Back pops a page; Forward is ignored (the app stays put and
 // the page steps back to the entry that matches it); in-app back removes the entry. No npm dependencies (Node 22+).
 //
-//   dotnet publish samples/SampleSkia/SampleSkia.Web -c Release -p:RunAOTCompilation=false -o artifacts/skia-web
+//   dotnet publish samples/SampleSkia/SampleSkia -f net11.0-browser -c Release -p:RunAOTCompilation=false -o artifacts/skia-web
 //   node tests/browser/drawn-back.mjs artifacts/skia-web/wwwroot
 //
 // Exit code 1 when a check fails. CHROME may point at a Chrome/Chromium binary.

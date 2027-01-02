@@ -15,7 +15,7 @@
         header > a {
             padding: 6px 12px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none;
         }
-        /* The switch shared by the galleries (SampleWeb, SampleSkia.Web, SampleGraphics.Web, SampleImpeller.Web) and the MAUI Web Runner:
+        /* The switch shared by the galleries (SampleWeb and the browser builds of SampleSkia, SampleGraphics and SampleImpeller) and the MAUI Web Runner:
            the same gallery on each renderer, and the runner on its own, off to the side. */
         #backend-switch {
             position: fixed; top: 10px; right: 10px; z-index: 2147483000; display: flex; align-items: stretch; gap: 8px;
@@ -100,9 +100,9 @@
             <div class="renderers" role="group" aria-label="The same gallery, rendered with">
                 <span class="label">Rendered with</span>
                 <a href="https://shinyorg.github.io/mauiplatforms/" data-nuget="Platform.Maui.Web" title="The MAUI gallery rendered as HTML elements (Platform.Maui.Web)">DOM<small>HTML elements</small></a>
-                <a href="https://shinyorg.github.io/mauiplatforms/skia/" data-nuget="Platform.Maui.Skia.Web" title="The MAUI gallery drawn by Skia on WebGPU (Platform.Maui.Skia.Web)">Skia<small>WebGPU</small></a>
-                <a href="https://shinyorg.github.io/mauiplatforms/graphics/" data-nuget="Platform.Maui.Graphics.Web" title="The MAUI gallery drawn through Microsoft.Maui.Graphics on Canvas 2D (Platform.Maui.Graphics.Web)">Graphics<small>Canvas 2D</small></a>
-                <a href="https://shinyorg.github.io/mauiplatforms/impeller/" data-nuget="Platform.Maui.Impeller.Web" title="The MAUI gallery drawn by Flutter's Impeller on WebGL2 (Platform.Maui.Impeller.Web)">Impeller<small>WebGL2</small></a>
+                <a href="https://shinyorg.github.io/mauiplatforms/skia/" data-nuget="Platform.Maui.Skia" title="The MAUI gallery drawn by Skia on WebGPU (Platform.Maui.Skia)">Skia<small>WebGPU</small></a>
+                <a href="https://shinyorg.github.io/mauiplatforms/graphics/" data-nuget="Platform.Maui.Graphics" title="The MAUI gallery drawn through Microsoft.Maui.Graphics on Canvas 2D (Platform.Maui.Graphics)">Graphics<small>Canvas 2D</small></a>
+                <a href="https://shinyorg.github.io/mauiplatforms/impeller/" data-nuget="Platform.Maui.Impeller" title="The MAUI gallery drawn by Flutter's Impeller on WebGL2 (Platform.Maui.Impeller)">Impeller<small>WebGL2</small></a>
             </div>
             <a class="runner" href="./" title="Run your own MAUI app's Android APK or iOS IPA in the browser">▶ Try your APK/IPA<small>MAUI Web Runner</small></a>
         </nav>
@@ -114,7 +114,7 @@
                     allow="camera; microphone; geolocation; clipboard-read; clipboard-write; fullscreen"></iframe>
         </section>
         <section>
-            <h2>Skia: Platform.Maui.Skia.Web</h2>
+            <h2>Skia: Platform.Maui.Skia</h2>
             <iframe src="skia/?pending=skia" title="The app drawn by Skia"
                     allow="camera; microphone; geolocation; clipboard-read; clipboard-write; fullscreen"></iframe>
         </section>

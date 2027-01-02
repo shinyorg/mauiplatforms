@@ -93,7 +93,7 @@ the Apple bridges announce the node's text.
 
 | `SkiaSemanticRequest.Kind` | From | Bridges |
 |---|---|---|
-| `Announce` (`Text`, `Politeness`) | `SemanticScreenReader.Announce` (every host's Essentials registers `SkiaSemanticScreenReader`, which tries the active window's bridge first), `SkiaRoot.Announce`, `view.Announce(...)` | macOS AXAnnouncementRequested (priority by politeness), iOS UIAccessibility Announcement, Android announceForAccessibility (to become a live-region event), web aria-live regions; Linux/Windows: set `Handled` once they speak it (UIA NotificationEvent, `gtk_accessible_announce`) |
+| `Announce` (`Text`, `Politeness`) | `SemanticScreenReader.Announce` (every host registers `SkiaSemanticScreenReader`, which tries the active window's bridge first and falls back to the Essentials' implementation), `SkiaRoot.Announce`, `view.Announce(...)` | macOS AXAnnouncementRequested (priority by politeness), iOS UIAccessibility Announcement, Android announceForAccessibility (to become a live-region event), web aria-live regions; Linux/Windows: set `Handled` once they speak it (UIA NotificationEvent, `gtk_accessible_announce`) |
 | `MoveAccessibilityFocus` (`NodeId`, `Node`: the view's node or its nearest ancestor in the tree) | `view.SetSkiaSemanticFocus()` (MAUI's own `SetSemanticFocus` throws for drawn views on iOS/Android and does nothing elsewhere), `SkiaRoot.RequestSemanticFocus`, the `SetSemanticFocus` handler command | iOS LayoutChanged(element), macOS AXLayoutChanged with AXUIElementsKey, Android ACTION_ACCESSIBILITY_FOCUS, web DOM focus on the mirror element |
 
 Set `Handled = true` when done; an unhandled announcement falls back to the host's Essentials implementation.
@@ -252,8 +252,8 @@ Announcements already used MAUI's iOS `SemanticScreenReader` (UIAccessibility's 
 tree):
 
 ```bash
-dotnet build samples/SampleSkia/SampleSkia.iOS -r iossimulator-arm64
-xcrun simctl install <udid> samples/SampleSkia/SampleSkia.iOS/bin/Debug/net11.0-ios/iossimulator-arm64/SampleSkia.iOS.app
+dotnet build samples/SampleSkia/SampleSkia -f net11.0-ios -r iossimulator-arm64
+xcrun simctl install <udid> samples/SampleSkia/SampleSkia/bin/Debug/net11.0-ios/iossimulator-arm64/SampleSkia.app
 cd tests/skia-ios-uitests && xcodegen generate
 xcodebuild test -project SkiaA11y.xcodeproj -scheme A11yUITests -destination "id=<udid>" -derivedDataPath dd
 ```

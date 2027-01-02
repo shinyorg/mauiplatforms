@@ -1,0 +1,196 @@
+<Project>
+  <!--
+    The package's static web assets (the remote script and its library initializer). The project turns off the build
+    files the static web assets SDK would generate, so this file imports the SDK's manifest itself. With a project
+    reference (the samples) the file doesn't exist and the assets come from the project.
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)..\build\Microsoft.AspNetCore.StaticWebAssets.targets"
+          Condition="Exists('$(MSBuildThisFileDirectory)..\build\Microsoft.AspNetCore.StaticWebAssets.targets')" />
+
+  <!--
+    dotnet publish of a webOS app: the published site (wwwroot) becomes a webOS app folder, with an appinfo.json and the
+    launcher icons, and ares-package (LG's webOS CLI) packs it as bin/.../publish/webos/<id>_<version>_all.ipk. With
+    WebOSDevice set, ares-install puts it on that TV and ares-launch starts it. Properties: Platform.Maui.Web.WebOS.props.
+  -->
+  <PropertyGroup>
+    <_WebOSIsApp Condition="'$(OutputType)' == 'Exe' and '$(TargetPlatformIdentifier)' == 'browser' and '$(WebOSPackage)' != 'false'">true</_WebOSIsApp>
+  </PropertyGroup>
+
+  <Target Name="_WebOSCheckVersion" BeforeTargets="Build" Condition="'$(TargetPlatformIdentifier)' == 'browser' and '$(WebOSMinimumVersion)' != '' and $([MSBuild]::VersionLessThan('$(WebOSMinimumVersion)', '6'))">
+    <Error Code="WEBOS007" Text="WebOSMinimumVersion $(WebOSMinimumVersion): the oldest webOS a Platform.Maui.Web app runs on is 6 (2021 TVs, Chromium 79)." />
+  </Target>
+
+  <!--
+    webOS 6 (Chromium 79) has no WebAssembly BigInt integration (Chromium 85): a 64-bit integer can't cross between
+    JavaScript and WebAssembly. Emscripten links the runtime without it (WASM_BIGINT=0: its few library functions that
+    take one get it in two halves), but then exports no 64-bit heap views, which .NET's runtime JavaScript uses:
+    maui-webos-heap64.pre.js supplies them.
+  -->
+  <Target Name="_WebOSLinkWithoutBigInt" BeforeTargets="_BrowserWasmWriteRspForLinking" Condition="'$(_WebOSNoBigInt)' == 'true' and '$(_WebOSBuildNow)' == 'true'">
+    <ItemGroup>
+      <EmccExportedRuntimeMethod Remove="HEAP64;HEAPU64" />
+    </ItemGroup>
+    <PropertyGroup>
+      <EmccExtraLDFlags>$(EmccExtraLDFlags) -s WASM_BIGINT=0 --pre-js &quot;$(MSBuildThisFileDirectory)maui-webos-heap64.pre.js&quot;</EmccExtraLDFlags>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="_WebOSCheckRuntime" BeforeTargets="Build" Condition="'$(TargetPlatformIdentifier)' == 'browser' and '$(UseMonoRuntime)' == 'false'">
+    <Error Code="WEBOS002" Text="A webOS app needs the Mono WebAssembly runtime: the CoreCLR one (UseMonoRuntime false) requires WebAssembly exception handling with exnref (Chromium 137), which no webOS TV's web engine has." />
+  </Target>
+
+  <!-- The package is made from the published site folder: start it afresh, so files an earlier publish left there
+       (fingerprinted runtime files from another build, say) don't go into the .ipk. -->
+  <Target Name="_WebOSCleanSite" BeforeTargets="PrepareForPublish" Condition="'$(_WebOSIsApp)' == 'true' and '$(WasmBuildingForNestedPublish)' != 'true'">
+    <RemoveDir Directories="$([MSBuild]::NormalizeDirectory('$(PublishDir)', 'wwwroot'))" />
+  </Target>
+
+  <Target Name="WebOSPackage" AfterTargets="Publish" Condition="'$(_WebOSIsApp)' == 'true'">
+    <PropertyGroup>
+      <_WebOSSite>$([MSBuild]::NormalizeDirectory('$(PublishDir)', 'wwwroot'))</_WebOSSite>
+      <_WebOSAppDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'webos', 'app'))</_WebOSAppDir>
+      <WebOSPackageDir Condition="'$(WebOSPackageDir)' == ''">$([MSBuild]::NormalizeDirectory('$(PublishDir)', 'webos'))</WebOSPackageDir>
+
+      <_WebOSId>$(WebOSAppId)</_WebOSId>
+      <_WebOSId Condition="'$(_WebOSId)' == ''">$(ApplicationId)</_WebOSId>
+      <_WebOSId Condition="'$(_WebOSId)' == ''">$(AssemblyName)</_WebOSId>
+      <_WebOSId>$(_WebOSId.ToLowerInvariant())</_WebOSId>
+
+      <!-- x.y.z: the leading numbers of the version, padded with zeros. -->
+      <_WebOSVersion>$(WebOSAppVersion)</_WebOSVersion>
+      <_WebOSVersion Condition="'$(_WebOSVersion)' == ''">$(ApplicationDisplayVersion)</_WebOSVersion>
+      <_WebOSVersion Condition="'$(_WebOSVersion)' == ''">$(Version)</_WebOSVersion>
+      <_WebOSVersion>$([System.Text.RegularExpressions.Regex]::Match('$(_WebOSVersion)', '^\d+(\.\d+){0,2}').Value)</_WebOSVersion>
+      <_WebOSVersion Condition="'$(_WebOSVersion)' == ''">1.0.0</_WebOSVersion>
+      <_WebOSVersion Condition="!$(_WebOSVersion.Contains('.'))">$(_WebOSVersion).0.0</_WebOSVersion>
+      <_WebOSVersion Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(_WebOSVersion)', '^\d+\.\d+$'))">$(_WebOSVersion).0</_WebOSVersion>
+
+      <_WebOSTitle>$(WebOSTitle)</_WebOSTitle>
+      <_WebOSTitle Condition="'$(_WebOSTitle)' == ''">$(ApplicationTitle)</_WebOSTitle>
+      <_WebOSTitle Condition="'$(_WebOSTitle)' == ''">$(AssemblyName)</_WebOSTitle>
+      <_WebOSVendor>$(WebOSVendor)</_WebOSVendor>
+      <_WebOSVendor Condition="'$(_WebOSVendor)' == ''">$(Company)</_WebOSVendor>
+      <_WebOSVendor Condition="'$(_WebOSVendor)' == '' or '$(_WebOSVendor)' == '$(AssemblyName)'">$(Authors)</_WebOSVendor>
+      <_WebOSVendor Condition="'$(_WebOSVendor)' == '' or '$(_WebOSVendor)' == '$(AssemblyName)'">$(_WebOSTitle)</_WebOSVendor>
+
+      <_WebOSIcon>$(WebOSIcon)</_WebOSIcon>
+      <_WebOSIcon Condition="'$(_WebOSIcon)' == ''">$(MSBuildThisFileDirectory)webos-icon.png</_WebOSIcon>
+      <_WebOSLargeIcon>$(WebOSLargeIcon)</_WebOSLargeIcon>
+      <_WebOSLargeIcon Condition="'$(_WebOSLargeIcon)' == ''">$(MSBuildThisFileDirectory)webos-largeicon.png</_WebOSLargeIcon>
+      <_WebOSIcon>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(_WebOSIcon)'))</_WebOSIcon>
+      <_WebOSLargeIcon>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(_WebOSLargeIcon)'))</_WebOSLargeIcon>
+
+      <_WebOSTitleJson>$(_WebOSTitle.Replace('\', '\\').Replace('"', '\"'))</_WebOSTitleJson>
+      <_WebOSVendorJson>$(_WebOSVendor.Replace('\', '\\').Replace('"', '\"'))</_WebOSVendorJson>
+      <_WebOSBackground Condition="'$(WebOSBackgroundColor)' != ''">,
+  "bgColor": "$(WebOSBackgroundColor)",
+  "iconColor": "$(WebOSBackgroundColor)"</_WebOSBackground>
+
+      <_WebOSAres>ares-package</_WebOSAres>
+      <_WebOSAres Condition="'$(WebOSAresPath)' != ''">$([MSBuild]::NormalizeDirectory('$(WebOSAresPath)'))ares-package</_WebOSAres>
+    </PropertyGroup>
+
+    <Error Code="WEBOS003" Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(_WebOSId)', '^[a-z0-9][a-z0-9.+-]*$')) or $(_WebOSId.StartsWith('com.palm.')) or $(_WebOSId.StartsWith('com.webos.')) or $(_WebOSId.StartsWith('com.lge.'))"
+           Text="'$(_WebOSId)' isn't a webOS app id: use lower case letters, digits, '.', '-' and '+' (not com.palm., com.webos. or com.lge.). Set WebOSAppId, or ApplicationId." />
+    <Error Code="WEBOS004" Condition="!Exists('$(_WebOSIcon)') or !Exists('$(_WebOSLargeIcon)')" Text="The webOS launcher icon $(_WebOSIcon) or $(_WebOSLargeIcon) doesn't exist (WebOSIcon, WebOSLargeIcon)." />
+
+    <!-- The site, without its precompressed copies (a TV loads the files from its own storage). -->
+    <ItemGroup>
+      <_WebOSSiteFile Include="$(_WebOSSite)**\*" Exclude="$(_WebOSSite)**\*.br;$(_WebOSSite)**\*.gz" />
+    </ItemGroup>
+    <RemoveDir Directories="$(_WebOSAppDir)" />
+    <Copy SourceFiles="@(_WebOSSiteFile)" DestinationFiles="@(_WebOSSiteFile->'$(_WebOSAppDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+    <!-- A webOS app loads from file://, where TV web engines won't run module scripts (see maui-webos-boot.js): the page's
+         module scripts start through the loader instead. -->
+    <PropertyGroup>
+      <_WebOSIndex>$([System.IO.File]::ReadAllText('$(_WebOSAppDir)index.html'))</_WebOSIndex>
+      <_WebOSModuleScript>&lt;script\s+type=&quot;module&quot;\s+src=&quot;([^&quot;]+)&quot;\s*&gt;\s*&lt;/script&gt;</_WebOSModuleScript>
+      <_WebOSModuleScriptSrcFirst>&lt;script\s+src=&quot;([^&quot;]+)&quot;\s+type=&quot;module&quot;\s*&gt;\s*&lt;/script&gt;</_WebOSModuleScriptSrcFirst>
+      <_WebOSBootScript>&lt;script src=&quot;maui-webos-boot.js&quot;&gt;&lt;/script&gt;&lt;script&gt;window.__mauiWebOSImport(document.baseURI, &quot;$1&quot;)&lt;/script&gt;</_WebOSBootScript>
+      <_WebOSHasModuleScript Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(_WebOSIndex)', '$(_WebOSModuleScript)')) or $([System.Text.RegularExpressions.Regex]::IsMatch('$(_WebOSIndex)', '$(_WebOSModuleScriptSrcFirst)'))">true</_WebOSHasModuleScript>
+      <_WebOSIndex>$([System.Text.RegularExpressions.Regex]::Replace('$(_WebOSIndex)', '$(_WebOSModuleScript)', '$(_WebOSBootScript)'))</_WebOSIndex>
+      <_WebOSIndex>$([System.Text.RegularExpressions.Regex]::Replace('$(_WebOSIndex)', '$(_WebOSModuleScriptSrcFirst)', '$(_WebOSBootScript)'))</_WebOSIndex>
+    </PropertyGroup>
+    <!-- The splash screen, styled for a TV web engine: the SDK's rules use :where() and inset, which webOS 6 and 22
+         (Chromium 79 and 87) don't know, so they drop them and show a white page. These come first in <head>, so an
+         app's own #maui-splash rules still win. Under the image, a bar shows how far loading has got: it steps as the
+         page, then the .NET runtime, are ready (Platform.Maui.Web.WebOS.lib.module.js). It doesn't animate while it
+         waits: on an LG C1 a looping animation, even one the compositor runs, made the app start 2 to 3 s later. -->
+    <PropertyGroup>
+      <_WebOSSplashProgressColor>$(WebOSSplashProgressColor)</_WebOSSplashProgressColor>
+      <_WebOSSplashProgressColor Condition="'$(_WebOSSplashProgressColor)' == ''">rgba(128, 128, 128, 0.9)</_WebOSSplashProgressColor>
+      <_WebOSSplashProgressStyle Condition="'$(WebOSSplashProgress)' != 'false'">
+        .maui-webos-splash-progress { position: absolute%3B left: 50%25%3B bottom: 22%25%3B width: 280px%3B height: 6px%3B margin-left: -140px%3B border-radius: 3px%3B overflow: hidden%3B }
+        .maui-webos-splash-progress::before { content: ''%3B position: absolute%3B top: 0%3B right: 0%3B bottom: 0%3B left: 0%3B background: $(_WebOSSplashProgressColor)%3B opacity: 0.22%3B }
+        .maui-webos-splash-progress > i { position: absolute%3B top: 0%3B right: 0%3B bottom: 0%3B left: 0%3B border-radius: 3px%3B background: $(_WebOSSplashProgressColor)%3B transform-origin: 0 0%3B transform: scaleX(0.08)%3B transition: transform 0.4s ease-out%3B }</_WebOSSplashProgressStyle>
+      <_WebOSSplashStyle>&lt;style id=&quot;maui-webos-splash&quot;&gt;
+        #maui-loading { position: fixed%3B top: 0%3B right: 0%3B bottom: 0%3B left: 0%3B display: flex%3B align-items: center%3B justify-content: center%3B }
+        #maui-splash { position: fixed%3B top: 0%3B right: 0%3B bottom: 0%3B left: 0%3B z-index: 2147483647%3B display: flex%3B align-items: center%3B justify-content: center%3B background: var(--maui-splash-color, #fff)%3B transition: opacity 0.25s ease-out%3B }
+        #maui-splash img { max-width: 60vmin%3B max-height: 60vmin%3B object-fit: contain%3B }
+        #maui-splash.maui-splash-hidden { opacity: 0%3B pointer-events: none%3B }
+        @media (prefers-color-scheme: dark) { #maui-splash { background: var(--maui-splash-dark-color, var(--maui-splash-color, #fff))%3B } }$(_WebOSSplashProgressStyle)
+    &lt;/style&gt;</_WebOSSplashStyle>
+      <!-- After <meta charset>, which must stay in the first 1024 bytes. -->
+      <_WebOSSplashAfter>&lt;head[^&gt;]*&gt;(\s*&lt;meta charset[^&gt;]*&gt;)?</_WebOSSplashAfter>
+      <_WebOSIndex>$([System.Text.RegularExpressions.Regex]::Replace('$(_WebOSIndex)', '($(_WebOSSplashAfter))', '$1
+    $(_WebOSSplashStyle)'))</_WebOSIndex>
+      <_WebOSSplashOpen>&lt;div id=&quot;maui-splash&quot;[^&gt;]*&gt;</_WebOSSplashOpen>
+      <_WebOSIndex Condition="'$(WebOSSplashProgress)' != 'false'">$([System.Text.RegularExpressions.Regex]::Replace('$(_WebOSIndex)', '($(_WebOSSplashOpen))', '$1&lt;div class=&quot;maui-webos-splash-progress&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;/div&gt;'))</_WebOSIndex>
+    </PropertyGroup>
+    <Warning Code="WEBOS006" Condition="'$(_WebOSHasModuleScript)' != 'true'"
+             Text="index.html has no &lt;script type=&quot;module&quot; src=&quot;...&quot;&gt; to start through the webOS loader, which a TV needs to load modules from the app's files. Start the app with one, as Platform.Maui.Web.Sdk's index.html does." />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)maui-webos-boot.js" DestinationFolder="$(_WebOSAppDir)" />
+    <WriteLinesToFile Condition="'$(_WebOSHasModuleScript)' == 'true'" File="$(_WebOSAppDir)index.html" Lines="$([MSBuild]::Escape('$(_WebOSIndex)'))" Overwrite="true" />
+
+    <!-- webOS 6 (Chromium 79): the JavaScript is rewritten without newer syntax (?. ?? ||= ??= and the like), the CSS
+         without inset and nesting, and :focus-visible becomes :focus (maui-webos-chromium79.mjs). -->
+    <PropertyGroup Condition="'$(_WebOSNoBigInt)' == 'true'">
+      <WebOSEsbuild Condition="'$(WebOSEsbuild)' == ''">npx -y esbuild@0.25.9</WebOSEsbuild>
+    </PropertyGroup>
+    <Exec Condition="'$(_WebOSNoBigInt)' == 'true'" WorkingDirectory="$(_WebOSAppDir)" StandardOutputImportance="low"
+          Command="$(WebOSEsbuild) &quot;./**/*.js&quot; &quot;./**/*.css&quot; --outbase=. --outdir=. --allow-overwrite --target=chrome79 --charset=utf8 --log-level=warning &amp;&amp; node &quot;$(MSBuildThisFileDirectory)maui-webos-chromium79.mjs&quot; ."
+          ContinueOnError="true">
+      <Output TaskParameter="ExitCode" PropertyName="_WebOSEsbuildExit" />
+    </Exec>
+    <Error Code="WEBOS008" Condition="'$(_WebOSNoBigInt)' == 'true' and '$(_WebOSEsbuildExit)' != '0'"
+           Text="webOS $(WebOSMinimumVersion)'s web engine needs the app's JavaScript rewritten for Chromium 79, with esbuild ($(WebOSEsbuild)), which failed. It runs through npx (Node.js, which LG's webOS CLI needs as well); set WebOSEsbuild to another command to run it, or WebOSMinimumVersion to 22." />
+
+    <Copy SourceFiles="$(_WebOSIcon)" DestinationFiles="$(_WebOSAppDir)webos-icon.png" />
+    <Copy SourceFiles="$(_WebOSLargeIcon)" DestinationFiles="$(_WebOSAppDir)webos-largeicon.png" />
+
+    <!-- disableBackHistoryAPI: the app gets the Back key (the remote script goes back in the app, or leaves it) instead of
+         the TV calling history.back() itself. -->
+    <WriteLinesToFile File="$(_WebOSAppDir)appinfo.json" Overwrite="true" Lines="{
+  &quot;id&quot;: &quot;$(_WebOSId)&quot;,
+  &quot;version&quot;: &quot;$(_WebOSVersion)&quot;,
+  &quot;vendor&quot;: &quot;$(_WebOSVendorJson)&quot;,
+  &quot;type&quot;: &quot;web&quot;,
+  &quot;main&quot;: &quot;index.html&quot;,
+  &quot;title&quot;: &quot;$(_WebOSTitleJson)&quot;,
+  &quot;icon&quot;: &quot;webos-icon.png&quot;,
+  &quot;largeIcon&quot;: &quot;webos-largeicon.png&quot;,
+  &quot;resolution&quot;: &quot;1920x1080&quot;,
+  &quot;disableBackHistoryAPI&quot;: true$(_WebOSBackground)
+}" />
+
+    <MakeDir Directories="$(WebOSPackageDir)" />
+    <Exec Command="&quot;$(_WebOSAres)&quot; --outdir &quot;$(WebOSPackageDir.TrimEnd('\').TrimEnd('/'))&quot; &quot;$(_WebOSAppDir.TrimEnd('\').TrimEnd('/'))&quot;"
+          ContinueOnError="true" StandardOutputImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="_WebOSAresExit" />
+    </Exec>
+    <Warning Code="WEBOS001" Condition="'$(_WebOSAresExit)' != '0'"
+             Text="The webOS app is in $(_WebOSAppDir), but it couldn't be packed: ares-package (LG's webOS CLI: npm install -g @webos-tools/cli) failed or isn't on PATH (WebOSAresPath). Set WebOSPackage to false to publish without the .ipk." />
+
+    <PropertyGroup Condition="'$(_WebOSAresExit)' == '0'">
+      <WebOSPackageFile>$(WebOSPackageDir)$(_WebOSId)_$(_WebOSVersion)_all.ipk</WebOSPackageFile>
+    </PropertyGroup>
+    <Message Importance="high" Condition="'$(_WebOSAresExit)' == '0'" Text="$(MSBuildProjectName) -> $(WebOSPackageFile) (webOS $(WebOSMinimumVersion) and later)" />
+
+    <!-- A TV (or emulator) set up with ares-setup-device: install the package and start the app. -->
+    <PropertyGroup Condition="'$(WebOSDevice)' != '' and '$(_WebOSAresExit)' == '0'">
+      <_WebOSAresDir Condition="'$(WebOSAresPath)' != ''">$([MSBuild]::NormalizeDirectory('$(WebOSAresPath)'))</_WebOSAresDir>
+    </PropertyGroup>
+    <Exec Condition="'$(WebOSDevice)' != '' and '$(_WebOSAresExit)' == '0'" Command="&quot;$(_WebOSAresDir)ares-install&quot; --device &quot;$(WebOSDevice)&quot; &quot;$(WebOSPackageFile)&quot;" />
+    <Exec Condition="'$(WebOSDevice)' != '' and '$(_WebOSAresExit)' == '0'" Command="&quot;$(_WebOSAresDir)ares-launch&quot; --device &quot;$(WebOSDevice)&quot; $(_WebOSId)" />
+  </Target>
+</Project>

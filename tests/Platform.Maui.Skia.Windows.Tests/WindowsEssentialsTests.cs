@@ -1,6 +1,6 @@
 using System.Globalization;
 using Microsoft.Maui.Devices.Sensors;
-using Microsoft.Maui.Essentials.Skia.Windows;
+using Microsoft.Maui.Essentials.Drawn.Windows;
 
 namespace Platform.Maui.Skia.Windows.Tests;
 

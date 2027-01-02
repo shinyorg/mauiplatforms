@@ -72,6 +72,19 @@
     </ItemGroup>
   </Target>
 
+  <!--
+    The app's MauiFont files, listed in the runtime config so Platform.Maui.Web.lib.module.js downloads them while the
+    runtime starts, rather than when MAUI registers them.
+  -->
+  <Target Name="_MauiWebFontOptions" BeforeTargets="_GenerateRuntimeConfigurationFilesInputCache;GenerateBuildRuntimeConfigurationFiles"
+          Condition="'$(OutputType)' == 'Exe' and '@(MauiFont)' != ''">
+    <ItemGroup>
+      <_MauiWebFontFile Remove="@(_MauiWebFontFile)" />
+      <_MauiWebFontFile Include="@(MauiFont->'%(Filename)%(Extension)'->Distinct())" />
+      <RuntimeHostConfigurationOption Include="Platform.Maui.Web.Fonts" Value="@(_MauiWebFontFile, ';')" />
+    </ItemGroup>
+  </Target>
+
   <!-- App identity read by WebAppInfo, through runtimeconfig.json (AppContext.GetData): no assembly attributes, no reflection. -->
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="Platform.Maui.Web.ApplicationId" Value="$(ApplicationId)" Condition="'$(ApplicationId)' != ''" />

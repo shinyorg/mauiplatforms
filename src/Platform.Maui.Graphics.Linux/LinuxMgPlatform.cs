@@ -175,6 +175,10 @@ public static class LinuxMgAppHostBuilderExtensions
 		builder.UseMauiApp(createApp);
 		builder.ConfigureMgBackend();
 		builder.Services.TryAddSingleton<IAppInfo>(static _ => new LinuxAppInfo());
+		// Announcements go to the window's accessibility bridge, then to Platform.Maui.Drawn.Essentials' platform
+		// implementation when the app uses it (registered under this key).
+		builder.Services.TryAddSingleton<Microsoft.Maui.Accessibility.ISemanticScreenReader>(static sp =>
+			new Microsoft.Maui.Platform.MauiGraphics.MgSemanticScreenReader(sp.GetKeyedService<Microsoft.Maui.Accessibility.ISemanticScreenReader>("Platform.Maui.Drawn.Essentials")));
 		builder.Services.AddSingleton<IDispatcherProvider>(static _ => new LinuxDispatcherProvider());
 		builder.Services.AddScoped(svc =>
 		{

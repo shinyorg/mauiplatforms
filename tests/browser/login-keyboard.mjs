@@ -6,7 +6,7 @@
 // password field; and when a stand-in visual viewport shrinks as a keyboard would, the focused field scrolls above it.
 // No npm dependencies (Node 22+).
 //
-//   dotnet publish samples/SampleSkia/SampleSkia.Web -c Release -p:RunAOTCompilation=false -o artifacts/skia-web
+//   dotnet publish samples/SampleSkia/SampleSkia -f net11.0-browser -c Release -p:RunAOTCompilation=false -o artifacts/skia-web
 //   node tests/browser/login-keyboard.mjs artifacts/skia-web/wwwroot <screenshot folder>
 //
 // Exit code 1 when a check fails. CHROME may point at a Chrome/Chromium binary.

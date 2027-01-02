@@ -1,4 +1,4 @@
-// Compiled into each drawn backend's browser host (Platform.Maui.Skia.Web / .Impeller.Web / .Graphics.Web). The host
+// Compiled into each drawn backend's browser host (Platform.Maui.Skia, .Impeller and .Graphics, in their net11.0-browser builds). The host
 // hands it its JavaScript calls; the backend's own dropped-file type is built from what this reads.
 using System.Text.Json;
 

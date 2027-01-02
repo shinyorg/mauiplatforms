@@ -1,7 +1,10 @@
 # Maui.Graphics heads per host
 
-Each head references the shared project (omitted below) and calls `ConfigureApp()`. Versions: `*-*` or the latest
-`mg-v` release (for example `0.2.1-beta`).
+Each head references the shared project (omitted below) and calls `ConfigureApp()`. Every head but Linux references
+the one `Platform.Maui.Graphics` package (NuGet picks the host from the head's target framework), and macOS and
+Windows add `Platform.Maui.Drawn.Essentials` (Linux: `Platform.Maui.Drawn.Linux.Essentials`), shared by every drawn
+backend. Versions: `*-*` or the latest `mg-v` release (for example `0.2.1-beta`); the Essentials are versioned with
+the drawn family (`drawn-v`).
 
 ## macOS
 
@@ -17,8 +20,8 @@ Each head references the shared project (omitted below) and calls `ConfigureApp(
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Graphics.MacOS" Version="*-*" />
-    <PackageReference Include="Platform.Maui.Graphics.MacOS.Essentials" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Graphics" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Drawn.Essentials" Version="*-*" />
     <MauiImage Include="Resources\Images\*" />
     <MauiFont Include="Resources\Fonts\*" />
   </ItemGroup>
@@ -26,7 +29,7 @@ Each head references the shared project (omitted below) and calls `ConfigureApp(
 ```
 
 ```csharp
-using Microsoft.Maui.Essentials.MauiGraphics.MacOS;
+using Microsoft.Maui.Essentials.Drawn;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.MauiGraphics.MacOS;
 
@@ -36,7 +39,7 @@ public class MyMacApp : MacMgApplication
 {
     protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
         .UseMauiAppMgMacOS(_ => new App())
-        .UseMgMacOSEssentials()
+        .UseDrawnEssentials()
         .ConfigureApp()
         .Build();
 
@@ -62,7 +65,7 @@ Run with `dotnet run`.
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Graphics.iOS" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Graphics" Version="*-*" />
     <BundleResource Include="Resources\**\*" Link="Resources\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
@@ -106,7 +109,7 @@ The package merges the scene manifest (and a default launch screen) into `Info.p
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Graphics.Android" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Graphics" Version="*-*" />
     <AndroidAsset Include="Resources\**\*" Link="Assets\%(Filename)%(Extension)" />
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
   </ItemGroup>
@@ -147,7 +150,7 @@ public class MainActivity : MgActivity
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Platform.Maui.Graphics.Linux" Version="*-*" />
-    <PackageReference Include="Platform.Maui.Graphics.Linux.Essentials" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Drawn.Linux.Essentials" Version="*-*" />
     <!-- Copied next to the executable, where the host loads them by name. -->
     <MauiImage Include="Resources\Images\*" />
     <MauiFont Include="Resources\Fonts\*" />
@@ -156,7 +159,7 @@ public class MainActivity : MgActivity
 ```
 
 ```csharp
-using Microsoft.Maui.Essentials.MauiGraphics.Linux;
+using Microsoft.Maui.Essentials.Drawn;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.MauiGraphics.Linux;
 
@@ -166,7 +169,7 @@ public class MyLinuxApp : LinuxMgApplication
 {
     protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
         .UseMauiAppMgLinux(_ => new App())
-        .UseMgLinuxEssentials()
+        .UseDrawnEssentials()
         .ConfigureApp()
         .Build();
 }
@@ -193,8 +196,8 @@ Publish with `dotnet publish -r linux-x64` (or `linux-arm64`). Fonts come from f
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Graphics.Windows" Version="*-*" />
-    <PackageReference Include="Platform.Maui.Graphics.Windows.Essentials" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Graphics" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Drawn.Essentials" Version="*-*" />
     <MauiImage Include="Resources\Images\*" />
     <MauiFont Include="Resources\Fonts\*" />
   </ItemGroup>
@@ -202,7 +205,7 @@ Publish with `dotnet publish -r linux-x64` (or `linux-arm64`). Fonts come from f
 ```
 
 ```csharp
-using Microsoft.Maui.Essentials.MauiGraphics.Windows;
+using Microsoft.Maui.Essentials.Drawn;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.MauiGraphics.Windows;
 
@@ -212,7 +215,7 @@ public class MyWindowsApp : WindowsMgApplication
 {
     protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
         .UseMauiAppMgWindows(_ => new App())
-        .UseMgWindowsEssentials()
+        .UseDrawnEssentials()
         .ConfigureApp()
         .Build();
 }

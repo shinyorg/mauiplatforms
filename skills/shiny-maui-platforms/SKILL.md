@@ -1,6 +1,6 @@
 ---
 name: shiny-maui-platforms
-description: Overview and router for MAUI Platforms (shinyorg/mauiplatforms) - custom .NET MAUI backends for platforms MAUI doesn't support - the browser as real DOM elements (Platform.Maui.Web), Apple TV (Platform.Maui.TvOS), and three drawn backends that paint the whole UI themselves on macOS, iOS, Android, the web, Linux and Windows (Platform.Maui.Skia, Platform.Maui.Impeller, Platform.Maui.Graphics); how to choose one, which host package and TFM each head needs, compilation symbols, release families and versions, and which skill covers the rest
+description: Overview and router for MAUI Platforms (shinyorg/mauiplatforms) - custom .NET MAUI backends for platforms MAUI doesn't support - the browser as real DOM elements (Platform.Maui.Web), Apple TV (Platform.Maui.TvOS), and three drawn backends that paint the whole UI themselves on macOS, iOS, Android, the web, Linux and Windows (Platform.Maui.Skia, Platform.Maui.Impeller, Platform.Maui.Graphics); how to choose one, which package and TFM each head needs, compilation symbols, release families and versions, and which skill covers the rest
 auto_invoke: true
 triggers:
   - mauiplatforms
@@ -80,7 +80,9 @@ package ids, target frameworks and compilation symbols right, and then hand off 
 - All backends build against .NET MAUI 11 (`Microsoft.Maui.Controls` 11.0.10 or later) and need the .NET 11 SDK.
 - **Don't set `<UseMaui>true</UseMaui>`** in a head project (the only exception is the web single project through
   `Platform.Maui.Web.Sdk`). The packages bring in MAUI's libraries; no MAUI workload is needed.
-- Essentials come from each platform's Essentials package (iOS and Android drawn heads use MAUI's own Essentials).
+- Essentials come from each platform's Essentials package: `Platform.Maui.Drawn.Essentials` (macOS, Windows) and
+  `Platform.Maui.Drawn.Linux.Essentials` (Linux) for every drawn backend, with `UseDrawnEssentials()`;
+  `Platform.Maui.Web.Essentials` in the browser; iOS and Android drawn heads use MAUI's own Essentials.
 
 ## Choosing a backend
 
@@ -169,7 +171,7 @@ Every family has its own version and its own git tag; only tags publish to nuget
 | Skia | `Platform.Maui.Skia*` | `skia-vX.Y.Z` | `skia-v0.4.0-beta` |
 | Impeller | `Platform.Maui.Impeller*` | `impeller-vX.Y.Z` | `impeller-v0.3.15-beta` |
 | Maui.Graphics | `Platform.Maui.Graphics*` | `mg-vX.Y.Z` | `mg-v0.2.12-beta` |
-| Drawn layer | `Platform.Maui.Drawn`, `.Skia`, `.Impeller`, `.Graphics` `.DevFlow` | `drawn-vX.Y.Z` | `drawn-v0.1.0-beta.3` |
+| Drawn layer | `Platform.Maui.Drawn`, `.Skia`, `.Impeller`, `.Graphics`, `.DevFlow`, `.Essentials`, `.Linux.Essentials` | `drawn-vX.Y.Z` | `drawn-v0.1.0-beta.3` |
 | Themes | `Platform.Maui.Themes`, `.Skia`, `.Impeller`, `.Graphics`, `.Web` | `themes-vX.Y.Z` | `themes-v0.1.3-beta` |
 | Shiny controls for these backends | the 10 `Shiny.Maui.Controls.*` packages of this repo | `controls-vX.Y.Z` | `controls-v1.0.0-beta.1` |
 
@@ -178,6 +180,8 @@ Rules for generated project files:
   each family versions independently.
 - `Platform.Maui.Web.Essentials` (the browser Essentials) is in the web family and is shared by **every** web head,
   DOM and drawn.
+- `Platform.Maui.Drawn.Essentials` and `Platform.Maui.Drawn.Linux.Essentials` (the macOS, Windows and Linux
+  Essentials) are in the drawn family and shared by every drawn backend; they don't reference a backend.
 - The drawn layer and the Shiny controls packages aren't on nuget.org until their first tag: until then reference the
   projects from a clone, and say so.
 - Each backend assembly (`Platform.Maui.Skia`, `.Impeller`, `.Graphics`, `.Web`) is getting a generated
@@ -190,7 +194,7 @@ Rules for generated project files:
 
 ```
 MyApp.Shared/      net11.0 library: App, pages, view models, MauiProgram.ConfigureApp(this MauiAppBuilder)
-MyApp.MacOS/       net11.0-macos head:   host package + Program.cs
+MyApp.MacOS/       net11.0-macos head:   backend package + Program.cs
 MyApp.iOS/         net11.0-ios head
 MyApp.Android/     net11.0-android head: MainActivity
 MyApp.Web/         net11.0-browser head: Program.cs + wwwroot/index.html
@@ -198,14 +202,17 @@ MyApp.Linux/       net11.0 head
 MyApp.Windows/     net11.0-windows head
 ```
 
-Each head calls its host's `UseMauiApp...` first and then the shared `ConfigureApp()` extension. The repo's samples
-follow this exactly: `samples/SampleSkia`, `samples/SampleImpeller`, `samples/SampleGraphics` (one `*.Shared` project
-plus a head per host, all compiling the pages in `samples/SampleGallery`), `samples/SampleWeb` (DOM),
+Each head calls its host's `UseMauiApp...` first and then the shared `ConfigureApp()` extension. The heads can also be
+one multitargeted project, each host's entry point in `Platforms/<Host>` and `-f` picking the host (plain `net11.0` is
+Linux; `Platform.Maui.Web.Sdk` as the project SDK builds the browser target with the WebAssembly SDK, with
+`MauiWebImplicitPackageReference` false since the browser host is the backend's): `samples/SampleSkia`, `samples/SampleImpeller` and `samples/SampleGraphics` are laid out that way (a `*.Shared`
+project plus one `Sample<Backend>` project with a target framework per host, all compiling the pages in
+`samples/SampleGallery`). The other samples: `samples/SampleWeb` (DOM),
 `samples/SampleSingle` (MAUI single project plus the browser), `samples/SampleTv`.
 
 ## Best Practices
 
-1. Pick the host package for each head; it brings in the backend core. Never reference only the core (`Platform.Maui.Skia`) from a head.
+1. Reference the backend package from each head (`Platform.Maui.Skia`, `.Impeller` or `.Graphics`; NuGet picks the host from the head's TFM), or `Platform.Maui.Skia.Linux` (and so on) on a Linux head. The old per-host packages (`Platform.Maui.Skia.MacOS`, `.iOS`, `.Android`, `.Windows`, `.Web`, and the same for the other two) are no longer published.
 2. Keep app code in a `net11.0` shared project; keep host projects to the csproj and entry point.
 3. Use factory registrations (`AddSingleton<IFoo>(sp => new Foo())`, `AddHandler<TView>(_ => new Handler())`): the drawn backends use no reflection and are trim and AOT friendly.
 4. Prefer compiled bindings (`x:DataType`, `SetBinding(..., static (Item i) => i.Name)`): web Release builds are trimmed.

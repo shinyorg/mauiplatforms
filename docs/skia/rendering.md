@@ -129,7 +129,7 @@ anyway); WebGPU canvases hand out fresh textures. The copy is cheap next to draw
 - `SKIA_TOUR_SWEEP=<step>` (macOS head) makes the tour hover a grid of points over each page and scroll it up and down
   after its snapshot; with verify on, that checks hover, pointer-exit and scroll damage on every gallery page.
 - `SKIA_BENCH=idle|caret|hover` with `SKIA_PAGE` (macOS head) measures a page with synthesized input
-  (`SampleSkia.Shared/SkiaDamageBench.cs`).
+  (`samples/SampleSkia/SampleSkia/SkiaDamageBench.cs`).
 
 ## Numbers
 

@@ -1,0 +1,4 @@
+<Project>
+  <!-- NuGet imports this in an app on the package's ios target framework; it brings in the shared files beside it. -->
+  <Import Project="$(MSBuildThisFileDirectory)../Platform.Maui.Skia.iOS.targets" />
+</Project>

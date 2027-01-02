@@ -35,6 +35,9 @@ internal partial class WebDeviceInfo : IDeviceInfo
 	{
 		get
 		{
+			// TV browsers and TV apps (LG webOS, Samsung Tizen, Android TV's browsers) say so in the user agent.
+			if (IsTv(BrowserJs.NavigatorString("userAgent") ?? string.Empty))
+				return DeviceIdiom.TV;
 			if (!BrowserJs.MatchMedia("(pointer: coarse)"))
 				return DeviceIdiom.Desktop;
 			var screen = BrowserJs.Global("screen");
@@ -44,6 +47,14 @@ internal partial class WebDeviceInfo : IDeviceInfo
 	}
 
 	public DeviceType DeviceType => DeviceType.Physical;
+
+	internal static bool IsTv(string ua)
+		=> ua.Contains("SmartTV", StringComparison.OrdinalIgnoreCase)
+			|| ua.Contains("SMART-TV", StringComparison.OrdinalIgnoreCase)
+			|| ua.Contains("Web0S", StringComparison.Ordinal)
+			|| ua.Contains("Tizen", StringComparison.Ordinal) && ua.Contains(" TV", StringComparison.Ordinal)
+			|| ua.Contains("GoogleTV", StringComparison.Ordinal)
+			|| ua.Contains("AFT", StringComparison.Ordinal) && ua.Contains("Silk", StringComparison.Ordinal);
 
 	static (string, string, string) ParseUserAgent()
 	{
@@ -56,6 +67,8 @@ internal partial class WebDeviceInfo : IDeviceInfo
 			_ when Match(OsPattern.Windows(), ua) is { } v => ("Windows", v),
 			_ when Match(OsPattern.Mac(), ua) is { } v => ("macOS", v),
 			_ when ua.Contains("CrOS", StringComparison.Ordinal) => ("ChromeOS", ""),
+			_ when ua.Contains("Web0S", StringComparison.Ordinal) => ("webOS", ""),
+			_ when ua.Contains("Tizen", StringComparison.Ordinal) => ("Tizen", ""),
 			_ when ua.Contains("Linux", StringComparison.Ordinal) => ("Linux", ""),
 			_ => ("Unknown", ""),
 		};

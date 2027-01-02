@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <Import Project="../../../../src/Platform.Maui.Impeller.iOS/buildTransitive/Platform.Maui.Impeller.iOS.props" />
+    <Import Project="../../../../src/Platform.Maui.Impeller/buildTransitive/Platform.Maui.Impeller.iOS.props" />
 
     <!-- The startup benchmark's Impeller iOS head (tests/Benchmarks/readme.md): the shared bench app on the drawn host. -->
     <PropertyGroup>
@@ -21,9 +21,9 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../../../../src/Platform.Maui.Impeller.iOS/Platform.Maui.Impeller.iOS.csproj" />
+        <ProjectReference Include="../../../../src/Platform.Maui.Impeller/Platform.Maui.Impeller.csproj" />
     </ItemGroup>
 
-    <Import Project="../../../../src/Platform.Maui.Impeller.iOS/buildTransitive/Platform.Maui.Impeller.iOS.targets" />
+    <Import Project="../../../../src/Platform.Maui.Impeller/buildTransitive/Platform.Maui.Impeller.iOS.targets" />
 
 </Project>

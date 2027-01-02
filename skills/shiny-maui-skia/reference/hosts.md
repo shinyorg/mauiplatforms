@@ -1,8 +1,12 @@
 # Skia heads per host
 
 Every head references `MyApp.Shared` (`<ProjectReference Include="..\MyApp.Shared\MyApp.Shared.csproj" />`, omitted
-below) and calls the shared `ConfigureApp()` extension. Versions: float with `*-*` or pin the latest `skia-v` release;
-`Platform.Maui.Web.Essentials` is versioned with the web family.
+below) and calls the shared `ConfigureApp()` extension. Every head but Linux references the one `Platform.Maui.Skia`
+package (NuGet picks the host from the head's target framework), and macOS and Windows add
+`Platform.Maui.Drawn.Essentials` (Linux: `Platform.Maui.Drawn.Linux.Essentials`), shared by every drawn backend.
+Versions: float with `*-*` or pin the latest `skia-v` release; `Platform.Maui.Drawn.Essentials` and
+`.Drawn.Linux.Essentials` are versioned with the drawn family (`drawn-v`), `Platform.Maui.Web.Essentials` with the
+web family.
 
 ## macOS
 
@@ -25,7 +29,7 @@ Run with `dotnet run`. Images, fonts and raw files are `MauiImage`/`MauiFont`/`M
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Skia.iOS" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Skia" Version="*-*" />
     <!-- Images, fonts and raw files by name, at the bundle's root. -->
     <BundleResource Include="Resources\**\*" Link="Resources\%(Filename)%(Extension)" />
   </ItemGroup>
@@ -71,7 +75,7 @@ descriptions, orientations, background modes). Essentials: MAUI's own. Run with 
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Skia.Android" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Skia" Version="*-*" />
     <!-- Images, fonts and raw files by name, as Android assets. -->
     <AndroidAsset Include="Resources\**\*" Link="Assets\%(Filename)%(Extension)" />
     <!-- Optional: shown until the first frame when the activity uses Maui.SplashTheme. -->
@@ -127,7 +131,7 @@ Run with `dotnet build -t:Run` on an emulator or device. Essentials: MAUI's own.
     <!-- <RunAOTCompilation>true</RunAOTCompilation> -->
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Skia.Web" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Skia" Version="*-*" />
     <PackageReference Include="Platform.Maui.Web.Essentials" Version="*-*" />
     <MauiImage Include="Resources\Images\*" />
     <MauiFont Include="Resources\Fonts\*" />
@@ -197,7 +201,7 @@ The web splash (`MauiSplashScreen`, `WebSplashScreen` in `Microsoft.Maui.Platfor
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Platform.Maui.Skia.Linux" Version="*-*" />
-    <PackageReference Include="Platform.Maui.Skia.Linux.Essentials" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Drawn.Linux.Essentials" Version="*-*" />
     <!-- Fonts, images and raw files by name, next to the executable. -->
     <Content Include="Resources\**\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
@@ -205,7 +209,7 @@ The web splash (`MauiSplashScreen`, `WebSplashScreen` in `Microsoft.Maui.Platfor
 ```
 
 ```csharp
-using Microsoft.Maui.Essentials.Skia.Linux;
+using Microsoft.Maui.Essentials.Drawn;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Skia.Linux;
 
@@ -215,7 +219,7 @@ public class MyLinuxApp : LinuxSkiaApplication
 {
     protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
         .UseMauiAppSkiaLinux(_ => new App())
-        .UseSkiaLinuxEssentials()
+        .UseDrawnEssentials()
         .ConfigureApp()
         .Build();
 }
@@ -245,15 +249,15 @@ Needs GTK 4 at runtime (`sudo apt install libgtk-4-1`). Run with `dotnet run`; p
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Skia.Windows" Version="*-*" />
-    <PackageReference Include="Platform.Maui.Skia.Windows.Essentials" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Skia" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Drawn.Essentials" Version="*-*" />
     <Content Include="Resources\**\*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
 ```
 
 ```csharp
-using Microsoft.Maui.Essentials.Skia.Windows;
+using Microsoft.Maui.Essentials.Drawn;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Skia.Windows;
 
@@ -263,7 +267,7 @@ public class MyWindowsApp : WindowsSkiaApplication
 {
     protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
         .UseMauiAppSkiaWindows(_ => new App())
-        .UseSkiaWindowsEssentials()
+        .UseDrawnEssentials()
         .ConfigureApp()
         .Build();
 }
@@ -282,4 +286,4 @@ Draws with Direct3D 12, falling back to OpenGL and then the CPU. Status and smok
 With a trimmed CoreCLR `PublishReadyToRun` build using crossgen2 `--partial`, the Android host profiles the backend's
 assemblies (`SkiaReadyToRunAssembly` items, add your own by assembly name) so their startup code is precompiled;
 `<SkiaReadyToRunBackend>false</SkiaReadyToRunBackend>` turns it off. Details: comments in
-`src/Platform.Maui.Skia.Android/buildTransitive/Platform.Maui.Skia.Android.props` and `.targets`.
+`src/Platform.Maui.Skia/buildTransitive/Platform.Maui.Skia.Android.props` and `.targets`.

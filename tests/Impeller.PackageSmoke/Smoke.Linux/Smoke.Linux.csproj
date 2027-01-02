@@ -10,6 +10,5 @@
     <Compile Include="../Shared/*.cs" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <PackageReference Include="Platform.Maui.Impeller.Linux" Version="$(ImpellerSmokeVersion)" />
-    <PackageReference Include="Platform.Maui.Impeller.Linux.Essentials" Version="$(ImpellerSmokeVersion)" />
   </ItemGroup>
 </Project>

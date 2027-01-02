@@ -23,7 +23,7 @@
 
     <ItemGroup>
         <!-- The test font: the core has no system fonts without a host, so the tests register it as the fallback. -->
-        <None Include="..\..\src\Platform.Maui.Graphics.Web\wwwroot\fonts\OpenSans-Regular.ttf" Link="Fonts\OpenSans-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="..\..\src\Platform.Maui.Graphics\wwwroot\fonts\OpenSans-Regular.ttf" Link="Fonts\OpenSans-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>

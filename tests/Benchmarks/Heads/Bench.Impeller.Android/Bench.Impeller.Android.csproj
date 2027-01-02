@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <Import Project="../../../../src/Platform.Maui.Impeller.Android/buildTransitive/Platform.Maui.Impeller.Android.props" />
+    <Import Project="../../../../src/Platform.Maui.Impeller/buildTransitive/Platform.Maui.Impeller.Android.props" />
 
     <!-- The startup benchmark's Impeller Android head (tests/Benchmarks/readme.md): the shared bench app on the drawn host. -->
     <PropertyGroup>
@@ -21,9 +21,9 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../../../../src/Platform.Maui.Impeller.Android/Platform.Maui.Impeller.Android.csproj" />
+        <ProjectReference Include="../../../../src/Platform.Maui.Impeller/Platform.Maui.Impeller.csproj" />
     </ItemGroup>
 
-    <Import Project="../../../../src/Platform.Maui.Impeller.Android/buildTransitive/Platform.Maui.Impeller.Android.targets" />
+    <Import Project="../../../../src/Platform.Maui.Impeller/buildTransitive/Platform.Maui.Impeller.Android.targets" />
 
 </Project>

@@ -106,7 +106,7 @@ Microsoft.Maui.Platform.Skia.SkiaHotReload.RestartOnUpdate = true;   // or env M
 1. Keep every reference to the hot reload classes inside `#if DEBUG`; a Release reference stops the trimmer from
    removing them.
 2. Don't add hot reload packages or `MetadataUpdateHandler` attributes to the app: the backend already has one.
-3. Don't set `<Registrar>` in a macOS head (or set `partial-static` for Debug only): the host package switches Debug
+3. Don't set `<Registrar>` in a macOS head (or set `partial-static` for Debug only): the backend package switches Debug
    builds to `partial-static`, because .NET 11's default `trimmable-static` refuses hot reload.
 4. iOS devices: under `dotnet watch` (or `-p:MauiHotReload=true` from an IDE) the host uses `partial-static` and
    `MtouchLink=None`; the simulator, Android, Windows, Linux and the browser need nothing.

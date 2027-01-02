@@ -1,0 +1,4 @@
+<Project>
+  <!-- NuGet imports this in an app on the package's browser target framework; it brings in the shared files beside it. -->
+  <Import Project="$(MSBuildThisFileDirectory)../Platform.Maui.Impeller.Web.targets" />
+</Project>

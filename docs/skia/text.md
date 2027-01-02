@@ -118,9 +118,9 @@ level). Mirroring of brackets in right-to-left runs is done by HarfBuzz while sh
   package's own `NativeFileReference` targets, exactly like `libSkiaSharp.a` (`WasmBuildNative`). Checked: the published
   sample's pinvoke table has the hb_ entries, and the gallery's Text shaping page renders with ligatures in the browser.
 - **macOS:** the macOS SDK re-identifies every bundled dylib (`install_name_tool -id @executable_path/../../...`) and
-  `libHarfBuzzSharp.dylib` 15.0.0.100 has too little header padding for that name, so the host's
-  `buildTransitive/Platform.Maui.Skia.MacOS.targets` leaves it out of re-identification (it keeps `@rpath/...`; .NET
-  loads it by path).
+  `libHarfBuzzSharp.dylib` 15.0.0.100 has too little header padding for that name, so the macOS host's
+  `buildTransitive/Platform.Maui.Skia.MacOS.targets` (in `src/Platform.Maui.Skia`) leaves it out of re-identification
+  (it keeps `@rpath/...`; .NET loads it by path).
 - The HarfBuzz face reads tables from the `SKTypeface` on demand (`hb_face_create_for_tables` through a table callback),
   so only the tables shaping needs are copied, not whole system fonts (Apple Color Emoji is ~180 MB).
 

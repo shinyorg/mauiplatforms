@@ -1,4 +1,4 @@
-// Compiled into each drawn backend's Windows host (Platform.Maui.Skia.Windows, Platform.Maui.Impeller.Windows) as an
+// Compiled into each drawn backend's Windows host (Platform.Maui.Skia and Platform.Maui.Impeller, in their net11.0-windows builds) as an
 // internal type, and into the Skia Windows tests, which check every slot and IID against WebView2.idl from the
 // Microsoft.Web.WebView2 package.
 namespace Microsoft.Maui.Platform.Win32;

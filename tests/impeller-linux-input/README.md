@@ -13,11 +13,11 @@ short-lived keyboard is gone before GTK binds it; wl-clipboard), with the AT-SPI
 
 ```bash
 docker build -t impeller-linux-input tests/impeller-linux-input
-dotnet publish samples/SampleImpeller/SampleImpeller.Linux -c Debug -r linux-arm64 --self-contained -o publish
+dotnet publish samples/SampleImpeller/SampleImpeller -f net11.0 -c Debug -r linux-arm64 --self-contained -o publish
 docker run --rm -v $PWD/publish:/app -v $PWD/tests/impeller-linux-input:/kit -v $PWD/out:/out impeller-linux-input bash /kit/run.sh x11
 docker run --rm -v $PWD/publish:/app -v $PWD/tests/impeller-linux-input:/kit -v $PWD/out:/out impeller-linux-input bash /kit/run.sh wayland
 # settings:  -e GSETTINGS_BACKEND=keyfile -e IMPELLER_A11Y_DEBUG=1 -e SCENARIO=scenario-settings.sh
-# the Skia head: publish samples/SampleSkia/SampleSkia.Linux and add -e APP=SampleSkia.Linux -e SKIA_PAGE=Accessibility -e STARTUP=14
+# the Skia head: publish samples/SampleSkia/SampleSkia -f net11.0 and add -e APP=SampleSkia -e SKIA_PAGE=Accessibility -e STARTUP=14
 ```
 
 Results on 2026-12-29 (arm64, Ubuntu 24.04, GTK 4.14, Mesa llvmpipe): everything above passes on both X11 and Wayland

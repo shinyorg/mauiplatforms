@@ -18,6 +18,15 @@ public enum SkiaPointerButtons
 	Middle = 4,
 }
 
+/// <summary>A direction to move focus in, with <see cref="SkiaRoot.MoveFocus(SkiaFocusDirection)"/>.</summary>
+public enum SkiaFocusDirection
+{
+	Up,
+	Down,
+	Left,
+	Right,
+}
+
 [Flags]
 public enum SkiaKeyModifiers
 {

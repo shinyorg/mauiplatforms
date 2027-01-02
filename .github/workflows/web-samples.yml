@@ -3,9 +3,9 @@ name: Web Samples
 # Builds the web samples and deploys them to GitHub Pages (https://shinyorg.github.io/mauiplatforms/), run by hand only
 # (Actions > Web Samples > Run workflow, or `gh workflow run web-samples.yml --ref main`):
 # - the MAUI web gallery (HTML elements, Platform.Maui.Web) at the site root
-# - the same gallery drawn by Skia (Platform.Maui.Skia.Web) under skia/
-# - the same gallery drawn through Microsoft.Maui.Graphics (Platform.Maui.Graphics.Web) under graphics/
-# - the gallery drawn by Flutter's Impeller (Platform.Maui.Impeller.Web, WebGL2) under impeller/
+# - the same gallery drawn by Skia (Platform.Maui.Skia) under skia/
+# - the same gallery drawn through Microsoft.Maui.Graphics (Platform.Maui.Graphics) under graphics/
+# - the gallery drawn by Flutter's Impeller (Platform.Maui.Impeller, WebGL2) under impeller/
 # - the MAUI Web Runner (tools/MauiWebRunner: an APK or IPA in the browser, and its CLI) under runner/
 # The galleries and the runner site are built in parallel jobs (each AOT publish takes a while), then one job puts
 # them together and the last deploys it. Everything runs on Linux: WebAssembly builds need only the wasm-tools workload,
@@ -32,14 +32,17 @@ jobs:
         # Drawn by Skia, under skia/. AOT-compiled; the backend's targets leave SkiaSharp.dll to the interpreter
         # (docs/skia/web-aot.md).
         - name: SampleSkia
-          project: samples/SampleSkia/SampleSkia.Web/SampleSkia.Web.csproj
+          project: samples/SampleSkia/SampleSkia/SampleSkia.csproj
+          extra: -f net11.0-browser
         # Drawn through Microsoft.Maui.Graphics, under graphics/. AOT-compiled; HarfBuzzSharp.dll is left to the interpreter.
         - name: SampleGraphics
-          project: samples/SampleGraphics/SampleGraphics.Web/SampleGraphics.Web.csproj
+          project: samples/SampleGraphics/SampleGraphics/SampleGraphics.csproj
+          extra: -f net11.0-browser
         # Drawn by Impeller, under impeller/. AOT-compiled; needs the pinned impeller-natives web library (libimpeller.a,
         # linked into dotnet.native.wasm).
         - name: SampleImpeller
-          project: samples/SampleImpeller/SampleImpeller.Web/SampleImpeller.Web.csproj
+          project: samples/SampleImpeller/SampleImpeller/SampleImpeller.csproj
+          extra: -f net11.0-browser
           impeller: true
 
     steps:

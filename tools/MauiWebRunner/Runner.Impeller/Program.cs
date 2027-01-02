@@ -5,7 +5,7 @@ using Microsoft.Maui.Platform.Impeller.Web;
 
 namespace MauiApkRunner;
 
-/// <summary>Runs the app on Platform.Maui.Impeller.Web: CreateMauiApp() is the app's own MauiProgram, retargeted to the browser.</summary>
+/// <summary>Runs the app on Platform.Maui.Impeller (browser host): CreateMauiApp() is the app's own MauiProgram, retargeted to the browser.</summary>
 sealed class PackageMauiApplication(MethodInfo createMauiApp) : WebImpellerApplication
 {
 	protected override string? HostElementSelector => "#app";
@@ -15,7 +15,7 @@ sealed class PackageMauiApplication(MethodInfo createMauiApp) : WebImpellerAppli
 
 public static partial class Program
 {
-	public static void Main() => RunnerHost.Log("Impeller renderer (Platform.Maui.Impeller.Web) ready");
+	public static void Main() => RunnerHost.Log("Impeller renderer (Platform.Maui.Impeller) ready");
 
 	/// <summary>Called by main.js with the .apk or .ipa.</summary>
 	[JSExport]

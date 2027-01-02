@@ -1,0 +1,23 @@
+<Project>
+  <!--
+    The WebAssembly build for webOS TVs' web engines (see WebOSMinimumVersion in Platform.Maui.Web.WebOS.props). Imported
+    after the project body and before the WebAssembly SDK sets WasmEnableSIMD and WasmEnableExceptionHandling.
+
+    .NET's standard runtime uses WebAssembly's exception handling with exnref (Chromium 137), which no webOS engine has
+    (webOS 25's is Chromium 120), so the runtime is relinked with JavaScript exceptions. webOS 22's engine (Chromium 87)
+    also has no WebAssembly SIMD (Chromium 91), so below 23 it's relinked without SIMD too, and webOS 6's (Chromium 79)
+    no BigInt integration either (Platform.Maui.Web.WebOS.targets). Release builds and publishing
+    change (the WebAssembly SDK relinks the runtime in its nested publish build); a Debug dotnet build or run keeps the
+    standard runtime for the desktop browser (set WebOSLegacyBuild to true to build that way as well).
+  -->
+  <PropertyGroup>
+    <WebOSMinimumVersion Condition="'$(WebOSMinimumVersion)' == ''">22</WebOSMinimumVersion>
+    <_WebOSNoSimd Condition="$([MSBuild]::VersionLessThan('$(WebOSMinimumVersion)', '23'))">true</_WebOSNoSimd>
+    <_WebOSNoBigInt Condition="$([MSBuild]::VersionLessThan('$(WebOSMinimumVersion)', '22'))">true</_WebOSNoBigInt>
+    <_WebOSBuildNow Condition="'$(_IsPublishing)' == 'true' or '$(WasmBuildingForNestedPublish)' == 'true' or '$(Configuration)' == 'Release' or '$(WebOSLegacyBuild)' == 'true'">true</_WebOSBuildNow>
+    <!-- Set both ways: the WebAssembly SDK otherwise defaults SIMD to the exception handling setting. -->
+    <WasmEnableSIMD Condition="'$(_WebOSBuildNow)' == 'true' and '$(_WebOSNoSimd)' == 'true' and '$(WasmEnableSIMD)' == ''">false</WasmEnableSIMD>
+    <WasmEnableSIMD Condition="'$(_WebOSBuildNow)' == 'true' and '$(_WebOSNoSimd)' != 'true' and '$(WasmEnableSIMD)' == ''">true</WasmEnableSIMD>
+    <WasmEnableExceptionHandling Condition="'$(_WebOSBuildNow)' == 'true' and '$(WasmEnableExceptionHandling)' == ''">false</WasmEnableExceptionHandling>
+  </PropertyGroup>
+</Project>

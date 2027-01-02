@@ -6,7 +6,7 @@ gi.require_version('Atspi', '2.0')
 from gi.repository import Atspi, GLib
 import pyatspi
 
-APP = 'SampleSkia.Linux'
+APP = 'SampleSkia'
 
 
 def app():

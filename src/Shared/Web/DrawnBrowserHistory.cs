@@ -1,4 +1,4 @@
-// Compiled into each drawn backend's browser host (Platform.Maui.Skia.Web / .Impeller.Web / .Graphics.Web). The host
+// Compiled into each drawn backend's browser host (Platform.Maui.Skia, .Impeller and .Graphics, in their net11.0-browser builds). The host
 // hands it what differs between backends: its JavaScript calls, how to send Escape to its root and how its
 // FlyoutPageHandler tells a split flyout from a popover one.
 using Microsoft.Maui;

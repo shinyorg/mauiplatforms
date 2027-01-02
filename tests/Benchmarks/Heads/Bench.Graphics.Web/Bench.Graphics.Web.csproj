@@ -15,13 +15,13 @@
     <Import Project="../../Bench.props" />
 
     <ItemGroup>
-        <ProjectReference Include="../../../../src/Platform.Maui.Graphics.Web/Platform.Maui.Graphics.Web.csproj" />
+        <ProjectReference Include="../../../../src/Platform.Maui.Graphics/Platform.Maui.Graphics.csproj" />
     </ItemGroup>
 
     <ItemGroup>
         <MauiSplashScreen Include="../../Bench.Shared/Resources/splash.svg" Color="#5B3FE0" BaseSize="128,128" />
     </ItemGroup>
 
-    <Import Project="../../../../src/Platform.Maui.Graphics.Web/buildTransitive/Platform.Maui.Graphics.Web.targets" />
+    <Import Project="../../../../src/Platform.Maui.Graphics/buildTransitive/Platform.Maui.Graphics.Web.targets" />
 
 </Project>

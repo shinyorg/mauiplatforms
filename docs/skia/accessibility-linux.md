@@ -138,7 +138,7 @@ scenarios):
 
 ```bash
 docker build -t skia-linux-a11y tests/skia-linux-a11y
-dotnet publish samples/SampleSkia/SampleSkia.Linux -c Debug -r linux-arm64 --self-contained -o publish
+dotnet publish samples/SampleSkia/SampleSkia -f net11.0 -c Debug -r linux-arm64 --self-contained -o publish
 docker run --rm -v $PWD/publish:/app -v $PWD/tests/skia-linux-a11y:/a11y -v $PWD/out:/out skia-linux-a11y \
   bash /a11y/run.sh /a11y/scenarios/a11y-page.sh SKIA_PAGE=Accessibility
 ```
@@ -147,7 +147,7 @@ docker run --rm -v $PWD/publish:/app -v $PWD/tests/skia-linux-a11y:/a11y -v $PWD
 heading" is drawn at 372,461 575×39 in the 1024×720 window):
 
 ```
-[application] name='SampleSkia.Linux'
+[application] name='SampleSkia'
   [frame] name='MAUI Skia Gallery' @0,0 1024x720 {active}
     [panel] @0,0 1024x720                                   ← overlay
       [panel] @0,0 1024x720 {focusable focused}             ← the GL area

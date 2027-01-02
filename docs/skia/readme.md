@@ -3,14 +3,21 @@
 Every MAUI window is **one GPU surface**; Skia draws the whole UI into it. Same pixels on every platform, one
 token-driven theme (`SkiaTheme`), MAUI's own cross-platform layout.
 
+`Platform.Maui.Skia` is one multitargeted package: the core is its `net11.0` build, and each host is the build for that
+platform's target framework, from `src/Platform.Maui.Skia/Platforms/<Host>`. Linux, which has no target framework of
+its own, keeps a separate `net11.0` package ([linux.md](linux.md)).
+
 | Project | What it is |
 |---|---|
 | `src/Platform.Maui.Skia` (`net11.0`) | The core: scene tree (`SkiaView`, `SkiaRoot`), input routing and focus, text layout, drawn controls, handlers, dialogs |
-| `src/Platform.Maui.Skia.MacOS` (`net11.0-macos`) | AppKit host: `NSWindow` + `MTKView`, Skia Ganesh on Metal, `NSTextInputClient` for the input method |
-| `src/Platform.Maui.Skia.Web` (`net11.0-browser`) | Browser host: one `<canvas>`, Skia **Graphite on WebGPU** (Dawn's emdawnwebgpu), falling back to WebGL2, then the CPU |
-| `src/Platform.Maui.Skia.iOS` (`net11.0-ios`) | UIKit host: a `UIWindowScene` per window, `MTKView` with Ganesh Metal, touch, `UIKeyInput` and the edit menu, MAUI's own iOS Essentials ([ios-android.md](ios-android.md)) |
-| `src/Platform.Maui.Skia.Android` (`net11.0-android`) | Android host: `SkiaActivity`, a `SurfaceView` with Ganesh GL (EGL), touch, `InputConnection`, `MediaPlayer` video and Camera2 cameras as GL textures, MAUI's own Android Essentials ([ios-android.md](ios-android.md)) |
-| `samples/SampleSkia` | One shared gallery (`SampleSkia.Shared`) with macOS, web, iOS and Android heads |
+| `src/Platform.Maui.Skia/Platforms/MacOS` (`net11.0-macos`) | AppKit host: `NSWindow` + `MTKView`, Skia Ganesh on Metal, `NSTextInputClient` for the input method |
+| `src/Platform.Maui.Skia/Platforms/Browser` (`net11.0-browser`) | Browser host: one `<canvas>`, Skia **Graphite on WebGPU** (Dawn's emdawnwebgpu), falling back to WebGL2, then the CPU |
+| `src/Platform.Maui.Skia/Platforms/iOS` (`net11.0-ios`) | UIKit host: a `UIWindowScene` per window, `MTKView` with Ganesh Metal, touch, `UIKeyInput` and the edit menu, MAUI's own iOS Essentials ([ios-android.md](ios-android.md)) |
+| `src/Platform.Maui.Skia/Platforms/TvOS` (`net11.0-tvos`, preview) | The iOS host built for Apple TV, navigated by focus with the Siri Remote ([tvos.md](tvos.md)) |
+| `src/Platform.Maui.Skia/Platforms/Android` (`net11.0-android`) | Android host: `SkiaActivity`, a `SurfaceView` with Ganesh GL (EGL), touch, `InputConnection`, `MediaPlayer` video and Camera2 cameras as GL textures, MAUI's own Android Essentials ([ios-android.md](ios-android.md)) |
+| `src/Platform.Maui.Skia/Platforms/Windows` (`net11.0-windows`) | Win32 host: Direct3D 12, falling back to OpenGL and then the CPU ([windows.md](windows.md)) |
+| `src/Platform.Maui.Drawn.Essentials` (`net11.0-macos`, `net11.0-windows`) | Essentials for the macOS and Windows hosts (`Platforms/MacOS`, `Platforms/Windows`), shared by every drawn backend (`UseDrawnEssentials()`) |
+| `samples/SampleSkia/SampleSkia` | The gallery as one app with a target framework per host (Android, iOS, tvOS, macOS, Windows, the browser and Linux) |
 
 ## Zero reflection (an absolute rule)
 
@@ -51,11 +58,15 @@ files rather than assembly resources, and app identity comes from the bundle (ma
 
 ## Running the samples
 
+The backend's target frameworks come from `DrawnTargetFrameworks` in `Directory.Build.props`: all six on macOS, and
+`net11.0`, `net11.0-windows` and `net11.0-browser` elsewhere (restoring the Android, iOS and macOS targets needs their
+workloads). Override it with `-p:DrawnTargetFrameworks=...`.
+
 macOS:
 
 ```bash
-dotnet build samples/SampleSkia/SampleSkia.MacOS
-open "samples/SampleSkia/SampleSkia.MacOS/bin/Debug/net11.0-macos/osx-arm64/MAUI Skia.app"
+dotnet build samples/SampleSkia/SampleSkia -f net11.0-macos
+open "samples/SampleSkia/SampleSkia/bin/Debug/net11.0-macos/osx-arm64/MAUI Skia.app"
 # SKIA_SNAPSHOT=/tmp/shot.png on the executable writes the first window to a PNG.
 ```
 
@@ -71,7 +82,7 @@ Verification hooks on the macOS head (environment variables on the executable):
 Web (needs the `wasm-tools` workload; Skia's native code links into `dotnet.native.wasm`):
 
 ```bash
-dotnet publish samples/SampleSkia/SampleSkia.Web -c Debug -p:PublishTrimmed=false -o /tmp/skia-web
+dotnet publish samples/SampleSkia/SampleSkia -f net11.0-browser -c Debug -p:PublishTrimmed=false -o /tmp/skia-web
 cd /tmp/skia-web/wwwroot && python3 -m http.server 5319
 ```
 
@@ -84,9 +95,9 @@ Caching across deploys: static hosts let browsers keep a script under the same U
 
 - The libraries' modules (`maui-skia-web.js`, `maui-skia-media.js`, the HybridWebView bridge, the Essentials and
   Shiny controls modules) are imported with `?v=<hash of the library's wwwroot/*.js>`, generated at build time by
-  `src/Platform.Maui.Skia.Web/SkiaWebModuleVersion.targets` (`WebModuleVersion.Query`). This works in any app.
+  `src/Platform.Maui.Skia/SkiaWebModuleVersion.targets` (`WebModuleVersion.Query`). This works in any app.
 - An app's own page should map the .NET runtime scripts to their hashed names and keep its bootstrap inline, as
-  `SampleSkia.Web` does: `<OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>`, an empty
+  `SampleSkia`'s browser target does: `<OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>`, an empty
   `<script type="importmap"></script>` in index.html (filled at build time), and an inline module that imports
   `./_framework/dotnet.js` instead of a separate main.js.
 
@@ -139,11 +150,11 @@ Caching across deploys: static hosts let browsers keep a script under the same U
   values, frames, press / increment / scroll actions, text editing and change notifications ([accessibility.md](accessibility.md)).
 - **macOS host**: Metal-backed windows, the page's MenuBarItems in the system menu bar (accelerators as key
   equivalents), WebView and HybridWebView as WKWebViews placed and clipped over the canvas (with .NET MAUI's
-  window.HybridWebView bridge), Essentials (`Platform.Maui.Skia.MacOS.Essentials`, adapted from dotnet/maui-labs'
+  window.HybridWebView bridge), Essentials (`Platform.Maui.Drawn.Essentials`, adapted from dotnet/maui-labs'
   AppKit Essentials: preferences, keychain secure storage, device info, connectivity, clipboard, pickers, geolocation,
   text to speech, WebAuthenticator through `ASWebAuthenticationSession` (copied from .NET MAUI's unbuilt
   `WebAuthenticator.macos.cs`) and more), and portable assets for libraries whose macOS builds target a native AppKit backend
-  (`SkiaPortablePackage`, see the host's buildTransitive props).
+  (`SkiaPortablePackage`, see the package's buildTransitive props).
 - **Integrations**: Maps (`Platform.Maui.Skia.Maps`, OpenStreetMap/Esri tiles), SkiaSharp's SKCanvasView
   (`Platform.Maui.Skia.SkiaSharp`), web Essentials (`Platform.Maui.Web.Essentials`, shared with the DOM, Impeller and Maui.Graphics web backends).
 - **Shiny controls**: `Shiny.Maui.Controls.Drawn` (`UseDrawnSkia().UseShinyControlsDrawn()`, the Shiny controls
@@ -157,7 +168,7 @@ Caching across deploys: static hosts let browsers keep a script under the same U
   inside the frame (WebGPU/Graphite, WebGL2/Ganesh, zero-copy `CVMetalTextureCache` textures on Apple's Metal hosts, an
   Android `SurfaceTexture` as a GL external texture, or CPU pixels), so drawn content sits on top of them; on the web,
   sources the page can't read (cross-origin without CORS) fall back to the `<video>` placed over the canvas. macOS and
-  iOS share one AVFoundation implementation (`src/Platform.Maui.Skia.Apple`: AVPlayer, AVCaptureSession); Android uses
+  iOS share one AVFoundation implementation (`src/Platform.Maui.Skia/Platforms/Apple`: AVPlayer, AVCaptureSession); Android uses
   the platform `MediaPlayer` and Camera2; Windows Media Foundation's media engine and a source reader (frames read back
   from the GPU as CPU images, [windows.md](windows.md#web-views-and-media)). MediaElement and VideoText work on all five (picture-in-picture on the web
   and macOS; fullscreen also makes the window fullscreen on macOS, iOS and the web through the hosts' optional
@@ -333,7 +344,7 @@ The Impeller and Maui.Graphics backends have the same tokens (`ImpellerControlSt
 
 A control library ships an assembly per platform (`lib/net11.0-ios`, `-android`, `-maccatalyst`...) written for MAUI's
 native handlers, and usually a portable one (`lib/net11.0`) for unit tests and the like. The drawn backend can't use the
-native one: its handlers create `UIView`s and Android views. Each host's buildTransitive props hold a
+native one: its handlers create `UIView`s and Android views. The package's buildTransitive props hold a
 `SkiaPortablePackage` list, and after restore a target swaps every listed package's platform assembly for the same
 package's portable one (an assembly with no portable counterpart is dropped). MAUI itself and the Shiny libraries are
 on the list; add other libraries in the app's project file:

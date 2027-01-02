@@ -1,4 +1,4 @@
-// Compiled into each drawn backend's Windows host (Platform.Maui.Skia.Windows, Platform.Maui.Impeller.Windows) as an
+// Compiled into each drawn backend's Windows host (Platform.Maui.Skia and Platform.Maui.Impeller, in their net11.0-windows builds) as an
 // internal type; each host's web views (WindowsWebViews.cs) wrap it in its backend's native-view contracts.
 using System.Runtime.InteropServices;
 using Microsoft.Maui.Graphics;

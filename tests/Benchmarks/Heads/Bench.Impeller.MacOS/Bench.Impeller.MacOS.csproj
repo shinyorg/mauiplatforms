@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <Import Project="../../../../src/Platform.Maui.Impeller.MacOS/buildTransitive/Platform.Maui.Impeller.MacOS.props" />
+    <Import Project="../../../../src/Platform.Maui.Impeller/buildTransitive/Platform.Maui.Impeller.MacOS.props" />
 
     <!-- The startup benchmark's Impeller MacOS head (tests/Benchmarks/readme.md): the shared bench app on the drawn host. -->
     <PropertyGroup>
@@ -17,9 +17,9 @@
     <Import Project="../../Bench.props" />
 
     <ItemGroup>
-        <ProjectReference Include="../../../../src/Platform.Maui.Impeller.MacOS/Platform.Maui.Impeller.MacOS.csproj" />
+        <ProjectReference Include="../../../../src/Platform.Maui.Impeller/Platform.Maui.Impeller.csproj" />
     </ItemGroup>
 
-    <Import Project="../../../../src/Platform.Maui.Impeller.MacOS/buildTransitive/Platform.Maui.Impeller.MacOS.targets" />
+    <Import Project="../../../../src/Platform.Maui.Impeller/buildTransitive/Platform.Maui.Impeller.MacOS.targets" />
 
 </Project>

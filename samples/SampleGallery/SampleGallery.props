@@ -2,8 +2,8 @@
   <!--
     The gallery: one set of pages, view models and resources for every backend's sample, compiled into each of them as
     linked source (not a library), so a page can say #if WEB / SKIA / IMPELLER / MAUIGRAPHICS / DRAWN where a backend
-    differs. Imported by SampleWeb (the DOM backend) and SampleSkia.Shared, SampleImpeller.Shared and
-    SampleGraphics.Shared; each of those adds Backend.cs (names and descriptions), BackendAliases.cs (the backend's
+    differs. Imported by SampleWeb (the DOM backend) and the SampleSkia, SampleImpeller and SampleGraphics
+    apps; each of those adds Backend.cs (names and descriptions), BackendAliases.cs (the backend's
     types under shared names), its MauiProgram and its own extras.
 
     Set before importing:

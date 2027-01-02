@@ -5,7 +5,7 @@ using Microsoft.Maui.Platform.Skia.Web;
 
 namespace MauiApkRunner;
 
-/// <summary>Runs the app on Platform.Maui.Skia.Web: CreateMauiApp() is the app's own MauiProgram, retargeted to the browser.</summary>
+/// <summary>Runs the app on Platform.Maui.Skia (browser host): CreateMauiApp() is the app's own MauiProgram, retargeted to the browser.</summary>
 sealed class PackageMauiApplication(MethodInfo createMauiApp) : WebSkiaApplication
 {
 	protected override string? HostElementSelector => "#app";
@@ -15,7 +15,7 @@ sealed class PackageMauiApplication(MethodInfo createMauiApp) : WebSkiaApplicati
 
 public static partial class Program
 {
-	public static void Main() => RunnerHost.Log("Skia renderer (Platform.Maui.Skia.Web) ready");
+	public static void Main() => RunnerHost.Log("Skia renderer (Platform.Maui.Skia) ready");
 
 	/// <summary>Called by main.js with the .apk or .ipa.</summary>
 	[JSExport]

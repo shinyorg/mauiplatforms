@@ -1,45 +1,79 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<!-- The static web assets SDK ships wwwroot/ (maui-impeller-web.js, the web views and media bridges) to browser apps
+     under _content/Platform.Maui.Impeller/. -->
+<Project Sdk="Microsoft.NET.Sdk.StaticWebAssets">
+
+    <!--
+        One package for the Impeller-drawn backend: the platform-agnostic core (drawn controls, scene tree, text layout,
+        handlers) is net11.0, and each platform host is a target framework of its own (Platforms/<host>), adding the GPU
+        surface, input, a dispatcher and a ticker. An app references Platform.Maui.Impeller and NuGet picks its platform's
+        build, with the Platform.Maui.Impeller.Native.* package of that platform (Impeller's native library). Linux, plain
+        net11.0 too, is the Platform.Maui.Impeller.Linux package.
+    -->
+    <PropertyGroup>
+        <_ImpellerHost Condition="$(TargetFramework.EndsWith('-android'))">Android</_ImpellerHost>
+        <_ImpellerHost Condition="$(TargetFramework.EndsWith('-ios'))">iOS</_ImpellerHost>
+        <_ImpellerHost Condition="$(TargetFramework.EndsWith('-macos'))">MacOS</_ImpellerHost>
+        <_ImpellerHost Condition="$(TargetFramework.EndsWith('-windows'))">Windows</_ImpellerHost>
+        <_ImpellerHost Condition="'$(TargetFramework)' == '$(WebTargetFramework)'">Browser</_ImpellerHost>
+    </PropertyGroup>
+
+    <!-- The props first, so the default ImpellerPortablePackage list applies to the Android and iOS hosts too: they compile
+         against MAUI's portable net11.0 assemblies, the ones the app runs with. -->
+    <PropertyGroup>
+        <!-- The hosts compile against the portable assemblies the swap picks (the app keeps resolving the platform ones). -->
+        <_ImpellerPortableCompileHintPath>true</_ImpellerPortableCompileHintPath>
+    </PropertyGroup>
+    <Import Project="buildTransitive/Platform.Maui.Impeller.Android.props" Condition="'$(_ImpellerHost)' == 'Android'" />
+    <Import Project="buildTransitive/Platform.Maui.Impeller.iOS.props" Condition="'$(_ImpellerHost)' == 'iOS'" />
 
     <PropertyGroup>
-        <!-- Platform-agnostic: the drawn controls, scene tree, text layout and handlers, drawn with Impeller. Each
-             platform host (Platform.Maui.Impeller.MacOS, ...) adds the GPU surface, input, a dispatcher and a ticker. -->
-        <TargetFramework>$(BaseTargetFramework)</TargetFramework>
+        <TargetFrameworks>$(DrawnTargetFrameworks)</TargetFrameworks>
         <RootNamespace>Microsoft.Maui.Platform.Impeller</RootNamespace>
         <PackageId>Platform.Maui.Impeller</PackageId>
         <PackageVersion>$(ImpellerPackageVersion)</PackageVersion>
         <GeneratePackageInfo>true</GeneratePackageInfo>
-        <Description>A .NET MAUI backend drawn entirely by Flutter's Impeller: one GPU surface per window, the same pixels on every platform. The platform-agnostic core; add a host package for each platform.</Description>
-        <PackageTags>$(PackageTags) impeller flutter drawn canvas gpu</PackageTags>
+        <Description>A .NET MAUI backend drawn entirely by Flutter's Impeller renderer: one GPU surface per window, the same pixels on every platform. One package for every platform: the portable core, and the Android (OpenGL ES), iOS and macOS (Metal), Windows (Win32 on ANGLE, no Windows App SDK) and browser (WebAssembly, WebGL2) hosts; each platform's native Impeller comes with its Platform.Maui.Impeller.Native.* package. Linux is Platform.Maui.Impeller.Linux.</Description>
+        <PackageTags>$(PackageTags) impeller flutter drawn canvas gpu android ios macos appkit uikit metal opengl windows win32 angle wasm webassembly browser webgl</PackageTags>
+        <!-- NU5129: the package's MSBuild files are per target framework (build/<tfm>/), none at the root. -->
+        <NoWarn>$(NoWarn);CS1591;NU5129</NoWarn>
+        <!-- The Windows host builds on macOS and Linux too (CI packs the Impeller package on a Mac). -->
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+        <!-- The Windows host's COM interop, and the browser host's [JSImport] source generator, emit unsafe code. -->
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <StaticWebAssetsDisableProjectBuildPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>
+        <StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>true</StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(_ImpellerHost)' == '' or '$(_ImpellerHost)' == 'Browser'">
         <IsTrimmable>true</IsTrimmable>
-        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+    <!-- MAUI ships net11.0-android and net11.0-ios assemblies for its native backends: the portable-asset swap
+         (buildTransitive) replaces them with its platform-agnostic net11.0 ones, which is what a drawn backend needs. -->
+    <PropertyGroup Condition="'$(_ImpellerHost)' == 'Android'">
+        <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(_ImpellerHost)' == 'iOS'">
+        <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    </PropertyGroup>
+    <!-- MAUI ships no macOS (AppKit) assemblies, so NuGet picks its platform-agnostic net11.0 ones. Plain Win32, no
+         Windows App SDK: net11.0-windows (no OS version) makes NuGet pick MAUI's net11.0 assemblies over its WinUI ones. -->
+    <PropertyGroup Condition="'$(_ImpellerHost)' == 'MacOS'">
+        <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
     </PropertyGroup>
 
     <ItemGroup>
-        <InternalsVisibleTo Include="Platform.Maui.Impeller.MacOS" />
-        <InternalsVisibleTo Include="Platform.Maui.Impeller.iOS" />
-        <InternalsVisibleTo Include="Platform.Maui.Impeller.Android" />
         <InternalsVisibleTo Include="Platform.Maui.Impeller.Linux" />
-        <InternalsVisibleTo Include="Platform.Maui.Impeller.Windows" />
-        <InternalsVisibleTo Include="Platform.Maui.Impeller.Web" />
         <InternalsVisibleTo Include="Platform.Maui.Impeller.Tests" />
+        <InternalsVisibleTo Include="Platform.Maui.Impeller.Windows.Tests" />
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\Platform.Maui.Impeller.Interop\Platform.Maui.Impeller.Interop.csproj" />
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
-        <!-- HarfBuzz text shaping, font tables and metrics. Each host adds its native assets. -->
+        <!-- HarfBuzz text shaping. Each host adds its native assets. -->
         <PackageReference Include="HarfBuzzSharp" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
-        <!-- Path unions (SVG clip paths). Pure managed. -->
         <PackageReference Include="Clipper2" Version="1.5.4" />
-    </ItemGroup>
-
-    <!-- ZERO reflection, as for the Skia backend. -->
-    <Import Project="../../eng/NoReflection.props" />
-
-    <!-- The IMPELLER and DRAWN compilation symbols for the apps that use this backend (and its host packages). -->
-    <ItemGroup>
-        <None Include="buildTransitive\Platform.Maui.Impeller.props" Pack="true" PackagePath="build;buildTransitive" />
     </ItemGroup>
 
     <ItemGroup>
@@ -49,5 +83,114 @@
         <Compile Include="..\Shared\Measure\SettlingGridLayoutManager.cs" Link="Platform\SettlingGridLayoutManager.cs" />
         <Compile Include="..\Shared\Swipe\SwipeTransitions.cs" Link="Platform\SwipeTransitions.cs" />
     </ItemGroup>
+
+    <!-- wwwroot is the browser host's (static web assets): the native hosts would bundle it as app content. -->
+    <ItemGroup Condition="'$(_ImpellerHost)' != '' and '$(_ImpellerHost)' != 'Browser'">
+        <Content Remove="wwwroot/**" />
+        <None Include="wwwroot/**" />
+    </ItemGroup>
+
+    <!-- The platform hosts: each target framework compiles its own folder (the Apple one into both Apple hosts). -->
+    <ItemGroup>
+        <Compile Remove="Platforms/**" />
+        <None Include="Platforms/**" />
+        <Compile Include="Platforms/$(_ImpellerHost)/**/*.cs" Condition="'$(_ImpellerHost)' != ''" />
+    </ItemGroup>
+
+    <!-- Each host's native Impeller: a dependency on its Platform.Maui.Impeller.Native.* package when packed (this repo's
+         builds use artifacts/impeller, eng/impeller/fetch-natives.sh). -->
+
+    <!-- Android: each MAUI window is one Activity with an OpenGL ES surface that Impeller draws the whole UI into. -->
+    <ItemGroup Condition="'$(_ImpellerHost)' == 'Android'">
+        <Compile Include="..\Shared\Android\AndroidExternalDrop.cs" Link="Platforms\Android\AndroidExternalDrop.cs" />
+        <ProjectReference Include="..\Platform.Maui.Impeller.Native.Android\Platform.Maui.Impeller.Native.Android.csproj" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.Android" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!-- iOS (UIKit) and macOS (AppKit): each MAUI window is one UIWindow / NSWindow with a Metal surface. AVFoundation
+         media and cameras, fonts and image codecs (Platforms/Apple), and drops from outside the app (files, file
+         promises, text: src/Shared/Apple), are shared by the two. -->
+    <ItemGroup Condition="'$(_ImpellerHost)' == 'iOS' or '$(_ImpellerHost)' == 'MacOS'">
+        <Compile Include="Platforms/Apple/**/*.cs" />
+        <Compile Include="..\Shared\Apple\AppleExternalDrop.cs" LinkBase="Shared\Apple" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_ImpellerHost)' == 'iOS'">
+        <Compile Include="..\Shared\Apple\IosExternalDrop.cs" LinkBase="Shared\Apple" />
+        <ProjectReference Include="..\Platform.Maui.Impeller.Native.iOS\Platform.Maui.Impeller.Native.iOS.csproj" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.iOS" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_ImpellerHost)' == 'MacOS'">
+        <Compile Include="..\Shared\Apple\MacExternalDrop.cs" LinkBase="Shared\Apple" />
+        <ProjectReference Include="..\Platform.Maui.Impeller.Native.macOS\Platform.Maui.Impeller.Native.macOS.csproj" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.macOS" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+    </ItemGroup>
+
+    <!-- Windows (Win32): each MAUI window is one HWND that Impeller draws into, on ANGLE (OpenGL ES over Direct3D 11;
+         impeller.dll and ANGLE's libEGL.dll / libGLESv2.dll come with the native package). WebView2 (WebView,
+         HybridWebView) and Media Foundation (MediaElement, VideoText, CameraView): the Win32 code shared by the drawn
+         backends' Windows hosts (src/Shared/Windows), compiled in as internal types. -->
+    <ItemGroup Condition="'$(_ImpellerHost)' == 'Windows'">
+        <Compile Include="..\Shared\Windows\**\*.cs" Link="Win32\%(RecursiveDir)%(Filename)%(Extension)" />
+        <ProjectReference Include="..\Platform.Maui.Impeller.Native.Windows\Platform.Maui.Impeller.Native.Windows.csproj" />
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.Win32" Version="$(SkiaBackendHarfBuzzSharpVersion)" />
+        <!-- WebView2's loader (WebView2Loader.dll) per architecture, from the WebView2 SDK; none of the SDK's managed
+             assemblies (they need COM interop and WinRT projections, which this host avoids). Packed as runtime assets,
+             and copied to runtimes/<rid>/native in this repo's builds, where the host loads it from. -->
+        <PackageReference Include="Microsoft.Web.WebView2" Version="$(WebView2Version)" ExcludeAssets="all" PrivateAssets="all" GeneratePathProperty="true" />
+        <None Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll" Link="runtimes\win-x64\native\WebView2Loader.dll" Pack="true" PackagePath="runtimes/win-x64/native" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+        <None Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-arm64\native\WebView2Loader.dll" Link="runtimes\win-arm64\native\WebView2Loader.dll" Pack="true" PackagePath="runtimes/win-arm64/native" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+        <None Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x86\native\WebView2Loader.dll" Link="runtimes\win-x86\native\WebView2Loader.dll" Pack="true" PackagePath="runtimes/win-x86/native" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    </ItemGroup>
+
+    <!-- Browser (WebAssembly): the app drawn into one canvas on WebGL2. libimpeller.a (from the native package) and the
+         C shims in native/ (packed, compiled into the app's dotnet.native.wasm by buildTransitive/Platform.Maui.Impeller.Web.targets). -->
+    <ItemGroup Condition="'$(_ImpellerHost)' == 'Browser'">
+        <Compile Include="..\Shared\Web\DrawnBrowserHistory.cs" Link="Platforms\Browser\DrawnBrowserHistory.cs" />
+        <Compile Include="..\Shared\Web\DrawnWebDrop.cs" Link="Platforms\Browser\DrawnWebDrop.cs" />
+        <ProjectReference Include="..\Platform.Maui.Impeller.Native.Web\Platform.Maui.Impeller.Native.Web.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <None Include="native\impeller-web.c;native\libHarfBuzzSharp.c" Pack="true" PackagePath="native" />
+    </ItemGroup>
+
+    <!--
+        MSBuild for apps, per target framework (buildTransitive/<host>/Platform.Maui.Impeller.props and .targets, which NuGet
+        picks by the app's framework, import the shared files beside them): the IMPELLER and DRAWN compilation symbols
+        everywhere, the portable-asset swap on Android, iOS and macOS, app identity and MAUI resources on Windows and in
+        the browser. The shared files go to the root of build/ and buildTransitive/ (NuGet imports only files named for
+        the package), each host's entry files to the folder of its target framework, added by its own build so the
+        folder has the platform version NuGet wants (net11.0-android37.0, net11.0-browser1.0, ...).
+    -->
+    <ItemGroup>
+        <None Include="buildTransitive\*.props;buildTransitive\*.targets;buildTransitive\*.plist" Pack="true" PackagePath="build;buildTransitive" />
+        <None Include="buildTransitive\*\*" />
+    </ItemGroup>
+    <PropertyGroup>
+        <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_ImpellerHostBuildFiles</TargetsForTfmSpecificContentInPackage>
+    </PropertyGroup>
+    <Target Name="_ImpellerHostBuildFiles">
+        <PropertyGroup>
+            <_ImpellerHostBuildDir>net</_ImpellerHostBuildDir>
+            <_ImpellerHostBuildDir Condition="'$(_ImpellerHost)' != ''">$(_ImpellerHost.ToLowerInvariant())</_ImpellerHostBuildDir>
+            <_ImpellerHostPackageTfm>$(TargetFramework)</_ImpellerHostPackageTfm>
+            <_ImpellerHostPackageTfm Condition="'$(TargetPlatformIdentifier)' != '' and '$(TargetPlatformVersion)' != ''">$(TargetFramework)$(TargetPlatformVersion)</_ImpellerHostPackageTfm>
+        </PropertyGroup>
+        <ItemGroup>
+            <TfmSpecificPackageFile Include="buildTransitive\$(_ImpellerHostBuildDir)\*" PackagePath="build/$(_ImpellerHostPackageTfm)" />
+            <TfmSpecificPackageFile Include="buildTransitive\$(_ImpellerHostBuildDir)\*" PackagePath="buildTransitive/$(_ImpellerHostPackageTfm)" />
+        </ItemGroup>
+    </Target>
+
+    <!-- ZERO reflection: an absolute rule for the Impeller backend, enforced at build time. -->
+    <Import Project="../../eng/NoReflection.props" />
+
+    <Import Project="buildTransitive/Platform.Maui.Impeller.Android.targets" Condition="'$(_ImpellerHost)' == 'Android'" />
+    <Import Project="buildTransitive/Platform.Maui.Impeller.iOS.targets" Condition="'$(_ImpellerHost)' == 'iOS'" />
+
+    <!-- WebModuleVersion.Query: a content version on the browser host's JavaScript module URLs. -->
+    <PropertyGroup Condition="'$(_ImpellerHost)' == 'Browser'">
+        <ImpellerWebModuleVersionNamespace>Microsoft.Maui.Platform.Impeller.Web</ImpellerWebModuleVersionNamespace>
+    </PropertyGroup>
+    <Import Project="ImpellerWebModuleVersion.targets" Condition="'$(_ImpellerHost)' == 'Browser'" />
 
 </Project>

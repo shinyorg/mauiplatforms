@@ -8,8 +8,23 @@ export function onRuntimeConfigLoaded(config) {
     // A .NET runtime started in a web worker runs this too, and has no page to prepare.
     if (typeof document === 'undefined')
         return;
+    const options = config?.runtimeConfig?.runtimeOptions?.configProperties ?? {};
     addStylesheet();
-    showSplashScreen(config?.runtimeConfig?.runtimeOptions?.configProperties ?? {});
+    showSplashScreen(options);
+    prefetchFonts(options);
+}
+
+// The app's MauiFont files (listed in the runtime config by Platform.Maui.Web.targets) start downloading now, while
+// the runtime downloads and compiles, rather than when MAUI registers them. By then .NET keeps the page's thread busy
+// building the first page, and each step of a font load waits its turn: on a TV the font was ready 4 s after the page.
+// maui-web.js's loadFontUrl takes the bytes from here.
+function prefetchFonts(options) {
+    const files = String(options['Platform.Maui.Web.Fonts'] ?? '').split(';').filter(file => file);
+    if (!files.length)
+        return;
+    const prefetched = globalThis.__mauiWebFontPrefetch ??= new Map();
+    for (const file of files.filter(file => !prefetched.has(file)))
+        prefetched.set(file, fetch(file).then(response => response.ok ? response.arrayBuffer() : null, () => null));
 }
 
 // The backend's stylesheet is loaded by the time MAUI draws its first frame. maui-web.js adds the same <link> if it

@@ -1,0 +1,257 @@
+<!--
+    The Maui.Graphics gallery's app: one project with a target framework per host (DrawnTargetFrameworks: on a Mac Android,
+    iOS, macOS, Windows, the browser and net11.0, which is the Linux head, since Linux has no target framework of its
+    own). Each host's entry point and files are in Platforms/<host>; the gallery is samples/SampleGallery (linked source) with this backend's
+    MauiProgram, Backend.cs, BackendAliases.cs and extras beside this file. Build or
+    run one host with -f, e.g. dotnet build -f net11.0-macos.
+
+    One restore covers every target framework, and the browser one needs the wasm-tools workload (its native assets
+    link into dotnet.native.wasm). On a machine without it, build the others alone, e.g. on Linux
+    dotnet build -f net11.0 -p:DrawnTargetFrameworks=net11.0.
+
+    Platform.Maui.Web.Sdk builds the browser target framework with the WebAssembly SDK and the others with
+    Microsoft.NET.Sdk. An app outside this repo writes <Project Sdk="Platform.Maui.Web.Sdk/x.y.z"> (with
+    MauiWebImplicitPackageReference false, since the browser host is Platform.Maui.Graphics's, not Platform.Maui.Web) and
+    references the packages; here the SDK and the backend come from source, so the project imports the SDK's files and
+    the backend's build files (the ones NuGet imports for each target framework) itself.
+
+    No UseMaui: MAUI's packages are referenced directly (through the gallery and the host), so none of the native MAUI
+    backends' build steps run. On Android and iOS the host swaps MAUI's platform assemblies for its portable ones.
+-->
+<Project>
+    <Import Project="..\..\..\src\Platform.Maui.Web.Sdk\Sdk\Sdk.props" />
+
+    <PropertyGroup>
+        <_SampleHost Condition="$(TargetFramework.EndsWith('-android'))">Android</_SampleHost>
+        <_SampleHost Condition="$(TargetFramework.EndsWith('-ios'))">iOS</_SampleHost>
+        <_SampleHost Condition="$(TargetFramework.EndsWith('-macos'))">MacOS</_SampleHost>
+        <_SampleHost Condition="$(TargetFramework.EndsWith('-windows'))">Windows</_SampleHost>
+        <_SampleHost Condition="$(TargetFramework.EndsWith('-browser'))">Browser</_SampleHost>
+        <_SampleHost Condition="'$(TargetFramework)' != '' and !$(TargetFramework.Contains('-'))">Linux</_SampleHost>
+        <!-- The backend package's build folder for this target framework (buildTransitive/<folder>). -->
+        <_SampleBuildFolder>$(_SampleHost.ToLowerInvariant())</_SampleBuildFolder>
+        <_SampleBuildFolder Condition="'$(_SampleHost)' == 'Linux'">net</_SampleBuildFolder>
+        <_SampleBackendBuild>$(MSBuildThisFileDirectory)..\..\..\src\Platform.Maui.Graphics\buildTransitive\</_SampleBackendBuild>
+    </PropertyGroup>
+
+    <!-- Package consumers get these from the package's build folder; a project reference imports them. They come first,
+         so the properties they set (the default MgPortablePackage list, say) can be changed below. -->
+    <Import Project="$(_SampleBackendBuild)$(_SampleBuildFolder)\Platform.Maui.Graphics.props"
+            Condition="'$(_SampleBuildFolder)' != '' and Exists('$(_SampleBackendBuild)$(_SampleBuildFolder)\Platform.Maui.Graphics.props')" />
+
+    <PropertyGroup>
+        <TargetFrameworks>$(DrawnTargetFrameworks)</TargetFrameworks>
+        <!-- A runtime identifier applies to every target framework's restore, and each platform's runtime exists for its
+             own target framework only: with one (dotnet publish -f net11.0 -r linux-arm64, dotnet build -f net11.0-ios
+             -r iossimulator-arm64) the project is that host alone. -->
+        <TargetFrameworks Condition="$(RuntimeIdentifier.StartsWith('linux'))">$(BaseTargetFramework)</TargetFrameworks>
+        <TargetFrameworks Condition="$(RuntimeIdentifier.StartsWith('win'))">$(BaseTargetFramework)-windows</TargetFrameworks>
+        <TargetFrameworks Condition="$(RuntimeIdentifier.StartsWith('osx'))">$(BaseTargetFramework)-macos</TargetFrameworks>
+        <TargetFrameworks Condition="$(RuntimeIdentifier.StartsWith('ios'))">$(BaseTargetFramework)-ios</TargetFrameworks>
+        <TargetFrameworks Condition="$(RuntimeIdentifier.StartsWith('android'))">$(BaseTargetFramework)-android</TargetFrameworks>
+        <TargetFrameworks Condition="$(RuntimeIdentifier.StartsWith('browser'))">$(WebTargetFramework)</TargetFrameworks>
+        <OutputType>Exe</OutputType>
+        <!-- The gallery's namespace: its pages, and the code the Shiny Shell generator writes for them. -->
+        <RootNamespace>SampleGallery</RootNamespace>
+        <ApplicationId>org.shiny.mauigraphics.sample</ApplicationId>
+        <ApplicationTitle>MAUI Graphics</ApplicationTitle>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+        <!-- The browser host is Platform.Maui.Graphics's: not the SDK's implicit Platform.Maui.Web. -->
+        <MauiWebImplicitPackageReference>false</MauiWebImplicitPackageReference>
+        <!-- ZERO reflection: an absolute rule for the drawn backends, enforced at build time (see NoReflection.props for samples). -->
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+        <!-- Shiny Shell app links: one scheme, so the generator also writes Create{Route}AppLink(). The SHINY10x warnings
+             are the native manifest entries, which the gallery doesn't declare. -->
+        <ShinyAppLinkSchemes>shinymg</ShinyAppLinkSchemes>
+        <ShinyMauiShell_GenerateAiExtensions>true</ShinyMauiShell_GenerateAiExtensions>
+        <NoWarn>$(NoWarn);SHINY101;SHINY102;SHINY103;SHINY104;SHINY105</NoWarn>
+        <!--
+            The gallery's code is compiled against the same assemblies it runs on. On Android, iOS and macOS the host swaps
+            MAUI's and the Shiny controls' platform assemblies for their portable ones when the app runs; by default an app
+            still compiles against the platform ones (MAUI's Android theme library is found beside them), so the gallery
+            does as the backend does and compiles against the portable ones, and takes that library itself (below).
+        -->
+        <_MgPortableCompileHintPath>true</_MgPortableCompileHintPath>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(_SampleHost)' == 'Android'">
+        <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+        <AndroidManifest>Platforms\Android\AndroidManifest.xml</AndroidManifest>
+        <MonoAndroidResourcePrefix>Platforms\Android\Resources</MonoAndroidResourcePrefix>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(_SampleHost)' == 'iOS'">
+        <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(_SampleHost)' == 'MacOS'">
+        <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(_SampleHost)' == 'Windows'">
+        <!-- A console in Debug, so the backend's log ("[maui-mg] Drawing through Microsoft.Maui.Graphics on GDI+.") and errors show. -->
+        <OutputType Condition="'$(Configuration)' != 'Debug'">WinExe</OutputType>
+        <AssemblyName>MauiGraphics</AssemblyName>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(_SampleHost)' == 'Browser'">
+        <ApplicationTitle>MAUI Graphics Gallery</ApplicationTitle>
+        <ApplicationId>org.shiny.mauigraphics.gallery</ApplicationId>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <UseSystemResourceKeys>false</UseSystemResourceKeys>
+        <!-- AOT-compiled on publish (needs the wasm-tools workload). The backend's targets leave HarfBuzzSharp.dll to the
+             interpreter, which .NET 11's AOT compiler can't compile. -->
+        <RunAOTCompilation>true</RunAOTCompilation>
+        <WasmBuildNative>true</WasmBuildNative>
+        <!-- Content-hashed framework script names through index.html's import map (see the comment there). -->
+        <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    </PropertyGroup>
+
+    <!-- Each host's own code and files (Platforms/<host>), only in its target framework. -->
+    <ItemGroup>
+        <Compile Remove="Platforms\**" />
+        <None Remove="Platforms\**" />
+        <Compile Include="Platforms\$(_SampleHost)\**\*.cs" Condition="'$(_SampleHost)' != ''" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_SampleHost)' == 'iOS' or '$(_SampleHost)' == 'MacOS'">
+        <None Include="Platforms\$(_SampleHost)\Info.plist" LogicalName="Info.plist" />
+    </ItemGroup>
+
+    <!-- The gallery's fonts, images and raw assets (shared with every backend's sample and the MAUI web sample), as app
+         package files on each host: Folder is where under the app's files each one goes. -->
+    <ItemGroup>
+        <_GalleryFile Include="..\..\SampleGallery\Resources\Fonts\*.ttf" Folder="" />
+        <_GalleryFile Include="..\..\SampleGallery\Resources\Images\*" Folder="" />
+        <_GalleryFile Include="..\..\SampleGallery\Resources\Raw\*.*" Folder="" />
+        <_GalleryFile Include="..\..\SampleGallery\Resources\Raw\hybrid\*" Folder="hybrid\" />
+        <!-- The agent page's AG-UI recordings (ReplayAgentSession opens "AgentRecordings/x.sse"). -->
+        <_GalleryFile Include="..\..\SampleGallery\Pages\Shiny\Agents\AgentRecordings\*.sse" Folder="AgentRecordings\" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_SampleHost)' == 'Browser'">
+        <!-- The web authentication demo's identity provider (GalleryAuth), and the page's logo. -->
+        <_GalleryFile Include="..\..\SampleGallery\Resources\Raw\webauth\*" Folder="webauth\" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(_SampleHost)' == 'Android'">
+        <AndroidAsset Include="@(_GalleryFile)" Link="Assets\%(Folder)%(Filename)%(Extension)" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_SampleHost)' == 'iOS' or '$(_SampleHost)' == 'MacOS'">
+        <BundleResource Include="@(_GalleryFile)" Link="Resources\%(Folder)%(Filename)%(Extension)" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_SampleHost)' == 'Windows' or '$(_SampleHost)' == 'Linux'">
+        <!-- Next to the executable, where the backend and FileSystem.OpenAppPackageFileAsync look for them. -->
+        <Content Include="@(_GalleryFile)" Link="%(Folder)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_SampleHost)' == 'Browser'">
+        <!-- Served from the site root, where the backend fetches them by name (FileImageSource "dotnet_bot.png" finds
+             dotnet_bot.svg; fonts by file name). -->
+        <Content Include="@(_GalleryFile)" Link="wwwroot\%(Folder)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\SampleGallery\Resources\AppIcon\appicon.svg" Link="wwwroot\app_logo.svg" CopyToOutputDirectory="PreserveNewest" />
+        <!-- The gallery pages (shared with the MAUI web sample) use string-path bindings and QueryProperty, which MAUI
+             resolves by reflection: keep the sample's own members out of trimming. The backend itself has none. -->
+        <TrimmerRootAssembly Include="$(AssemblyName)" />
+        <!-- AGUI.Server's JSON options reach AGUI.Abstractions' interrupt content types by reflection; trimmed, every
+             "Your key" run of the agent page fails. The controls and MAUI web samples root it for the same reason. -->
+        <TrimmerRootAssembly Include="AGUI.Abstractions" />
+    </ItemGroup>
+
+    <!-- The splash screen, as in a MAUI app: shown until the gallery's first frame. On Android MainActivity's theme is
+         Maui.SplashTheme, on iOS it's the launch screen, in the browser it shows while .NET loads. -->
+    <ItemGroup Condition="'$(_SampleHost)' == 'Android' or '$(_SampleHost)' == 'iOS' or '$(_SampleHost)' == 'Browser'">
+        <MauiSplashScreen Include="..\..\SampleGallery\Resources\Splash\splash.svg" Color="#5B3FE0" BaseSize="128,128" />
+    </ItemGroup>
+
+    <!-- The backend on every host: each target framework's build of it (on Linux the portable core, under the Linux host). -->
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics\Platform.Maui.Graphics.csproj" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_SampleHost)' == 'MacOS' or '$(_SampleHost)' == 'Windows'">
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Drawn.Essentials\Platform.Maui.Drawn.Essentials.csproj" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_SampleHost)' == 'Browser'">
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Essentials.Web\Platform.Maui.Essentials.Web.csproj" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_SampleHost)' == 'Linux'">
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics.Linux\Platform.Maui.Graphics.Linux.csproj" />
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Drawn.Linux.Essentials\Platform.Maui.Drawn.Linux.Essentials.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <PackageReference Include="Microsoft.Maui.Controls.Maps" Version="$(MauiVersion)" />
+        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+        <PackageReference Include="Microsoft.Extensions.AI" Version="10.8.3" />
+        <!-- The Shiny Shell tab: navigation, dialogs and the two dialog add-ons. -->
+        <PackageReference Include="Shiny.Maui.Shell" Version="8.0.1" />
+        <PackageReference Include="Shiny.Maui.Shell.ShinyDialogs" Version="8.0.1" />
+        <PackageReference Include="Shiny.Maui.Shell.UxDiversDialogs" Version="8.0.1" />
+    </ItemGroup>
+
+    <!-- The Shiny Controls tab: the packages the MAUI web sample uses. -->
+    <ItemGroup>
+        <PackageReference Include="Shiny.Maui.Controls" Version="$(ShinyControlsVersion)" />
+        <!-- CameraView, MediaElement and VideoText, drawn by Shiny.Maui.Controls.Camera.Drawn / .MediaElement.Drawn. -->
+        <PackageReference Include="Shiny.Maui.Controls.Camera" Version="$(ShinyControlsVersion)" />
+        <!-- The CameraView page's barcode scanner: ZXing on the luminance frames the backend reads back. -->
+        <PackageReference Include="Shiny.Maui.Controls.Analysis.Barcode" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.MediaElement" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Diagram" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.MermaidDiagrams" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Keyframe" Version="$(ShinyControlsVersion)" />
+        <!-- AgentView and A2UISurfaceView (AG-UI / A2UI), and the Visual-Studio-style DockHostView. -->
+        <PackageReference Include="Shiny.Maui.Controls.Agents" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Desktop" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Markdown" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Barcodes" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Gamepad" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Themes.Aurora" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Themes.Material" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Themes.Ocean" Version="$(ShinyControlsVersion)" />
+        <PackageReference Include="Shiny.Maui.Controls.Themes.Terminal" Version="$(ShinyControlsVersion)" />
+        <!-- The agent page's "Endpoint" and "Your key" sources: an AG-UI HTTP client, and AGUI.Server in-process over an
+             OpenAI-compatible IChatClient, as the controls sample uses them. -->
+        <PackageReference Include="AGUI.Client" Version="1.0.1" />
+        <PackageReference Include="AGUI.Server" Version="1.0.1" />
+        <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="10.8.1" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Graphics.Maps\Platform.Maui.Graphics.Maps.csproj" />
+        <!-- Platform.Maui.Themes: the Themes page and the menu's theme picker. -->
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Themes.Graphics\Platform.Maui.Themes.Graphics.csproj" />
+        <!-- The Shiny controls on the drawn controls layer (Shiny.Maui.Controls.Drawn over Platform.Maui.Drawn). -->
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Drawn.Graphics\Platform.Maui.Drawn.Graphics.csproj" />
+        <!-- MAUI DevFlow in Debug builds (AddMauiDevFlowAgent in MauiProgram); see ../../DrawnDevFlow.targets. -->
+        <ProjectReference Include="..\..\..\src\Platform.Maui.Drawn.DevFlow\Platform.Maui.Drawn.DevFlow.csproj" Condition="'$(Configuration)' == 'Debug'" />
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Drawn\Shiny.Maui.Controls.Drawn.csproj" />
+        <!-- MediaElement and VideoText: video frames drawn as textures in the scene, players from the host. -->
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.MediaElement.Drawn\Shiny.Maui.Controls.MediaElement.Drawn.csproj" />
+        <ProjectReference Include="..\..\..\src\Shiny.Maui.Controls.Camera.Drawn\Shiny.Maui.Controls.Camera.Drawn.csproj" />
+    </ItemGroup>
+
+    <!-- MAUI's Android theme resources (Maui.SplashTheme, MainActivity's theme), which the portable assemblies have no
+         Android library for: resources only, no bindings for its Java code. -->
+    <ItemGroup Condition="'$(_SampleHost)' == 'Android'">
+        <AndroidAarLibrary Include="$(NuGetPackageRoot)microsoft.maui.core/$(MauiVersion)/lib/$(BaseTargetFramework)-android*/Microsoft.Maui.aar" />
+    </ItemGroup>
+
+    <!-- The gallery's pages, view models and resources, shared with every backend's sample (samples/SampleGallery). -->
+    <PropertyGroup>
+        <SampleGalleryHasSkiaSharp>false</SampleGalleryHasSkiaSharp>
+        <SampleGalleryHasWebView>false</SampleGalleryHasWebView>
+    </PropertyGroup>
+    <Import Project="../../SampleGallery/SampleGallery.props" />
+
+    <Import Project="..\..\..\eng\NoReflection.props" />
+
+    <Import Project="$(_SampleBackendBuild)$(_SampleBuildFolder)\Platform.Maui.Graphics.targets"
+            Condition="'$(_SampleBuildFolder)' != '' and Exists('$(_SampleBackendBuild)$(_SampleBuildFolder)\Platform.Maui.Graphics.targets')" />
+    <Import Project="..\..\..\src\Platform.Maui.Graphics.Linux\buildTransitive\Platform.Maui.Graphics.Linux.targets" Condition="'$(_SampleHost)' == 'Linux'" />
+
+    <Import Project="..\..\..\src\Platform.Maui.Web.Sdk\Sdk\Sdk.targets" />
+</Project>

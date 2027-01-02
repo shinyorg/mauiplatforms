@@ -1,6 +1,6 @@
 ---
 name: shiny-maui-skia
-description: Set up a .NET MAUI app on the Skia-drawn backend (Platform.Maui.Skia) - one GPU surface per window, the same pixels on macOS (Metal), iOS (Metal), Android (OpenGL ES), the web (WebGPU, WebGL2, CPU), Linux (GTK 4) and Windows (Win32, D3D12) - shared project plus one head per host, csproj, Program/MainActivity with UseMauiAppSkia..., Essentials per host, resources, SkiaTheme colors, SkiaPortablePackage for control libraries with native builds, Maps and SKCanvasView add-ons, AOT on the web, and status per host
+description: Set up a .NET MAUI app on the Skia-drawn backend (Platform.Maui.Skia) - one GPU surface per window, the same pixels on macOS (Metal), iOS (Metal), Android (OpenGL ES), the web (WebGPU, WebGL2, CPU), Linux (GTK 4) and Windows (Win32, D3D12) - one multitargeted package (Linux separate), shared project plus one head per host, csproj, Program/MainActivity with UseMauiAppSkia..., Essentials per host, resources, SkiaTheme colors, SkiaPortablePackage for control libraries with native builds, Maps and SKCanvasView add-ons, AOT on the web, and status per host
 auto_invoke: true
 triggers:
   - skia backend
@@ -8,6 +8,9 @@ triggers:
   - skia drawn maui
   - drawn maui app
   - Platform.Maui.Skia
+  - Platform.Maui.Skia.Essentials
+  - Platform.Maui.Drawn.Essentials
+  - Platform.Maui.Drawn.Linux.Essentials
   - Platform.Maui.Skia.MacOS
   - Platform.Maui.Skia.iOS
   - Platform.Maui.Skia.Android
@@ -25,6 +28,7 @@ triggers:
   - UseSkiaMacOSEssentials
   - UseSkiaLinuxEssentials
   - UseSkiaWindowsEssentials
+  - UseDrawnEssentials
   - UseMauiMapsSkia
   - UseSkiaSharpSkia
   - MacSkiaApplication
@@ -59,17 +63,31 @@ GPU surface, so an app gets the same pixels on every host from MAUI's own layout
 **GitHub**: https://github.com/shinyorg/mauiplatforms (docs/skia) · **Docs**: https://shinylib.net/mauiplatforms/skia/
 **Live**: https://shinyorg.github.io/mauiplatforms/skia/
 
+`Platform.Maui.Skia` is one multitargeted package: NuGet picks the host from the head's target framework. Only Linux
+(which has no target framework of its own) has a separate host package.
+
 | Host | Package | Draws with | Essentials | Status |
 |---|---|---|---|---|
-| macOS (AppKit) | `Platform.Maui.Skia.MacOS` | Metal | `Platform.Maui.Skia.MacOS.Essentials` | Beta |
-| iOS (UIKit) | `Platform.Maui.Skia.iOS` | Metal | MAUI's own (nothing to add) | Beta |
-| Android | `Platform.Maui.Skia.Android` | OpenGL ES | MAUI's own (nothing to add) | Beta |
-| Web (WebAssembly) | `Platform.Maui.Skia.Web` | WebGPU, then WebGL2, then CPU | `Platform.Maui.Web.Essentials` (shared by every web head) | Beta |
-| Linux (GTK 4) | `Platform.Maui.Skia.Linux` | OpenGL, then CPU | `Platform.Maui.Skia.Linux.Essentials` | Beta |
-| Windows (Win32) | `Platform.Maui.Skia.Windows` | Direct3D 12, then OpenGL, then CPU | `Platform.Maui.Skia.Windows.Essentials` | Preview: not yet run on Windows |
+| macOS (AppKit) | `Platform.Maui.Skia` (net11.0-macos) | Metal | `Platform.Maui.Drawn.Essentials` | Beta |
+| iOS (UIKit) | `Platform.Maui.Skia` (net11.0-ios) | Metal | MAUI's own (nothing to add) | Beta |
+| Android | `Platform.Maui.Skia` (net11.0-android) | OpenGL ES | MAUI's own (nothing to add) | Beta |
+| Web (WebAssembly) | `Platform.Maui.Skia` (net11.0-browser) | WebGPU, then WebGL2, then CPU | `Platform.Maui.Web.Essentials` (shared by every web head) | Beta |
+| Linux (GTK 4) | `Platform.Maui.Skia.Linux` | OpenGL, then CPU | `Platform.Maui.Drawn.Linux.Essentials` | Beta |
+| Windows (Win32) | `Platform.Maui.Skia` (net11.0-windows) | Direct3D 12, then OpenGL, then CPU | `Platform.Maui.Drawn.Essentials` | Preview: not yet run on Windows |
 
 Add-ons: `Platform.Maui.Skia.Maps` (MAUI `Map`, OpenStreetMap/Esri tiles), `Platform.Maui.Skia.SkiaSharp` (SkiaSharp's
-`SKCanvasView` drawing straight into the scene). Each host package brings the core `Platform.Maui.Skia`.
+`SKCanvasView` drawing straight into the scene). `Platform.Maui.Skia.Linux` brings the core `Platform.Maui.Skia`.
+`Platform.Maui.Drawn.Essentials` and `Platform.Maui.Drawn.Linux.Essentials` are shared by every drawn backend (drawn
+family, `drawn-v` tags) and registered with `UseDrawnEssentials()` (`using Microsoft.Maui.Essentials.Drawn;`).
+
+**Migrating:** before the next release each platform had its own host package (`Platform.Maui.Skia.MacOS`, `.iOS`,
+`.Android`, `.Windows`, `.Web`), and they're no longer published. Replace them with `Platform.Maui.Skia`. The host
+namespaces, `using`s and `UseMauiAppSkia...` calls don't change. Web static assets moved from
+`_content/Platform.Maui.Skia.Web/` to `_content/Platform.Maui.Skia/`. The Essentials are now shared by every drawn
+backend: replace `Platform.Maui.Skia.Essentials` (earlier `.MacOS.Essentials` / `.Windows.Essentials`) with
+`Platform.Maui.Drawn.Essentials` and `Platform.Maui.Skia.Linux.Essentials` with `Platform.Maui.Drawn.Linux.Essentials`,
+`using Microsoft.Maui.Essentials.Skia.MacOS;` (or `.Windows`, `.Linux`) with `using Microsoft.Maui.Essentials.Drawn;`,
+and `UseSkiaMacOSEssentials()` / `UseSkiaWindowsEssentials()` / `UseSkiaLinuxEssentials()` with `UseDrawnEssentials()`.
 
 Version: own release family, `skia-vX.Y.Z` tags (`skia-v0.4.0-beta` at the time of writing). Beta: expect gaps and
 changes. Apps get the `SKIA` and `DRAWN` compilation symbols; `OperatingSystem.IsSkia()` is true once a host's
@@ -111,7 +129,7 @@ public static class MauiProgram
 
 ### 2. One head per host
 
-Every head: a small project that references the host package (+ Essentials) and the shared project, and a class
+Every head: a small project that references `Platform.Maui.Skia` (+ Essentials) and the shared project, and a class
 derived from the host's application type that builds MAUI with `UseMauiAppSkia...(_ => new App())`. macOS example:
 
 ```xml
@@ -126,8 +144,8 @@ derived from the host's application type that builds MAUI with `UseMauiAppSkia..
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Platform.Maui.Skia.MacOS" Version="*-*" />
-    <PackageReference Include="Platform.Maui.Skia.MacOS.Essentials" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Skia" Version="*-*" />
+    <PackageReference Include="Platform.Maui.Drawn.Essentials" Version="*-*" />
     <ProjectReference Include="..\MyApp.Shared\MyApp.Shared.csproj" />
     <MauiImage Include="Resources\Images\*" />
     <MauiFont Include="Resources\Fonts\*" />
@@ -136,7 +154,7 @@ derived from the host's application type that builds MAUI with `UseMauiAppSkia..
 ```
 
 ```csharp
-using Microsoft.Maui.Essentials.Skia.MacOS;
+using Microsoft.Maui.Essentials.Drawn;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Skia.MacOS;
 
@@ -146,7 +164,7 @@ public class MyMacApp : MacSkiaApplication
 {
     protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder()
         .UseMauiAppSkiaMacOS(_ => new App())
-        .UseSkiaMacOSEssentials()
+        .UseDrawnEssentials()
         .ConfigureApp()
         .Build();
 
@@ -202,7 +220,7 @@ properties and styles still win.
 ## Control libraries with native builds
 
 On iOS, Android and macOS the host swaps libraries whose platform build targets native MAUI handlers for their
-portable `net11.0` build (`SkiaPortablePackage` items in the host's buildTransitive props; MAUI itself,
+portable `net11.0` build (`SkiaPortablePackage` items in the package's buildTransitive props; MAUI itself,
 SkiaSharp.Views.Maui, Shiny.Maui.Controls and its add-ons are already listed). Add your own:
 
 ```xml
@@ -219,7 +237,8 @@ better, a backend-neutral `DrawnRenderer` (`shiny-maui-drawn`).
 
 ## Code Generation Rules
 
-1. Heads reference a **host** package; the host's `UseMauiAppSkia...` comes first, then Essentials, then the shared
+1. Heads reference `Platform.Maui.Skia` (`Platform.Maui.Skia.Linux` on Linux), never the old per-host IDs; the host's
+   `UseMauiAppSkia...` comes first, then Essentials (`UseDrawnEssentials()`), then the shared
    `ConfigureApp()`.
 2. Pass an app factory: `UseMauiAppSkiaIos(_ => new App())`. Register services and handlers with factories; the
    backend uses no reflection and is trim/AOT friendly.

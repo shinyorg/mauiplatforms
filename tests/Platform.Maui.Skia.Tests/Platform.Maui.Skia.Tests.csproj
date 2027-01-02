@@ -24,14 +24,14 @@
 
     <ItemGroup>
         <!-- A font with known OpenType features (Open Sans has fi/fl ligatures and kerning), so tests don't depend on the host's fonts. -->
-        <None Include="..\..\src\Platform.Maui.Skia.Web\wwwroot\fonts\OpenSans-Regular.ttf" Link="Fonts\OpenSans-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="..\..\src\Platform.Maui.Skia\wwwroot\fonts\OpenSans-Regular.ttf" Link="Fonts\OpenSans-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>
         <!-- The accessibility conformance page, compiled as it is (plain MAUI Controls plus Platform.Maui.Skia). -->
         <Compile Include="..\..\samples\SampleGallery\Pages\AccessibilityConformancePage.cs" Link="Accessibility\AccessibilityConformancePage.cs" />
         <!-- The backend's types under the shared gallery's names, which the page uses. -->
-        <Compile Include="..\..\samples\SampleSkia\SampleSkia.Shared\BackendAliases.cs" Link="Accessibility\BackendAliases.cs" />
+        <Compile Include="..\..\samples\SampleSkia\SampleSkia\BackendAliases.cs" Link="Accessibility\BackendAliases.cs" />
         <None Include="..\a11y\conformance.expected.json" Link="Accessibility\conformance.expected.json" />
     </ItemGroup>
 

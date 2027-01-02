@@ -1,0 +1,32 @@
+<Project>
+  <!--
+    Platform.Maui.Web.WebOS: the properties an app can set, with their defaults (Platform.Maui.Web.WebOS.targets uses them).
+
+      WebOSMinimumVersion   The oldest webOS TV the app runs on: 6 (2021 TVs, Chromium 79), 22 (the default; 2022
+                            TVs, Chromium 87), 23, 24 or 25. No webOS engine has the WebAssembly exception handling
+                            .NET's standard runtime uses (Chromium 137), so a Release build or publish relinks the
+                            runtime with JavaScript exceptions (needs the wasm-tools workload), and below 23 also
+                            without WebAssembly SIMD (Chromium 91). For 6 it's also linked without WebAssembly BigInt
+                            integration (Chromium 85), and the package's JavaScript and CSS are rewritten for
+                            Chromium 79 with esbuild (WebOSEsbuild). The package starts through a loader
+                            (maui-webos-boot.js), as TV engines can't load modules from the app's files.
+      WebOSEsbuild          For webOS 6: the command that runs esbuild; default npx -y esbuild@0.25.9.
+      WebOSPackage          false to publish without the webOS package (the .ipk).
+      WebOSAppId            The app's webOS id (lower case letters, digits, '.', '-', '+'); default ApplicationId.
+      WebOSAppVersion       x.y.z; default ApplicationDisplayVersion, padded to three numbers.
+      WebOSTitle            The name on the TV's launcher; default ApplicationTitle.
+      WebOSVendor           default Company, else Authors, else the title.
+      WebOSIcon             An 80x80 PNG for the launcher; WebOSLargeIcon a 130x130 one. Default: the package's own.
+      WebOSBackgroundColor  The launcher tile and splash background colour (#RRGGBB).
+      WebOSSplashProgress   false to leave out the loading bar under the splash screen's image.
+      WebOSSplashProgressColor  The loading bar's colour (any CSS colour); default a grey that shows on light and dark.
+      WebOSDevice           A device name from ares-setup-device: publish also installs the app there and starts it.
+      WebOSAresPath         Where the webOS CLI (npm install -g @webos-tools/cli) is, if it isn't on PATH.
+
+    The legacy web engine settings must be in place before the WebAssembly SDK's own defaults, which come after the
+    project body but before a package's .targets: the SDK imports BeforeMicrosoftNETSdkTargets there.
+  -->
+  <PropertyGroup>
+    <BeforeMicrosoftNETSdkTargets>$(BeforeMicrosoftNETSdkTargets);$(MSBuildThisFileDirectory)Platform.Maui.Web.WebOS.BeforeSdk.targets</BeforeMicrosoftNETSdkTargets>
+  </PropertyGroup>
+</Project>

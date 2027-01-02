@@ -4,7 +4,7 @@
 // page and of the Shiny pages the drawn layer now serves (Frosted Glass, Staggered Grid, Carousel Gallery, Virtualized
 // Grid, Gantt). No npm dependencies (Node 22+).
 //
-//   dotnet publish samples/SampleSkia/SampleSkia.Web -c Release -p:RunAOTCompilation=false -o artifacts/skia-web
+//   dotnet publish samples/SampleSkia/SampleSkia -f net11.0-browser -c Release -p:RunAOTCompilation=false -o artifacts/skia-web
 //   node tests/browser/drawn-controls.mjs artifacts/skia-web/wwwroot <screenshot folder>
 //
 // The knob's position comes from the semantic DOM (data-automation-id="DrawnKnob") where the head has one; otherwise

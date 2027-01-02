@@ -133,7 +133,7 @@ activation. So if an app pushes pages on its own, without a tap, Back may skip o
 ## Verifying
 
 ```bash
-dotnet publish samples/SampleSkia/SampleSkia.Web -c Release -p:RunAOTCompilation=false -o artifacts/skia-web
+dotnet publish samples/SampleSkia/SampleSkia -f net11.0-browser -c Release -p:RunAOTCompilation=false -o artifacts/skia-web
 node tests/browser/drawn-controls.mjs artifacts/skia-web/wwwroot /tmp/drawn-shots
 node tests/browser/drawn-back.mjs artifacts/skia-web/wwwroot
 ```

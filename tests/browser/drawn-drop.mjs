@@ -5,7 +5,7 @@
 // the view under it accepts (copy over the box, none elsewhere), and that the drop reaches the box's Drop with the
 // file, whose bytes it reads (OpenReadAsync), or with the text. No npm dependencies (Node 22+).
 //
-//   dotnet publish samples/SampleSkia/SampleSkia.Web -c Release -p:RunAOTCompilation=false -o artifacts/skia-web
+//   dotnet publish samples/SampleSkia/SampleSkia -f net11.0-browser -c Release -p:RunAOTCompilation=false -o artifacts/skia-web
 //   node tests/browser/drawn-drop.mjs artifacts/skia-web/wwwroot
 //
 // Exit code 1 when a check fails. CHROME may point at a Chrome/Chromium binary.

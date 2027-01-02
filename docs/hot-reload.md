@@ -6,19 +6,21 @@ the support is part of each backend, it's on in Debug, and it's gone from Releas
 
 ## Running it
 
-Run `dotnet watch` on the app's head project:
+Run `dotnet watch` on the app's project, with `-f` picking the host (the gallery samples are one project with a target
+framework per host):
 
 ```bash
-dotnet watch --project samples/SampleSkia/SampleSkia.Web          # browser
-dotnet watch --project samples/SampleSkia/SampleSkia.MacOS        # macOS (AppKit)
-dotnet watch --project samples/SampleSkia/SampleSkia.Android      # Android emulator or device
-dotnet watch --project samples/SampleSkia/SampleSkia.iOS          # iOS simulator
-dotnet watch --project samples/SampleSkia/SampleSkia.iOS --device <udid>   # iOS device
-dotnet watch --project samples/SampleSkia/SampleSkia.Windows      # Windows
-dotnet watch --project samples/SampleSkia/SampleSkia.Linux        # Linux
+dotnet watch --project samples/SampleSkia/SampleSkia -f net11.0-browser   # browser
+dotnet watch --project samples/SampleSkia/SampleSkia -f net11.0-macos     # macOS (AppKit)
+dotnet watch --project samples/SampleSkia/SampleSkia -f net11.0-android   # Android emulator or device
+dotnet watch --project samples/SampleSkia/SampleSkia -f net11.0-ios       # iOS simulator
+dotnet watch --project samples/SampleSkia/SampleSkia -f net11.0-ios --device <udid>   # iOS device
+dotnet watch --project samples/SampleSkia/SampleSkia -f net11.0-windows   # Windows
+dotnet watch --project samples/SampleSkia/SampleSkia -f net11.0           # Linux (add -p:DrawnTargetFrameworks=net11.0 without wasm-tools)
 ```
 
-The same goes for the Impeller and Maui.Graphics heads, and for the DOM backend (`samples/SampleWeb`). .NET 11 runs
+The same goes for the Impeller and Maui.Graphics samples (`samples/SampleImpeller/SampleImpeller`,
+`samples/SampleGraphics/SampleGraphics`), and for the DOM backend (`samples/SampleWeb`). .NET 11 runs
 every head on CoreCLR (the browser on the WebAssembly runtime), and all of them accept hot reload updates.
 
 ## What happens on an edit
@@ -67,8 +69,8 @@ The galleries do the first: `MainShell` re-creates the page that's open after ea
     slower to deploy. The simulator needs nothing.
   - Android, Windows, Linux and the browser need nothing.
 
-These settings come with the host packages (`Platform.Maui.*.MacOS` and `.iOS`), so an app gets them from its package
-references.
+These settings come with the backend packages' macOS and iOS builds (`Platform.Maui.Skia`, `.Impeller` and `.Graphics`
+for `net11.0-macos` and `net11.0-ios`), so an app gets them from its package references.
 
 ## The browser
 

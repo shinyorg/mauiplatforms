@@ -1,11 +1,10 @@
 using ImpellerSmoke;
-using Microsoft.Maui.Essentials.Impeller.Windows;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.Platform.Impeller.Windows;
 
 public class SmokeWindowsApp : WindowsImpellerApplication
 {
-	protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder().UseMauiAppImpellerWindows(_ => new SmokeApp()).UseImpellerWindowsEssentials().Build();
+	protected override MauiApp CreateMauiApp() => MauiApp.CreateBuilder().UseMauiAppImpellerWindows(_ => new SmokeApp()).Build();
 }
 
 public static class Program

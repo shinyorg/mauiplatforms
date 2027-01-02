@@ -1,0 +1,71 @@
+<!--
+  MAUI TV: an LG webOS TV app from Platform.Maui.Web, the DOM backend, with the remote (Platform.Maui.Web.WebOS) and the
+  browser Essentials. A streaming-style app: a featured title and rows of titles (HomePage), a title page (DetailsPage),
+  a player the media keys drive (PlayerPage), search and settings, with shortcuts on the colour keys. Focus shows as a
+  white ring and a larger card (Theme.GrowOnFocus). The artwork is JPEG, full screen (art_*) and card size (thumb_*): a TV's GPU
+  is slow, and SVG with blur filters made scrolling lag. The titles are made up.
+  Publishing writes the webOS package (docs/web/webos.md):
+
+    dotnet publish samples/SampleWebOS -f net11.0-browser -c Release
+      -> bin/Release/net11.0-browser/publish/webos/org.shiny.webos.sample_1.0.0_all.ipk
+    dotnet publish samples/SampleWebOS -f net11.0-browser -c Release -p:WebOSDevice=tv   (installs it on the TV named tv and starts it)
+
+  dotnet run -f net11.0-browser opens it in the desktop browser, where the arrow keys and Enter stand in for the remote
+  (and the browser's Back button for Back).
+
+  An app outside this repo writes <Project Sdk="Platform.Maui.Web.Sdk/x.y.z"> and references Platform.Maui.Web.WebOS;
+  here the SDK and the packages come from source, so the project imports their build files itself.
+-->
+<Project>
+    <Import Project="..\..\src\Platform.Maui.Web.Sdk\Sdk\Sdk.props" />
+    <!-- Package consumers get this from the package (it must come before the project body: see the file). -->
+    <Import Project="..\..\src\Platform.Maui.Web.WebOS\buildTransitive\Platform.Maui.Web.WebOS.props" />
+
+    <PropertyGroup>
+        <TargetFrameworks>$(WebTargetFramework)</TargetFrameworks>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>SampleWebOS</RootNamespace>
+        <ApplicationTitle>MAUI TV</ApplicationTitle>
+        <ApplicationId>org.shiny.webos.sample</ApplicationId>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <IsPackable>false</IsPackable>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+        <!-- From source: project references below instead of the SDK's implicit package reference. -->
+        <MauiWebImplicitPackageReference>false</MauiWebImplicitPackageReference>
+        <!-- The oldest TV it runs on: webOS 6 (2021 TVs, such as an LG C1, Chromium 79). -->
+        <WebOSMinimumVersion>6</WebOSMinimumVersion>
+        <!-- No ICU (culture data): halves dotnet.native.wasm, which a TV compiles at every start, and drops the ICU data
+             files. On an LG C1 the app starts 2.5 s sooner (9.6 s rather than 12.2 s). Dates and numbers format the
+             invariant way. -->
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <WebOSVendor>Shiny</WebOSVendor>
+        <WebOSBackgroundColor>#0B0A1A</WebOSBackgroundColor>
+        <WebOSSplashProgressColor>#8B6CFF</WebOSSplashProgressColor>
+        <WebOSIcon>Resources\WebOS\icon-80.png</WebOSIcon>
+        <WebOSLargeIcon>Resources\WebOS\icon-130.png</WebOSLargeIcon>
+        <SkiaNoReflectionSample>true</SkiaNoReflectionSample>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
+        <!-- The "maui tv" wordmark on the app's background, with the webOS package's progress bar under it. -->
+        <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0B0A1A" BaseSize="520,226" />
+        <!-- Instrument Sans (a variable font, so bold is real bold): the TV's own font has no bold weight. -->
+        <MauiFont Include="..\SampleGallery\Resources\Fonts\InstrumentSans.ttf" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <ProjectReference Include="..\..\src\Platform.Maui.Web\Platform.Maui.Web.csproj" />
+        <ProjectReference Include="..\..\src\Platform.Maui.Web.WebOS\Platform.Maui.Web.WebOS.csproj" />
+        <ProjectReference Include="..\..\src\Platform.Maui.Essentials.Web\Platform.Maui.Essentials.Web.csproj" />
+    </ItemGroup>
+
+    <Import Project="..\..\eng\NoReflection.props" />
+    <Import Project="..\..\src\Platform.Maui.Web.Sdk\Sdk\Sdk.targets" />
+    <!-- Package consumers get these from the packages' build/ folders; project references must import them. -->
+    <Import Project="..\..\src\Platform.Maui.Web\buildTransitive\Platform.Maui.Web.targets" />
+    <Import Project="..\..\src\Platform.Maui.Web.WebOS\buildTransitive\Platform.Maui.Web.WebOS.targets" />
+</Project>

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <Import Project="../../../../src/Platform.Maui.Graphics.iOS/buildTransitive/Platform.Maui.Graphics.iOS.props" />
+    <Import Project="../../../../src/Platform.Maui.Graphics/buildTransitive/Platform.Maui.Graphics.iOS.props" />
 
     <!-- The startup benchmark's Graphics iOS head (tests/Benchmarks/readme.md): the shared bench app on the drawn host. -->
     <PropertyGroup>
@@ -21,9 +21,9 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../../../../src/Platform.Maui.Graphics.iOS/Platform.Maui.Graphics.iOS.csproj" />
+        <ProjectReference Include="../../../../src/Platform.Maui.Graphics/Platform.Maui.Graphics.csproj" />
     </ItemGroup>
 
-    <Import Project="../../../../src/Platform.Maui.Graphics.iOS/buildTransitive/Platform.Maui.Graphics.iOS.targets" />
+    <Import Project="../../../../src/Platform.Maui.Graphics/buildTransitive/Platform.Maui.Graphics.iOS.targets" />
 
 </Project>
